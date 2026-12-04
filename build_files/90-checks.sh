@@ -14,10 +14,13 @@ ROOT="${ROOT:-}"
     [[ "${ID}" == "andromeda" && "${NAME}" == "Andromeda Linux" && -n "${VERSION_ID}" ]]
 )
 
-# Los JSON que leen Bazzite y el comando andromeda son válidos.
-jq -e '."image-name" and ."image-ref"' "${ROOT}/usr/share/ublue-os/image-info.json" >/dev/null
+# Los JSON que leen Bazzite (si la base es de Universal Blue) y el comando andromeda
+# son válidos.
+if [[ -f "${ROOT}/usr/share/ublue-os/image-info.json" ]]; then
+    jq -e '."image-name" and ."image-ref"' "${ROOT}/usr/share/ublue-os/image-info.json" >/dev/null
+fi
 jq -e '.name and .version and .image' "${ROOT}/usr/share/andromeda/image-info.json" >/dev/null
-jq -e '.transports.docker' "${ROOT}/etc/containers/policy.json" >/dev/null
+jq empty "${ROOT}/etc/containers/policy.json"
 
 # Si hay llave pública, la regla de firma quedó escrita.
 if [[ -s "${CTX}/keys/cosign.pub" ]]; then
@@ -36,7 +39,7 @@ bash -n "${ROOT}/usr/bin/andromeda"
 [[ -s "${ROOT}/etc/xdg/kcm-about-distrorc" ]]
 
 # ujust sigue pudiendo leer todos sus comandos (incluidos los de Andromeda).
-if [[ -z "${ROOT}" ]] && command -v just >/dev/null; then
+if [[ -z "${ROOT}" && -f /usr/share/ublue-os/justfile ]] && command -v just >/dev/null; then
     recipes="$(just --justfile /usr/share/ublue-os/justfile --summary)"
     [[ " ${recipes} " == *" andromeda-info "* ]]
 fi

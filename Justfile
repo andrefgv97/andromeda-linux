@@ -3,6 +3,7 @@
 #
 #   just build                     construye la variante andromeda (canal testing)
 #   just build andromeda-nvidia    construye la variante NVIDIA
+#   just build andromeda-arm       construye la variante ARM (en una máquina ARM)
 #   just lint                      revisa los scripts con shellcheck
 
 set dotenv-filename := "andromeda.env"
@@ -11,7 +12,7 @@ set dotenv-load
 export repo_organization := env("REPO_ORGANIZATION", "andrefgv97")
 export repo_name := env("REPO_NAME", "andromeda-linux")
 export image_name := env("IMAGE_NAME", "andromeda")
-export image_variants := env("IMAGE_VARIANTS", "andromeda andromeda-nvidia")
+export image_variants := env("IMAGE_VARIANTS", "andromeda andromeda-nvidia andromeda-arm")
 export default_tag := env("DEFAULT_TAG", "testing")
 export image_desc := env("IMAGE_DESC", "Andromeda Linux")
 export image_keywords := env("IMAGE_KEYWORDS", "bootc,ublue,bazzite")
@@ -21,7 +22,8 @@ export image_registry := "ghcr.io/" + lowercase(repo_organization)
 default:
     @just --list
 
-# Imagen de Bazzite sobre la que se construye cada variante
+# Imagen base de cada variante. Bazzite solo existe para x86_64, así que la de ARM
+# parte de Fedora Kinoite; su versión de Fedora se sube a mano cuando Bazzite cambie.
 [group('Build')]
 base-image $variant=image_name:
     #!/usr/bin/env bash
@@ -29,6 +31,7 @@ base-image $variant=image_name:
     case "${variant}" in
         andromeda) echo "ghcr.io/ublue-os/bazzite:stable" ;;
         andromeda-nvidia) echo "ghcr.io/ublue-os/bazzite-nvidia:stable" ;;
+        andromeda-arm) echo "quay.io/fedora/fedora-kinoite:45" ;;
         *)
             echo "Variante desconocida: ${variant}" >&2
             exit 1

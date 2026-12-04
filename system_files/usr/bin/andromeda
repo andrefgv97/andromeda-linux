@@ -3,7 +3,8 @@
 #
 #   andromeda                           imagen, canal y versión
 #   andromeda canal [testing|stable]    cambia de canal (también: channel)
-#   andromeda bazzite [-y]              vuelve a Bazzite (también: back-to-bazzite)
+#   andromeda base [-y]                 vuelve a la base: Bazzite, o Fedora Kinoite en ARM
+#                                       (también: bazzite, back-to-bazzite)
 #   andromeda ayuda                     ayuda (también: help)
 #
 # Habla español si el sistema está en español; si no, inglés.
@@ -78,7 +79,7 @@ signature_badge() {
     if [[ "$1" == ostree-image-signed:* ]]; then
         printf '%s✓ %s%s' "${GREEN}" "$(t 'firma verificada' 'signature verified')" "${N}"
     elif [[ -s "${KEY_FILE}" ]]; then
-        printf '%s! %s%s' "${YELLOW}" "$(t 'sin verificar: corre ujust andromeda-channel' 'unverified: run ujust andromeda-channel')" "${N}"
+        printf '%s! %s%s' "${YELLOW}" "$(t 'sin verificar: corre andromeda canal' 'unverified: run andromeda channel')" "${N}"
     else
         printf '%s%s%s' "${D}" "$(t 'sin firma (todavía no configurada)' 'unsigned (not set up yet)')" "${N}"
     fi
@@ -107,7 +108,7 @@ cmd_info() {
     if [[ -n "${staged}" ]]; then
         row "$(t 'Al reiniciar' 'After reboot')" "${YELLOW}$(plain_ref "${staged}")${N}"
     fi
-    printf '\n  %s%s%s\n\n' "${D}" "$(t 'Cambiar de canal: ujust andromeda-channel · Volver a Bazzite: ujust andromeda-back-to-bazzite' 'Switch channel: ujust andromeda-channel · Back to Bazzite: ujust andromeda-back-to-bazzite')" "${N}"
+    printf '\n  %s%s%s\n\n' "${D}" "$(t 'Cambiar de canal: andromeda canal · Volver a la base: andromeda base' 'Switch channel: andromeda channel · Back to the base: andromeda base')" "${N}"
 }
 
 cmd_channel() {
@@ -157,14 +158,21 @@ cmd_channel() {
     printf '%s%s%s\n' "${GREEN}" "$(t "Listo. Reinicia para usar el canal ${target}." "Done. Reboot to use the ${target} channel.")" "${N}"
 }
 
-cmd_bazzite() {
-    local answer="${1:-}" base ref back
+cmd_base() {
+    local answer="${1:-}" base name ref back
     base="$(info base-image)"
     base="${base:-ghcr.io/ublue-os/bazzite:stable}"
-    ref="ostree-image-signed:docker://${base}"
+    name="$(info base-name)"
+    name="${name:-Bazzite}"
+    # Las imágenes de Universal Blue se verifican con su firma; las de Fedora en quay.io no.
+    if [[ "${base}" == ghcr.io/ublue-os/* ]]; then
+        ref="ostree-image-signed:docker://${base}"
+    else
+        ref="ostree-unverified-registry:${base}"
+    fi
     back="sudo bootc switch $(info image):testing"
 
-    say "Esto cambia el sistema a Bazzite, sin lo que añade Andromeda:" "This switches the system to Bazzite, without what Andromeda adds:"
+    say "Esto cambia el sistema a ${name}, sin lo que añade Andromeda:" "This switches the system to ${name}, without what Andromeda adds:"
     printf '  %s%s%s\n' "${B}" "${ref}" "${N}"
     say "Tus archivos, ajustes y apps de Flatpak se conservan." "Your files, settings and Flatpak apps are kept."
     if [[ "${answer}" != "-y" && "${answer}" != "--yes" ]]; then
@@ -175,7 +183,7 @@ cmd_bazzite() {
         fi
     fi
     rpm-ostree rebase "${ref}"
-    printf '%s%s%s\n' "${GREEN}" "$(t 'Listo. Reinicia para entrar a Bazzite.' 'Done. Reboot to start Bazzite.')" "${N}"
+    printf '%s%s%s\n' "${GREEN}" "$(t "Listo. Reinicia para entrar a ${name}." "Done. Reboot to start ${name}.")" "${N}"
     say "Para volver a Andromeda: ${back}" "To come back to Andromeda: ${back}"
 }
 
@@ -186,10 +194,10 @@ ${B}andromeda${N} — información y canales de Andromeda Linux
 
   andromeda                           imagen, canal y versión
   andromeda canal [testing|stable]    cambia de canal (también: channel)
-  andromeda bazzite [-y]              vuelve a Bazzite (también: back-to-bazzite)
+  andromeda base [-y]                 vuelve a la base: Bazzite, o Fedora Kinoite en ARM
   andromeda ayuda                     esta ayuda
 
-Desde ujust: andromeda-info, andromeda-channel, andromeda-back-to-bazzite
+Desde ujust (en Bazzite): andromeda-info, andromeda-channel, andromeda-back-to-bazzite
 EOF
     else
         cat <<EOF
@@ -197,10 +205,10 @@ ${B}andromeda${N} — Andromeda Linux image info and channels
 
   andromeda                           image, channel and version
   andromeda channel [testing|stable]  switch channel (also: canal)
-  andromeda back-to-bazzite [-y]      go back to Bazzite (also: bazzite)
+  andromeda base [-y]                 go back to the base: Bazzite, or Fedora Kinoite on ARM
   andromeda help                      this help
 
-From ujust: andromeda-info, andromeda-channel, andromeda-back-to-bazzite
+From ujust (on Bazzite): andromeda-info, andromeda-channel, andromeda-back-to-bazzite
 EOF
     fi
 }
@@ -210,7 +218,7 @@ shift || true
 case "${command}" in
 info | estado | status) cmd_info ;;
 canal | channel) cmd_channel "${1:-}" ;;
-bazzite | back-to-bazzite | volver) cmd_bazzite "${1:-}" ;;
+base | back-to-base | bazzite | back-to-bazzite | volver) cmd_base "${1:-}" ;;
 ayuda | help | -h | --help) usage ;;
 *)
     usage >&2

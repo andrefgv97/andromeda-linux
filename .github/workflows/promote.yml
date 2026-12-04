@@ -21,6 +21,7 @@ on:
           - todas
           - andromeda
           - andromeda-nvidia
+          - andromeda-arm
 
 concurrency:
   group: promote

@@ -3,8 +3,9 @@
 # Adaptado de ublue-os/image-template (Apache-2.0).
 #
 # No edites la imagen base aquí: el Justfile la elige según la variante
-# (andromeda → bazzite, andromeda-nvidia → bazzite-nvidia) y en GitHub Actions
-# llega fijada por digest, para saber exactamente sobre qué Bazzite se construyó.
+# (andromeda → bazzite, andromeda-nvidia → bazzite-nvidia, andromeda-arm → Fedora
+# Kinoite) y en GitHub Actions llega fijada por digest, para saber exactamente sobre
+# qué base se construyó.
 ARG BASE_IMAGE="ghcr.io/ublue-os/bazzite:stable"
 
 # Contexto de construcción: scripts, archivos del sistema y llave pública.
@@ -17,11 +18,11 @@ COPY keys /keys
 FROM ${BASE_IMAGE}
 
 ARG BASE_IMAGE
-ARG BASE_IMAGE_NAME="ghcr.io/ublue-os/bazzite:stable"
+ARG BASE_IMAGE_NAME=""
 ARG IMAGE_NAME="andromeda"
 ARG IMAGE_VENDOR="andrefgv97"
 ARG IMAGE_REGISTRY="ghcr.io/andrefgv97"
-ARG IMAGE_VARIANTS="andromeda andromeda-nvidia"
+ARG IMAGE_VARIANTS="andromeda andromeda-nvidia andromeda-arm"
 ARG IMAGE_TAG="testing"
 ARG IMAGE_VERSION=""
 ARG REPO_URL="https://github.com/andrefgv97/andromeda-linux"

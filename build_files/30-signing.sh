@@ -13,7 +13,7 @@ CTX="${CTX:-/ctx}"
 ROOT="${ROOT:-}"
 IMAGE_VENDOR="${IMAGE_VENDOR:-andrefgv97}"
 IMAGE_REGISTRY="${IMAGE_REGISTRY:-ghcr.io/${IMAGE_VENDOR}}"
-IMAGE_VARIANTS="${IMAGE_VARIANTS:-andromeda andromeda-nvidia}"
+IMAGE_VARIANTS="${IMAGE_VARIANTS:-andromeda andromeda-nvidia andromeda-arm}"
 
 KEY_SRC="${CTX}/keys/cosign.pub"
 # Ruta de la llave dentro del sistema instalado (la que se escribe en policy.json).

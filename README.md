@@ -4,7 +4,7 @@
 
 # Andromeda Linux
 
-**A studio for musicians that is ready to play.** Andromeda Linux is an atomic, image-based Linux distribution built on [Bazzite](https://bazzite.gg) (Fedora Atomic + KDE Plasma) with [bootc](https://bootc.dev). This repository builds the images and publishes them to the GitHub Container Registry. Status: **phase 1, "Hello, Andromeda"** (personal testing).
+**A studio for musicians that is ready to play.** Andromeda Linux is an atomic, image-based Linux distribution built on [Bazzite](https://bazzite.gg) (Fedora Atomic + KDE Plasma) with [bootc](https://bootc.dev). This repository builds the images (x86_64 and ARM) and publishes them to the GitHub Container Registry. Status: **phase 1, "Hello, Andromeda"** (personal testing).
 
 ---
 
@@ -18,12 +18,15 @@ Andromeda Linux es una distribución atómica para músicos, lista también para
 |---|---|---|
 | `ghcr.io/andrefgv97/andromeda` | Tarjetas AMD o Intel, y máquinas virtuales | `bazzite:stable` |
 | `ghcr.io/andrefgv97/andromeda-nvidia` | NVIDIA GTX 900 y 1000 (Maxwell y Pascal, como la GTX 1060) | `bazzite-nvidia:stable`, controlador 580 de soporte largo |
+| `ghcr.io/andrefgv97/andromeda-arm` | ARM (aarch64): máquinas virtuales en una Mac con Apple Silicon, como la Mac Studio | `quay.io/fedora/fedora-kinoite:45` |
 
 Las tarjetas NVIDIA GTX 16 y RTX usan otro controlador: tendrán su propia variante (`andromeda-nvidia-open`, sobre `bazzite-nvidia-open`) antes de que la distro sea pública.
 
+**Sobre ARM:** Bazzite solo existe para x86_64, así que `andromeda-arm` parte de Fedora Kinoite. Trae todo lo de Andromeda, pero no Steam ni el resto de lo que Bazzite añade para jugar. Está pensada para máquinas virtuales; instalarla directo en una Mac con Apple Silicon requeriría Asahi Linux, que queda fuera de la 1.0.
+
 ## Canales
 
-- **testing**: cada compilación. Se compila al subir cambios y, a diario, solo si Bazzite publicó una base nueva.
+- **testing**: cada compilación. Se compila al subir cambios y, a diario, solo si la base (Bazzite o Fedora Kinoite) cambió.
 - **stable**: una versión de testing ya probada. Se promueve a mano en *Actions → Promover a stable*; ahí mismo se puede regresar stable a una versión anterior.
 
 Cada versión queda también con fecha (`testing-45.20261204`, `stable-45.20261204`) por si hace falta volver a ella.
@@ -43,9 +46,15 @@ Cada versión queda también con fecha (`testing-45.20261204`, `stable-45.202612
 3. Reinicia. Si abres el menú de arranque (con Esc mientras enciende), la entrada dice «Andromeda Linux».
 4. Escribe `andromeda` en la terminal para ver la imagen, el canal y la versión.
 
-Cuando la firma esté configurada, corre una vez `ujust andromeda-channel testing`: a partir de ahí, cada actualización se instala solo si trae la firma de Andromeda.
+**En la Mac Studio (ARM):** crea una máquina virtual ARM (con UTM o con tu Andromeda Capsule) e instala Fedora Kinoite 45 con su ISO para aarch64. Después, desde su terminal:
 
-**Para volver atrás:** elige la entrada anterior en el menú de arranque (el sistema siempre guarda la versión previa), o corre `ujust andromeda-back-to-bazzite` para regresar a Bazzite. Tus archivos, ajustes y apps de Flatpak se conservan.
+```bash
+sudo bootc switch ghcr.io/andrefgv97/andromeda-arm:testing
+```
+
+Cuando la firma esté configurada, corre una vez `andromeda canal testing`: a partir de ahí, cada actualización se instala solo si trae la firma de Andromeda.
+
+**Para volver atrás:** elige la entrada anterior en el menú de arranque (el sistema siempre guarda la versión previa), o corre `andromeda base` para regresar a la base (Bazzite, o Fedora Kinoite en ARM). Tus archivos, ajustes y apps de Flatpak se conservan.
 
 ### Lista de prueba de la fase 1
 
@@ -54,6 +63,7 @@ Cuando la firma esté configurada, corre una vez `ujust andromeda-channel testin
 - [ ] `andromeda` muestra imagen, canal y versión; `ujust andromeda-channel` cambia de canal.
 - [ ] Arranca en la PC (variante `andromeda-nvidia`).
 - [ ] Abre un juego de Steam en la PC.
+- [ ] Arranca en una máquina virtual ARM en la Mac Studio (variante `andromeda-arm`).
 
 ## Configuración inicial (una sola vez)
 
@@ -69,39 +79,39 @@ Cuando la firma esté configurada, corre una vez `ujust andromeda-channel testin
    - En GitHub: *Settings → Secrets and variables → Actions → New repository secret*. Nombre: `SIGNING_SECRET`; valor: pega lo copiado.
    - Sube `cosign.pub` a la carpeta `keys/` del repositorio (*Add file → Upload files*).
    - Guarda `cosign.key` en un lugar seguro y nunca la subas al repositorio.
-3. **Paquetes públicos.** Después de la primera compilación, en tu perfil → *Packages*, abre `andromeda` y `andromeda-nvidia`. Si dicen *Private*: *Package settings → Change visibility → Public* (este cambio es definitivo).
+3. **Paquetes públicos.** Después de la primera compilación, en tu perfil → *Packages*, abre `andromeda`, `andromeda-nvidia` y `andromeda-arm`. Si dicen *Private*: *Package settings → Change visibility → Public* (este cambio es definitivo).
 
 Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cosign.pub`), y en cada equipo ya instalado copia la llave pública nueva a `/etc/pki/containers/andromeda.pub` antes de actualizar.
 
 ## Qué trae la fase 1
 
 - **Identidad:** nombre en el menú de arranque, en «Acerca de este sistema» y en la terminal; emblema provisional (la galaxia de Andrómeda como un disco de vinilo, con sus satélites M32 y M110). La identidad completa llega en la fase 3.
-- **Comando `andromeda`:** imagen, canal, versión, base de Bazzite y estado de la firma. En español o inglés, según el idioma del sistema.
-- **ujust:** `andromeda-info`, `andromeda-channel` y `andromeda-back-to-bazzite`.
+- **Comando `andromeda`:** imagen, canal, versión, base y estado de la firma; cambia de canal y regresa a la base. En español o inglés, según el idioma del sistema.
+- **ujust** (variantes x86): `andromeda-info`, `andromeda-channel` y `andromeda-back-to-bazzite`.
 - **Firma:** con `keys/cosign.pub`, el sistema solo acepta imágenes de Andromeda firmadas con esa llave.
-- Todo lo demás viene de Bazzite: Steam, Proton, Lutris, códecs, controladores y actualizaciones automáticas.
+- En las variantes x86, todo lo demás viene de Bazzite: Steam, Proton, Lutris, códecs, controladores y actualizaciones automáticas. La de ARM trae lo de Fedora Kinoite.
 
 ## Estructura
 
 | Ruta | Qué es |
 |---|---|
 | `Containerfile` | Receta de la imagen: parte de Bazzite y corre los pasos de `build_files/` |
-| `build_files/` | Pasos numerados: `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `90` revisiones |
+| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `90` revisiones |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
 | `Justfile` | `just build`, `just lint`, `just logo` |
 | `assets/logo/` | Generador del emblema |
-| `.github/workflows/` | `build.yml` (compilar y publicar) y `promote.yml` (testing → stable) |
+| `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub) y `promote.yml` (testing → stable) |
 
 Para añadir un paso de construcción, crea `build_files/NN-nombre.sh`; `build.sh` los corre en orden. Si una revisión del paso `90` falla, la imagen no se publica.
 
-Para compilar en un equipo con Linux y podman: `just build` o `just build andromeda-nvidia`.
+Para compilar en un equipo con Linux y podman: `just build`, `just build andromeda-nvidia` o, en una máquina ARM, `just build andromeda-arm`.
 
 ## Créditos y licencia
 
 - Basado en [ublue-os/image-template](https://github.com/ublue-os/image-template) de Universal Blue (Apache-2.0), con cambios para Andromeda Linux.
-- Construido sobre [Bazzite](https://github.com/ublue-os/bazzite) y Fedora. Andromeda Linux no está afiliada a Universal Blue, Bazzite ni Fedora.
+- Construido sobre [Bazzite](https://github.com/ublue-os/bazzite) y [Fedora Kinoite](https://fedoraproject.org/atomic-desktops/kinoite/). Andromeda Linux no está afiliada a Universal Blue, Bazzite ni Fedora.
 - Licencia: [Apache-2.0](LICENSE).
 
 Linux® es marca registrada de Linus Torvalds en EE. UU. y otros países.
