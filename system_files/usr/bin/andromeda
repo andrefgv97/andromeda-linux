@@ -1,0 +1,219 @@
+#!/usr/bin/bash
+# andromeda — información y canales de Andromeda Linux.
+#
+#   andromeda                           imagen, canal y versión
+#   andromeda canal [testing|stable]    cambia de canal (también: channel)
+#   andromeda bazzite [-y]              vuelve a Bazzite (también: back-to-bazzite)
+#   andromeda ayuda                     ayuda (también: help)
+#
+# Habla español si el sistema está en español; si no, inglés.
+set -euo pipefail
+
+INFO_FILE="${ANDROMEDA_INFO_FILE:-/usr/share/andromeda/image-info.json}"
+KEY_FILE="${ANDROMEDA_KEY_FILE:-/etc/pki/containers/andromeda.pub}"
+CHANNELS=(testing stable)
+
+lang="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
+if [[ "${lang}" == es* ]]; then ES=1; else ES=0; fi
+
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+    B=$'\033[1m' D=$'\033[2m' N=$'\033[0m'
+    VIOLET=$'\033[38;2;139;92;246m' CYAN=$'\033[38;2;34;211;238m'
+    GREEN=$'\033[32m' YELLOW=$'\033[33m' RED=$'\033[31m'
+else
+    B='' D='' N='' VIOLET='' CYAN='' GREEN='' YELLOW='' RED=''
+fi
+
+# t "español" "english" → el texto del idioma del sistema
+t() { if ((ES)); then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+say() { printf '%s\n' "$(t "$1" "$2")"; }
+die() {
+    printf '%s%s%s\n' "${RED}" "$(t "$1" "$2")" "${N}" >&2
+    exit 1
+}
+
+# Valor de /usr/share/andromeda/image-info.json (vacío si no existe).
+info() {
+    jq -r --arg k "$1" \
+        'if has($k) then .[$k] | (if type == "array" then join(" ") else tostring end) else empty end' \
+        "${INFO_FILE}" 2>/dev/null || true
+}
+
+status_json() { rpm-ostree status --json 2>/dev/null || echo '{"deployments": []}'; }
+booted_ref() { jq -r '[.deployments[] | select(.booted == true)][0]["container-image-reference"] // empty' <<<"$1"; }
+default_ref() { jq -r '.deployments[0]["container-image-reference"] // empty' <<<"$1"; }
+default_is_booted() { [[ "$(jq -r '.deployments[0].booted // false' <<<"$1")" == "true" ]]; }
+staged_ref() { jq -r '[.deployments[] | select(.staged == true)][0]["container-image-reference"] // empty' <<<"$1"; }
+
+# "ostree-image-signed:docker://ghcr.io/a/b:testing" → "ghcr.io/a/b:testing"
+plain_ref() {
+    local ref="$1"
+    ref="${ref#ostree-unverified-registry:}"
+    ref="${ref#ostree-unverified-image:}"
+    ref="${ref#ostree-image-signed:}"
+    ref="${ref#containers-storage:}"
+    ref="${ref##*docker://}"
+    printf '%s' "${ref}"
+}
+# "ghcr.io/a/b:testing" → "testing"
+ref_tag() {
+    local ref="$1" last
+    if [[ "${ref}" == *@* ]]; then
+        printf '%s' "${ref##*@}"
+        return
+    fi
+    last="${ref##*/}"
+    if [[ "${last}" == *:* ]]; then printf '%s' "${last##*:}"; else printf 'latest'; fi
+}
+# "ghcr.io/a/b:testing" → "ghcr.io/a/b"
+ref_repo() {
+    local ref="${1%@*}" last
+    last="${ref##*/}"
+    if [[ "${last}" == *:* ]]; then printf '%s' "${ref%:*}"; else printf '%s' "${ref}"; fi
+}
+
+row() { printf '  %s%-14s%s %s\n' "${CYAN}" "$1" "${N}" "$2"; }
+
+signature_badge() {
+    if [[ "$1" == ostree-image-signed:* ]]; then
+        printf '%s✓ %s%s' "${GREEN}" "$(t 'firma verificada' 'signature verified')" "${N}"
+    elif [[ -s "${KEY_FILE}" ]]; then
+        printf '%s! %s%s' "${YELLOW}" "$(t 'sin verificar: corre ujust andromeda-channel' 'unverified: run ujust andromeda-channel')" "${N}"
+    else
+        printf '%s%s%s' "${D}" "$(t 'sin firma (todavía no configurada)' 'unsigned (not set up yet)')" "${N}"
+    fi
+}
+
+cmd_info() {
+    local status booted staged current sha built
+    status="$(status_json)"
+    booted="$(booted_ref "${status}")"
+    staged="$(staged_ref "${status}")"
+    current="$(plain_ref "${booted}")"
+    sha="$(info git-sha)"
+    # "2026-12-04T20:31:39Z" → "2026-12-04 20:31 UTC"
+    built="$(info built)"
+    if [[ "${built}" == *T*Z ]]; then
+        built="${built/T/ }"
+        built="${built%:*} UTC"
+    fi
+
+    printf '\n  %s✦ %s%s %s%s\n' "${VIOLET}${B}" "$(info pretty-name)" "${N}${B}" "$(info version)" "${N}"
+    printf '  %s%s%s\n\n' "${D}" "$(info edition)" "${N}"
+    row "$(t 'Imagen' 'Image')" "$(ref_repo "${current:-$(info image)}")"
+    row "$(t 'Canal' 'Channel')" "$(ref_tag "${current:-:$(info build-channel)}")  $(signature_badge "${booted}")"
+    row "Base" "$(info base-name) $(info base-version)  ${D}$(info base-image)${N}"
+    row "$(t 'Compilada' 'Built')" "${built}${sha:+  ${D}#${sha}${N}}"
+    if [[ -n "${staged}" ]]; then
+        row "$(t 'Al reiniciar' 'After reboot')" "${YELLOW}$(plain_ref "${staged}")${N}"
+    fi
+    printf '\n  %s%s%s\n\n' "${D}" "$(t 'Cambiar de canal: ujust andromeda-channel · Volver a Bazzite: ujust andromeda-back-to-bazzite' 'Switch channel: ujust andromeda-channel · Back to Bazzite: ujust andromeda-back-to-bazzite')" "${N}"
+}
+
+cmd_channel() {
+    local target="${1:-}" status booted current repo transport ref
+    status="$(status_json)"
+    booted="$(booted_ref "${status}")"
+    current="$(plain_ref "${booted}")"
+    repo="$(ref_repo "${current}")"
+    # Solo se cambia entre imágenes de Andromeda; si no, se toma la de esta instalación.
+    if [[ "${repo##*/}" != andromeda* ]]; then
+        repo="$(info image)"
+    fi
+    [[ -n "${repo}" ]] || die "No encontré qué imagen de Andromeda usar." "Could not tell which Andromeda image to use."
+
+    if [[ -z "${target}" ]]; then
+        say "Canal actual: $(ref_tag "${current}")" "Current channel: $(ref_tag "${current}")"
+        if command -v ugum >/dev/null 2>&1; then
+            target="$(ugum choose "${CHANNELS[@]}")"
+        else
+            read -rp "$(t 'Canal (testing/stable): ' 'Channel (testing/stable): ')" target
+        fi
+    fi
+    case "${target}" in
+    testing | stable) ;;
+    *) die "Canal desconocido: ${target}. Usa testing o stable." "Unknown channel: ${target}. Use testing or stable." ;;
+    esac
+
+    # Con la llave instalada, el cambio exige la firma de Andromeda.
+    if [[ -s "${KEY_FILE}" ]]; then
+        transport="ostree-image-signed:docker://"
+    else
+        transport="ostree-unverified-registry:"
+    fi
+    ref="${transport}${repo}:${target}"
+
+    if [[ "$(default_ref "${status}")" == "${ref}" ]]; then
+        if default_is_booted "${status}"; then
+            say "Ya estás en ${target}." "You're already on ${target}."
+        else
+            say "El cambio a ${target} ya está listo: reinicia para usarlo." "Switching to ${target} is already staged: reboot to use it."
+        fi
+        return 0
+    fi
+
+    say "Cambiando a ${ref}" "Switching to ${ref}"
+    rpm-ostree rebase "${ref}"
+    printf '%s%s%s\n' "${GREEN}" "$(t "Listo. Reinicia para usar el canal ${target}." "Done. Reboot to use the ${target} channel.")" "${N}"
+}
+
+cmd_bazzite() {
+    local answer="${1:-}" base ref back
+    base="$(info base-image)"
+    base="${base:-ghcr.io/ublue-os/bazzite:stable}"
+    ref="ostree-image-signed:docker://${base}"
+    back="sudo bootc switch $(info image):testing"
+
+    say "Esto cambia el sistema a Bazzite, sin lo que añade Andromeda:" "This switches the system to Bazzite, without what Andromeda adds:"
+    printf '  %s%s%s\n' "${B}" "${ref}" "${N}"
+    say "Tus archivos, ajustes y apps de Flatpak se conservan." "Your files, settings and Flatpak apps are kept."
+    if [[ "${answer}" != "-y" && "${answer}" != "--yes" ]]; then
+        read -rp "$(t '¿Continuar? [s/N] ' 'Continue? [y/N] ')" answer
+        if [[ ! "${answer,,}" =~ ^(s|si|sí|y|yes)$ ]]; then
+            say "Cancelado." "Cancelled."
+            return 1
+        fi
+    fi
+    rpm-ostree rebase "${ref}"
+    printf '%s%s%s\n' "${GREEN}" "$(t 'Listo. Reinicia para entrar a Bazzite.' 'Done. Reboot to start Bazzite.')" "${N}"
+    say "Para volver a Andromeda: ${back}" "To come back to Andromeda: ${back}"
+}
+
+usage() {
+    if ((ES)); then
+        cat <<EOF
+${B}andromeda${N} — información y canales de Andromeda Linux
+
+  andromeda                           imagen, canal y versión
+  andromeda canal [testing|stable]    cambia de canal (también: channel)
+  andromeda bazzite [-y]              vuelve a Bazzite (también: back-to-bazzite)
+  andromeda ayuda                     esta ayuda
+
+Desde ujust: andromeda-info, andromeda-channel, andromeda-back-to-bazzite
+EOF
+    else
+        cat <<EOF
+${B}andromeda${N} — Andromeda Linux image info and channels
+
+  andromeda                           image, channel and version
+  andromeda channel [testing|stable]  switch channel (also: canal)
+  andromeda back-to-bazzite [-y]      go back to Bazzite (also: bazzite)
+  andromeda help                      this help
+
+From ujust: andromeda-info, andromeda-channel, andromeda-back-to-bazzite
+EOF
+    fi
+}
+
+command="${1:-info}"
+shift || true
+case "${command}" in
+info | estado | status) cmd_info ;;
+canal | channel) cmd_channel "${1:-}" ;;
+bazzite | back-to-bazzite | volver) cmd_bazzite "${1:-}" ;;
+ayuda | help | -h | --help) usage ;;
+*)
+    usage >&2
+    exit 2
+    ;;
+esac

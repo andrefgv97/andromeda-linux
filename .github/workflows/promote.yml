@@ -1,0 +1,109 @@
+---
+# Andromeda Linux — promueve una versión ya probada de testing a stable.
+# No compila nada: pone la etiqueta stable sobre la misma imagen (mismo digest,
+# así que conserva la firma). También sirve para regresar stable a una versión
+# anterior: escribe esa versión en «version».
+name: Promover a stable
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión de testing que se promueve, por ejemplo 45.20261204. Vacía = la testing actual."
+        required: false
+        type: string
+      variant:
+        description: "Variante"
+        required: true
+        default: todas
+        type: choice
+        options:
+          - todas
+          - andromeda
+          - andromeda-nvidia
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  promote:
+    name: testing → stable
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install cosign
+        if: hashFiles('keys/cosign.pub') != ''
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: "v3.1.5"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Promote
+        env:
+          VERSION: ${{ inputs.version }}
+          VARIANT: ${{ inputs.variant }}
+        run: |
+          set -euo pipefail
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q skopeo
+          fi
+          auth=(--authfile "${HOME}/.docker/config.json")
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+
+          if [[ "${VARIANT}" == "todas" ]]; then
+            # shellcheck disable=SC1091
+            variants="$(source ./andromeda.env && echo "${IMAGE_VARIANTS}")"
+          else
+            variants="${VARIANT}"
+          fi
+          if [[ -n "${VERSION}" ]]; then
+            source_tag="testing-${VERSION}"
+          else
+            source_tag="testing"
+          fi
+
+          {
+            echo "### Promoción a stable"
+            echo
+          } >>"${GITHUB_STEP_SUMMARY}"
+
+          for image in ${variants}; do
+            repo="${registry}/${image}"
+            digest="$(skopeo inspect --no-tags "${auth[@]}" --format '{{ .Digest }}' "docker://${repo}:${source_tag}")"
+            version="$(skopeo inspect --no-tags "${auth[@]}" \
+              --format '{{ index .Labels "org.opencontainers.image.version" }}' "docker://${repo}@${digest}")"
+
+            if [[ -s keys/cosign.pub ]]; then
+              if ! cosign verify --key keys/cosign.pub "${repo}@${digest}" >/dev/null 2>/tmp/verify.log; then
+                if ! cosign verify --new-bundle-format=false --key keys/cosign.pub "${repo}@${digest}" >/dev/null; then
+                  cat /tmp/verify.log >&2
+                  echo "::error::${repo}:${source_tag} no tiene una firma válida; no se promueve."
+                  exit 1
+                fi
+              fi
+            fi
+
+            tags=(stable)
+            if [[ -n "${version}" ]]; then
+              tags+=("stable-${version}")
+            fi
+            for tag in "${tags[@]}"; do
+              skopeo copy --preserve-digests "${auth[@]}" "docker://${repo}@${digest}" "docker://${repo}:${tag}"
+            done
+            echo "- \`${repo}:stable\` ← \`${source_tag}\` (${version:-sin versión}, \`${digest}\`)" >>"${GITHUB_STEP_SUMMARY}"
+          done

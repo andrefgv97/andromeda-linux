@@ -1,0 +1,267 @@
+---
+# Andromeda Linux — compila las imágenes y las publica en GHCR (canal testing).
+# Adaptado de ublue-os/image-template (Apache-2.0).
+#
+# Cuándo corre:
+#   - al subir cambios a main
+#   - a diario, pero solo compila si Bazzite publicó una base nueva
+#   - a mano: Actions → «Compilar Andromeda» → Run workflow
+#   - en pull requests: compila para probar y no publica nada
+#
+# Orden al publicar: etiqueta con fecha → firma → comprobación de la firma →
+# etiqueta testing. Así testing solo apunta a imágenes ya firmadas.
+name: Compilar Andromeda
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "**/README.md"
+      - "LICENSE"
+      - "assets/**"
+      - ".github/dependabot.yml"
+      - ".github/workflows/promote.yml"
+  schedule:
+    - cron: "23 11 * * *" # 11:23 UTC, 5:23 en el centro de México
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+env:
+  CHANNEL: testing
+
+jobs:
+  build:
+    name: ${{ matrix.image_name }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image_name:
+          - andromeda
+          - andromeda-nvidia
+    env:
+      IMAGE_NAME: ${{ matrix.image_name }}
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+      HAS_SIGNING_SECRET: ${{ secrets.SIGNING_SECRET != '' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Check signing setup
+        run: |
+          set -euo pipefail
+          if [[ -s keys/cosign.pub ]]; then
+            if [[ "${PUBLISH}" == "true" && "${HAS_SIGNING_SECRET}" != "true" ]]; then
+              echo "::error title=Falta el secreto SIGNING_SECRET::keys/cosign.pub existe, así que las imágenes tienen que salir firmadas. Agrega el contenido de cosign.key como secreto SIGNING_SECRET (Settings → Secrets and variables → Actions)."
+              exit 1
+            fi
+          else
+            echo "::warning title=Imagen sin firma::Todavía no hay keys/cosign.pub: la imagen se publica sin firma. Ver «Configuración inicial» en el README."
+          fi
+
+      - name: Install just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          just-version: "1.59.0"
+
+      - name: Check Just syntax
+        run: just check
+
+      - name: Log in to GitHub Container Registry
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve base image
+        id: base
+        run: |
+          set -euo pipefail
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q skopeo
+          fi
+          base_ref="$(just base-image "${IMAGE_NAME}")"
+          base_json="$(skopeo inspect --no-tags "docker://${base_ref}")"
+          base_digest="$(jq -r '.Digest' <<<"${base_json}")"
+          base_version="$(jq -r '.Labels["org.opencontainers.image.version"] // ""' <<<"${base_json}")"
+          # "45.20261203" o "testing-45.20261203" → 45
+          fedora="$(sed -E 's/^[a-z]+-//; s/\..*$//' <<<"${base_version}")"
+          if [[ "${fedora}" =~ ^[0-9]+$ ]]; then
+            image_version="${fedora}.$(date -u +%Y%m%d)"
+          else
+            echo "::warning::No pude leer la versión de Fedora de ${base_ref} (etiqueta: '${base_version}')"
+            image_version="$(date -u +%Y%m%d)"
+          fi
+          {
+            echo "ref=${base_ref}"
+            echo "digest=${base_digest}"
+            echo "pinned=${base_ref%:*}@${base_digest}"
+            echo "version=${base_version}"
+            echo "image_version=${image_version}"
+          } >>"${GITHUB_OUTPUT}"
+          echo "Base: ${base_ref} → ${base_digest} (${base_version})"
+
+      - name: Check whether anything changed
+        id: changes
+        env:
+          BASE_DIGEST: ${{ steps.base.outputs.digest }}
+        run: |
+          set -euo pipefail
+          skip=false
+          # Solo la compilación diaria se salta: si ni Bazzite ni este repo cambiaron,
+          # no tiene caso publicar una actualización idéntica.
+          if [[ "${GITHUB_EVENT_NAME}" == "schedule" ]]; then
+            image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}:${CHANNEL}"
+            current="$(skopeo inspect --no-tags \
+              --format '{{ index .Labels "org.opencontainers.image.base.digest" }} {{ index .Labels "org.opencontainers.image.revision" }}' \
+              "docker://${image}" 2>/dev/null || true)"
+            if [[ "${current}" == "${BASE_DIGEST} ${GITHUB_SHA}" ]]; then
+              skip=true
+              echo "::notice title=Sin cambios::${image} ya está construida sobre esta base de Bazzite y este commit."
+            fi
+          fi
+          echo "skip=${skip}" >>"${GITHUB_OUTPUT}"
+
+      - name: Maximize build space
+        if: steps.changes.outputs.skip != 'true'
+        uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+
+      - name: Build image
+        if: steps.changes.outputs.skip != 'true'
+        env:
+          BASE_IMAGE: ${{ steps.base.outputs.pinned }}
+          BASE_DIGEST: ${{ steps.base.outputs.digest }}
+          IMAGE_VERSION: ${{ steps.base.outputs.image_version }}
+        run: just build "${IMAGE_NAME}" "${CHANNEL}"
+
+      - name: Push dated tag
+        id: push
+        if: env.PUBLISH == 'true' && steps.changes.outputs.skip != 'true'
+        env:
+          IMAGE_VERSION: ${{ steps.base.outputs.image_version }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}"
+          for attempt in 1 2 3; do
+            if podman push --digestfile=/tmp/digest \
+              "localhost/${IMAGE_NAME}:${CHANNEL}" "docker://${image}:${CHANNEL}-${IMAGE_VERSION}"; then
+              break
+            fi
+            [[ "${attempt}" == 3 ]] && exit 1
+            sleep 20
+          done
+          echo "image=${image}" >>"${GITHUB_OUTPUT}"
+          echo "digest=$(cat /tmp/digest)" >>"${GITHUB_OUTPUT}"
+
+      - name: Install cosign
+        if: env.PUBLISH == 'true' && steps.changes.outputs.skip != 'true' && env.HAS_SIGNING_SECRET == 'true'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          # cuidado al cambiar de versión mayor
+          cosign-release: "v3.1.5"
+
+      - name: Sign image
+        if: env.PUBLISH == 'true' && steps.changes.outputs.skip != 'true' && env.HAS_SIGNING_SECRET == 'true'
+        env:
+          COSIGN_EXPERIMENTAL: false
+          COSIGN_PASSWORD: ""
+          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
+          IMAGE: ${{ steps.push.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          # Formato de firma clásico: es el que leen rpm-ostree y bootc al verificar.
+          # https://github.com/containers/container-libs/issues/388
+          # https://github.com/coreos/rpm-ostree/issues/5509
+          cosign sign -y --new-bundle-format=false --use-signing-config=false \
+            --key env://COSIGN_PRIVATE_KEY "${IMAGE}@${DIGEST}"
+
+      - name: Verify signature
+        if: env.PUBLISH == 'true' && steps.changes.outputs.skip != 'true' && hashFiles('keys/cosign.pub') != ''
+        env:
+          IMAGE: ${{ steps.push.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          # Comprueba que la llave pública del repo corresponde a la privada del secreto.
+          if ! cosign verify --key keys/cosign.pub "${IMAGE}@${DIGEST}" >/dev/null 2>/tmp/verify.log; then
+            if ! cosign verify --new-bundle-format=false --key keys/cosign.pub "${IMAGE}@${DIGEST}" >/dev/null; then
+              cat /tmp/verify.log >&2
+              echo "::error title=La firma no coincide::keys/cosign.pub no verifica la firma hecha con SIGNING_SECRET. Revisa que sean del mismo par de llaves."
+              exit 1
+            fi
+          fi
+          echo "Firma verificada con keys/cosign.pub"
+
+      - name: Publish to the testing channel
+        if: env.PUBLISH == 'true' && steps.changes.outputs.skip != 'true'
+        env:
+          IMAGE: ${{ steps.push.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if skopeo copy --preserve-digests --authfile "${HOME}/.docker/config.json" \
+              "docker://${IMAGE}@${DIGEST}" "docker://${IMAGE}:${CHANNEL}"; then
+              break
+            fi
+            [[ "${attempt}" == 3 ]] && exit 1
+            sleep 20
+          done
+          published="$(skopeo inspect --no-tags --authfile "${HOME}/.docker/config.json" \
+            --format '{{ .Digest }}' "docker://${IMAGE}:${CHANNEL}")"
+          if [[ "${published}" != "${DIGEST}" ]]; then
+            echo "::error::${IMAGE}:${CHANNEL} quedó en ${published} y se esperaba ${DIGEST}"
+            exit 1
+          fi
+
+      - name: Summary
+        env:
+          SKIP: ${{ steps.changes.outputs.skip }}
+          IMAGE: ${{ steps.push.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          IMAGE_VERSION: ${{ steps.base.outputs.image_version }}
+          BASE_REF: ${{ steps.base.outputs.ref }}
+          BASE_VERSION: ${{ steps.base.outputs.version }}
+        run: |
+          set -euo pipefail
+          {
+            echo "### ✦ ${IMAGE_NAME} ${IMAGE_VERSION}"
+            echo
+            echo "- Base: \`${BASE_REF}\` (${BASE_VERSION:-sin versión})"
+            if [[ "${SKIP}" == "true" ]]; then
+              echo "- Sin cambios desde la última compilación: no se publicó nada."
+            elif [[ "${PUBLISH}" != "true" ]]; then
+              echo "- Compilación de prueba: no se publicó."
+            else
+              echo "- Publicada: \`${IMAGE}:${CHANNEL}\` y \`${IMAGE}:${CHANNEL}-${IMAGE_VERSION}\`"
+              echo "- Digest: \`${DIGEST}\`"
+              if [[ "${HAS_SIGNING_SECRET}" == "true" ]]; then
+                echo "- Firmada: sí"
+              else
+                echo "- Firmada: no (falta configurar la firma)"
+              fi
+              echo
+              echo "Para probarla desde Bazzite:"
+              echo
+              echo '```bash'
+              echo "sudo bootc switch ${IMAGE}:${CHANNEL}"
+              echo '```'
+            fi
+          } >>"${GITHUB_STEP_SUMMARY}"

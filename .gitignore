@@ -1,0 +1,12 @@
+# Llaves privadas de firma: nunca se suben
+cosign.key
+*.key
+
+# Salidas de una construcción local
+output/
+_build*
+*_chunkah_*
+*_rpm-ostree_*
+
+# Python
+__pycache__/

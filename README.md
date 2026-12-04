@@ -1,0 +1,107 @@
+<p align="center">
+  <img src="system_files/usr/share/pixmaps/andromeda-logo.png" width="160" alt="Andromeda Linux">
+</p>
+
+# Andromeda Linux
+
+**A studio for musicians that is ready to play.** Andromeda Linux is an atomic, image-based Linux distribution built on [Bazzite](https://bazzite.gg) (Fedora Atomic + KDE Plasma) with [bootc](https://bootc.dev). This repository builds the images and publishes them to the GitHub Container Registry. Status: **phase 1, "Hello, Andromeda"** (personal testing).
+
+---
+
+Andromeda Linux es una distribución atómica para músicos, lista también para jugar, construida sobre Bazzite con bootc. Este repositorio compila las imágenes y las publica en GitHub Container Registry (GHCR).
+
+**Estado: fase 1, «Hola, Andromeda».** El sistema ya se presenta como Andromeda (menú de arranque, «Acerca de este sistema» y la terminal), trae el comando `andromeda` y los canales testing y stable. El estudio de audio llega en la fase 2.
+
+## Variantes
+
+| Imagen | Para | Base |
+|---|---|---|
+| `ghcr.io/andrefgv97/andromeda` | Tarjetas AMD o Intel, y máquinas virtuales | `bazzite:stable` |
+| `ghcr.io/andrefgv97/andromeda-nvidia` | NVIDIA GTX 900 y 1000 (Maxwell y Pascal, como la GTX 1060) | `bazzite-nvidia:stable`, controlador 580 de soporte largo |
+
+Las tarjetas NVIDIA GTX 16 y RTX usan otro controlador: tendrán su propia variante (`andromeda-nvidia-open`, sobre `bazzite-nvidia-open`) antes de que la distro sea pública.
+
+## Canales
+
+- **testing**: cada compilación. Se compila al subir cambios y, a diario, solo si Bazzite publicó una base nueva.
+- **stable**: una versión de testing ya probada. Se promueve a mano en *Actions → Promover a stable*; ahí mismo se puede regresar stable a una versión anterior.
+
+Cada versión queda también con fecha (`testing-45.20261204`, `stable-45.20261204`) por si hace falta volver a ella.
+
+## Probarla
+
+1. Instala Bazzite con la ISO que corresponde a tu tarjeta (en la máquina virtual, la de AMD/Intel; en la PC con GTX 1060, la de NVIDIA GTX 9xx/10xx).
+2. Abre una terminal y cámbiate a Andromeda:
+
+   ```bash
+   # máquina virtual o tarjeta AMD/Intel
+   sudo bootc switch ghcr.io/andrefgv97/andromeda:testing
+   # PC con GTX 1060
+   sudo bootc switch ghcr.io/andrefgv97/andromeda-nvidia:testing
+   ```
+
+3. Reinicia. Si abres el menú de arranque (con Esc mientras enciende), la entrada dice «Andromeda Linux».
+4. Escribe `andromeda` en la terminal para ver la imagen, el canal y la versión.
+
+Cuando la firma esté configurada, corre una vez `ujust andromeda-channel testing`: a partir de ahí, cada actualización se instala solo si trae la firma de Andromeda.
+
+**Para volver atrás:** elige la entrada anterior en el menú de arranque (el sistema siempre guarda la versión previa), o corre `ujust andromeda-back-to-bazzite` para regresar a Bazzite. Tus archivos, ajustes y apps de Flatpak se conservan.
+
+### Lista de prueba de la fase 1
+
+- [ ] Arranca en la máquina virtual (variante `andromeda`).
+- [ ] «Acerca de este sistema» dice Andromeda Linux, con el emblema.
+- [ ] `andromeda` muestra imagen, canal y versión; `ujust andromeda-channel` cambia de canal.
+- [ ] Arranca en la PC (variante `andromeda-nvidia`).
+- [ ] Abre un juego de Steam en la PC.
+
+## Configuración inicial (una sola vez)
+
+1. **Repositorio público.** *Settings → General → Danger Zone → Change visibility → Public*. En repositorios públicos GitHub Actions es gratis y sin límite, y cualquier equipo puede descargar la imagen sin iniciar sesión.
+2. **Llave de firma.** En la Mac:
+
+   ```bash
+   brew install cosign
+   COSIGN_PASSWORD="" cosign generate-key-pair   # crea cosign.key y cosign.pub
+   pbcopy < cosign.key                           # copia la llave privada
+   ```
+
+   - En GitHub: *Settings → Secrets and variables → Actions → New repository secret*. Nombre: `SIGNING_SECRET`; valor: pega lo copiado.
+   - Sube `cosign.pub` a la carpeta `keys/` del repositorio (*Add file → Upload files*).
+   - Guarda `cosign.key` en un lugar seguro y nunca la subas al repositorio.
+3. **Paquetes públicos.** Después de la primera compilación, en tu perfil → *Packages*, abre `andromeda` y `andromeda-nvidia`. Si dicen *Private*: *Package settings → Change visibility → Public* (este cambio es definitivo).
+
+Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cosign.pub`), y en cada equipo ya instalado copia la llave pública nueva a `/etc/pki/containers/andromeda.pub` antes de actualizar.
+
+## Qué trae la fase 1
+
+- **Identidad:** nombre en el menú de arranque, en «Acerca de este sistema» y en la terminal; emblema provisional (la galaxia de Andrómeda como un disco de vinilo, con sus satélites M32 y M110). La identidad completa llega en la fase 3.
+- **Comando `andromeda`:** imagen, canal, versión, base de Bazzite y estado de la firma. En español o inglés, según el idioma del sistema.
+- **ujust:** `andromeda-info`, `andromeda-channel` y `andromeda-back-to-bazzite`.
+- **Firma:** con `keys/cosign.pub`, el sistema solo acepta imágenes de Andromeda firmadas con esa llave.
+- Todo lo demás viene de Bazzite: Steam, Proton, Lutris, códecs, controladores y actualizaciones automáticas.
+
+## Estructura
+
+| Ruta | Qué es |
+|---|---|
+| `Containerfile` | Receta de la imagen: parte de Bazzite y corre los pasos de `build_files/` |
+| `build_files/` | Pasos numerados: `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `90` revisiones |
+| `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
+| `keys/` | Llave pública de firma |
+| `andromeda.env` | Nombres de la imagen y del repositorio |
+| `Justfile` | `just build`, `just lint`, `just logo` |
+| `assets/logo/` | Generador del emblema |
+| `.github/workflows/` | `build.yml` (compilar y publicar) y `promote.yml` (testing → stable) |
+
+Para añadir un paso de construcción, crea `build_files/NN-nombre.sh`; `build.sh` los corre en orden. Si una revisión del paso `90` falla, la imagen no se publica.
+
+Para compilar en un equipo con Linux y podman: `just build` o `just build andromeda-nvidia`.
+
+## Créditos y licencia
+
+- Basado en [ublue-os/image-template](https://github.com/ublue-os/image-template) de Universal Blue (Apache-2.0), con cambios para Andromeda Linux.
+- Construido sobre [Bazzite](https://github.com/ublue-os/bazzite) y Fedora. Andromeda Linux no está afiliada a Universal Blue, Bazzite ni Fedora.
+- Licencia: [Apache-2.0](LICENSE).
+
+Linux® es marca registrada de Linus Torvalds en EE. UU. y otros países.

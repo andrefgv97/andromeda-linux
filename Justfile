@@ -1,0 +1,130 @@
+# Andromeda Linux — tareas de construcción.
+# Adaptado de ublue-os/image-template (Apache-2.0).
+#
+#   just build                     construye la variante andromeda (canal testing)
+#   just build andromeda-nvidia    construye la variante NVIDIA
+#   just lint                      revisa los scripts con shellcheck
+
+set dotenv-filename := "andromeda.env"
+set dotenv-load
+
+export repo_organization := env("REPO_ORGANIZATION", "andrefgv97")
+export repo_name := env("REPO_NAME", "andromeda-linux")
+export image_name := env("IMAGE_NAME", "andromeda")
+export image_variants := env("IMAGE_VARIANTS", "andromeda andromeda-nvidia")
+export default_tag := env("DEFAULT_TAG", "testing")
+export image_desc := env("IMAGE_DESC", "Andromeda Linux")
+export image_keywords := env("IMAGE_KEYWORDS", "bootc,ublue,bazzite")
+export image_registry := "ghcr.io/" + lowercase(repo_organization)
+
+[private]
+default:
+    @just --list
+
+# Imagen de Bazzite sobre la que se construye cada variante
+[group('Build')]
+base-image $variant=image_name:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "${variant}" in
+        andromeda) echo "ghcr.io/ublue-os/bazzite:stable" ;;
+        andromeda-nvidia) echo "ghcr.io/ublue-os/bazzite-nvidia:stable" ;;
+        *)
+            echo "Variante desconocida: ${variant}" >&2
+            exit 1
+            ;;
+    esac
+
+# Construye una variante con podman: just build [variante] [etiqueta]
+[group('Build')]
+build $target_image=image_name $tag=default_tag:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # En GitHub Actions la base llega fijada por digest (BASE_IMAGE); en local se usa la etiqueta.
+    base_name="$(just base-image "${target_image}")"
+    base="${BASE_IMAGE:-${base_name}}"
+
+    git_sha=""
+    git_rev=""
+    if git rev-parse --is-inside-work-tree &>/dev/null && [[ -z "$(git status --porcelain)" ]]; then
+        git_sha="$(git rev-parse --short HEAD)"
+        git_rev="$(git rev-parse HEAD)"
+    fi
+
+    labels=(
+        --label "containers.bootc=1"
+        --label "org.opencontainers.image.title=${target_image}"
+        --label "org.opencontainers.image.description=${image_desc}"
+        --label "org.opencontainers.image.vendor=${repo_organization}"
+        --label "org.opencontainers.image.licenses=Apache-2.0"
+        --label "org.opencontainers.image.url=https://github.com/${repo_organization}/${repo_name}"
+        --label "org.opencontainers.image.source=https://github.com/${repo_organization}/${repo_name}"
+        --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        --label "org.opencontainers.image.base.name=${base_name}"
+        --label "io.artifacthub.package.keywords=${image_keywords}"
+    )
+    if [[ -n "${IMAGE_VERSION:-}" ]]; then
+        labels+=(--label "org.opencontainers.image.version=${IMAGE_VERSION}")
+    fi
+    if [[ -n "${git_rev}" ]]; then
+        labels+=(--label "org.opencontainers.image.revision=${git_rev}")
+    fi
+    if [[ -n "${BASE_DIGEST:-}" ]]; then
+        labels+=(--label "org.opencontainers.image.base.digest=${BASE_DIGEST}")
+    fi
+
+    build_args=(
+        --build-arg "BASE_IMAGE=${base}"
+        --build-arg "BASE_IMAGE_NAME=${base_name}"
+        --build-arg "IMAGE_NAME=${target_image}"
+        --build-arg "IMAGE_VENDOR=${repo_organization}"
+        --build-arg "IMAGE_REGISTRY=${image_registry}"
+        --build-arg "IMAGE_VARIANTS=${image_variants}"
+        --build-arg "IMAGE_TAG=${tag}"
+        --build-arg "IMAGE_VERSION=${IMAGE_VERSION:-}"
+        --build-arg "REPO_URL=https://github.com/${repo_organization}/${repo_name}"
+        --build-arg "GIT_SHA=${git_sha}"
+    )
+
+    podman build "${build_args[@]}" "${labels[@]}" \
+        --pull=newer \
+        --tag "${target_image}:${tag}" \
+        --file Containerfile .
+
+# Revisa los scripts con shellcheck
+[group('Utility')]
+lint:
+    shellcheck build_files/*.sh system_files/usr/bin/andromeda
+
+# Vuelve a generar el emblema provisional (SVG y PNG)
+[group('Utility')]
+logo:
+    python3 assets/logo/generar-logo.py
+
+# Borra lo que deja una construcción local
+[group('Utility')]
+clean:
+    rm -rf output _build*
+
+# Revisa el formato de los archivos de just
+[group('Just')]
+check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    find . -type f -name "*.just" -not -path "./.git/*" | while read -r file; do
+        echo "Revisando: ${file}"
+        just --unstable --fmt --check -f "${file}"
+    done
+    echo "Revisando: Justfile"
+    just --unstable --fmt --check -f Justfile
+
+# Corrige el formato de los archivos de just
+[group('Just')]
+fix:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    find . -type f -name "*.just" -not -path "./.git/*" | while read -r file; do
+        just --unstable --fmt -f "${file}"
+    done
+    just --unstable --fmt -f Justfile
