@@ -137,7 +137,7 @@ fi
 shopt -s nullglob
 for rule in "${ROOT}"/usr/share/polkit-1/rules.d/*.rules "${ROOT}"/etc/polkit-1/rules.d/*.rules; do
     grep -q 'polkit.Result.YES' "${rule}" || continue
-    service_users="$(grep -oE 'subject\.user[[:space:]]*==[[:space:]]*"[^"]+"' "${rule}" | sed -E 's/.*"([^"]+)"/\1/' | sort -u | paste -sd',' - || true)"
+    service_users="$(grep -oE 'subject\.user[[:space:]]*[!=]==?[[:space:]]*"[^"]+"' "${rule}" | sed -E 's/.*"([^"]+)"/\1/' | sort -u | paste -sd',' - || true)"
     if grep -q 'isInGroup' "${rule}"; then
         who="solo administradores"
     elif [[ -n "${service_users}" ]]; then
@@ -147,6 +147,10 @@ for rule in "${ROOT}"/usr/share/polkit-1/rules.d/*.rules "${ROOT}"/etc/polkit-1/
     fi
     actions="$(grep -oE '(org\.[A-Za-z0-9._-]+|"[a-z0-9-]+\.service")' "${rule}" | tr -d '"' | sort -u | paste -sd' ' - || true)"
     note "polkit ${rule##*/}: sin contraseña para ${who} · ${actions}"
+    # Si no se ve a quién limita, se imprime la regla para leerla completa.
+    if [[ "${who}" == "cualquier usuario del equipo" ]]; then
+        grep -vE '^[[:space:]]*(//|$)' "${rule}" | head -40 | sed 's/^/        | /'
+    fi
 done
 shopt -u nullglob
 

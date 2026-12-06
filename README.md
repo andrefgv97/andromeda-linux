@@ -82,6 +82,39 @@ En las variantes x86 la descarga automática se pospone si la laptop va con meno
 
 Lo que no viaja en la imagen, y por eso una actualización no lo toca: tus archivos, tus ajustes y tus apps de Flatpak. Las apps se actualizan aparte (solas en las variantes x86; desde Discover en ARM).
 
+## Privacidad y seguridad
+
+Andromeda no trae telemetría ni acceso remoto encendido, y cada compilación lo comprueba: si la revisión del paso `95` encuentra algo, la imagen no se publica. El resultado completo queda en el registro de cada compilación (*Actions → Compilar Andromeda → una variante → Build image → 95-audit.sh*).
+
+**Lo que Andromeda apaga**
+
+- **Count Me**, el conteo anónimo de Fedora: cada semana avisa a los servidores de Fedora que el equipo existe y qué tan viejo es, sin datos personales. Era lo único de la base que enviaba algo sin que lo pidieras.
+- **Acceso remoto**: SSH, Cockpit, Tailscale, Sunshine y los escritorios remotos vienen instalados pero apagados, también en instalaciones nuevas. Para usarlos en las variantes x86: `ujust ssh enable`, `ujust cockpit enable`, `ujust tailscale enable` o `ujust setup-sunshine enable`. En ARM: `sudo systemctl enable --now sshd`.
+
+**Lo que revisa cada compilación** (se detiene si lo encuentra)
+
+- Llaves SSH incluidas en la imagen.
+- Cuentas sin contraseña, otra cuenta con poderes de root o cuentas personales.
+- Reglas de sudo sin contraseña.
+- Acceso remoto encendido, o que se encendería al instalar.
+- Count Me encendido, o un servicio que envíe las métricas del sistema (systemd-report).
+
+**Lo que sí se conecta a internet**
+
+| Qué | A dónde | Cuándo |
+|---|---|---|
+| Actualizaciones del sistema | ghcr.io (GitHub) | A diario |
+| Apps de Flatpak | Flathub | Al instalar o actualizar apps |
+| Comprobación de internet (NetworkManager) | fedoraproject.org | Periódicamente con red; detecta las páginas de inicio de sesión de Wi-Fi de hoteles y cafés |
+| Hora | Servidores de hora (chrony) | Periódicamente |
+| Firmware (fwupd) | LVFS | Solo cuando un programa busca actualizaciones de firmware |
+| Ubicación por Wi-Fi (variantes x86) | BeaconDB | Solo si una app pide tu ubicación y la permites |
+| Steam (variantes x86) | Valve | Cuando abres Steam |
+
+Las estadísticas de uso de KDE (*Configuración del sistema → Comentarios del usuario*) vienen apagadas y solo se envían si las enciendes. `avahi-daemon` anuncia el nombre del equipo en tu red local para impresoras y otros equipos; no sale a internet. Los agentes de máquina virtual (QEMU, VMware, VirtualBox) solo arrancan dentro de una máquina virtual.
+
+**Mientras no haya llave de firma**, el equipo acepta cualquier imagen que se publique en tu cuenta de GitHub, así que esa cuenta es la llave de todo: protégela con verificación en dos pasos. Con la firma configurada (paso 2 de abajo), solo acepta imágenes firmadas con tu llave.
+
 ## Configuración inicial (una sola vez)
 
 1. **Repositorio público.** *Settings → General → Danger Zone → Change visibility → Public*. En repositorios públicos GitHub Actions es gratis y sin límite, y cualquier equipo puede descargar la imagen sin iniciar sesión.
@@ -114,7 +147,7 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | Ruta | Qué es |
 |---|---|
 | `Containerfile` | Receta de la imagen: parte de Bazzite y corre los pasos de `build_files/` |
-| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `90` revisiones |
+| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `60` privacidad, `90` revisiones, `95` revisión de privacidad y acceso |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
@@ -122,7 +155,7 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | `assets/logo/` | Generador del emblema |
 | `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub) y `promote.yml` (testing → stable) |
 
-Para añadir un paso de construcción, crea `build_files/NN-nombre.sh`; `build.sh` los corre en orden. Si una revisión del paso `90` falla, la imagen no se publica.
+Para añadir un paso de construcción, crea `build_files/NN-nombre.sh`; `build.sh` los corre en orden. Si una revisión de los pasos `90` o `95` falla, la imagen no se publica.
 
 Para compilar en un equipo con Linux y podman: `just build`, `just build andromeda-nvidia` o, en una máquina ARM, `just build andromeda-arm`.
 
