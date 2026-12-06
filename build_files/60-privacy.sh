@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Paso 60 — privacidad y acceso remoto.
 #
-#  - Apaga «Count Me», el conteo anónimo de Fedora: cada semana avisa a los servidores
-#    de Fedora que el equipo existe y su antigüedad aproximada, sin datos personales.
+#  - Apaga «Count Me», el conteo anónimo de Fedora: al encender y cada pocos días avisa
+#    a los servidores de Fedora que el equipo existe y su antigüedad aproximada, sin
+#    datos personales.
 #    Es lo único de la base que envía algo sin que lo pidas.
 #  - Deja apagado todo servicio de acceso remoto (SSH, Cockpit, Tailscale, Sunshine,
 #    escritorio remoto…), aunque la base lo traiga encendido. Siguen instalados.

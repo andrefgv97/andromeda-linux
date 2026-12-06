@@ -88,7 +88,7 @@ Andromeda no trae telemetría ni acceso remoto encendido, y cada compilación lo
 
 **Lo que Andromeda apaga**
 
-- **Count Me**, el conteo anónimo de Fedora: cada semana avisa a los servidores de Fedora que el equipo existe y qué tan viejo es, sin datos personales. Era lo único de la base que enviaba algo sin que lo pidieras.
+- **Count Me**, el conteo anónimo de Fedora: al encender y cada pocos días avisa a los servidores de Fedora que el equipo existe y qué tan viejo es, sin datos personales. Era lo único de la base que enviaba algo sin que lo pidieras.
 - **Acceso remoto**: SSH, Cockpit, Tailscale, Sunshine y los escritorios remotos vienen instalados pero apagados, también en instalaciones nuevas. Para usarlos en las variantes x86: `ujust ssh enable`, `ujust cockpit enable`, `ujust tailscale enable` o `ujust setup-sunshine enable`. En ARM: `sudo systemctl enable --now sshd`.
 
 **Lo que revisa cada compilación** (se detiene si lo encuentra)
