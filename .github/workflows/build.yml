@@ -164,6 +164,22 @@ jobs:
         if: steps.changes.outputs.skip != 'true' && runner.arch == 'X64'
         uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
 
+      # quay.io a veces corta la descarga a la mitad; mejor reintentar que perder la compilación.
+      - name: Pull base image
+        if: steps.changes.outputs.skip != 'true'
+        env:
+          BASE_IMAGE: ${{ steps.base.outputs.pinned }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            if podman pull "${BASE_IMAGE}"; then
+              exit 0
+            fi
+            echo "::warning title=Descarga interrumpida::No se pudo descargar ${BASE_IMAGE} (intento ${attempt} de 4)."
+            sleep $((attempt * 20))
+          done
+          exit 1
+
       - name: Build image
         if: steps.changes.outputs.skip != 'true'
         env:

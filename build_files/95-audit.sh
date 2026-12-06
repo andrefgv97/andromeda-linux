@@ -137,8 +137,11 @@ fi
 shopt -s nullglob
 for rule in "${ROOT}"/usr/share/polkit-1/rules.d/*.rules "${ROOT}"/etc/polkit-1/rules.d/*.rules; do
     grep -q 'polkit.Result.YES' "${rule}" || continue
+    service_users="$(grep -oE 'subject\.user[[:space:]]*==[[:space:]]*"[^"]+"' "${rule}" | sed -E 's/.*"([^"]+)"/\1/' | sort -u | paste -sd',' - || true)"
     if grep -q 'isInGroup' "${rule}"; then
         who="solo administradores"
+    elif [[ -n "${service_users}" ]]; then
+        who="solo la cuenta del servicio ${service_users}"
     else
         who="cualquier usuario del equipo"
     fi
@@ -190,6 +193,43 @@ for unit in fwupd-refresh.timer uupd.timer rpm-ostreed-automatic.timer flatpak-s
         note "${unit}: $(sc is-enabled "${unit}" || true)"
     fi
 done
+
+# Métricas de systemd (systemd-report): responden solo dentro del equipo. Lo único
+# que podría enviarlas es «systemd-report upload»: ninguna unidad encendida debe usarlo.
+report_ok=1
+shopt -s nullglob
+for unit_file in "${ROOT}"/usr/lib/systemd/system/* "${ROOT}"/etc/systemd/system/* \
+    "${ROOT}"/usr/lib/systemd/user/* "${ROOT}"/etc/systemd/user/*; do
+    [[ -f "${unit_file}" ]] || continue
+    if grep -qE '(systemd-report.*[[:space:]]upload|/run/systemd/metrics-upload)' "${unit_file}"; then
+        unit="${unit_file##*/}"
+        scope=()
+        if [[ "${unit_file}" == */user/* ]]; then
+            scope=(--global)
+        fi
+        state="$(sc "${scope[@]}" is-enabled "${unit}" || true)"
+        if [[ "${state}" =~ ^(enabled|enabled-runtime|linked|static|indirect)$ ]]; then
+            bad "${unit} puede enviar las métricas del sistema (${state})"
+            report_ok=0
+        else
+            note "${unit} podría enviar métricas, pero está apagado (${state})"
+        fi
+    fi
+done
+shopt -u nullglob
+if ((report_ok)); then
+    good "Las métricas de systemd (systemd-report) no se envían a ningún lado"
+fi
+
+# Servicios que hablan con la red local o con el programa de máquinas virtuales.
+enabled_system="$(enabled_units system)"
+if grep -qx 'avahi-daemon.service' <<<"${enabled_system}"; then
+    note "avahi-daemon.service: anuncia el nombre del equipo en tu red local (impresoras, otros equipos); no sale a internet"
+fi
+vm_agents="$(grep -xE '(qemu-guest-agent|vmtoolsd|vgauthd|vboxservice|spice-vdagentd|hypervkvpd|hypervvssd|hypervfcopyd)\.service' <<<"${enabled_system}" | paste -sd' ' - || true)"
+if [[ -n "${vm_agents}" ]]; then
+    note "Agentes de máquina virtual (${vm_agents}): solo arrancan dentro de una máquina virtual y solo los usa el programa que la corre"
+fi
 
 # --- Firma ------------------------------------------------------------------------
 section "Firma de las actualizaciones"
