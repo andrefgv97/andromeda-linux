@@ -1,7 +1,9 @@
 #!/usr/bin/bash
-# andromeda — información y canales de Andromeda Linux.
+# andromeda — información, actualizaciones y canales de Andromeda Linux.
 #
 #   andromeda                           imagen, canal y versión
+#   andromeda actualizar                busca la versión nueva y la deja lista para el
+#                                       siguiente reinicio (también: update)
 #   andromeda canal [testing|stable]    cambia de canal (también: channel)
 #   andromeda base [-y]                 vuelve a la base: Bazzite, o Fedora Kinoite en ARM
 #                                       (también: bazzite, back-to-bazzite)
@@ -12,6 +14,8 @@ set -euo pipefail
 
 INFO_FILE="${ANDROMEDA_INFO_FILE:-/usr/share/andromeda/image-info.json}"
 KEY_FILE="${ANDROMEDA_KEY_FILE:-/etc/pki/containers/andromeda.pub}"
+# Actualizador de Bazzite (el mismo que usa `ujust update`); no existe en ARM.
+UUPD_UPDATE="${ANDROMEDA_UUPD_UPDATE:-/usr/libexec/uupd-update}"
 CHANNELS=(testing stable)
 
 lang="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
@@ -108,7 +112,29 @@ cmd_info() {
     if [[ -n "${staged}" ]]; then
         row "$(t 'Al reiniciar' 'After reboot')" "${YELLOW}$(plain_ref "${staged}")${N}"
     fi
-    printf '\n  %s%s%s\n\n' "${D}" "$(t 'Cambiar de canal: andromeda canal · Volver a la base: andromeda base' 'Switch channel: andromeda channel · Back to the base: andromeda base')" "${N}"
+    printf '\n  %s%s%s\n\n' "${D}" "$(t 'Actualizar: andromeda actualizar · Cambiar de canal: andromeda canal' 'Update: andromeda update · Switch channel: andromeda channel')" "${N}"
+}
+
+# La imagen de Andromeda trae la base y lo nuestro juntos: una sola actualización.
+cmd_update() {
+    local rc=0 status staged
+    say "Buscando la versión nueva de Andromeda…" "Looking for a new Andromeda version…"
+    if [[ -x "${UUPD_UPDATE}" ]]; then
+        # Bazzite: sistema y apps de Flatpak, igual que `ujust update`.
+        "${UUPD_UPDATE}" | jq -r -R 'fromjson? | [(.title, .output, .description) | select(.)] | join(" ")' || rc=$?
+    else
+        rpm-ostree upgrade || rc=$?
+    fi
+
+    status="$(status_json)"
+    staged="$(staged_ref "${status}")"
+    if [[ -n "${staged}" ]]; then
+        printf '%s%s%s\n' "${GREEN}" "$(t 'Lista. Reinicia para usar la versión nueva.' 'Ready. Reboot to use the new version.')" "${N}"
+    elif ((rc != 0)); then
+        die "La actualización no terminó. Revisa tu conexión a internet y vuelve a intentarlo." "The update did not finish. Check your internet connection and try again."
+    else
+        say "Ya tienes la versión más reciente." "You already have the latest version."
+    fi
 }
 
 cmd_channel() {
@@ -190,9 +216,10 @@ cmd_base() {
 usage() {
     if ((ES)); then
         cat <<EOF
-${B}andromeda${N} — información y canales de Andromeda Linux
+${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
 
   andromeda                           imagen, canal y versión
+  andromeda actualizar                busca la versión nueva; entra al reiniciar
   andromeda canal [testing|stable]    cambia de canal (también: channel)
   andromeda base [-y]                 vuelve a la base: Bazzite, o Fedora Kinoite en ARM
   andromeda ayuda                     esta ayuda
@@ -201,9 +228,10 @@ Desde ujust (en Bazzite): andromeda-info, andromeda-channel, andromeda-back-to-b
 EOF
     else
         cat <<EOF
-${B}andromeda${N} — Andromeda Linux image info and channels
+${B}andromeda${N} — Andromeda Linux image info, updates and channels
 
   andromeda                           image, channel and version
+  andromeda update                    get the new version; applied on reboot
   andromeda channel [testing|stable]  switch channel (also: canal)
   andromeda base [-y]                 go back to the base: Bazzite, or Fedora Kinoite on ARM
   andromeda help                      this help
@@ -217,6 +245,7 @@ command="${1:-info}"
 shift || true
 case "${command}" in
 info | estado | status) cmd_info ;;
+actualizar | update | upgrade) cmd_update ;;
 canal | channel) cmd_channel "${1:-}" ;;
 base | back-to-base | bazzite | back-to-bazzite | volver) cmd_base "${1:-}" ;;
 ayuda | help | -h | --help) usage ;;

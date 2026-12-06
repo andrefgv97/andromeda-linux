@@ -33,6 +33,8 @@ Cada versión queda también con fecha (`testing-45.20261204`, `stable-45.202612
 
 ## Probarla
 
+Antes de empezar, los paquetes de GHCR tienen que ser públicos (paso 3 de «Configuración inicial»). Mientras sean privados, el equipo no tiene permiso para descargar la imagen ni sus actualizaciones.
+
 1. Instala Bazzite con la ISO que corresponde a tu tarjeta (en la máquina virtual, la de AMD/Intel; en la PC con GTX 1060, la de NVIDIA GTX 9xx/10xx).
 2. Abre una terminal y cámbiate a Andromeda:
 
@@ -64,6 +66,21 @@ Cuando la firma esté configurada, corre una vez `andromeda canal testing`: a pa
 - [ ] Arranca en la PC (variante `andromeda-nvidia`).
 - [ ] Abre un juego de Steam en la PC.
 - [ ] Arranca en una máquina virtual ARM en la Mac Studio (variante `andromeda-arm`).
+- [ ] `andromeda actualizar` encuentra una versión nueva y entra al reiniciar.
+
+## Actualizar
+
+No hay que reinstalar nunca. El equipo no sigue a Bazzite ni a Fedora: sigue a la imagen de Andromeda, que trae la base y lo que este repositorio añade en una sola pieza. Una función nueva llega igual que una actualización de la base:
+
+1. Un cambio en este repositorio, o una base nueva, produce una imagen nueva en el canal testing.
+2. El equipo la descarga solo, en segundo plano: a diario, o al encenderlo si estaba apagado a esa hora.
+3. Entra en el siguiente reinicio. La versión anterior queda guardada por si hay que volver.
+
+Para no esperar: `andromeda actualizar` y reinicia (en las variantes x86 hace lo mismo que `ujust update`). El comando `andromeda` avisa si ya hay una versión esperando el reinicio.
+
+En las variantes x86 la descarga automática se pospone si la laptop va con menos de 20 % de batería, si la conexión es de datos medidos o si el equipo está muy ocupado; `andromeda actualizar` no hace esas pausas.
+
+Lo que no viaja en la imagen, y por eso una actualización no lo toca: tus archivos, tus ajustes y tus apps de Flatpak. Las apps se actualizan aparte (solas en las variantes x86; desde Discover en ARM).
 
 ## Configuración inicial (una sola vez)
 
@@ -86,17 +103,18 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 ## Qué trae la fase 1
 
 - **Identidad:** nombre en el menú de arranque, en «Acerca de este sistema» y en la terminal; emblema provisional (la galaxia de Andrómeda como un disco de vinilo, con sus satélites M32 y M110). La identidad completa llega en la fase 3.
-- **Comando `andromeda`:** imagen, canal, versión, base y estado de la firma; cambia de canal y regresa a la base. En español o inglés, según el idioma del sistema.
+- **Comando `andromeda`:** imagen, canal, versión, base y estado de la firma; busca actualizaciones, cambia de canal y regresa a la base. En español o inglés, según el idioma del sistema.
+- **Actualizaciones automáticas** en las tres variantes: con uupd en las de Bazzite y con rpm-ostree en la de ARM.
 - **ujust** (variantes x86): `andromeda-info`, `andromeda-channel` y `andromeda-back-to-bazzite`.
 - **Firma:** con `keys/cosign.pub`, el sistema solo acepta imágenes de Andromeda firmadas con esa llave.
-- En las variantes x86, todo lo demás viene de Bazzite: Steam, Proton, Lutris, códecs, controladores y actualizaciones automáticas. La de ARM trae lo de Fedora Kinoite.
+- En las variantes x86, todo lo demás viene de Bazzite: Steam, Proton, Lutris, códecs y controladores. La de ARM trae lo de Fedora Kinoite.
 
 ## Estructura
 
 | Ruta | Qué es |
 |---|---|
 | `Containerfile` | Receta de la imagen: parte de Bazzite y corre los pasos de `build_files/` |
-| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `90` revisiones |
+| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `90` revisiones |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
