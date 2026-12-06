@@ -1,0 +1,23 @@
+# Andromeda Linux — servicios que vienen apagados aunque la base diga otra cosa.
+# Este archivo se lee antes que los de Fedora y Bazzite (el número más bajo gana).
+# Siguen instalados: cada uno se enciende a mano cuando lo necesites.
+
+# Conteo anónimo de Fedora («Count Me»): lo apaga el paso 60.
+disable rpm-ostree-countme.timer
+disable rpm-ostree-countme.service
+
+# Acceso remoto. En Bazzite: ujust ssh enable, ujust cockpit enable, ujust tailscale enable.
+disable sshd.service
+disable sshd.socket
+disable cockpit.socket
+disable cockpit.service
+disable tailscaled.service
+disable xrdp.service
+disable xrdp-sesman.service
+disable x11vnc.service
+disable teamviewerd.service
+disable anydesk.service
+disable rustdesk.service
+disable zerotier-one.service
+disable netbird.service
+disable gnome-remote-desktop.service

@@ -1,0 +1,9 @@
+# Andromeda Linux — servicios de usuario que vienen apagados aunque la base diga otra
+# cosa: compartir pantalla o transmitir juegos. Se encienden a mano (en Bazzite,
+# Sunshine con ujust setup-sunshine enable).
+disable sunshine.service
+disable homebrew.sunshine.service
+disable app-dev.lizardbyte.app.Sunshine.service
+disable plasma-krdp_server.service
+disable gnome-remote-desktop.service
+disable wayvnc.service

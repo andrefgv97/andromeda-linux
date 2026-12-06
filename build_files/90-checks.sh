@@ -13,6 +13,7 @@ source "${CTX}/lib.sh"
     set +u
     # shellcheck disable=SC1091
     source "${ROOT}/usr/lib/os-release"
+    # shellcheck disable=SC2153  # NAME viene de os-release
     [[ "${ID}" == "andromeda" && "${NAME}" == "Andromeda Linux" && -n "${VERSION_ID}" ]]
 )
 
