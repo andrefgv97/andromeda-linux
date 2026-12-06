@@ -3,7 +3,7 @@
 #
 # Si keys/cosign.pub existe, el sistema instalado solo acepta actualizaciones de
 # Andromeda firmadas con la llave privada que corresponde (el secreto SIGNING_SECRET
-# de GitHub). Las demás imágenes siguen las reglas que ya trae Bazzite.
+# de GitHub). Las demás imágenes siguen las reglas que ya trae la base.
 # Sin keys/cosign.pub este paso no hace nada y la imagen no exige firma.
 #
 # ROOT permite probar el script sobre una copia del sistema (vacío = la imagen real).
@@ -11,6 +11,8 @@ set -xeuo pipefail
 
 CTX="${CTX:-/ctx}"
 ROOT="${ROOT:-}"
+# shellcheck source=build_files/lib.sh
+source "${CTX}/lib.sh"
 IMAGE_VENDOR="${IMAGE_VENDOR:-andrefgv97}"
 IMAGE_REGISTRY="${IMAGE_REGISTRY:-ghcr.io/${IMAGE_VENDOR}}"
 IMAGE_VARIANTS="${IMAGE_VARIANTS:-andromeda andromeda-nvidia andromeda-arm}"
@@ -18,7 +20,6 @@ IMAGE_VARIANTS="${IMAGE_VARIANTS:-andromeda andromeda-nvidia andromeda-arm}"
 KEY_SRC="${CTX}/keys/cosign.pub"
 # Ruta de la llave dentro del sistema instalado (la que se escribe en policy.json).
 KEY_PATH="/etc/pki/containers/andromeda.pub"
-POLICY="${ROOT}/etc/containers/policy.json"
 REGISTRIES_D="${ROOT}/etc/containers/registries.d"
 
 if [[ ! -s "${KEY_SRC}" ]]; then
@@ -32,6 +33,13 @@ if grep -q 'PRIVATE KEY' "${KEY_SRC}"; then
 fi
 if ! grep -q 'BEGIN PUBLIC KEY' "${KEY_SRC}"; then
     echo "ERROR: keys/cosign.pub no parece una llave pública de cosign." >&2
+    exit 1
+fi
+
+# Se edita la política que está en vigor, sin crear otra que la tape.
+POLICY="$(find_policy)"
+if [[ -z "${POLICY}" ]]; then
+    echo "ERROR: la base no trae policy.json en /etc/containers ni en /usr/share/containers." >&2
     exit 1
 fi
 

@@ -5,6 +5,8 @@ set -xeuo pipefail
 
 CTX="${CTX:-/ctx}"
 ROOT="${ROOT:-}"
+# shellcheck source=build_files/lib.sh
+source "${CTX}/lib.sh"
 
 # os-release se puede leer y dice Andromeda.
 (
@@ -20,13 +22,19 @@ if [[ -f "${ROOT}/usr/share/ublue-os/image-info.json" ]]; then
     jq -e '."image-name" and ."image-ref"' "${ROOT}/usr/share/ublue-os/image-info.json" >/dev/null
 fi
 jq -e '.name and .version and .image' "${ROOT}/usr/share/andromeda/image-info.json" >/dev/null
-jq empty "${ROOT}/etc/containers/policy.json"
 
-# Si hay llave pública, la regla de firma quedó escrita.
+# La política de firmas en vigor (en /etc o en /usr/share, según la base) es válida.
+policy="$(find_policy)"
+if [[ -n "${policy}" ]]; then
+    jq empty "${policy}"
+fi
+
+# Si hay llave pública, la regla de firma quedó escrita en esa política.
 if [[ -s "${CTX}/keys/cosign.pub" ]]; then
     [[ -s "${ROOT}/etc/pki/containers/andromeda.pub" ]]
+    [[ -n "${policy}" ]]
     jq -e '[.transports.docker | to_entries[] | select(.value[0].keyPath == "/etc/pki/containers/andromeda.pub")] | length > 0' \
-        "${ROOT}/etc/containers/policy.json" >/dev/null
+        "${policy}" >/dev/null
 fi
 
 # El comando andromeda existe y su sintaxis es válida.
