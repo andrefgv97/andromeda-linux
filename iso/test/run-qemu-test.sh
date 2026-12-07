@@ -6,12 +6,17 @@
 # La máquina imita a Andromeda Capsule: arranque UEFI sin arranque seguro, la ISO
 # conectada como unidad USB, disco y pantalla virtio, 4 GB de memoria y sin red.
 #
-# Fases (PRUEBA_FASES="arranque instalacion primer-arranque"):
+# Fases (PRUEBA_FASES="arranque instalacion primer-arranque con-red"):
 #   arranque         La ISO arranca sola desde su menú, pasa su comprobación interna
 #                    y abre el instalador. Deja capturas de pantalla.
 #   instalacion      Instala en un disco vacío con el kickstart de la ISO más las
 #                    respuestas automáticas de iso/test/test.ks.in.
 #   primer-arranque  Arranca el sistema instalado y revisa su informe.
+#   con-red          Arranca otra vez el sistema instalado, ahora con internet, y
+#                    corre iso/test/guest-network-checks.sh dentro: el Modo Phantom
+#                    de verdad (Tor conecta, lo demás se bloquea, al apagarlo todo
+#                    vuelve) y la instalación del Navegador Phantom. Si la imagen
+#                    no trae el Modo Phantom, la fase solo lo anota.
 #
 # Necesita qemu-system-x86, ovmf, xorriso, socat, mtools, dosfstools y jq; con
 # imagemagick las capturas salen en JPEG pequeño. Solo x86_64 por ahora.
@@ -21,7 +26,7 @@ iso="$(realpath "${1:?uso: run-qemu-test.sh <archivo.iso> [carpeta-de-trabajo]}"
 trabajo="$(realpath -m "${2:-${iso%.iso}-prueba}")"
 aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-fases="${PRUEBA_FASES:-arranque instalacion primer-arranque}"
+fases="${PRUEBA_FASES:-arranque instalacion primer-arranque con-red}"
 memoria="${PRUEBA_MEMORIA:-4096}"
 cpus="${PRUEBA_CPUS:-$(($(nproc) > 4 ? 4 : $(nproc)))}"
 tamano_disco="${PRUEBA_DISCO:-64G}"
@@ -73,6 +78,7 @@ mkdir -p "${trabajo}/capturas"
 monitor="${trabajo}/monitor.sock"
 disco="${trabajo}/disco.qcow2"
 pid_qemu=""
+red=(-nic none)
 fallos=()
 avisos=()
 
@@ -112,7 +118,7 @@ maquina() {
         -display none -vga none -device virtio-gpu-pci \
         -device qemu-xhci,id=usb -device usb-kbd,bus=usb.0 -device usb-tablet,bus=usb.0 \
         -device virtio-rng-pci -device virtio-balloon-pci \
-        -nic none -rtc base=utc \
+        "${red[@]}" -rtc base=utc \
         -serial "file:${serie}" -monitor "unix:${monitor},server,nowait" \
         "$@" >"${trabajo}/qemu.log" 2>&1 &
     pid_qemu=$!
@@ -330,6 +336,104 @@ if [[ " ${fases} " == *" primer-arranque "* && ${#fallos[@]} -eq 0 ]]; then
     fi
 fi
 
+# ── Fase 4: el sistema instalado con internet (Modo Phantom) ─────────────────
+if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
+    echo
+    echo "── Fase «con-red»: el sistema instalado con internet (Modo Phantom)"
+    [[ -s ${trabajo}/uefi-vars.fd && -s ${disco} ]] || {
+        echo "Falta el disco instalado (fase «instalacion»)" >&2
+        exit 1
+    }
+    rm -f "${trabajo}/extra.img"
+    truncate -s 16M "${trabajo}/extra.img"
+    mkfs.vfat -n ANDROEXTRA "${trabajo}/extra.img" >/dev/null
+    mcopy -i "${trabajo}/extra.img" "${aqui}/guest-network-checks.sh" ::/pruebas.sh
+    serie="${trabajo}/serie-con-red.log"
+    red=(-nic "user,model=virtio-net-pci")
+    maquina serie-con-red "${unidad_disco[@]}" \
+        -drive "if=none,id=extra,format=raw,readonly=on,file=${trabajo}/extra.img" \
+        -device "virtio-blk-pci,drive=extra"
+    red=(-nic none)
+
+    limite=$((35 * 60 * factor))
+    pasado=0
+    listo=0
+    while kill -0 "${pid_qemu}" 2>/dev/null && ((pasado < limite)); do
+        if grep -aq "=== ANDROMEDA-PRUEBA EXTRA FIN ===" "${serie}" 2>/dev/null; then
+            listo=1
+            break
+        fi
+        sleep 5
+        pasado=$((pasado + 5))
+    done
+    if ((listo)); then
+        echo "   pruebas con red terminadas a los $((pasado / 60)) min $((pasado % 60)) s"
+        espera_apagado 120 || terminar
+    else
+        fallos+=("con-red: las pruebas con internet no terminaron (${pasado} s)")
+        captura 06-con-red-atascado
+        terminar
+    fi
+
+    informe_red="${trabajo}/informe-con-red.txt"
+    limpio "${serie}" | sed -E 's/^(\[ *[0-9]+\.[0-9]+\] )?([A-Za-z0-9_.@-]+\[[0-9]+\]: )?//' >"${trabajo}/serie-con-red.txt"
+    # La captura que mandó el sistema instalado (el Navegador Phantom sin ventana).
+    awk '/^CAPTURA-INVITADO-INICIO /{dentro=1; next} /^CAPTURA-INVITADO-FIN/{dentro=0} dentro' \
+        "${trabajo}/serie-con-red.txt" | base64 -d >"${trabajo}/capturas/06-navegador-phantom.png" 2>/dev/null || true
+    if [[ -s ${trabajo}/capturas/06-navegador-phantom.png ]]; then
+        if command -v convert >/dev/null &&
+            convert "${trabajo}/capturas/06-navegador-phantom.png" -resize '1024x1024>' -quality 72 \
+                "${trabajo}/capturas/06-navegador-phantom.jpg" 2>/dev/null; then
+            rm -f "${trabajo}/capturas/06-navegador-phantom.png"
+        fi
+        echo "   captura: 06-navegador-phantom"
+    else
+        rm -f "${trabajo}/capturas/06-navegador-phantom.png"
+    fi
+    awk '/=== ANDROMEDA-PRUEBA PHANTOM INICIO ===/{dentro=1} /^CAPTURA-INVITADO-INICIO /{salta=1} dentro && !salta {print} /^CAPTURA-INVITADO-FIN/{salta=0} /=== ANDROMEDA-PRUEBA PHANTOM FIN ===/{dentro=0}' \
+        "${trabajo}/serie-con-red.txt" >"${informe_red}"
+    echo "::group::Informe del Modo Phantom"
+    cat "${informe_red}"
+    echo "::endgroup::"
+    if ((listo)) && [[ ! -s ${informe_red} ]]; then
+        echo "::group::Final del puerto serie (con red)"
+        tail -n 80 "${trabajo}/serie-con-red.txt"
+        echo "::endgroup::"
+    fi
+
+    fantasma() { sed -n "s/^phantom: $1=//p" "${informe_red}" | head -n 1; }
+    # Un fallo del Modo Phantom detiene la prueba, salvo PRUEBA_PHANTOM_ESTRICTO=0.
+    falla_phantom() {
+        if [[ ${PRUEBA_PHANTOM_ESTRICTO:-1} == 1 ]]; then fallos+=("Modo Phantom: $1"); else avisos+=("Modo Phantom: $1"); fi
+    }
+    if [[ "$(fantasma instalado)" == si ]]; then
+        antes="$(fantasma antes)"
+        if [[ -z ${antes} ]]; then
+            avisos+=("Modo Phantom sin probar: la máquina virtual de prueba no tuvo internet")
+        else
+            [[ ${antes} == *'"IsTor":false'* ]] || falla_phantom "antes de activarlo la conexión ya salía por Tor (${antes})"
+            [[ "$(fantasma encendido_de_fabrica)" == disabled* ]] ||
+                falla_phantom "viene encendido de fábrica ($(fantasma encendido_de_fabrica))"
+            [[ "$(fantasma servicio)" == "active tor_servicio=active" ]] ||
+                falla_phantom "sus servicios no quedaron activos ($(fantasma servicio))"
+            [[ "$(fantasma con_tor)" == *'"IsTor":true'* ]] ||
+                falla_phantom "activado, la conexión no sale por Tor ($(fantasma con_tor))"
+            [[ "$(fantasma usuario_con_tor)" == *'"IsTor":true'* ]] ||
+                falla_phantom "activado, la conexión de un usuario normal no sale por Tor"
+            [[ -n "$(fantasma nombres)" ]] || falla_phantom "activado, no se resuelven nombres de sitios"
+            [[ "$(fantasma udp)" == bloqueado ]] || falla_phantom "activado, deja salir tráfico UDP fuera de Tor"
+            [[ "$(fantasma ping)" == bloqueado ]] || falla_phantom "activado, deja salir ping fuera de Tor"
+            [[ "$(fantasma reglas_despues)" == 0 && "$(fantasma despues)" == *'"IsTor":false'* ]] ||
+                falla_phantom "al apagarlo la conexión no volvió a la normalidad ($(fantasma despues))"
+            [[ -n "$(fantasma navegador_version)" ]] || falla_phantom "el Navegador Phantom no se pudo instalar"
+            [[ "$(fantasma navegador_captura)" =~ ^[0-9]+$ ]] ||
+                avisos+=("Modo Phantom: no hubo captura del Navegador Phantom")
+        fi
+    elif ((listo)); then
+        echo "   esta imagen todavía no trae el Modo Phantom"
+    fi
+fi
+
 # ── Resultado ────────────────────────────────────────────────────────────────
 if [[ ${capturas_en_log} == 1 ]]; then
     for imagen_captura in "${trabajo}"/capturas/*.jpg; do
@@ -349,5 +453,5 @@ fi
     if ((${#fallos[@]} == 0)); then echo "resultado: bien"; else echo "resultado: mal"; fi
 } | tee "${trabajo}/resultado.txt"
 
-rm -f "${disco}" "${trabajo}/ks.img" "${trabajo}/vmlinuz" "${trabajo}/initrd.img" "${monitor}"
+rm -f "${disco}" "${trabajo}/ks.img" "${trabajo}/extra.img" "${trabajo}/vmlinuz" "${trabajo}/initrd.img" "${monitor}"
 ((${#fallos[@]} == 0))

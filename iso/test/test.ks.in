@@ -17,8 +17,8 @@ bootloader --append="console=tty0 console=ttyS0,115200"
 user --name=prueba --gecos="Prueba" --groups=wheel --password=prueba --plaintext
 poweroff
 
-# Un servicio que, en el primer arranque del sistema instalado, escribe un informe
-# por el puerto serie y apaga la máquina virtual.
+# Un servicio que, en cada arranque del sistema instalado, escribe un informe por el
+# puerto serie, corre las pruebas extra si las hay y apaga la máquina virtual.
 %post --erroronfail
 set -euo pipefail
 
@@ -67,6 +67,18 @@ fi
 
 # Deja tiempo para que la prueba tome una captura de la pantalla de inicio de sesión.
 sleep 40
+
+# Pruebas extra: si la máquina trae un disco con la etiqueta ANDROEXTRA, corre su
+# guion pruebas.sh (fase «con-red» de run-qemu-test.sh) antes de apagar.
+extra="$(blkid -L ANDROEXTRA 2>/dev/null || true)"
+if [[ -n ${extra} ]]; then
+    mkdir -p /run/andromeda-prueba-extra
+    if mount -o ro "${extra}" /run/andromeda-prueba-extra 2>&1; then
+        timeout 1500 bash /run/andromeda-prueba-extra/pruebas.sh 2>&1 || echo "ANDROMEDA-PRUEBA: pruebas extra terminaron con error ($?)"
+    fi
+    echo "=== ANDROMEDA-PRUEBA EXTRA FIN ==="
+    sleep 5
+fi
 systemctl poweroff
 GUION
 
