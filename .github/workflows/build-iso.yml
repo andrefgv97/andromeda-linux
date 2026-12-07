@@ -34,13 +34,6 @@ on:
         description: "Probarla en una máquina virtual (solo Intel/AMD)"
         type: boolean
         default: true
-  # TEMPORAL (rama de desarrollo): se quita antes de pasar a main.
-  push:
-    branches:
-      - iso
-    paths:
-      - "iso/**"
-      - ".github/workflows/build-iso.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.variante || 'andromeda' }}
@@ -59,20 +52,12 @@ jobs:
     env:
       VARIANTE: ${{ inputs.variante || 'andromeda' }}
       CANAL: ${{ inputs.canal || 'testing' }}
-      PROBAR: ${{ github.event_name == 'push' || inputs.probar }}
+      PROBAR: ${{ inputs.probar }}
       REPO_PRIVADA: ${{ github.event.repository.private }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      # TEMPORAL (rama de desarrollo): opciones de prueba en el mensaje del commit,
-      # una por línea, con la forma «iso-dev: CLAVE=valor».
-      - name: Development options
-        if: github.event_name == 'push'
-        run: |
-          set -euo pipefail
-          git log -1 --format=%B | sed -n 's/^iso-dev: *\([A-Z_]*=.*\)$/\1/p' | tee -a "${GITHUB_ENV}"
 
       - name: Prepare disk space
         id: disco
