@@ -23,7 +23,7 @@ aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 fases="${PRUEBA_FASES:-arranque instalacion primer-arranque}"
 memoria="${PRUEBA_MEMORIA:-4096}"
-cpus="${PRUEBA_CPUS:-2}"
+cpus="${PRUEBA_CPUS:-$(($(nproc) > 4 ? 4 : $(nproc)))}"
 tamano_disco="${PRUEBA_DISCO:-64G}"
 espera_id="${PRUEBA_ESPERA_ID-andromeda}"
 con_escritorio="${PRUEBA_CON_ESCRITORIO:-1}"
