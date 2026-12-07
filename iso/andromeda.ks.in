@@ -15,6 +15,10 @@
 # de la propia imagen y la suma SHA-256 de la ISO.
 ostreecontainer --url=/run/install/repo/container --transport=oci --no-signature-verification
 
+# El sistema instalado arranca siempre en el escritorio. Sin esta línea el instalador
+# lo decide solo, y si se instala en modo texto deja el sistema sin pantalla gráfica.
+xconfig --startxonboot
+
 # 1) Que el sistema instalado siga la imagen publicada. Recién instalado apunta a la
 #    copia de la ISO; aquí se cambia al registro para que lleguen las actualizaciones.
 %post --erroronfail
