@@ -20,11 +20,11 @@ Restart=on-failure
 RestartSec=3
 LimitNOFILE=32768
 
-# Mismo aislamiento que el tor.service de Fedora.
+# Aislamiento. Sin NoNewPrivileges a propósito: impide que SELinux pase a Tor a su
+# dominio (tor_t), y fuera de él Tor no puede escribir en su carpeta y no arranca.
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectHome=yes
 ProtectSystem=full
 ReadWritePaths=-/var/lib/tor
-NoNewPrivileges=yes
 CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_NET_BIND_SERVICE CAP_DAC_READ_SEARCH

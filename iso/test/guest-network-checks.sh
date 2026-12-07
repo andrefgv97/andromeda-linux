@@ -69,6 +69,7 @@ con_tor="$(espera_tor 36)"
 p "con_tor=${con_tor}"
 p "servicio=$(systemctl is-active andromeda-phantom.service)"
 p "tor_servicio=$(systemctl is-active andromeda-phantom-tor.service)"
+p "tor_dominio=$(ps -eo label=,comm= 2>/dev/null | awk '$2 == "tor" {print $1; exit}')"
 p "reglas=$(nft list table inet andromeda_phantom 2>/dev/null | grep -c redirect)"
 journalctl -b -q --no-pager -u andromeda-phantom-tor.service 2>/dev/null |
     grep -E 'Bootstrapped (10|50|100)%|\[warn\]|\[err\]|Could not bind|Permission denied' |
@@ -131,6 +132,8 @@ for _ in $(seq 1 6); do
     sleep 5
 done
 p "despues=${despues}"
-journalctl -b -q --no-pager --grep='avc:.*denied' 2>/dev/null | grep -E 'tor|nft|setsebool|andromeda' |
+# Avisos de SELinux del Modo Phantom (solo los del registro de auditoría).
+journalctl -b -q --no-pager _TRANSPORT=audit -o cat --grep='avc:.*denied' 2>/dev/null |
+    grep -E 'tor_|comm="(tor|nft|setsebool|restorecon|install|andromeda-phantom[^"]*)"' |
     tail -n 8 | sed 's/^/phantom: avc: /'
 echo "=== ANDROMEDA-PRUEBA PHANTOM FIN ==="

@@ -431,6 +431,8 @@ if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
             [[ "$(fantasma servicio)" == active && "$(fantasma tor_servicio)" == active ]] ||
                 falla_phantom "sus servicios no quedaron activos ($(fantasma servicio), Tor: $(fantasma tor_servicio))"
             [[ "$(fantasma reglas)" =~ ^[2-9] ]] || falla_phantom "sus reglas de red no quedaron cargadas"
+            [[ "$(fantasma tor_dominio)" == *:tor_t:* ]] ||
+                falla_phantom "Tor no corre en su dominio de SELinux (tor_t): $(fantasma tor_dominio)"
             [[ "$(fantasma usuario_con_tor)" == *'"IsTor":true'* ]] ||
                 falla_phantom "activado, la conexión de un usuario normal no sale por Tor"
             [[ -n "$(fantasma nombres)" ]] || falla_phantom "activado, no se resuelven nombres de dominio"
