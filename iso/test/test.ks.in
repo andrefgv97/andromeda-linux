@@ -52,12 +52,16 @@ fi
     echo "usuario: $(id prueba 2>&1)"
     echo "idioma: $(tr '\n' ' ' </etc/locale.conf 2>/dev/null) teclado: $(tr '\n' ' ' </etc/vconsole.conf 2>/dev/null)"
     systemctl --failed --no-legend --plain 2>/dev/null | sed 's/^/unidad_fallida: /'
+    for unidad in $(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | head -n 4); do
+        journalctl -b -q --no-pager -u "${unidad}" 2>/dev/null | tail -n 6 | sed "s/^/detalle ${unidad}: /"
+    done
     echo "avc_denegados=$(journalctl -b -q --no-pager --grep='avc:.*denied' 2>/dev/null | wc -l)"
     journalctl -b -q --no-pager --grep='avc:.*denied' 2>/dev/null | head -n 8 | sed 's/^/avc: /'
     if command -v andromeda >/dev/null; then
         andromeda 2>&1 | sed 's/^/andromeda: /'
     fi
-    sed 's/^/instalacion: /' /var/log/andromeda-instalacion.log 2>/dev/null
+    sed 's/^/fstab: /' /etc/fstab 2>/dev/null
+    sed 's/^/instalacion: /' /var/lib/andromeda/instalacion.log 2>/dev/null
     echo "=== ANDROMEDA-PRUEBA FIN ==="
 } 2>&1
 
@@ -88,7 +92,7 @@ systemctl enable andromeda-prueba-iso.service
 %post --nochroot
 {
     echo "=== ANDROMEDA-PRUEBA INSTALACION ==="
-    cat /mnt/sysroot/var/log/andromeda-instalacion.log 2>&1
+    cat /mnt/sysroot/var/lib/andromeda/instalacion.log 2>&1
     echo "=== ANDROMEDA-PRUEBA INSTALACION FIN ==="
 } >/dev/ttyS0 2>&1 || :
 %end

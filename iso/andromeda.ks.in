@@ -19,7 +19,8 @@ ostreecontainer --url=/run/install/repo/container --transport=oci --no-signature
 #    copia de la ISO; aquí se cambia al registro para que lleguen las actualizaciones.
 %post --erroronfail
 set -euo pipefail
-exec > >(tee -a /var/log/andromeda-instalacion.log) 2>&1
+mkdir -p /var/lib/andromeda
+exec > >(tee -a /var/lib/andromeda/instalacion.log) 2>&1
 
 destino="@IMAGEN_DESTINO@"
 opciones=(--mutate-in-place --transport registry)
@@ -40,7 +41,8 @@ fi
 %post
 set -uo pipefail
 shopt -s nullglob
-exec > >(tee -a /var/log/andromeda-instalacion.log) 2>&1
+mkdir -p /var/lib/andromeda
+exec > >(tee -a /var/lib/andromeda/instalacion.log) 2>&1
 
 archivos=(/usr/lib/bootc/kargs.d/*.toml)
 if ((${#archivos[@]} == 0)) || ! command -v python3 >/dev/null; then
@@ -93,13 +95,59 @@ fi
 exit 0
 %end
 
-# 3) Arranque seguro (Secure Boot). El núcleo de Bazzite va firmado con la llave de
+# 3) Raíz de solo lectura (composefs). En estas imágenes la raíz que se ve es una capa
+#    de solo lectura, y systemd no puede «remontarla» con las opciones que el
+#    instalador anota en /etc/fstab: el servicio systemd-remount-fs fallaría en cada
+#    arranque. Esa línea se retira y sus opciones (la compresión del disco) pasan a
+#    los argumentos de arranque, que es donde sí se aplican. Si algo falla, la
+#    instalación sigue.
+%post
+set -uo pipefail
+mkdir -p /var/lib/andromeda
+exec > >(tee -a /var/lib/andromeda/instalacion.log) 2>&1
+
+activo="$(awk '
+    /^\[/ { seccion = $0 }
+    seccion == "[composefs]" && /^[[:space:]]*enabled[[:space:]]*=/ {
+        sub(/^[^=]*=[[:space:]]*/, ""); sub(/[[:space:]]*$/, ""); print tolower($0)
+    }' /usr/lib/ostree/prepare-root.conf /etc/ostree/prepare-root.conf 2>/dev/null | tail -n 1)"
+case "${activo}" in
+    yes | true | 1 | signed | verity) ;;
+    *) exit 0 ;;
+esac
+
+linea="$(awk '$1 !~ /^#/ && $2 == "/" { print; exit }' /etc/fstab 2>/dev/null)"
+[[ -n "${linea}" ]] || exit 0
+read -r _ _ tipo opciones _ <<<"${linea}"
+
+# Las opciones que no son «qué subvolumen» ni valores por omisión.
+extra="$(tr ',' '\n' <<<"${opciones}" | grep -Ev '^(defaults|subvol=.*|subvolid=.*|ro|rw)$' | paste -sd, -)"
+entradas=(/boot/loader/entries/*.conf)
+actual=""
+if [[ -e "${entradas[0]}" ]]; then
+    actual="$(sed -n 's/^options[[:space:]]*//p' "${entradas[0]}" | tr ' ' '\n' | sed -n 's/^rootflags=//p' | tail -n 1)"
+fi
+
+if [[ "${tipo}" == "btrfs" && -n "${extra}" && -n "${actual}" && ",${actual}," != *",${extra},"* ]]; then
+    if ! ostree admin instutil set-kargs --merge --replace="rootflags=${actual},${extra}"; then
+        echo "Andromeda: no se pudieron pasar las opciones del disco a los argumentos de arranque" >&2
+        exit 0
+    fi
+    echo "Andromeda: opciones del disco en el arranque: rootflags=${actual},${extra}"
+fi
+sed -i -E 's|^([^#[:space:]]+[[:space:]]+/[[:space:]].*)$|# Andromeda: la raíz se monta con los argumentos de arranque (rootflags).\n# \1|' /etc/fstab
+echo "Andromeda: se retiró la línea de la raíz de /etc/fstab"
+exit 0
+%end
+
+# 4) Arranque seguro (Secure Boot). El núcleo de Bazzite va firmado con la llave de
 #    Universal Blue. Si el equipo tiene el arranque seguro activado, se deja pedida la
 #    inscripción de esa llave: al reiniciar aparece una pantalla azul (MOK) donde se
 #    elige «Enroll MOK» y se escribe la contraseña «universalblue». Sin arranque
 #    seguro, o en la variante ARM (que usa el núcleo de Fedora), no hace nada.
 %post
-exec > >(tee -a /var/log/andromeda-instalacion.log) 2>&1
+mkdir -p /var/lib/andromeda
+exec > >(tee -a /var/lib/andromeda/instalacion.log) 2>&1
 llave=/etc/pki/akmods/certs/akmods-ublue.der
 
 [[ -d /sys/firmware/efi && -f ${llave} ]] || exit 0

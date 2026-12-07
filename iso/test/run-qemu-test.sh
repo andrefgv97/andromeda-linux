@@ -283,7 +283,7 @@ if [[ " ${fases} " == *" primer-arranque "* && ${#fallos[@]} -eq 0 ]]; then
     echo "::endgroup::"
 
     if [[ -s ${informe} ]]; then
-        dato() { sed -n "s/^$1//p" "${informe}" | head -n 1; }
+        dato() { sed -n "s/^.*$1//p" "${informe}" | head -n 1; }
         estado="$(dato 'estado_sistema=')"
         id_sistema="$(dato 'os-release: ID=' | tr -d '"')"
         json="$(dato 'bootc_json: ')"
@@ -310,6 +310,14 @@ if [[ " ${fases} " == *" primer-arranque "* && ${#fallos[@]} -eq 0 ]]; then
             [[ " ${cmdline} " == *" ${argumento} "* ]] ||
                 fallos+=("falta el argumento de arranque «${argumento}»")
         done
+        # La compresión del disco tiene que seguir activa en el sistema instalado.
+        if grep -q '^instalacion: Andromeda: opciones del disco en el arranque' "${informe}" &&
+            ! grep -q '^montaje: /sysroot .*compress' "${informe}"; then
+            fallos+=("el disco del sistema instalado quedó sin compresión")
+        fi
+        if grep -q '^unidad_fallida: systemd-remount-fs' "${informe}"; then
+            fallos+=("systemd-remount-fs falla al arrancar")
+        fi
         case "${estado}" in
             running) ;;
             degraded) avisos+=("el sistema arrancó con servicios fallidos: $(sed -n 's/^unidad_fallida: *\([^ ]*\).*/\1/p' "${informe}" | tr '\n' ' ')") ;;
