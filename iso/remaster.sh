@@ -23,9 +23,13 @@ cd /work
     falla "faltan /work/ks.cfg o la imagen en /work/container"
 
 grupo "Herramientas de Fedora ${FEDORA_VERSION}"
-dnf -y -q install --setopt=install_weak_deps=False \
-    lorax xorriso isomd5sum pykickstart gnupg2 mtools dosfstools diffutils
-rpm -q lorax xorriso pykickstart
+if ! dnf -y install --setopt=install_weak_deps=False \
+    lorax xorriso isomd5sum pykickstart gnupg2 mtools dosfstools diffutils findutils \
+    >/tmp/dnf.log 2>&1; then
+    cat /tmp/dnf.log
+    falla "no pude instalar las herramientas de Fedora"
+fi
+rpm -q lorax xorriso isomd5sum pykickstart
 fin_grupo
 
 grupo "Kickstart"
@@ -55,12 +59,28 @@ echo "instalador: ${url}/${iso_base}"
 curl -fL --retry 5 --retry-all-errors --silent --show-error -o "${sumas}" "${url}/${sumas}"
 curl -fL --retry 5 --retry-all-errors --silent --show-error -C - -o "${iso_base}" "${url}/${iso_base}"
 
-# La lista de sumas va firmada con la llave de Fedora, que ya trae este contenedor.
-llave="/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-${FEDORA_VERSION}-primary"
-[[ -s "${llave}" ]] || falla "este contenedor no trae la llave de Fedora ${FEDORA_VERSION}"
+# La lista de sumas va firmada con la llave de Fedora, que ya trae este contenedor
+# (es la misma con la que comprueba los paquetes que instala).
+mapfile -t llaves < <(
+    {
+        rpm -ql fedora-gpg-keys 2>/dev/null
+        find /etc/pki/rpm-gpg 2>/dev/null
+    } | grep -E "fedora-${FEDORA_VERSION}([^0-9]|$)" | sort -u |
+        while read -r ruta; do
+            if [[ -f "${ruta}" ]]; then echo "${ruta}"; fi
+        done
+)
+if ((${#llaves[@]} == 0)); then
+    echo "Llaves que trae el contenedor:"
+    find /etc/pki/rpm-gpg -maxdepth 1 -printf '%f -> %l\n' 2>&1 | sort | head -n 60
+    rpm -qa 'fedora-gpg-keys*' 'distribution-gpg-keys*' 2>&1
+    grep -rh '^gpgkey' /etc/yum.repos.d/ 2>/dev/null | sort -u
+    falla "este contenedor no trae la llave de Fedora ${FEDORA_VERSION}"
+fi
 GNUPGHOME="$(mktemp -d)"
 export GNUPGHOME
-gpg --batch --quiet --import "${llave}"
+gpg --batch --quiet --import "${llaves[@]}"
+echo "llave de Fedora: $(gpg --batch --list-keys --with-colons 2>/dev/null | awk -F: '$1 == "uid" {print $10; exit}')"
 gpg --batch --quiet --output sumas-verificadas.txt --decrypt "${sumas}" ||
     falla "la firma de ${sumas} no es de Fedora"
 sha256sum --check --ignore-missing sumas-verificadas.txt ||
