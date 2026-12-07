@@ -1,0 +1,46 @@
+#!/usr/sbin/nft -f
+# Andromeda Linux — Modo Phantom: todo el tráfico de salida va por la red Tor.
+#
+# Es una tabla propia: convive con el cortafuegos del sistema (firewalld) sin tocarlo.
+# La carga y la quita /usr/libexec/andromeda-phantom-net.
+#
+# Idea: lo que puede ir por Tor (TCP y nombres de dominio) se redirige a Tor; todo lo
+# demás se rechaza, para que nada salga a internet con la dirección IP real. Si Tor
+# está apagado o todavía no conecta, las conexiones fallan en lugar de salir directas.
+
+# Crear-y-borrar deja el archivo listo para cargarse aunque la tabla ya exista.
+table inet andromeda_phantom
+delete table inet andromeda_phantom
+
+table inet andromeda_phantom {
+    # 1) Redirigir hacia Tor antes de que el paquete salga.
+    chain redirigir {
+        type nat hook output priority -100; policy accept;
+
+        meta skuid "toranon" return                 # el propio Tor sale directo
+        ip daddr 127.0.0.0/8 return                 # lo local se queda en el equipo
+        ip6 daddr ::1 return
+        meta nfproto ipv4 udp dport 53 redirect to :9053      # nombres de dominio
+        meta nfproto ipv4 meta l4proto tcp redirect to :9040  # el resto de TCP
+    }
+
+    # 2) Solo sale lo que va a Tor. Sin la regla de «conexiones ya abiertas» a
+    #    propósito: las que existían antes de activar el modo se cortan aquí.
+    chain salida {
+        type filter hook output priority 0; policy drop;
+
+        oifname "lo" accept
+        ip daddr 127.0.0.0/8 accept
+        meta skuid "toranon" accept
+        udp sport 68 udp dport 67 accept            # DHCP: no perder la conexión de red
+        counter reject with icmpx type admin-prohibited
+    }
+
+    # 3) Contenedores y máquinas virtuales con red propia no pasan por «salida»:
+    #    mientras el modo está activo, se quedan sin red.
+    chain reenvio {
+        type filter hook forward priority 0; policy drop;
+
+        counter reject with icmpx type admin-prohibited
+    }
+}

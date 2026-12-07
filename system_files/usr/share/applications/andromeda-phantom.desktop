@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Phantom Mode
+Name[es]=Modo Phantom
+GenericName=Privacy mode
+GenericName[es]=Modo de privacidad
+Comment=Send everything through the Tor network to hide your IP address
+Comment[es]=Manda todo por la red Tor para ocultar tu dirección IP
+Exec=andromeda-phantom panel
+Icon=andromeda-phantom
+Terminal=false
+Categories=System;Security;
+Keywords=tor;privacy;anonymous;phantom;ip;privacidad;anonimo;fantasma;
+StartupNotify=false

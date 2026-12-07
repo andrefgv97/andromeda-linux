@@ -1,0 +1,20 @@
+# Andromeda Linux — configuración de Tor para el Modo Phantom.
+# La usa andromeda-phantom-tor.service; no toca el Tor normal del sistema (tor.service).
+
+# Solo cliente: este equipo no presta servicio a la red Tor.
+ClientOnly 1
+# Tor arranca como root para abrir sus puertos y enseguida pasa a este usuario.
+User toranon
+DataDirectory /var/lib/tor/andromeda-phantom
+Log notice stdout
+
+# Para las apps que saben usar un proxy (el Navegador Phantom, por ejemplo).
+SocksPort 127.0.0.1:9050
+
+# Para todo lo demás: el cortafuegos del Modo Phantom redirige aquí.
+TransPort 127.0.0.1:9040
+DNSPort 127.0.0.1:9053
+
+# Direcciones .onion para apps que no usan proxy.
+AutomapHostsOnResolve 1
+VirtualAddrNetworkIPv4 10.192.0.0/10

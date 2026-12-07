@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="fondo" cx="50%" cy="42%" r="62%">
+      <stop offset="0" stop-color="#2A1F63"/>
+      <stop offset="0.55" stop-color="#1B1440"/>
+      <stop offset="1" stop-color="#0B0B1E"/>
+    </radialGradient>
+    <radialGradient id="corona" cx="50%" cy="50%" r="50%">
+      <stop offset="0.55" stop-color="#8B5CF6" stop-opacity="0.55"/>
+      <stop offset="0.8" stop-color="#F472B6" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#F472B6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="linea" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="0.55" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#F472B6"/>
+    </linearGradient>
+    <linearGradient id="tela" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#A78BFA"/>
+      <stop offset="0.45" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#3B1F8F"/>
+    </linearGradient>
+    <linearGradient id="luz" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0B0B1E" stop-opacity="0.5"/>
+      <stop offset="0.35" stop-color="#0B0B1E" stop-opacity="0"/>
+      <stop offset="0.7" stop-color="#FDF4FF" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#0B0B1E" stop-opacity="0.35"/>
+    </linearGradient>
+    <radialGradient id="vacio" cx="50%" cy="38%" r="70%">
+      <stop offset="0" stop-color="#050510"/>
+      <stop offset="0.75" stop-color="#0B0B1E"/>
+      <stop offset="1" stop-color="#241A57"/>
+    </radialGradient>
+    <radialGradient id="ojo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FDF4FF"/>
+      <stop offset="0.55" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#22D3EE" stop-opacity="0.2"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="256" cy="256" r="244" fill="url(#fondo)"/>
+  <circle cx="256" cy="256" r="241" fill="none" stroke="url(#linea)" stroke-width="6" opacity="0.8"/>
+  <g>
+    <circle cx="368.14" cy="100.29" r="0.9" fill="#FDF4FF" opacity="0.7"/>
+    <circle cx="119.13" cy="88.51" r="0.9" fill="#FDF4FF" opacity="0.34"/>
+    <circle cx="248.89" cy="42.76" r="0.7" fill="#F472B6" opacity="0.38"/>
+    <circle cx="447.88" cy="253.6" r="1.1" fill="#FDF4FF" opacity="0.35"/>
+    <circle cx="413.92" cy="122.58" r="1.1" fill="#F472B6" opacity="0.75"/>
+    <circle cx="317.39" cy="38.45" r="1.1" fill="#22D3EE" opacity="0.81"/>
+    <circle cx="98.53" cy="330.61" r="1.1" fill="#F472B6" opacity="0.68"/>
+    <circle cx="136.67" cy="122.71" r="1.1" fill="#F472B6" opacity="0.63"/>
+    <circle cx="388.87" cy="406.43" r="1.4" fill="#8B5CF6" opacity="0.41"/>
+    <circle cx="112.83" cy="365.97" r="0.9" fill="#8B5CF6" opacity="0.59"/>
+    <circle cx="81.71" cy="400.76" r="1.4" fill="#FDF4FF" opacity="0.43"/>
+    <circle cx="203.58" cy="100.89" r="1.4" fill="#22D3EE" opacity="0.4"/>
+    <circle cx="327.62" cy="49.68" r="0.9" fill="#22D3EE" opacity="0.61"/>
+    <circle cx="409.11" cy="146.86" r="1.8" fill="#FDF4FF" opacity="0.73"/>
+    <circle cx="107.44" cy="160.11" r="1.1" fill="#8B5CF6" opacity="0.74"/>
+    <circle cx="89.35" cy="209.49" r="0.7" fill="#F472B6" opacity="0.8"/>
+    <circle cx="72.26" cy="225.02" r="0.9" fill="#22D3EE" opacity="0.37"/>
+    <circle cx="414.49" cy="339.83" r="1.4" fill="#8B5CF6" opacity="0.52"/>
+    <circle cx="467.8" cy="263.61" r="1.1" fill="#FDF4FF" opacity="0.6"/>
+    <circle cx="28.79" cy="232.09" r="1.4" fill="#FDF4FF" opacity="0.7"/>
+    <circle cx="394.92" cy="168.33" r="0.9" fill="#22D3EE" opacity="0.56"/>
+    <circle cx="301.72" cy="461.6" r="1.4" fill="#8B5CF6" opacity="0.44"/>
+    <circle cx="85.24" cy="144.46" r="1.4" fill="#FDF4FF" opacity="0.68"/>
+    <circle cx="411.32" cy="247.69" r="1.4" fill="#22D3EE" opacity="0.34"/>
+    <circle cx="416.84" cy="205.47" r="0.9" fill="#FDF4FF" opacity="0.37"/>
+    <circle cx="472.75" cy="242.16" r="0.7" fill="#22D3EE" opacity="0.62"/>
+    <circle cx="383.33" cy="430.67" r="1.4" fill="#22D3EE" opacity="0.34"/>
+    <circle cx="273.41" cy="51.03" r="0.9" fill="#8B5CF6" opacity="0.54"/>
+    <circle cx="270.13" cy="31.2" r="1.1" fill="#8B5CF6" opacity="0.54"/>
+    <circle cx="367.52" cy="450.19" r="0.7" fill="#FDF4FF" opacity="0.61"/>
+    <circle cx="198.07" cy="74.52" r="0.7" fill="#FDF4FF" opacity="0.36"/>
+    <circle cx="91.12" cy="222.17" r="1.1" fill="#22D3EE" opacity="0.44"/>
+    <circle cx="477.5" cy="190.11" r="1.1" fill="#F472B6" opacity="0.39"/>
+    <circle cx="322.73" cy="54.65" r="1.4" fill="#22D3EE" opacity="0.39"/>
+    <circle cx="426.31" cy="210.02" r="1.4" fill="#FDF4FF" opacity="0.76"/>
+    <circle cx="351.95" cy="85.04" r="0.7" fill="#8B5CF6" opacity="0.84"/>
+    <circle cx="94.94" cy="255.2" r="0.9" fill="#FDF4FF" opacity="0.3"/>
+    <circle cx="57.15" cy="160.62" r="0.7" fill="#FDF4FF" opacity="0.72"/>
+    <circle cx="176.17" cy="49.44" r="0.7" fill="#8B5CF6" opacity="0.31"/>
+    <circle cx="389.73" cy="424.9" r="1.8" fill="#FDF4FF" opacity="0.69"/>
+    <circle cx="77.5" cy="342.81" r="1.1" fill="#FDF4FF" opacity="0.59"/>
+    <circle cx="424.65" cy="266.17" r="1.4" fill="#22D3EE" opacity="0.69"/>
+    <circle cx="77.24" cy="228.13" r="1.4" fill="#FDF4FF" opacity="0.85"/>
+    <circle cx="417.23" cy="373.75" r="0.9" fill="#F472B6" opacity="0.79"/>
+    <circle cx="167.57" cy="63.84" r="0.9" fill="#22D3EE" opacity="0.65"/>
+    <circle cx="93.56" cy="143.31" r="0.7" fill="#8B5CF6" opacity="0.69"/>
+  </g>
+  
+  <g transform="translate(0 6) scale(1)">
+      <!-- corona del eclipse -->
+      <ellipse cx="256" cy="226" rx="176" ry="176" fill="url(#corona)"/>
+      <path d="M 96 250 A 162 162 0 0 1 416 250" fill="none" stroke="url(#linea)" stroke-width="7" stroke-linecap="round" opacity="0.9"/>
+      <!-- capucha -->
+      <path d="M 256 74 C 336 74 380 142 380 232 C 380 300 372 350 372 398 Q 349 438 326 402 Q 303 366 279 404 Q 256 442 233 404 Q 209 366 186 402 Q 163 438 140 398 C 140 350 132 300 132 232 C 132 142 176 74 256 74 Z" fill="url(#tela)"/>
+      <path d="M 256 74 C 336 74 380 142 380 232 C 380 300 372 350 372 398 Q 349 438 326 402 Q 303 366 279 404 Q 256 442 233 404 Q 209 366 186 402 Q 163 438 140 398 C 140 350 132 300 132 232 C 132 142 176 74 256 74 Z" fill="url(#luz)"/>
+      <path d="M 196 300 C 190 340 190 372 186 400" fill="none" stroke="#0B0B1E" stroke-width="7" stroke-linecap="round" opacity="0.35"/>
+      <path d="M 256 318 C 256 350 256 380 256 418" fill="none" stroke="#0B0B1E" stroke-width="7" stroke-linecap="round" opacity="0.28"/>
+      <path d="M 316 300 C 322 340 322 372 326 400" fill="none" stroke="#0B0B1E" stroke-width="7" stroke-linecap="round" opacity="0.35"/>
+      <path d="M 160 250 C 156 300 158 350 152 392" fill="none" stroke="#0B0B1E" stroke-width="7" stroke-linecap="round" opacity="0.22"/>
+      <path d="M 352 250 C 356 300 354 350 360 392" fill="none" stroke="#0B0B1E" stroke-width="7" stroke-linecap="round" opacity="0.22"/>
+      <path d="M 256 74 C 336 74 380 142 380 232" fill="none" stroke="#FDF4FF" stroke-width="5" stroke-linecap="round" opacity="0.45"/>
+      <path d="M 256 74 C 176 74 132 142 132 232" fill="none" stroke="#22D3EE" stroke-width="4" stroke-linecap="round" opacity="0.35"/>
+      <!-- el vacío de la cara -->
+      <ellipse cx="256" cy="214" rx="86" ry="104" fill="url(#vacio)"/>
+      <ellipse cx="256" cy="214" rx="86" ry="104" fill="none" stroke="#0B0B1E" stroke-width="6" opacity="0.55"/>
+      <!-- rendijas de luz -->
+      <ellipse cx="220" cy="210" rx="22" ry="9" fill="url(#ojo)" transform="rotate(12 220 210)"/>
+      <ellipse cx="292" cy="210" rx="22" ry="9" fill="url(#ojo)" transform="rotate(-12 292 210)"/>
+      <ellipse cx="220" cy="210" rx="40" ry="20" fill="url(#halo)" transform="rotate(12 220 210)"/>
+      <ellipse cx="292" cy="210" rx="40" ry="20" fill="url(#halo)" transform="rotate(-12 292 210)"/>
+    </g>
+</svg>

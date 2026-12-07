@@ -1,0 +1,30 @@
+# Andromeda Linux — el Tor del Modo Phantom. Es aparte del Tor normal del sistema
+# (tor.service, que sigue apagado): usa su propia configuración y su propia carpeta.
+[Unit]
+Description=Andromeda Linux — Tor para el Modo Phantom
+Documentation=man:tor(1)
+After=network.target nss-lookup.target andromeda-phantom.service
+PartOf=andromeda-phantom.service
+ConditionPathExists=/etc/tor/andromeda-phantom.torrc
+
+[Service]
+Type=notify
+NotifyAccess=all
+ExecStartPre=/usr/bin/tor --runasdaemon 0 -f /etc/tor/andromeda-phantom.torrc --verify-config
+ExecStart=/usr/bin/tor --runasdaemon 0 -f /etc/tor/andromeda-phantom.torrc
+ExecReload=/bin/kill -HUP ${MAINPID}
+KillSignal=SIGINT
+TimeoutStartSec=120
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=32768
+
+# Mismo aislamiento que el tor.service de Fedora.
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=full
+ReadWritePaths=-/var/lib/tor
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_NET_BIND_SERVICE CAP_DAC_READ_SEARCH

@@ -31,11 +31,51 @@ Las tarjetas NVIDIA GTX 16 y RTX usan otro controlador: tendrán su propia varia
 
 Cada versión queda también con fecha (`testing-45.20261204`, `stable-45.20261204`) por si hace falta volver a ella.
 
-## Probarla
+## Instalar con la ISO
 
-Antes de empezar, los paquetes de GHCR tienen que ser públicos (paso 3 de «Configuración inicial»). Mientras sean privados, el equipo no tiene permiso para descargar la imagen ni sus actualizaciones.
+Cada variante tiene su ISO de instalación directa: se arranca desde ella, se elige el disco y Andromeda queda instalada. No necesita internet para instalar, porque el sistema viaja dentro de la ISO.
 
-1. Instala Bazzite con la ISO que corresponde a tu tarjeta (en la máquina virtual, la de AMD/Intel; en la PC con GTX 1060, la de NVIDIA GTX 9xx/10xx).
+| ISO | Para |
+|---|---|
+| `andromeda-…-x86_64.iso` | Máquinas virtuales en una Mac Intel (Andromeda Capsule) o en una PC, y PCs con tarjeta AMD o Intel |
+| `andromeda-nvidia-…-x86_64.iso` | PC con NVIDIA GTX 900 o 1000 (como la GTX 1060) |
+| `andromeda-arm-…-aarch64.iso` | Máquinas virtuales en una Mac con Apple Silicon (la Mac Studio) |
+
+**Cómo se consigue.** *Actions → Compilar ISO → Run workflow*, eliges la variante y esperas unos 40 minutos. Al terminar, la página de esa corrida muestra un resumen con el enlace de descarga (hay que tener la sesión de GitHub iniciada) y la suma SHA-256. La ISO se guarda 30 días; se puede volver a generar cuando haga falta (también instala bien una ISO de hace semanas: el sistema se pone al día solo al conectarse). Pesa varios GB.
+
+**Cómo está hecha.** Es el instalador oficial de Fedora (se descarga de Fedora y se comprueba su firma) con dos añadidos: la imagen publicada de Andromeda, copiada tal cual del registro, y unas instrucciones para que instale esa imagen. En Intel/AMD, antes de publicarla GitHub la prueba sola en una máquina virtual sin red: la arranca, instala en un disco vacío y enciende el sistema instalado. La de ARM no se puede probar así (GitHub no virtualiza ARM); se comprueba su contenido.
+
+### Instalar
+
+1. **Arranca desde la ISO.**
+   - *Máquina virtual:* crea una máquina nueva con la ISO, un disco de 64 GB o más y 4 GB de memoria como mínimo (8 GB van mejor). En Andromeda Capsule, en una Mac Intel usa la ISO `x86_64`, y en la Mac Studio la `aarch64`.
+   - *PC:* graba la ISO en una USB de 16 GB o más con [balenaEtcher](https://etcher.balena.io/) o Fedora Media Writer (copiar el archivo a la USB no sirve) y arranca desde ella.
+2. En el menú, deja **Comprobar la ISO e instalar Andromeda Linux**: revisa que la descarga o la USB no estén dañadas (uno o dos minutos) y abre el instalador.
+3. Elige el idioma. El instalador es el de Fedora, por eso dice «Fedora» en sus pantallas.
+4. En el resumen, entra a lo que tenga un aviso naranja:
+   - **Teclado** y **Fecha y hora:** basta con abrirlos, revisar y pulsar *Hecho*.
+   - **Destino de la instalación:** marca el disco donde va Andromeda y pulsa *Hecho*. **Ese disco se borra.** En una PC con varios discos, fíjate en el nombre y el tamaño; si vas a instalar en un disco externo, lo más seguro es desconectar los demás.
+   - **Creación de usuario:** tu nombre y contraseña, con la casilla de administrador marcada.
+5. **Empezar instalación.** Hasta ese momento el instalador no toca ningún disco. Tarda entre 10 y 20 minutos.
+6. **Reiniciar el sistema**, y quita la ISO o la USB (en Capsule: quita la ISO de la máquina).
+
+En las variantes de Bazzite, el primer arranque se reinicia solo una vez para terminar de ajustarse. Las apps que Bazzite instala por Flatpak se descargan al conectarse a internet.
+
+### Arranque seguro (Secure Boot) en una PC
+
+El núcleo de Bazzite va firmado con la llave de Universal Blue, que la PC todavía no conoce. Si la PC tiene el arranque seguro activado, el instalador deja pedida la inscripción de esa llave y, **al reiniciar, aparece una pantalla azul** («Perform MOK management»):
+
+1. *Enroll MOK* → *Continue* → *Yes*.
+2. Contraseña: `universalblue` (el teclado está en inglés en esa pantalla).
+3. *Reboot*.
+
+Si eliges *Continue boot* sin inscribirla, el sistema no arranca: apaga y enciende de nuevo para que la pantalla vuelva a salir, o desactiva el arranque seguro en la configuración de la PC. En máquinas virtuales y en la variante ARM esto no aparece.
+
+## Probarla sin reinstalar
+
+Si ya tienes Bazzite (o Fedora Kinoite, en ARM) instalado, no hace falta la ISO: el sistema se cambia a Andromeda con un comando y conserva tus archivos.
+
+1. Parte de un Bazzite ya instalado con la ISO que corresponde a tu tarjeta (en la máquina virtual, la de AMD/Intel; en la PC con GTX 1060, la de NVIDIA GTX 9xx/10xx).
 2. Abre una terminal y cámbiate a Andromeda:
 
    ```bash
@@ -110,10 +150,41 @@ Andromeda no trae telemetría ni acceso remoto encendido, y cada compilación lo
 | Firmware (fwupd) | LVFS | Solo cuando un programa busca actualizaciones de firmware |
 | Ubicación por Wi-Fi (variantes x86) | BeaconDB | Solo si una app pide tu ubicación y la permites |
 | Steam (variantes x86) | Valve | Cuando abres Steam |
+| Navegador Phantom | torproject.org y la red Tor | Al instalarlo (la primera vez que lo abres) y mientras lo usas |
+| Modo Phantom del sistema | La red Tor; `andromeda phantom probar` consulta check.torproject.org | Solo mientras está activo |
 
 Las estadísticas de uso de KDE (*Configuración del sistema → Comentarios del usuario*) vienen apagadas y solo se envían si las enciendes. `avahi-daemon` anuncia el nombre del equipo en tu red local para impresoras y otros equipos; no sale a internet. Los agentes de máquina virtual (QEMU, VMware, VirtualBox) solo arrancan dentro de una máquina virtual.
 
 **Mientras no haya llave de firma**, el equipo acepta cualquier imagen que se publique en tu cuenta de GitHub, así que esa cuenta es la llave de todo: protégela con verificación en dos pasos. Con la firma configurada (paso 2 de abajo), solo acepta imágenes firmadas con tu llave.
+
+## Modo Phantom
+
+Privacidad máxima cuando la quieras. Tiene dos partes:
+
+**Navegador Phantom** (siempre disponible, en el menú de aplicaciones). Es el [Tor Browser](https://www.torproject.org/es/) oficial, sin cambios:
+
+- Sale a internet por la red Tor: los sitios ven una dirección de Tor, no tu IP.
+- No guarda historial, cookies ni caché: al cerrarlo no queda nada.
+- No deja que te sigan: cada sitio queda aislado de los demás y todos los usuarios de Tor se ven iguales. No usa listas de bloqueo; evita el rastreo por diseño.
+
+La primera vez se descarga del Proyecto Tor (unos 120 MB), se comprueba su firma y se instala en tu carpeta personal. Después se actualiza solo.
+
+**Modo Phantom del sistema** (un interruptor: app «Modo Phantom», o en la terminal):
+
+```bash
+andromeda phantom on        # todo el equipo sale por Tor
+andromeda phantom probar    # con qué IP te ven los sitios
+andromeda phantom off       # conexión normal
+```
+
+Encendido, todo lo que sale del equipo va por Tor, sea de la app que sea. Lo que no puede ir por Tor (llamadas y juegos en línea por UDP, IPv6, `ping`, la red local, contenedores y máquinas virtuales con red propia) se bloquea en lugar de salir con tu IP real. Si Tor se cae, nada sale. Sigue activo después de reiniciar, hasta que lo apagues; al iniciar sesión un aviso te lo recuerda.
+
+Mientras está activo:
+
+- Todo va más lento, y Steam, los juegos en línea y las descargas grandes funcionan mal. Las actualizaciones del sistema se pausan y se reanudan solas al apagarlo.
+- Para que tampoco quede historial, navega con el Navegador Phantom: tu navegador de siempre sigue guardando el suyo, y si entras a tus cuentas (correo, redes) esos sitios saben quién eres aunque no vean tu IP.
+
+Qué no es: no te vuelve invisible. Tu proveedor de internet puede ver que usas Tor (no qué haces), y el Modo Phantom no cambia lo que tú mismo escribes o inicias sesión. Para situaciones de riesgo real existe [Tails](https://tails.net/index.es.html), un sistema hecho solo para eso.
 
 ## Configuración inicial (una sola vez)
 
@@ -139,6 +210,7 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 - **Comando `andromeda`:** imagen, canal, versión, base y estado de la firma; busca actualizaciones, cambia de canal y regresa a la base. En español o inglés, según el idioma del sistema.
 - **Actualizaciones automáticas** en las tres variantes: con uupd en las de Bazzite y con rpm-ostree en la de ARM.
 - **ujust** (variantes x86): `andromeda-info`, `andromeda-channel` y `andromeda-back-to-bazzite`.
+- **Modo Phantom:** el Navegador Phantom (Tor Browser) y un interruptor para mandar todo el sistema por la red Tor.
 - **Firma:** con `keys/cosign.pub`, el sistema solo acepta imágenes de Andromeda firmadas con esa llave.
 - En las variantes x86, todo lo demás viene de Bazzite: Steam, Proton, Lutris, códecs y controladores. La de ARM trae lo de Fedora Kinoite.
 
@@ -147,22 +219,25 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | Ruta | Qué es |
 |---|---|
 | `Containerfile` | Receta de la imagen: parte de Bazzite y corre los pasos de `build_files/` |
-| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `60` privacidad, `90` revisiones, `95` revisión de privacidad y acceso |
+| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `90` revisiones, `95` revisión de privacidad y acceso |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
-| `Justfile` | `just build`, `just lint`, `just logo` |
-| `assets/logo/` | Generador del emblema |
-| `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub) y `promote.yml` (testing → stable) |
+| `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`) y prueba en máquina virtual (`test/`) |
+| `Justfile` | `just build`, `just iso`, `just lint`, `just logo` |
+| `assets/logo/`, `assets/phantom/` | Generadores del emblema y de los íconos del Modo Phantom |
+| `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub), `promote.yml` (testing → stable) y `build-iso.yml` (generar y probar la ISO) |
 
 Para añadir un paso de construcción, crea `build_files/NN-nombre.sh`; `build.sh` los corre en orden. Si una revisión de los pasos `90` o `95` falla, la imagen no se publica.
 
-Para compilar en un equipo con Linux y podman: `just build`, `just build andromeda-nvidia` o, en una máquina ARM, `just build andromeda-arm`.
+Para compilar en un equipo con Linux y podman: `just build`, `just build andromeda-nvidia` o, en una máquina ARM, `just build andromeda-arm`. Para generar una ISO ahí mismo (hacen falta podman, skopeo y unos 25 GB libres): `just iso` o `just iso andromeda-nvidia`.
 
 ## Créditos y licencia
 
 - Basado en [ublue-os/image-template](https://github.com/ublue-os/image-template) de Universal Blue (Apache-2.0), con cambios para Andromeda Linux.
 - Construido sobre [Bazzite](https://github.com/ublue-os/bazzite) y [Fedora Kinoite](https://fedoraproject.org/atomic-desktops/kinoite/). Andromeda Linux no está afiliada a Universal Blue, Bazzite ni Fedora.
+- El Navegador Phantom es [Tor Browser](https://www.torproject.org/), del Proyecto Tor; la llave con la que se comprueba su firma viene de [torbrowser-launcher](https://gitlab.torproject.org/tpo/applications/torbrowser-launcher) (MIT). Andromeda Linux no está afiliada al Proyecto Tor.
+- La ISO usa el instalador de Fedora ([Anaconda](https://github.com/rhinstaller/anaconda)) y se arma con `mkksiso`, de [lorax](https://github.com/weldr/lorax).
 - Licencia: [Apache-2.0](LICENSE).
 
 Linux® es marca registrada de Linus Torvalds en EE. UU. y otros países.

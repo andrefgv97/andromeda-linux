@@ -1,0 +1,42 @@
+#!/usr/bin/bash
+# Andromeda Linux — pone y quita las reglas de red del Modo Phantom.
+# Lo llama andromeda-phantom.service; no está pensado para usarse a mano.
+set -euo pipefail
+
+REGLAS=/usr/share/andromeda/phantom/phantom.nft
+MARCA=/run/andromeda-phantom/activo
+
+case "${1:-}" in
+    arriba)
+        # Las reglas nombran al usuario de Tor: sin él no se pueden cargar.
+        if ! id -u toranon >/dev/null 2>&1; then
+            echo "No existe el usuario «toranon» del paquete tor; no se activa el Modo Phantom." >&2
+            exit 1
+        fi
+        nft -f "${REGLAS}"
+        install -d -m 0755 "$(dirname "${MARCA}")"
+        : >"${MARCA}"
+        # La carpeta de datos del Tor del Modo Phantom, con la etiqueta de SELinux que
+        # Tor necesita para escribir en ella (si se crea aquí, saldría con otra).
+        install -d -m 0700 -o toranon -g toranon /var/lib/tor /var/lib/tor/andromeda-phantom
+        if command -v restorecon >/dev/null; then
+            restorecon -R /var/lib/tor || true
+        fi
+        # SELinux solo deja a Tor abrir sus puertos habituales; los de redirección
+        # (9040 y 9053) necesitan este permiso, que se quita al apagar el modo.
+        if command -v setsebool >/dev/null; then
+            setsebool tor_bind_all_unreserved_ports on || true
+        fi
+        ;;
+    abajo)
+        nft delete table inet andromeda_phantom 2>/dev/null || true
+        rm -f "${MARCA}"
+        if command -v setsebool >/dev/null; then
+            setsebool tor_bind_all_unreserved_ports off || true
+        fi
+        ;;
+    *)
+        echo "uso: $(basename "$0") arriba|abajo" >&2
+        exit 2
+        ;;
+esac

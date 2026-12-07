@@ -10,7 +10,11 @@ ROOT="${ROOT:-}"
 cp -avf "${CTX}/system_files/." "${ROOT}/"
 
 # Ejecutables propios
-chmod 0755 "${ROOT}/usr/bin/andromeda"
+chmod 0755 "${ROOT}/usr/bin/andromeda" \
+    "${ROOT}/usr/bin/andromeda-phantom" \
+    "${ROOT}/usr/bin/andromeda-phantom-browser" \
+    "${ROOT}/usr/libexec/andromeda-phantom-root" \
+    "${ROOT}/usr/libexec/andromeda-phantom-net"
 
 # Que las apps encuentren el ícono nuevo (andromeda-logo) por su nombre.
 if [[ -z "${ROOT}" ]] && command -v gtk-update-icon-cache >/dev/null; then

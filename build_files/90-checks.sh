@@ -52,3 +52,40 @@ if [[ -z "${ROOT}" && -f /usr/share/ublue-os/justfile ]] && command -v just >/de
     recipes="$(just --justfile /usr/share/ublue-os/justfile --summary)"
     [[ " ${recipes} " == *" andromeda-info "* ]]
 fi
+
+# Modo Phantom: sus piezas están, su sintaxis es válida y nada queda encendido.
+for script in /usr/bin/andromeda-phantom /usr/bin/andromeda-phantom-browser \
+    /usr/libexec/andromeda-phantom-root /usr/libexec/andromeda-phantom-net; do
+    [[ -x "${ROOT}${script}" ]]
+    bash -n "${ROOT}${script}"
+done
+[[ -s "${ROOT}/usr/share/andromeda/phantom/phantom.nft" ]]
+[[ -s "${ROOT}/usr/share/andromeda/phantom/tor-browser-developers.asc" ]]
+[[ -s "${ROOT}/etc/tor/andromeda-phantom.torrc" ]]
+[[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-phantom.svg" ]]
+[[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-phantom-browser.svg" ]]
+for unit in tor.service andromeda-phantom.service andromeda-phantom-tor.service; do
+    state="$(systemctl --root="${ROOT:-/}" is-enabled "${unit}" 2>/dev/null || true)"
+    if [[ "${state}" =~ ^(enabled|enabled-runtime|linked)$ ]]; then
+        echo "${unit} quedó encendido y debe venir apagado" >&2
+        exit 1
+    fi
+done
+if [[ -z "${ROOT}" ]]; then
+    command -v tor >/dev/null
+    command -v nft >/dev/null
+    command -v gpg >/dev/null
+    # La llave del Navegador Phantom es la del Proyecto Tor (misma huella que usa el guion).
+    # (gpg necesita una carpeta propia; durante la compilación no existe la de root)
+    huella="$(gpg --homedir "$(mktemp -d)" --batch --show-keys --with-colons \
+        /usr/share/andromeda/phantom/tor-browser-developers.asc |
+        awk -F: '$1 == "fpr" {print $10; exit}')"
+    [[ "${huella}" == "EF6E286DDA85EA2A4BA7DE684E2C6E8793298290" ]]
+    grep -q "KEY_FINGERPRINT=\"${huella}\"" /usr/bin/andromeda-phantom-browser
+    # Informativo: versión de Tor y si acepta la configuración del Modo Phantom.
+    tor --version | head -n 1
+    datos_de_prueba="$(mktemp -d)"
+    chown toranon:toranon "${datos_de_prueba}" 2>/dev/null || true
+    tor --verify-config -f /etc/tor/andromeda-phantom.torrc --DataDirectory "${datos_de_prueba}" || true
+    getent passwd toranon || grep -rs toranon /usr/lib/sysusers.d/
+fi

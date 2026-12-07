@@ -1,0 +1,22 @@
+# Andromeda Linux — Modo Phantom para todo el sistema.
+# Encendido, todo el tráfico de salida va por Tor y lo que no puede ir por Tor se
+# rechaza. Se maneja con «andromeda phantom on» y «andromeda phantom off».
+#
+# Arranca antes que la red para que nada salga con la IP real al encender el equipo.
+[Unit]
+Description=Andromeda Linux — Modo Phantom (todo el tráfico de salida por Tor)
+Documentation=man:tor(1)
+DefaultDependencies=no
+After=local-fs.target systemd-sysusers.service
+Before=network-pre.target shutdown.target
+Wants=network-pre.target andromeda-phantom-tor.service
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/andromeda-phantom-net arriba
+ExecStop=/usr/libexec/andromeda-phantom-net abajo
+
+[Install]
+WantedBy=multi-user.target

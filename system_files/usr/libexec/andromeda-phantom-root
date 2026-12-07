@@ -1,0 +1,37 @@
+#!/usr/bin/bash
+# Andromeda Linux — enciende o apaga el Modo Phantom del sistema. Necesita ser
+# administrador: lo llama «andromeda phantom on|off» con sudo o con la ventana de
+# contraseña del escritorio (ver org.andromedalinux.phantom.policy).
+set -euo pipefail
+
+UNIT="andromeda-phantom.service"
+
+if ((EUID != 0)); then
+    echo "Hace falta ser administrador." >&2
+    exit 1
+fi
+
+case "${1:-}" in
+    on)
+        # «enable» lo deja activo también después de reiniciar: el modo sigue
+        # encendido hasta que se apague a propósito.
+        if ! systemctl enable --now "${UNIT}"; then
+            systemctl disable --now "${UNIT}" >/dev/null 2>&1 || true
+            echo "No se pudieron cargar las reglas de red del Modo Phantom." >&2
+            exit 1
+        fi
+        # Sin la tabla de reglas no hay protección: mejor decirlo que aparentar.
+        if ! nft list table inet andromeda_phantom >/dev/null 2>&1; then
+            systemctl disable --now "${UNIT}" >/dev/null 2>&1 || true
+            echo "Las reglas de red del Modo Phantom no quedaron cargadas." >&2
+            exit 1
+        fi
+        ;;
+    off)
+        systemctl disable --now "${UNIT}"
+        ;;
+    *)
+        echo "uso: $(basename "$0") on|off" >&2
+        exit 2
+        ;;
+esac

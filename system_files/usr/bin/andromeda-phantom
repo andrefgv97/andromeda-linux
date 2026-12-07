@@ -1,0 +1,216 @@
+#!/usr/bin/bash
+# andromeda-phantom — el Modo Phantom de Andromeda Linux.
+#
+# Tiene dos partes:
+#   · El Navegador Phantom: siempre disponible. Sale por la red Tor, no guarda
+#     historial y no deja que los sitios te sigan.
+#   · El Modo Phantom del sistema: un interruptor. Encendido, TODO lo que sale del
+#     equipo va por Tor y lo que no puede ir por Tor se bloquea.
+#
+#   andromeda phantom              cómo está el Modo Phantom
+#   andromeda phantom on           lo activa para todo el sistema (también: activar)
+#   andromeda phantom off          lo apaga (también: apagar)
+#   andromeda phantom probar       comprueba con qué IP sales a internet (también: test)
+#   andromeda phantom navegador    abre el Navegador Phantom (también: browser)
+#   andromeda phantom panel        ventana para activarlo o apagarlo
+#
+# Habla español si el sistema está en español; si no, inglés.
+set -euo pipefail
+
+UNIT="andromeda-phantom.service"
+TOR_UNIT="andromeda-phantom-tor.service"
+FLAG="${ANDROMEDA_PHANTOM_FLAG:-/run/andromeda-phantom/activo}"
+ROOT_HELPER="${ANDROMEDA_PHANTOM_ROOT_HELPER:-/usr/libexec/andromeda-phantom-root}"
+BROWSER="${ANDROMEDA_PHANTOM_BROWSER:-/usr/bin/andromeda-phantom-browser}"
+# Servicio del Proyecto Tor que dice con qué IP llegas y si es de la red Tor.
+CHECK_URL="${ANDROMEDA_PHANTOM_CHECK_URL:-https://check.torproject.org/api/ip}"
+
+lang="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
+if [[ "${lang}" == es* ]]; then ES=1; else ES=0; fi
+
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+    B=$'\033[1m' D=$'\033[2m' N=$'\033[0m'
+    VIOLET=$'\033[38;2;139;92;246m' CYAN=$'\033[38;2;34;211;238m'
+    GREEN=$'\033[32m' YELLOW=$'\033[33m' RED=$'\033[31m'
+else
+    B='' D='' N='' VIOLET='' CYAN='' GREEN='' YELLOW='' RED=''
+fi
+
+t() { if ((ES)); then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+say() { printf '%s\n' "$(t "$1" "$2")"; }
+die() {
+    printf '%s%s%s\n' "${RED}" "$(t "$1" "$2")" "${N}" >&2
+    exit 1
+}
+row() { printf '  %s%-18s%s %s\n' "${CYAN}" "$1" "${N}" "$2"; }
+
+TITLE="$(t 'Modo Phantom' 'Phantom Mode')"
+has_desktop() { [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v kdialog >/dev/null; }
+
+is_on() { [[ -e "${FLAG}" ]] && systemctl is-active --quiet "${UNIT}"; }
+
+# Corre algo como administrador: tal cual si ya lo es, con sudo en una terminal y
+# con la ventana de contraseña del escritorio si no hay terminal.
+as_root() {
+    if ((EUID == 0)); then
+        "$@"
+    elif [[ -t 0 && -t 1 ]]; then
+        sudo "$@"
+    else
+        pkexec "$@"
+    fi
+}
+
+# {"IsTor":true,"IP":"185.220.101.1"}, o nada si no hay respuesta.
+check() { curl -fsS --max-time "${1:-25}" "${CHECK_URL}" 2>/dev/null || true; }
+check_ip() { jq -r '.IP // empty' <<<"$1" 2>/dev/null || true; }
+check_is_tor() { [[ "$(jq -r '.IsTor // false' <<<"$1" 2>/dev/null || true)" == "true" ]]; }
+
+# Espera hasta minuto y medio a que Tor conecte; escribe la respuesta de check.
+wait_for_tor() {
+    local answer
+    for _ in $(seq 1 18); do
+        answer="$(check 8)"
+        if check_is_tor "${answer}"; then
+            printf '%s' "${answer}"
+            return 0
+        fi
+        sleep 5
+    done
+    return 1
+}
+
+browser_status() {
+    local version
+    version="$("${BROWSER}" --version 2>/dev/null || true)"
+    printf '%s' "${version:-$(t 'sin instalar' 'not installed')}"
+}
+
+cmd_status() {
+    printf '\n  %s✦ %s%s\n\n' "${VIOLET}${B}" "${TITLE}" "${N}"
+    if is_on; then
+        row "$(t 'Sistema' 'System')" "${GREEN}$(t 'ACTIVO: todo sale por Tor' 'ON: everything goes through Tor')${N}"
+        if systemctl is-active --quiet "${TOR_UNIT}"; then
+            row "Tor" "$(t 'en marcha' 'running')"
+        else
+            row "Tor" "${YELLOW}$(t 'no está en marcha: nada sale a internet' 'not running: nothing reaches the internet')${N}"
+        fi
+    else
+        row "$(t 'Sistema' 'System')" "$(t 'apagado: conexión normal' 'off: regular connection')"
+    fi
+    row "$(t 'Navegador Phantom' 'Phantom Browser')" "$(browser_status)"
+    printf '\n  %s%s%s\n\n' "${D}" "$(t 'Activar: andromeda phantom on · Apagar: andromeda phantom off · Comprobar: andromeda phantom probar' 'Turn on: andromeda phantom on · Turn off: andromeda phantom off · Check: andromeda phantom test')" "${N}"
+}
+
+cmd_on() {
+    local answer
+    if is_on; then
+        say "El Modo Phantom ya está activo." "Phantom Mode is already on."
+    else
+        as_root "${ROOT_HELPER}" on ||
+            die "No se pudo activar el Modo Phantom." "Phantom Mode could not be turned on."
+    fi
+    say "Conectando con la red Tor…" "Connecting to the Tor network…"
+    if answer="$(wait_for_tor)"; then
+        printf '%s%s%s\n' "${GREEN}" "$(t "Modo Phantom activo. Ahora sales a internet con la IP $(check_ip "${answer}"), de la red Tor." "Phantom Mode is on. You now reach the internet from $(check_ip "${answer}"), a Tor address.")" "${N}"
+        say "Para que tampoco quede historial, navega con el Navegador Phantom." "To leave no history either, browse with Phantom Browser."
+    else
+        printf '%s%s%s\n' "${YELLOW}" "$(t 'Modo Phantom activo, pero Tor todavía no conecta. Mientras no conecte, nada sale a internet. Comprueba en un momento con: andromeda phantom probar' 'Phantom Mode is on, but Tor has not connected yet. Until it does, nothing reaches the internet. Check again shortly with: andromeda phantom test')" "${N}"
+        return 3
+    fi
+}
+
+cmd_off() {
+    if is_on || systemctl is-enabled --quiet "${UNIT}" 2>/dev/null; then
+        as_root "${ROOT_HELPER}" off ||
+            die "No se pudo apagar el Modo Phantom." "Phantom Mode could not be turned off."
+    fi
+    say "Modo Phantom apagado: conexión normal, con tu IP de siempre." "Phantom Mode is off: regular connection, with your usual IP."
+}
+
+cmd_test() {
+    local answer ip
+    say "Comprobando con qué dirección sales a internet…" "Checking which address you reach the internet from…"
+    answer="$(check 40)"
+    ip="$(check_ip "${answer}")"
+    if [[ -z "${ip}" ]]; then
+        if is_on; then
+            die "No hubo respuesta: Tor todavía no conecta (o no hay internet). Con el Modo Phantom activo, nada sale mientras tanto." "No answer: Tor has not connected yet (or there is no internet). With Phantom Mode on, nothing gets out in the meantime."
+        fi
+        die "No hubo respuesta. Revisa tu conexión a internet." "No answer. Check your internet connection."
+    fi
+    if check_is_tor "${answer}"; then
+        printf '%s%s%s\n' "${GREEN}" "$(t "Sales por la red Tor. Los sitios ven la IP ${ip}, no la tuya." "You are going through Tor. Sites see ${ip}, not your own IP.")" "${N}"
+    else
+        printf '%s%s%s\n' "${YELLOW}" "$(t "Sales con tu IP real: ${ip}." "You are using your real IP: ${ip}.")" "${N}"
+        if is_on; then
+            die "El Modo Phantom está activo y aun así no sales por Tor. Apágalo y avisa: algo falla." "Phantom Mode is on and you are still not going through Tor. Turn it off and report it: something is wrong."
+        fi
+    fi
+}
+
+# Aviso al iniciar sesión, para no olvidar que el modo sigue activo.
+cmd_notice() {
+    is_on || exit 0
+    if has_desktop; then
+        kdialog --title "${TITLE}" --icon andromeda-phantom --passivepopup \
+            "$(t 'El Modo Phantom está activo: todo sale por la red Tor, más lento.' 'Phantom Mode is on: everything goes through Tor, more slowly.')" 12 >/dev/null 2>&1 || true
+    fi
+}
+
+cmd_panel() {
+    local text choice=0 result
+    if ! has_desktop; then
+        cmd_status
+        return
+    fi
+    if is_on; then
+        text="$(t 'El Modo Phantom está ACTIVO.\n\nTodo lo que sale de este equipo va por la red Tor: los sitios no ven tu IP. Es más lento, y los juegos y las descargas grandes funcionan mal mientras esté activo.' 'Phantom Mode is ON.\n\nEverything leaving this computer goes through Tor: sites do not see your IP. It is slower, and games and big downloads work poorly while it is on.')"
+        kdialog --title "${TITLE}" --icon andromeda-phantom --yesnocancel "${text}" \
+            --yes-label "$(t 'Apagarlo' 'Turn it off')" \
+            --no-label "$(t 'Abrir el Navegador Phantom' 'Open Phantom Browser')" \
+            --cancel-label "$(t 'Cerrar' 'Close')" || choice=$?
+        case "${choice}" in
+            0) result="$(cmd_off 2>&1)" || true ;;
+            1) exec "${BROWSER}" ;;
+            *) exit 0 ;;
+        esac
+    else
+        text="$(t 'El Modo Phantom está apagado.\n\nAl activarlo, todo lo que sale de este equipo va por la red Tor para ocultar tu IP, y lo que no puede ir por Tor se bloquea. Es más lento.\n\nSi solo quieres navegar en privado, basta con el Navegador Phantom.' 'Phantom Mode is off.\n\nWhen on, everything leaving this computer goes through Tor to hide your IP, and whatever cannot use Tor is blocked. It is slower.\n\nIf you only want to browse privately, Phantom Browser is enough.')"
+        kdialog --title "${TITLE}" --icon andromeda-phantom --yesnocancel "${text}" \
+            --yes-label "$(t 'Activarlo' 'Turn it on')" \
+            --no-label "$(t 'Abrir el Navegador Phantom' 'Open Phantom Browser')" \
+            --cancel-label "$(t 'Cerrar' 'Close')" || choice=$?
+        case "${choice}" in
+            0)
+                kdialog --title "${TITLE}" --icon andromeda-phantom --passivepopup \
+                    "$(t 'Activando el Modo Phantom y conectando con Tor…' 'Turning Phantom Mode on and connecting to Tor…')" 6 >/dev/null 2>&1 || true
+                result="$(cmd_on 2>&1)" || true
+                ;;
+            1) exec "${BROWSER}" ;;
+            *) exit 0 ;;
+        esac
+    fi
+    kdialog --title "${TITLE}" --icon andromeda-phantom --msgbox "${result}" >/dev/null 2>&1 || true
+}
+
+usage() {
+    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+command="${1:-estado}"
+shift || true
+case "${command}" in
+    estado | status) cmd_status ;;
+    on | activar | encender) cmd_on ;;
+    off | apagar | desactivar) cmd_off ;;
+    probar | test | check) cmd_test ;;
+    navegador | browser) exec "${BROWSER}" "$@" ;;
+    panel) cmd_panel ;;
+    aviso | notice) cmd_notice ;;
+    ayuda | help | -h | --help) usage ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac

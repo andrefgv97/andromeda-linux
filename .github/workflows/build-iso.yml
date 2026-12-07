@@ -1,0 +1,280 @@
+---
+# Andromeda Linux — genera la ISO de instalación directa de una variante.
+#
+# Se corre a mano: Actions → «Compilar ISO» → Run workflow, eligiendo la variante.
+# No corre solo: una ISO pesa varios GB y solo hace falta al instalar en un equipo
+# nuevo (los equipos ya instalados se actualizan sin ISO).
+#
+# Qué hace (ver iso/build-iso.sh):
+#   1. Toma la imagen publicada de la variante y el instalador oficial de Fedora.
+#   2. Los une en una ISO que instala sin internet.
+#   3. En Intel/AMD, la prueba en una máquina virtual: instala y arranca el sistema.
+#   4. Si la repo es pública, deja la ISO para descargar durante 30 días.
+name: Compilar ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      variante:
+        description: "Variante"
+        type: choice
+        default: andromeda
+        options:
+          - andromeda
+          - andromeda-nvidia
+          - andromeda-arm
+      canal:
+        description: "Canal"
+        type: choice
+        default: testing
+        options:
+          - testing
+          - stable
+      probar:
+        description: "Probarla en una máquina virtual (solo Intel/AMD)"
+        type: boolean
+        default: true
+  # TEMPORAL (rama de desarrollo): se quita antes de pasar a main.
+  push:
+    branches:
+      - iso
+    paths:
+      - "iso/**"
+      - ".github/workflows/build-iso.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.variante || 'andromeda' }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  iso:
+    name: ISO de ${{ inputs.variante || 'andromeda' }}
+    runs-on: ${{ inputs.variante == 'andromeda-arm' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: read
+    env:
+      VARIANTE: ${{ inputs.variante || 'andromeda' }}
+      CANAL: ${{ inputs.canal || 'testing' }}
+      PROBAR: ${{ github.event_name == 'push' || inputs.probar }}
+      REPO_PRIVADA: ${{ github.event.repository.private }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # TEMPORAL (rama de desarrollo): opciones de prueba en el mensaje del commit,
+      # una por línea, con la forma «iso-dev: CLAVE=valor».
+      - name: Development options
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          git log -1 --format=%B | sed -n 's/^iso-dev: *\([A-Z_]*=.*\)$/\1/p' | tee -a "${GITHUB_ENV}"
+
+      - name: Prepare disk space
+        id: disco
+        run: |
+          set -euo pipefail
+          libres() {
+            local gb
+            gb="$(df --output=avail -BG "$1" 2>/dev/null | tail -n 1 | tr -dc '0-9')"
+            echo "${gb:-0}"
+          }
+          df -h / /mnt 2>/dev/null || true
+          if (($(libres /mnt) < 50 && $(libres "${RUNNER_TEMP}") < 50)); then
+            echo "Poco espacio: se borran herramientas que esta tarea no usa."
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache \
+              /usr/local/share/boost /usr/local/.ghcup /usr/share/swift /usr/lib/jvm \
+              /usr/local/share/powershell /usr/local/share/chromium /usr/share/miniconda \
+              /opt/microsoft /opt/google /opt/az /usr/local/lib/node_modules
+            if command -v docker >/dev/null; then
+              sudo docker image prune --all --force >/dev/null 2>&1 || true
+            fi
+            df -h / /mnt 2>/dev/null || true
+          fi
+          if (($(libres /mnt) > $(libres "${RUNNER_TEMP}"))); then
+            base=/mnt/andromeda-iso
+          else
+            base="${RUNNER_TEMP}/andromeda-iso"
+          fi
+          sudo mkdir -p "${base}"
+          sudo chown "$(id -u):$(id -g)" "${base}"
+          echo "base=${base}" >>"${GITHUB_OUTPUT}"
+          echo "Carpeta de trabajo: ${base} ($(libres "${base}") GB libres)"
+
+      - name: Install tools
+        run: |
+          set -euo pipefail
+          paquetes=()
+          command -v podman >/dev/null || paquetes+=(podman)
+          command -v skopeo >/dev/null || paquetes+=(skopeo)
+          if [[ "${PROBAR}" == "true" && "$(uname -m)" == "x86_64" ]]; then
+            paquetes+=(qemu-system-x86 qemu-utils ovmf xorriso socat mtools dosfstools imagemagick)
+          fi
+          if ((${#paquetes[@]} > 0)); then
+            sudo apt-get update -q
+            sudo apt-get install -y -q --no-install-recommends "${paquetes[@]}"
+          fi
+          # podman sin root necesita un rango de usuarios propio para abrir imágenes de Fedora.
+          user="$(id -un)"
+          for file in /etc/subuid /etc/subgid; do
+            if ! grep -q "^${user}:" "${file}" 2>/dev/null; then
+              echo "${user}:100000:65536" | sudo tee -a "${file}" >/dev/null
+            fi
+          done
+          podman --version
+          skopeo --version
+
+      - name: Log in to GitHub Container Registry
+        env:
+          GH_ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "REGISTRY_AUTH_FILE=${RUNNER_TEMP}/containers-auth.json" >>"${GITHUB_ENV}"
+          skopeo login --authfile "${RUNNER_TEMP}/containers-auth.json" ghcr.io \
+            --username "${GH_ACTOR}" --password-stdin <<<"${GH_TOKEN}"
+
+      - name: Install cosign
+        if: hashFiles('keys/cosign.pub') != ''
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          # la misma versión que usa build.yml para firmar
+          cosign-release: "v3.1.5"
+
+      - name: Build ISO
+        id: iso
+        env:
+          ISO_OUTPUT_DIR: ${{ steps.disco.outputs.base }}/salida
+          ISO_WORK_DIR: ${{ steps.disco.outputs.base }}/trabajo
+        run: |
+          set -euo pipefail
+          iso/build-iso.sh "${VARIANTE}" "${CANAL}"
+          archivo="$(ls "${ISO_OUTPUT_DIR}"/*.iso)"
+          {
+            echo "archivo=${archivo}"
+            echo "nombre=$(basename "${archivo}")"
+          } >>"${GITHUB_OUTPUT}"
+
+      - name: Test ISO in a virtual machine
+        id: prueba
+        if: env.PROBAR == 'true' && runner.arch == 'X64'
+        env:
+          ISO: ${{ steps.iso.outputs.archivo }}
+          TRABAJO: ${{ steps.disco.outputs.base }}/prueba
+          # Las capturas también van al registro (en grupos plegados), para revisarlas
+          # sin descargar nada.
+          PRUEBA_CAPTURAS_EN_LOG: "1"
+        run: |
+          set -euo pipefail
+          if [[ ! -e /dev/kvm ]]; then
+            echo "::warning title=ISO sin probar::Esta máquina de GitHub no ofrece virtualización (KVM); la ISO se generó pero no se probó."
+            echo "resultado=sin-kvm" >>"${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo chmod 666 /dev/kvm
+          if iso/test/run-qemu-test.sh "${ISO}" "${TRABAJO}"; then
+            echo "resultado=bien" >>"${GITHUB_OUTPUT}"
+          else
+            echo "resultado=mal" >>"${GITHUB_OUTPUT}"
+            echo "::error title=La ISO no pasó la prueba::Revisa el registro de este paso. La ISO no se publica."
+            exit 1
+          fi
+
+      # En una repo privada puede no haber cupo ni para esto: que no detenga la tarea.
+      - name: Upload test screenshots
+        if: always() && steps.prueba.outcome != 'skipped'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: capturas-de-la-prueba-${{ env.VARIANTE }}
+          path: |
+            ${{ steps.disco.outputs.base }}/prueba/capturas/*.jpg
+            ${{ steps.disco.outputs.base }}/prueba/informe.txt
+            ${{ steps.disco.outputs.base }}/prueba/resultado.txt
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
+      # Una repo privada gratuita solo guarda 500 MB de archivos: la ISO no cabe.
+      - name: Upload ISO
+        id: subir
+        if: env.REPO_PRIVADA == 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.iso.outputs.archivo }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Upload checksum
+        if: env.REPO_PRIVADA == 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.iso.outputs.archivo }}.sha256
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      - name: Summary
+        if: always() && steps.iso.outcome == 'success'
+        env:
+          ISO: ${{ steps.iso.outputs.archivo }}
+          PRUEBA: ${{ steps.prueba.outputs.resultado }}
+          PRUEBA_PASO: ${{ steps.prueba.outcome }}
+          ENLACE: ${{ steps.subir.outputs.artifact-url }}
+          RESULTADO: ${{ steps.disco.outputs.base }}/prueba/resultado.txt
+        run: |
+          set -euo pipefail
+          dato() { jq -r "$1" "${ISO}.json"; }
+          case "${PRUEBA:-}" in
+            bien) prueba="✅ Se instaló sola en una máquina virtual sin red y el sistema arrancó" ;;
+            mal) prueba="❌ No pasó la prueba en máquina virtual" ;;
+            sin-kvm) prueba="⚠️ Sin probar: esta máquina de GitHub no ofrece virtualización" ;;
+            *)
+              if [[ "${PRUEBA_PASO}" == "skipped" && "$(uname -m)" != "x86_64" ]]; then
+                prueba="⚠️ Sin probar en máquina virtual (GitHub no puede virtualizar ARM); sí se comprobó su contenido"
+              elif [[ "${PRUEBA_PASO}" == "skipped" ]]; then
+                prueba="Sin probar (se pidió no probarla)"
+              else
+                prueba="❌ La prueba no terminó"
+              fi
+              ;;
+          esac
+          {
+            echo "## ISO de $(dato .variante) · canal $(dato .canal)"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Archivo | \`$(dato .iso)\` · $(($(dato .bytes) / 1024 / 1024)) MB |"
+            echo "| SHA-256 | \`$(dato .sha256)\` |"
+            echo "| Versión | $(dato .version) · Fedora $(dato .fedora) · $(dato .arquitectura) |"
+            echo "| Imagen incluida | \`$(dato .imagen)@$(dato .digest)\` |"
+            echo "| Se actualiza desde | \`$(dato '."se-actualiza-desde"')\` |"
+            echo "| Instalador | \`$(dato '."instalador-base"')\` (oficial de Fedora, firma comprobada) |"
+            echo "| Prueba | ${prueba} |"
+            echo
+            if [[ -s "${RESULTADO}" ]]; then
+              sed -n 's/^nota: /- ℹ️ /p; s/^aviso: /- ⚠️ /p; s/^fallo: /- ❌ /p' "${RESULTADO}"
+              echo
+            fi
+            if [[ -n "${ENLACE:-}" ]]; then
+              echo "### Descarga"
+              echo
+              echo "[$(dato .iso)](${ENLACE}) — disponible 30 días; hay que tener la sesión de GitHub iniciada."
+            elif [[ "${REPO_PRIVADA}" == "true" ]]; then
+              echo "### Descarga"
+              echo
+              echo "La repo es privada y GitHub solo le guarda 500 MB de archivos, así que la ISO no se conservó."
+              echo "Al hacerla pública, este mismo botón la deja lista para descargar."
+            fi
+          } >>"${GITHUB_STEP_SUMMARY}"

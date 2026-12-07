@@ -1,0 +1,168 @@
+# Andromeda Linux — kickstart del instalador directo
+#
+# Va dentro de la ISO que genera iso/build-iso.sh. Es un kickstart parcial: solo dice
+# QUÉ instalar (la imagen que viaja en la propia ISO). El idioma, el teclado, la zona
+# horaria, el disco y la cuenta se eligen en pantalla, así que el instalador nunca
+# toca un disco que la persona no haya escogido.
+#
+# Variante: @VARIANTE@ · canal: @CANAL@ · versión: @VERSION@
+# Imagen incluida: @IMAGEN_ORIGEN@@@DIGEST@
+# El sistema instalado se actualiza desde: @IMAGEN_DESTINO@
+
+# La imagen va en /container dentro de la ISO, en formato OCI y tal cual sale del
+# registro; el instalador monta la ISO en /run/install/repo. No se piden firmas aquí
+# porque la copia local no las lleva: su integridad la cubren los resúmenes (digests)
+# de la propia imagen y la suma SHA-256 de la ISO.
+ostreecontainer --url=/run/install/repo/container --transport=oci --no-signature-verification
+
+# El sistema instalado arranca siempre en el escritorio. Sin esta línea el instalador
+# lo decide solo, y si se instala en modo texto deja el sistema sin pantalla gráfica.
+xconfig --startxonboot
+
+# 1) Que el sistema instalado siga la imagen publicada. Recién instalado apunta a la
+#    copia de la ISO; aquí se cambia al registro para que lleguen las actualizaciones.
+%post --erroronfail
+set -euo pipefail
+mkdir -p /var/lib/andromeda
+exec > >(tee -a /var/lib/andromeda/instalacion.log) 2>&1
+
+destino="@IMAGEN_DESTINO@"
+opciones=(--mutate-in-place --transport registry)
+
+# Si la imagen trae la llave de firma de Andromeda, se exige firma válida al actualizar.
+if [[ -s /etc/pki/containers/andromeda.pub ]] &&
+    bootc switch "${opciones[@]}" --enforce-container-sigpolicy "${destino}"; then
+    echo "Andromeda: actualizaciones desde ${destino} (firma obligatoria)"
+else
+    bootc switch "${opciones[@]}" "${destino}"
+    echo "Andromeda: actualizaciones desde ${destino}"
+fi
+%end
+
+# 2) Argumentos de arranque que la imagen declara en /usr/lib/bootc/kargs.d. El
+#    instalador no los lee (bootc sí, pero solo al actualizar), así que se aplican
+#    aquí los que falten. Si algo falla, la instalación sigue.
+%post
+set -uo pipefail
+shopt -s nullglob
+mkdir -p /var/lib/andromeda
+exec > >(tee -a /var/lib/andromeda/instalacion.log) 2>&1
+
+archivos=(/usr/lib/bootc/kargs.d/*.toml)
+if ((${#archivos[@]} == 0)) || ! command -v python3 >/dev/null; then
+    exit 0
+fi
+
+mapfile -t deseados < <(
+    python3 - "${archivos[@]}" <<'PYTHON'
+import platform
+import re
+import sys
+import tomllib
+
+arquitectura = platform.machine()
+for ruta in sorted(sys.argv[1:]):
+    try:
+        with open(ruta, "rb") as archivo:
+            datos = tomllib.load(archivo)
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        print(f"Andromeda: no pude leer {ruta}: {error}", file=sys.stderr)
+        continue
+    permitidas = datos.get("match-architectures")
+    if permitidas and arquitectura not in permitidas:
+        continue
+    for entrada in datos.get("kargs", []):
+        # Un elemento puede traer varios argumentos; las comillas dobles se respetan.
+        for argumento in re.findall(r'(?:[^\s"]+|"[^"]*")+', str(entrada)):
+            print(argumento)
+PYTHON
+)
+
+entradas=(/boot/loader/entries/*.conf)
+actuales="  "
+if ((${#entradas[@]} > 0)); then
+    actuales=" $(sed -n 's/^options[[:space:]]*//p' "${entradas[@]}" | head -n 1) "
+fi
+faltan=()
+for argumento in "${deseados[@]}"; do
+    if [[ "${actuales}" != *" ${argumento} "* ]]; then
+        faltan+=("${argumento}")
+        actuales+="${argumento} "
+    fi
+done
+
+if ((${#faltan[@]} > 0)); then
+    echo "Andromeda: argumentos de arranque de la imagen: ${faltan[*]}"
+    ostree admin instutil set-kargs --merge "${faltan[@]}" ||
+        echo "Andromeda: no se pudieron aplicar; el sistema arranca igual sin ellos" >&2
+fi
+exit 0
+%end
+
+# 3) Raíz de solo lectura (composefs). En estas imágenes la raíz que se ve es una capa
+#    de solo lectura, y systemd no puede «remontarla» con las opciones que el
+#    instalador anota en /etc/fstab: el servicio systemd-remount-fs fallaría en cada
+#    arranque. Esa línea se retira y sus opciones (la compresión del disco) pasan a
+#    los argumentos de arranque, que es donde sí se aplican. Si algo falla, la
+#    instalación sigue.
+%post
+set -uo pipefail
+mkdir -p /var/lib/andromeda
+exec > >(tee -a /var/lib/andromeda/instalacion.log) 2>&1
+
+activo="$(awk '
+    /^\[/ { seccion = $0 }
+    seccion == "[composefs]" && /^[[:space:]]*enabled[[:space:]]*=/ {
+        sub(/^[^=]*=[[:space:]]*/, ""); sub(/[[:space:]]*$/, ""); print tolower($0)
+    }' /usr/lib/ostree/prepare-root.conf /etc/ostree/prepare-root.conf 2>/dev/null | tail -n 1)"
+case "${activo}" in
+    yes | true | 1 | signed | verity) ;;
+    *) exit 0 ;;
+esac
+
+linea="$(awk '$1 !~ /^#/ && $2 == "/" { print; exit }' /etc/fstab 2>/dev/null)"
+[[ -n "${linea}" ]] || exit 0
+read -r _ _ tipo opciones _ <<<"${linea}"
+
+# Las opciones que no son «qué subvolumen» ni valores por omisión.
+extra="$(tr ',' '\n' <<<"${opciones}" | grep -Ev '^(defaults|subvol=.*|subvolid=.*|ro|rw)$' | paste -sd, -)"
+entradas=(/boot/loader/entries/*.conf)
+actual=""
+if [[ -e "${entradas[0]}" ]]; then
+    actual="$(sed -n 's/^options[[:space:]]*//p' "${entradas[0]}" | tr ' ' '\n' | sed -n 's/^rootflags=//p' | tail -n 1)"
+fi
+
+if [[ "${tipo}" == "btrfs" && -n "${extra}" && -n "${actual}" && ",${actual}," != *",${extra},"* ]]; then
+    if ! ostree admin instutil set-kargs --merge --replace="rootflags=${actual},${extra}"; then
+        echo "Andromeda: no se pudieron pasar las opciones del disco a los argumentos de arranque" >&2
+        exit 0
+    fi
+    echo "Andromeda: opciones del disco en el arranque: rootflags=${actual},${extra}"
+fi
+sed -i -E 's|^([^#[:space:]]+[[:space:]]+/[[:space:]].*)$|# Andromeda: la raíz se monta con los argumentos de arranque (rootflags).\n# \1|' /etc/fstab
+echo "Andromeda: se retiró la línea de la raíz de /etc/fstab"
+exit 0
+%end
+
+# 4) Arranque seguro (Secure Boot). El núcleo de Bazzite va firmado con la llave de
+#    Universal Blue. Si el equipo tiene el arranque seguro activado, se deja pedida la
+#    inscripción de esa llave: al reiniciar aparece una pantalla azul (MOK) donde se
+#    elige «Enroll MOK» y se escribe la contraseña «universalblue». Sin arranque
+#    seguro, o en la variante ARM (que usa el núcleo de Fedora), no hace nada.
+%post
+mkdir -p /var/lib/andromeda
+exec > >(tee -a /var/lib/andromeda/instalacion.log) 2>&1
+llave=/etc/pki/akmods/certs/akmods-ublue.der
+
+[[ -d /sys/firmware/efi && -f ${llave} ]] || exit 0
+command -v mokutil >/dev/null || exit 0
+mokutil --sb-state 2>/dev/null | grep -qi 'SecureBoot enabled' || exit 0
+# mokutil --test-key devuelve 0 cuando la llave todavía NO está inscrita.
+mokutil --test-key "${llave}" >/dev/null 2>&1 || exit 0
+
+echo "Andromeda: arranque seguro activo; se pide inscribir la llave de Universal Blue"
+mokutil --timeout -1 || :
+printf 'universalblue\nuniversalblue\n' | mokutil --import "${llave}" ||
+    echo "Andromeda: no se pudo pedir la inscripción; hazlo después con: ujust enroll-secure-boot-key" >&2
+exit 0
+%end
