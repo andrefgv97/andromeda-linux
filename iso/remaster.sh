@@ -59,8 +59,9 @@ echo "instalador: ${url}/${iso_base}"
 curl -fL --retry 5 --retry-all-errors --silent --show-error -o "${sumas}" "${url}/${sumas}"
 curl -fL --retry 5 --retry-all-errors --silent --show-error -C - -o "${iso_base}" "${url}/${iso_base}"
 
-# La lista de sumas va firmada con la llave de Fedora, que ya trae este contenedor
-# (es la misma con la que comprueba los paquetes que instala).
+# La lista de sumas va firmada con la llave de Fedora. Primero se prueba con las
+# llaves que trae este contenedor (las mismas con las que comprueba sus paquetes);
+# si no sirven, con el llavero que Fedora publica para comprobar sus descargas.
 mapfile -t llaves < <(
     {
         rpm -ql fedora-gpg-keys 2>/dev/null
@@ -70,22 +71,33 @@ mapfile -t llaves < <(
             if [[ -f "${ruta}" ]]; then echo "${ruta}"; fi
         done
 )
-if ((${#llaves[@]} == 0)); then
-    echo "Llaves que trae el contenedor:"
-    find /etc/pki/rpm-gpg -maxdepth 1 -printf '%f -> %l\n' 2>&1 | sort | head -n 60
-    rpm -qa 'fedora-gpg-keys*' 'distribution-gpg-keys*' 2>&1
-    grep -rh '^gpgkey' /etc/yum.repos.d/ 2>/dev/null | sort -u
-    falla "este contenedor no trae la llave de Fedora ${FEDORA_VERSION}"
-fi
 GNUPGHOME="$(mktemp -d)"
 export GNUPGHOME
-gpg --batch --quiet --import "${llaves[@]}"
-echo "llave de Fedora: $(gpg --batch --list-keys --with-colons 2>/dev/null | awk -F: '$1 == "uid" {print $10; exit}')"
-gpg --batch --quiet --output sumas-verificadas.txt --decrypt "${sumas}" ||
-    falla "la firma de ${sumas} no es de Fedora"
+for ruta in "${llaves[@]}"; do
+    if gpg --batch --quiet --import "${ruta}" 2>/dev/null; then
+        echo "llave del contenedor: ${ruta}"
+    else
+        echo "(no es una llave que gpg entienda: ${ruta})"
+    fi
+done
+rm -f sumas-verificadas.txt
+if gpg --batch --quiet --output sumas-verificadas.txt --decrypt "${sumas}" 2>gpg-error.txt; then
+    echo "firma de ${sumas}: válida (llaves del contenedor de Fedora)"
+else
+    sed 's/^/    /' gpg-error.txt
+    echo "Con las llaves del contenedor no se pudo comprobar; se usa el llavero oficial de Fedora."
+    rm -f sumas-verificadas.txt
+    curl -fsSL --retry 5 --retry-all-errors -o fedora.gpg https://fedoraproject.org/fedora.gpg
+    if ! gpgv --keyring ./fedora.gpg --output sumas-verificadas.txt "${sumas}"; then
+        echo "Así empieza ${sumas}:"
+        head -n 12 "${sumas}" | sed 's/^/    /'
+        falla "la firma de ${sumas} no es de Fedora"
+    fi
+    echo "firma de ${sumas}: válida (llavero de fedoraproject.org)"
+fi
 sha256sum --check --ignore-missing sumas-verificadas.txt ||
     falla "la suma de ${iso_base} no coincide con la que publica Fedora"
-rm -rf "${GNUPGHOME}" "${sumas}" sumas-verificadas.txt
+rm -rf "${GNUPGHOME}" "${sumas}" sumas-verificadas.txt gpg-error.txt fedora.gpg
 echo "${iso_base}" >instalador-base.txt
 fin_grupo
 
