@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Phantom Browser
+Name[es]=Navegador Phantom
+GenericName=Private web browser
+GenericName[es]=Navegador web privado
+Comment=Browse through Tor: hides your IP, keeps no history and stops sites from tracking you
+Comment[es]=Navega por Tor: oculta tu IP, no guarda historial y no deja que los sitios te sigan
+Exec=andromeda-phantom-browser %u
+Icon=andromeda-phantom-browser
+Terminal=false
+Categories=Network;WebBrowser;
+Keywords=tor;browser;private;privacy;anonymous;phantom;navegador;privado;privacidad;anonimo;
+StartupWMClass=Tor Browser
+StartupNotify=true

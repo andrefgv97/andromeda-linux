@@ -7,6 +7,8 @@
 #   andromeda canal [testing|stable]    cambia de canal (también: channel)
 #   andromeda base [-y]                 vuelve a la base: Bazzite, o Fedora Kinoite en ARM
 #                                       (también: bazzite, back-to-bazzite)
+#   andromeda phantom [on|off|probar]   Modo Phantom: todo por la red Tor (ver
+#                                       andromeda-phantom)
 #   andromeda ayuda                     ayuda (también: help)
 #
 # Habla español si el sistema está en español; si no, inglés.
@@ -111,6 +113,9 @@ cmd_info() {
     row "$(t 'Compilada' 'Built')" "${built}${sha:+  ${D}#${sha}${N}}"
     if [[ -n "${staged}" ]]; then
         row "$(t 'Al reiniciar' 'After reboot')" "${YELLOW}$(plain_ref "${staged}")${N}"
+    fi
+    if [[ -e /run/andromeda-phantom/activo ]]; then
+        row "$(t 'Modo Phantom' 'Phantom Mode')" "${GREEN}$(t 'activo: todo sale por Tor' 'on: everything goes through Tor')${N}"
     fi
     printf '\n  %s%s%s\n\n' "${D}" "$(t 'Actualizar: andromeda actualizar · Cambiar de canal: andromeda canal' 'Update: andromeda update · Switch channel: andromeda channel')" "${N}"
 }
@@ -222,6 +227,7 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
   andromeda actualizar                busca la versión nueva; entra al reiniciar
   andromeda canal [testing|stable]    cambia de canal (también: channel)
   andromeda base [-y]                 vuelve a la base: Bazzite, o Fedora Kinoite en ARM
+  andromeda phantom [on|off|probar]   Modo Phantom: todo sale por la red Tor
   andromeda ayuda                     esta ayuda
 
 Desde ujust (en Bazzite): andromeda-info, andromeda-channel, andromeda-back-to-bazzite
@@ -234,6 +240,7 @@ ${B}andromeda${N} — Andromeda Linux image info, updates and channels
   andromeda update                    get the new version; applied on reboot
   andromeda channel [testing|stable]  switch channel (also: canal)
   andromeda base [-y]                 go back to the base: Bazzite, or Fedora Kinoite on ARM
+  andromeda phantom [on|off|test]     Phantom Mode: everything goes through Tor
   andromeda help                      this help
 
 From ujust (on Bazzite): andromeda-info, andromeda-channel, andromeda-back-to-bazzite
@@ -248,6 +255,7 @@ info | estado | status) cmd_info ;;
 actualizar | update | upgrade) cmd_update ;;
 canal | channel) cmd_channel "${1:-}" ;;
 base | back-to-base | bazzite | back-to-bazzite | volver) cmd_base "${1:-}" ;;
+phantom | fantasma) exec "${ANDROMEDA_PHANTOM:-/usr/bin/andromeda-phantom}" "$@" ;;
 ayuda | help | -h | --help) usage ;;
 *)
     usage >&2

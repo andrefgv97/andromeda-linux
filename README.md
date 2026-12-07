@@ -110,10 +110,41 @@ Andromeda no trae telemetría ni acceso remoto encendido, y cada compilación lo
 | Firmware (fwupd) | LVFS | Solo cuando un programa busca actualizaciones de firmware |
 | Ubicación por Wi-Fi (variantes x86) | BeaconDB | Solo si una app pide tu ubicación y la permites |
 | Steam (variantes x86) | Valve | Cuando abres Steam |
+| Navegador Phantom | torproject.org y la red Tor | Al instalarlo (la primera vez que lo abres) y mientras lo usas |
+| Modo Phantom del sistema | La red Tor; `andromeda phantom probar` consulta check.torproject.org | Solo mientras está activo |
 
 Las estadísticas de uso de KDE (*Configuración del sistema → Comentarios del usuario*) vienen apagadas y solo se envían si las enciendes. `avahi-daemon` anuncia el nombre del equipo en tu red local para impresoras y otros equipos; no sale a internet. Los agentes de máquina virtual (QEMU, VMware, VirtualBox) solo arrancan dentro de una máquina virtual.
 
 **Mientras no haya llave de firma**, el equipo acepta cualquier imagen que se publique en tu cuenta de GitHub, así que esa cuenta es la llave de todo: protégela con verificación en dos pasos. Con la firma configurada (paso 2 de abajo), solo acepta imágenes firmadas con tu llave.
+
+## Modo Phantom
+
+Privacidad máxima cuando la quieras. Tiene dos partes:
+
+**Navegador Phantom** (siempre disponible, en el menú de aplicaciones). Es el [Tor Browser](https://www.torproject.org/es/) oficial, sin cambios:
+
+- Sale a internet por la red Tor: los sitios ven una dirección de Tor, no tu IP.
+- No guarda historial, cookies ni caché: al cerrarlo no queda nada.
+- No deja que te sigan: cada sitio queda aislado de los demás y todos los usuarios de Tor se ven iguales. No usa listas de bloqueo; evita el rastreo por diseño.
+
+La primera vez se descarga del Proyecto Tor (unos 120 MB), se comprueba su firma y se instala en tu carpeta personal. Después se actualiza solo.
+
+**Modo Phantom del sistema** (un interruptor: app «Modo Phantom», o en la terminal):
+
+```bash
+andromeda phantom on        # todo el equipo sale por Tor
+andromeda phantom probar    # con qué IP te ven los sitios
+andromeda phantom off       # conexión normal
+```
+
+Encendido, todo lo que sale del equipo va por Tor, sea de la app que sea. Lo que no puede ir por Tor (llamadas y juegos en línea por UDP, IPv6, `ping`, la red local, contenedores y máquinas virtuales con red propia) se bloquea en lugar de salir con tu IP real. Si Tor se cae, nada sale. Sigue activo después de reiniciar, hasta que lo apagues; al iniciar sesión un aviso te lo recuerda.
+
+Mientras está activo:
+
+- Todo va más lento, y Steam, los juegos en línea y las descargas grandes funcionan mal. Las actualizaciones del sistema se pausan y se reanudan solas al apagarlo.
+- Para que tampoco quede historial, navega con el Navegador Phantom: tu navegador de siempre sigue guardando el suyo, y si entras a tus cuentas (correo, redes) esos sitios saben quién eres aunque no vean tu IP.
+
+Qué no es: no te vuelve invisible. Tu proveedor de internet puede ver que usas Tor (no qué haces), y el Modo Phantom no cambia lo que tú mismo escribes o inicias sesión. Para situaciones de riesgo real existe [Tails](https://tails.net/index.es.html), un sistema hecho solo para eso.
 
 ## Configuración inicial (una sola vez)
 
@@ -139,6 +170,7 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 - **Comando `andromeda`:** imagen, canal, versión, base y estado de la firma; busca actualizaciones, cambia de canal y regresa a la base. En español o inglés, según el idioma del sistema.
 - **Actualizaciones automáticas** en las tres variantes: con uupd en las de Bazzite y con rpm-ostree en la de ARM.
 - **ujust** (variantes x86): `andromeda-info`, `andromeda-channel` y `andromeda-back-to-bazzite`.
+- **Modo Phantom:** el Navegador Phantom (Tor Browser) y un interruptor para mandar todo el sistema por la red Tor.
 - **Firma:** con `keys/cosign.pub`, el sistema solo acepta imágenes de Andromeda firmadas con esa llave.
 - En las variantes x86, todo lo demás viene de Bazzite: Steam, Proton, Lutris, códecs y controladores. La de ARM trae lo de Fedora Kinoite.
 
@@ -147,12 +179,12 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | Ruta | Qué es |
 |---|---|
 | `Containerfile` | Receta de la imagen: parte de Bazzite y corre los pasos de `build_files/` |
-| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `60` privacidad, `90` revisiones, `95` revisión de privacidad y acceso |
+| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `90` revisiones, `95` revisión de privacidad y acceso |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
 | `Justfile` | `just build`, `just lint`, `just logo` |
-| `assets/logo/` | Generador del emblema |
+| `assets/logo/`, `assets/phantom/` | Generadores del emblema y de los íconos del Modo Phantom |
 | `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub) y `promote.yml` (testing → stable) |
 
 Para añadir un paso de construcción, crea `build_files/NN-nombre.sh`; `build.sh` los corre en orden. Si una revisión de los pasos `90` o `95` falla, la imagen no se publica.
@@ -163,6 +195,7 @@ Para compilar en un equipo con Linux y podman: `just build`, `just build androme
 
 - Basado en [ublue-os/image-template](https://github.com/ublue-os/image-template) de Universal Blue (Apache-2.0), con cambios para Andromeda Linux.
 - Construido sobre [Bazzite](https://github.com/ublue-os/bazzite) y [Fedora Kinoite](https://fedoraproject.org/atomic-desktops/kinoite/). Andromeda Linux no está afiliada a Universal Blue, Bazzite ni Fedora.
+- El Navegador Phantom es [Tor Browser](https://www.torproject.org/), del Proyecto Tor; la llave con la que se comprueba su firma viene de [torbrowser-launcher](https://gitlab.torproject.org/tpo/applications/torbrowser-launcher) (MIT). Andromeda Linux no está afiliada al Proyecto Tor.
 - Licencia: [Apache-2.0](LICENSE).
 
 Linux® es marca registrada de Linus Torvalds en EE. UU. y otros países.

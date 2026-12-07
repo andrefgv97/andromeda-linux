@@ -1,0 +1,140 @@
+#!/usr/bin/bash
+# Navegador Phantom — el Tor Browser oficial, en tu carpeta personal.
+#
+# Sale a internet por la red Tor (tu IP queda oculta), no guarda historial y aísla
+# cada sitio para que no te sigan de una página a otra. Es el navegador del Proyecto
+# Tor sin cambios: aquí solo se descarga, se comprueba su firma y se abre.
+#
+#   andromeda-phantom-browser              abre el navegador (la primera vez lo instala)
+#   andromeda-phantom-browser --instalar   vuelve a descargarlo e instalarlo
+#   andromeda-phantom-browser --version    versión instalada
+#
+# Después de instalado se actualiza solo, con su propio actualizador.
+# Habla español si el sistema está en español; si no, inglés.
+set -euo pipefail
+
+# Llave con la que el Proyecto Tor firma el navegador, y su huella.
+KEY_FILE="${ANDROMEDA_PHANTOM_KEY:-/usr/share/andromeda/phantom/tor-browser-developers.asc}"
+KEY_FINGERPRINT="EF6E286DDA85EA2A4BA7DE684E2C6E8793298290"
+KEY_WKD_URL="https://openpgpkey.torproject.org/.well-known/openpgpkey/torproject.org/hu/kounek7zrdx745qydx6p59t9mqjpuhdf?l=torbrowser"
+DOWNLOADS_URL="${ANDROMEDA_PHANTOM_DOWNLOADS_URL:-https://aus1.torproject.org/torbrowser/update_3/release/downloads.json}"
+# Con el Modo Phantom del sistema activo, el navegador usa el Tor del sistema.
+SYSTEM_FLAG="${ANDROMEDA_PHANTOM_FLAG:-/run/andromeda-phantom/activo}"
+
+DATA_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}/andromeda-phantom"
+APP_DIR="${DATA_DIR}/tor-browser"
+
+lang="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
+if [[ "${lang}" == es* ]]; then ES=1; else ES=0; fi
+t() { if ((ES)); then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+TITLE="$(t 'Navegador Phantom' 'Phantom Browser')"
+
+# Avisos: en ventana si hay escritorio, y siempre en la terminal.
+notice() {
+    printf '%s\n' "$1"
+    if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v kdialog >/dev/null; then
+        kdialog --title "${TITLE}" --icon andromeda-phantom-browser --passivepopup "$1" 8 >/dev/null 2>&1 || true
+    fi
+}
+fail() {
+    printf '%s\n' "$1" >&2
+    if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v kdialog >/dev/null; then
+        kdialog --title "${TITLE}" --icon andromeda-phantom-browser --error "$1" >/dev/null 2>&1 || true
+    fi
+    exit 1
+}
+
+installed_version() {
+    sed -n 's/^.*"version" *: *"\([^"]*\)".*$/\1/p' "${APP_DIR}/Browser/tbb_version.json" 2>/dev/null | head -n 1
+}
+
+# ¿La firma es válida y es de la llave del Proyecto Tor?
+signature_ok() {
+    local gnupg="$1" signature="$2" file="$3" status
+    status="$(gpg --homedir "${gnupg}" --batch --status-fd 1 --verify "${signature}" "${file}" 2>/dev/null || true)"
+    grep -Eq "^\[GNUPG:\] VALIDSIG .* ${KEY_FINGERPRINT}\$" <<<"${status}"
+}
+
+install_browser() {
+    local platform json version url work gnupg
+    case "$(uname -m)" in
+        x86_64) platform="linux-x86_64" ;;
+        aarch64) platform="linux-aarch64" ;;
+        *) fail "$(t "El Navegador Phantom no existe para este tipo de equipo ($(uname -m))." "Phantom Browser is not available for this kind of machine ($(uname -m)).")" ;;
+    esac
+    for tool in curl jq gpg tar xz; do
+        command -v "${tool}" >/dev/null || fail "$(t "Falta la herramienta ${tool}." "Missing tool: ${tool}.")"
+    done
+
+    notice "$(t 'Descargando el Navegador Phantom (unos 120 MB, solo esta vez)…' 'Downloading Phantom Browser (about 120 MB, only this once)…')"
+    mkdir -p "${DATA_DIR}"
+    work="$(mktemp -d "${DATA_DIR}/descarga.XXXXXX")"
+    # shellcheck disable=SC2064
+    trap "rm -rf '${work}'" EXIT
+
+    # La versión vigente y su dirección de descarga, según el Proyecto Tor.
+    json="$(curl -fsSL --retry 3 --max-time 60 "${DOWNLOADS_URL}")" ||
+        fail "$(t 'No pude conectar con torproject.org. Revisa tu conexión a internet.' 'Could not reach torproject.org. Check your internet connection.')"
+    version="$(jq -r '.version // empty' <<<"${json}" 2>/dev/null || true)"
+    url="$(jq -r --arg p "${platform}" '.downloads[$p].ALL.binary // empty' <<<"${json}" 2>/dev/null || true)"
+    [[ "${version}" =~ ^[0-9][0-9a-z.]*$ ]] ||
+        fail "$(t 'No pude saber cuál es la versión vigente del navegador.' 'Could not find out the current browser version.')"
+    if [[ "${url}" != https://*.torproject.org/* ]]; then
+        url="https://dist.torproject.org/torbrowser/${version}/tor-browser-${platform}-${version}.tar.xz"
+    fi
+
+    if ! curl -fL --retry 3 --silent --show-error -o "${work}/tor-browser.tar.xz" "${url}" ||
+        ! curl -fL --retry 3 --silent --show-error -o "${work}/tor-browser.tar.xz.asc" "${url}.asc"; then
+        fail "$(t "La descarga no terminó (${url}). Vuelve a intentarlo." "The download did not finish (${url}). Try again.")"
+    fi
+
+    # Firma: primero con la llave que trae Andromeda; si el Proyecto Tor ya la renovó,
+    # se baja la vigente de su servidor y se exige la misma huella.
+    gnupg="${work}/gnupg"
+    mkdir -m 0700 "${gnupg}"
+    gpg --homedir "${gnupg}" --batch --quiet --import "${KEY_FILE}" 2>/dev/null || true
+    if ! signature_ok "${gnupg}" "${work}/tor-browser.tar.xz.asc" "${work}/tor-browser.tar.xz"; then
+        curl -fsSL --retry 3 --max-time 60 -o "${work}/llave.gpg" "${KEY_WKD_URL}" 2>/dev/null &&
+            gpg --homedir "${gnupg}" --batch --quiet --import "${work}/llave.gpg" 2>/dev/null || true
+        signature_ok "${gnupg}" "${work}/tor-browser.tar.xz.asc" "${work}/tor-browser.tar.xz" ||
+            fail "$(t 'La descarga no trae la firma del Proyecto Tor, así que no se instala.' 'The download is not signed by the Tor Project, so it will not be installed.')"
+    fi
+
+    tar -xJf "${work}/tor-browser.tar.xz" -C "${work}"
+    [[ -x "${work}/tor-browser/Browser/start-tor-browser" ]] ||
+        fail "$(t 'El paquete descargado no tiene la forma esperada.' 'The downloaded package does not look as expected.')"
+    rm -rf "${APP_DIR}"
+    mv "${work}/tor-browser" "${APP_DIR}"
+    rm -rf "${work}"
+    trap - EXIT
+    printf '%s\n' "$(t "Navegador Phantom ${version} instalado (firma comprobada)." "Phantom Browser ${version} installed (signature verified).")"
+}
+
+case "${1:-}" in
+    --version)
+        version="$(installed_version)"
+        printf '%s\n' "${version:-$(t 'sin instalar' 'not installed')}"
+        exit 0
+        ;;
+    --instalar | --install | --reinstalar | --reinstall)
+        install_browser
+        exit 0
+        ;;
+    -h | --help | --ayuda)
+        sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+        exit 0
+        ;;
+esac
+
+if [[ ! -x "${APP_DIR}/Browser/start-tor-browser" ]]; then
+    install_browser
+fi
+
+# Con el Modo Phantom del sistema activo ya hay un Tor en marcha: el navegador lo usa
+# en lugar de abrir el suyo (Tor dentro de Tor sería más lento y no más privado).
+if [[ -e "${SYSTEM_FLAG}" ]]; then
+    export TOR_PROVIDER=none TOR_SKIP_LAUNCH=1 TOR_SOCKS_HOST=127.0.0.1 TOR_SOCKS_PORT=9050
+fi
+
+cd "${APP_DIR}"
+exec ./Browser/start-tor-browser --detach "$@"

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Phantom Mode reminder
+Name[es]=Aviso del Modo Phantom
+Comment=Reminds you at login when Phantom Mode is still on
+Comment[es]=Recuerda al iniciar sesión que el Modo Phantom sigue activo
+Exec=andromeda-phantom aviso
+Icon=andromeda-phantom
+Terminal=false
+NoDisplay=true
+X-KDE-autostart-phase=2

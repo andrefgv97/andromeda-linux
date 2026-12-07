@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Andromeda Linux: activar o apagar el Modo Phantom pide la contraseña de un
+     administrador, igual que con sudo. -->
+<policyconfig>
+  <vendor>Andromeda Linux</vendor>
+  <action id="org.andromedalinux.phantom">
+    <description>Turn Phantom Mode on or off</description>
+    <description xml:lang="es">Activar o apagar el Modo Phantom</description>
+    <message>Authentication is required to turn Phantom Mode on or off</message>
+    <message xml:lang="es">Escribe tu contraseña para activar o apagar el Modo Phantom</message>
+    <icon_name>andromeda-phantom</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/andromeda-phantom-root</annotate>
+  </action>
+</policyconfig>

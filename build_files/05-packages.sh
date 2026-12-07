@@ -9,3 +9,19 @@ ROOT="${ROOT:-}"
 if [[ -z "${ROOT}" ]] && ! command -v jq >/dev/null; then
     dnf5 install -y jq
 fi
+
+# Modo Phantom: Tor para el interruptor de todo el sistema, nft para sus reglas de
+# red y lo que usa el Navegador Phantom para descargarse y comprobar su firma.
+# El servicio tor.service queda apagado (ver el paso 70).
+if [[ -z "${ROOT}" ]]; then
+    faltan=()
+    command -v tor >/dev/null || faltan+=(tor)
+    command -v nft >/dev/null || faltan+=(nftables)
+    command -v gpg >/dev/null || faltan+=(gnupg2)
+    command -v curl >/dev/null || faltan+=(curl)
+    command -v xz >/dev/null || faltan+=(xz)
+    command -v kdialog >/dev/null || faltan+=(kdialog)
+    if ((${#faltan[@]} > 0)); then
+        dnf5 install -y "${faltan[@]}"
+    fi
+fi
