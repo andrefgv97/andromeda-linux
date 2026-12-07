@@ -9,7 +9,7 @@
 #   1. Toma la imagen publicada de la variante y el instalador oficial de Fedora.
 #   2. Los une en una ISO que instala sin internet.
 #   3. En Intel/AMD, la prueba en una máquina virtual: instala y arranca el sistema.
-#   4. Si la repo es pública, deja la ISO para descargar durante 7 días.
+#   4. Si la repo es pública, deja la ISO para descargar durante 30 días.
 name: Compilar ISO
 
 on:
@@ -165,6 +165,9 @@ jobs:
         env:
           ISO: ${{ steps.iso.outputs.archivo }}
           TRABAJO: ${{ steps.disco.outputs.base }}/prueba
+          # Las capturas también van al registro (en grupos plegados), para revisarlas
+          # sin descargar nada.
+          PRUEBA_CAPTURAS_EN_LOG: "1"
         run: |
           set -euo pipefail
           if [[ ! -e /dev/kvm ]]; then
@@ -209,7 +212,7 @@ jobs:
           path: ${{ steps.iso.outputs.archivo }}
           archive: false
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
           overwrite: true
 
       - name: Upload checksum
@@ -219,7 +222,7 @@ jobs:
           path: ${{ steps.iso.outputs.archivo }}.sha256
           archive: false
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
           overwrite: true
 
       - name: Summary
@@ -261,13 +264,13 @@ jobs:
             echo "| Prueba | ${prueba} |"
             echo
             if [[ -s "${RESULTADO}" ]]; then
-              sed -n 's/^aviso: /- ⚠️ /p; s/^fallo: /- ❌ /p' "${RESULTADO}"
+              sed -n 's/^nota: /- ℹ️ /p; s/^aviso: /- ⚠️ /p; s/^fallo: /- ❌ /p' "${RESULTADO}"
               echo
             fi
             if [[ -n "${ENLACE:-}" ]]; then
               echo "### Descarga"
               echo
-              echo "[$(dato .iso)](${ENLACE}) — disponible 7 días; hay que tener la sesión de GitHub iniciada."
+              echo "[$(dato .iso)](${ENLACE}) — disponible 30 días; hay que tener la sesión de GitHub iniciada."
             elif [[ "${REPO_PRIVADA}" == "true" ]]; then
               echo "### Descarga"
               echo

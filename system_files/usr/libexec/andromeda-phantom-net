@@ -16,8 +16,12 @@ case "${1:-}" in
         nft -f "${REGLAS}"
         install -d -m 0755 "$(dirname "${MARCA}")"
         : >"${MARCA}"
-        # La carpeta de datos del Tor del Modo Phantom.
+        # La carpeta de datos del Tor del Modo Phantom, con la etiqueta de SELinux que
+        # Tor necesita para escribir en ella (si se crea aquí, saldría con otra).
         install -d -m 0700 -o toranon -g toranon /var/lib/tor /var/lib/tor/andromeda-phantom
+        if command -v restorecon >/dev/null; then
+            restorecon -R /var/lib/tor || true
+        fi
         # SELinux solo deja a Tor abrir sus puertos habituales; los de redirección
         # (9040 y 9053) necesitan este permiso, que se quita al apagar el modo.
         if command -v setsebool >/dev/null; then

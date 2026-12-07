@@ -41,7 +41,7 @@ Cada variante tiene su ISO de instalación directa: se arranca desde ella, se el
 | `andromeda-nvidia-…-x86_64.iso` | PC con NVIDIA GTX 900 o 1000 (como la GTX 1060) |
 | `andromeda-arm-…-aarch64.iso` | Máquinas virtuales en una Mac con Apple Silicon (la Mac Studio) |
 
-**Cómo se consigue.** *Actions → Compilar ISO → Run workflow*, eliges la variante y esperas unos 40 minutos. Al terminar, la página de esa corrida muestra un resumen con el enlace de descarga (hay que tener la sesión de GitHub iniciada) y la suma SHA-256. La ISO se guarda 7 días; se puede volver a generar cuando haga falta. Pesa varios GB.
+**Cómo se consigue.** *Actions → Compilar ISO → Run workflow*, eliges la variante y esperas unos 40 minutos. Al terminar, la página de esa corrida muestra un resumen con el enlace de descarga (hay que tener la sesión de GitHub iniciada) y la suma SHA-256. La ISO se guarda 30 días; se puede volver a generar cuando haga falta (también instala bien una ISO de hace semanas: el sistema se pone al día solo al conectarse). Pesa varios GB.
 
 **Cómo está hecha.** Es el instalador oficial de Fedora (se descarga de Fedora y se comprueba su firma) con dos añadidos: la imagen publicada de Andromeda, copiada tal cual del registro, y unas instrucciones para que instale esa imagen. En Intel/AMD, antes de publicarla GitHub la prueba sola en una máquina virtual sin red: la arranca, instala en un disco vacío y enciende el sistema instalado. La de ARM no se puede probar así (GitHub no virtualiza ARM); se comprueba su contenido.
 

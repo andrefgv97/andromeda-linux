@@ -81,6 +81,7 @@ pid_qemu=""
 red=(-nic none)
 fallos=()
 avisos=()
+notas=()
 
 terminar() {
     if [[ -n ${pid_qemu} ]] && kill -0 "${pid_qemu}" 2>/dev/null; then
@@ -131,7 +132,10 @@ maquina() {
 }
 
 # Texto legible de un registro del puerto serie (sin colores ni retornos de carro).
-limpio() { tr -d '\r' <"$1" | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\x1b\][^\\]*\\//g'; }
+limpio() {
+    tr -d '\r' <"$1" |
+        sed -E 's/\x1b\[[0-9;?!>=]*[ -\/]*[@-~]//g; s/\x1b\][^\x07\x1b]*(\x07|\x1b\\)//g; s/\x1b[()][0-9A-Za-z]//g; s/\x1b[0-9=>A-Za-z]//g'
+}
 
 # Espera a que QEMU termine solo. $1: segundos como máximo.
 espera_apagado() {
@@ -377,9 +381,11 @@ if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
 
     informe_red="${trabajo}/informe-con-red.txt"
     limpio "${serie}" | sed -E 's/^(\[ *[0-9]+\.[0-9]+\] )?([A-Za-z0-9_.@-]+\[[0-9]+\]: )?//' >"${trabajo}/serie-con-red.txt"
-    # La captura que mandó el sistema instalado (el Navegador Phantom sin ventana).
-    awk '/^CAPTURA-INVITADO-INICIO /{dentro=1; next} /^CAPTURA-INVITADO-FIN/{dentro=0} dentro' \
-        "${trabajo}/serie-con-red.txt" | base64 -d >"${trabajo}/capturas/06-navegador-phantom.png" 2>/dev/null || true
+    # La captura que mandó el sistema instalado (el Navegador Phantom sin ventana). Solo
+    # se toman líneas de base64: la consola puede intercalar otros mensajes.
+    awk '/CAPTURA-INVITADO-INICIO /{dentro=1; next} /CAPTURA-INVITADO-FIN/{dentro=0} dentro' \
+        "${trabajo}/serie-con-red.txt" | grep -E '^[A-Za-z0-9+/=]+$' |
+        base64 -d >"${trabajo}/capturas/06-navegador-phantom.png" 2>/dev/null || true
     if [[ -s ${trabajo}/capturas/06-navegador-phantom.png ]]; then
         if command -v convert >/dev/null &&
             convert "${trabajo}/capturas/06-navegador-phantom.png" -resize '1024x1024>' -quality 72 \
@@ -390,7 +396,7 @@ if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
     else
         rm -f "${trabajo}/capturas/06-navegador-phantom.png"
     fi
-    awk '/=== ANDROMEDA-PRUEBA PHANTOM INICIO ===/{dentro=1} /^CAPTURA-INVITADO-INICIO /{salta=1} dentro && !salta {print} /^CAPTURA-INVITADO-FIN/{salta=0} /=== ANDROMEDA-PRUEBA PHANTOM FIN ===/{dentro=0}' \
+    awk '/=== ANDROMEDA-PRUEBA PHANTOM INICIO ===/{dentro=1} /CAPTURA-INVITADO-INICIO /{salta=1} dentro && !salta {print} /CAPTURA-INVITADO-FIN/{salta=0} /=== ANDROMEDA-PRUEBA PHANTOM FIN ===/{dentro=0}' \
         "${trabajo}/serie-con-red.txt" >"${informe_red}"
     echo "::group::Informe del Modo Phantom"
     cat "${informe_red}"
@@ -401,36 +407,56 @@ if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
         echo "::endgroup::"
     fi
 
-    fantasma() { sed -n "s/^phantom: $1=//p" "${informe_red}" | head -n 1; }
+    fantasma() { sed -n "s/^.*phantom: $1=//p" "${informe_red}" | head -n 1; }
     # Un fallo del Modo Phantom detiene la prueba, salvo PRUEBA_PHANTOM_ESTRICTO=0.
+    phantom_bien=1
     falla_phantom() {
+        phantom_bien=0
         if [[ ${PRUEBA_PHANTOM_ESTRICTO:-1} == 1 ]]; then fallos+=("Modo Phantom: $1"); else avisos+=("Modo Phantom: $1"); fi
     }
     if [[ "$(fantasma instalado)" == si ]]; then
-        antes="$(fantasma antes)"
-        if [[ -z ${antes} ]]; then
+        if [[ -z "$(fantasma antes)" ]]; then
             avisos+=("Modo Phantom sin probar: la máquina virtual de prueba no tuvo internet")
         else
-            [[ ${antes} == *'"IsTor":false'* ]] || falla_phantom "antes de activarlo la conexión ya salía por Tor (${antes})"
-            [[ "$(fantasma encendido_de_fabrica)" == disabled* ]] ||
+            [[ "$(fantasma antes)" == *'"IsTor":false'* ]] ||
+                falla_phantom "antes de activarlo, la conexión ya salía por Tor ($(fantasma antes))"
+            [[ "$(fantasma encendido_de_fabrica)" == disabled ]] ||
                 falla_phantom "viene encendido de fábrica ($(fantasma encendido_de_fabrica))"
-            [[ "$(fantasma servicio)" == "active tor_servicio=active" ]] ||
-                falla_phantom "sus servicios no quedaron activos ($(fantasma servicio))"
+            [[ "$(fantasma tor_normal)" == disabled ]] ||
+                falla_phantom "el Tor normal del sistema viene encendido ($(fantasma tor_normal))"
+            [[ "$(fantasma navegador_version)" =~ ^[0-9] ]] ||
+                falla_phantom "el Navegador Phantom no se pudo instalar"
             [[ "$(fantasma con_tor)" == *'"IsTor":true'* ]] ||
                 falla_phantom "activado, la conexión no sale por Tor ($(fantasma con_tor))"
+            [[ "$(fantasma servicio)" == active && "$(fantasma tor_servicio)" == active ]] ||
+                falla_phantom "sus servicios no quedaron activos ($(fantasma servicio), Tor: $(fantasma tor_servicio))"
+            [[ "$(fantasma reglas)" =~ ^[2-9] ]] || falla_phantom "sus reglas de red no quedaron cargadas"
             [[ "$(fantasma usuario_con_tor)" == *'"IsTor":true'* ]] ||
                 falla_phantom "activado, la conexión de un usuario normal no sale por Tor"
-            [[ -n "$(fantasma nombres)" ]] || falla_phantom "activado, no se resuelven nombres de sitios"
+            [[ -n "$(fantasma nombres)" ]] || falla_phantom "activado, no se resuelven nombres de dominio"
             [[ "$(fantasma udp)" == bloqueado ]] || falla_phantom "activado, deja salir tráfico UDP fuera de Tor"
             [[ "$(fantasma ping)" == bloqueado ]] || falla_phantom "activado, deja salir ping fuera de Tor"
-            [[ "$(fantasma reglas_despues)" == 0 && "$(fantasma despues)" == *'"IsTor":false'* ]] ||
-                falla_phantom "al apagarlo la conexión no volvió a la normalidad ($(fantasma despues))"
-            [[ -n "$(fantasma navegador_version)" ]] || falla_phantom "el Navegador Phantom no se pudo instalar"
-            [[ "$(fantasma navegador_captura)" =~ ^[0-9]+$ ]] ||
-                avisos+=("Modo Phantom: no hubo captura del Navegador Phantom")
+            [[ "$(fantasma sin_tor)" == bloqueado ]] ||
+                falla_phantom "con Tor detenido, las conexiones salen directas con la IP real"
+            [[ "$(fantasma de_nuevo)" == *'"IsTor":true'* ]] ||
+                falla_phantom "no volvió a conectar después de reiniciar Tor"
+            case "$(fantasma actualizaciones)" in
+                "" | "no inactive") ;;
+                *) falla_phantom "las actualizaciones automáticas no se pausan ($(fantasma actualizaciones))" ;;
+            esac
+            [[ "$(fantasma reglas_despues)" == 0 && "$(fantasma tor_despues)" != active && "$(fantasma marca_despues)" == no ]] ||
+                falla_phantom "al apagarlo quedaron reglas de red o Tor encendido"
+            [[ "$(fantasma despues)" == *'"IsTor":false'* ]] ||
+                falla_phantom "al apagarlo, la conexión no volvió a la normalidad ($(fantasma despues))"
+            if [[ ! "$(fantasma navegador_captura)" =~ ^[0-9]+$ ]]; then
+                avisos+=("Modo Phantom: no hubo captura del Navegador Phantom abriendo una página")
+            fi
+            if ((phantom_bien)); then
+                notas+=("Modo Phantom probado con internet: al activarlo todo sale por Tor, lo demás queda bloqueado (también con Tor detenido) y al apagarlo la conexión vuelve; el Navegador Phantom se instala con su firma comprobada")
+            fi
         fi
     elif ((listo)); then
-        echo "   esta imagen todavía no trae el Modo Phantom"
+        notas+=("esta imagen todavía no trae el Modo Phantom: no hubo nada que probar con internet")
     fi
 fi
 
@@ -448,6 +474,7 @@ fi
 
 {
     echo "fases: ${fases}"
+    for nota in "${notas[@]}"; do echo "nota: ${nota}"; done
     for aviso in "${avisos[@]}"; do echo "aviso: ${aviso}"; done
     for fallo in "${fallos[@]}"; do echo "fallo: ${fallo}"; done
     if ((${#fallos[@]} == 0)); then echo "resultado: bien"; else echo "resultado: mal"; fi
