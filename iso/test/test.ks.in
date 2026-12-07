@@ -22,13 +22,13 @@ poweroff
 %post --erroronfail
 set -euo pipefail
 
-# Sin inicio de sesión por el puerto serie: al arrancar, ese getty vacía la salida
-# pendiente del puerto y se comía trozos del informe.
+# El puerto serie queda solo para el informe: sin inicio de sesión ahí (ese getty
+# reinicia el puerto al arrancar).
 systemctl mask serial-getty@ttyS0.service
 
 cat >/etc/andromeda-prueba-iso.sh <<'GUION'
 #!/usr/bin/bash
-# La salida de este guion va a la consola (el puerto serie): ver la unidad de abajo.
+# La salida de este guion va directo al puerto serie: ver la unidad de abajo.
 
 # Espera a que termine el arranque. Bazzite se reinicia solo la primera vez para
 # fijar sus argumentos de arranque: en ese caso el informe sale en el siguiente.
@@ -98,8 +98,11 @@ After=systemd-user-sessions.service
 [Service]
 Type=simple
 ExecStart=/usr/bin/bash /etc/andromeda-prueba-iso.sh
-StandardOutput=journal+console
-StandardError=journal+console
+# Directo al puerto serie, con escrituras que esperan: por el registro del sistema
+# las líneas largas (como la de bootc) a veces llegaban cortadas.
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyS0
 
 [Install]
 WantedBy=multi-user.target
