@@ -57,6 +57,10 @@ fi
     done
     echo "avc_denegados=$(journalctl -b -q --no-pager --grep='avc:.*denied' 2>/dev/null | wc -l)"
     journalctl -b -q --no-pager --grep='avc:.*denied' 2>/dev/null | head -n 8 | sed 's/^/avc: /'
+    # De qué servicio vienen (si el proceso seguía vivo cuando se registró).
+    journalctl -b -q --no-pager --grep='avc:.*denied' -o json 2>/dev/null |
+        jq -r '"avc_origen: " + (._SYSTEMD_UNIT // ._SYSTEMD_USER_UNIT // ._SYSTEMD_SLICE // "?") + " " + (._COMM // "?") + " " + (._CMDLINE // "")' 2>/dev/null |
+        sort | uniq -c | head -n 8
     if command -v andromeda >/dev/null; then
         andromeda 2>&1 | sed 's/^/andromeda: /'
     fi
