@@ -17,7 +17,7 @@ set -euo pipefail
 KEY_FILE="${ANDROMEDA_PHANTOM_KEY:-/usr/share/andromeda/phantom/tor-browser-developers.asc}"
 KEY_FINGERPRINT="EF6E286DDA85EA2A4BA7DE684E2C6E8793298290"
 KEY_WKD_URL="https://openpgpkey.torproject.org/.well-known/openpgpkey/torproject.org/hu/kounek7zrdx745qydx6p59t9mqjpuhdf?l=torbrowser"
-DOWNLOADS_URL="${ANDROMEDA_PHANTOM_DOWNLOADS_URL:-https://aus1.torproject.org/torbrowser/update_3/release/downloads.json}"
+DOWNLOADS_BASE="${ANDROMEDA_PHANTOM_DOWNLOADS_URL:-https://aus1.torproject.org/torbrowser/update_3/release}"
 # Con el Modo Phantom del sistema activo, el navegador usa el Tor del sistema.
 SYSTEM_FLAG="${ANDROMEDA_PHANTOM_FLAG:-/run/andromeda-phantom/activo}"
 
@@ -73,10 +73,15 @@ install_browser() {
     trap "rm -rf '${work}'" EXIT
 
     # La versión vigente y su dirección de descarga, según el Proyecto Tor.
-    json="$(curl -fsSL --retry 3 --max-time 60 "${DOWNLOADS_URL}")" ||
+    # (download-<plataforma>.json es la lista vigente; downloads.json, la anterior.)
+    if json="$(curl -fsSL --retry 2 --max-time 60 "${DOWNLOADS_BASE}/download-${platform}.json")"; then
+        url="$(jq -r '.binary // empty' <<<"${json}" 2>/dev/null || true)"
+    elif json="$(curl -fsSL --retry 2 --max-time 60 "${DOWNLOADS_BASE}/downloads.json")"; then
+        url="$(jq -r --arg p "${platform}" '.downloads[$p].ALL.binary // empty' <<<"${json}" 2>/dev/null || true)"
+    else
         fail "$(t 'No pude conectar con torproject.org. Revisa tu conexión a internet.' 'Could not reach torproject.org. Check your internet connection.')"
+    fi
     version="$(jq -r '.version // empty' <<<"${json}" 2>/dev/null || true)"
-    url="$(jq -r --arg p "${platform}" '.downloads[$p].ALL.binary // empty' <<<"${json}" 2>/dev/null || true)"
     [[ "${version}" =~ ^[0-9][0-9a-z.]*$ ]] ||
         fail "$(t 'No pude saber cuál es la versión vigente del navegador.' 'Could not find out the current browser version.')"
     if [[ "${url}" != https://*.torproject.org/* ]]; then

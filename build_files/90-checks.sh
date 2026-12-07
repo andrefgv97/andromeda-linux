@@ -84,6 +84,8 @@ if [[ -z "${ROOT}" ]]; then
     grep -q "KEY_FINGERPRINT=\"${huella}\"" /usr/bin/andromeda-phantom-browser
     # Informativo: versión de Tor y si acepta la configuración del Modo Phantom.
     tor --version | head -n 1
-    tor --verify-config -f /etc/tor/andromeda-phantom.torrc --DataDirectory "$(mktemp -d)" || true
+    datos_de_prueba="$(mktemp -d)"
+    chown toranon:toranon "${datos_de_prueba}" 2>/dev/null || true
+    tor --verify-config -f /etc/tor/andromeda-phantom.torrc --DataDirectory "${datos_de_prueba}" || true
     getent passwd toranon || grep -rs toranon /usr/lib/sysusers.d/
 fi
