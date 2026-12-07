@@ -1,0 +1,98 @@
+
+# ══ Solo para la prueba automática ════════════════════════════════════════════
+# iso/test/run-qemu-test.sh añade estas líneas al kickstart que trae la ISO para
+# instalar en una máquina virtual sin que nadie toque nada. NO van en la ISO.
+
+lang es_MX.UTF-8
+keyboard --xlayouts=latam
+timezone America/Mexico_City --utc
+ignoredisk --only-use=vda
+zerombr
+clearpart --all --initlabel
+autopart
+rootpw --lock
+# Solo en la prueba: el sistema instalado también habla por el puerto serie, para
+# poder leer desde fuera su arranque y su informe.
+bootloader --append="console=tty0 console=ttyS0,115200"
+user --name=prueba --gecos="Prueba" --groups=wheel --password=prueba --plaintext
+poweroff
+
+# Un servicio que, en el primer arranque del sistema instalado, escribe un informe
+# por el puerto serie y apaga la máquina virtual.
+%post --erroronfail
+set -euo pipefail
+
+cat >/etc/andromeda-prueba-iso.sh <<'GUION'
+#!/usr/bin/bash
+# La salida de este guion va a la consola (el puerto serie): ver la unidad de abajo.
+
+# Espera a que termine el arranque. Bazzite se reinicia solo la primera vez para
+# fijar sus argumentos de arranque: en ese caso el informe sale en el siguiente.
+estado="$(timeout 900 systemctl is-system-running --wait 2>/dev/null)" || true
+if [[ ${estado} == stopping ]] ||
+    systemctl list-jobs --no-legend 2>/dev/null | grep -Eq '(reboot|poweroff|halt|shutdown)\.target'; then
+    echo "ANDROMEDA-PRUEBA: reinicio en curso (estado: ${estado:-desconocido})"
+    exit 0
+fi
+
+{
+    echo "=== ANDROMEDA-PRUEBA INICIO ==="
+    echo "estado_sistema=${estado:-desconocido}"
+    echo "arranques=$(journalctl --list-boots --no-pager -q 2>/dev/null | wc -l)"
+    sed -n 's/^\(ID\|NAME\|PRETTY_NAME\|VERSION\|VERSION_ID\|VARIANT_ID\|IMAGE_ID\|IMAGE_VERSION\)=/os-release: &/p' /usr/lib/os-release
+    echo "cmdline: $(cat /proc/cmdline)"
+    echo "selinux: $(getenforce 2>/dev/null || echo desconocido)"
+    echo "arranque_seguro: $(mokutil --sb-state 2>&1 | head -n 1)"
+    echo "bootc_json: $(bootc status --json 2>&1 | tr -d '\n')"
+    for punto in / /sysroot /var /var/home /boot /boot/efi; do
+        findmnt -rno TARGET,SOURCE,FSTYPE,OPTIONS --mountpoint "${punto}" 2>/dev/null | sed 's/^/montaje: /'
+    done
+    echo "objetivo: $(systemctl get-default 2>/dev/null)"
+    echo "gestor_de_sesion: $(systemctl is-active display-manager.service 2>/dev/null)"
+    echo "usuario: $(id prueba 2>&1)"
+    echo "idioma: $(tr '\n' ' ' </etc/locale.conf 2>/dev/null) teclado: $(tr '\n' ' ' </etc/vconsole.conf 2>/dev/null)"
+    systemctl --failed --no-legend --plain 2>/dev/null | sed 's/^/unidad_fallida: /'
+    for unidad in $(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | head -n 4); do
+        journalctl -b -q --no-pager -u "${unidad}" 2>/dev/null | tail -n 6 | sed "s/^/detalle ${unidad}: /"
+    done
+    echo "avc_denegados=$(journalctl -b -q --no-pager --grep='avc:.*denied' 2>/dev/null | wc -l)"
+    journalctl -b -q --no-pager --grep='avc:.*denied' 2>/dev/null | head -n 8 | sed 's/^/avc: /'
+    if command -v andromeda >/dev/null; then
+        andromeda 2>&1 | sed 's/^/andromeda: /'
+    fi
+    sed 's/^/fstab: /' /etc/fstab 2>/dev/null
+    sed 's/^/instalacion: /' /var/lib/andromeda/instalacion.log 2>/dev/null
+    echo "=== ANDROMEDA-PRUEBA FIN ==="
+} 2>&1
+
+# Deja tiempo para que la prueba tome una captura de la pantalla de inicio de sesión.
+sleep 40
+systemctl poweroff
+GUION
+
+cat >/etc/systemd/system/andromeda-prueba-iso.service <<'UNIDAD'
+[Unit]
+Description=Informe de primer arranque para la prueba de la ISO
+After=systemd-user-sessions.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/bash /etc/andromeda-prueba-iso.sh
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target
+UNIDAD
+
+systemctl enable andromeda-prueba-iso.service
+%end
+
+# Lo que escribieron los guiones de instalación, para verlo aunque el sistema no arranque.
+%post --nochroot
+{
+    echo "=== ANDROMEDA-PRUEBA INSTALACION ==="
+    cat /mnt/sysroot/var/lib/andromeda/instalacion.log 2>&1
+    echo "=== ANDROMEDA-PRUEBA INSTALACION FIN ==="
+} >/dev/ttyS0 2>&1 || :
+%end

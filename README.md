@@ -31,11 +31,51 @@ Las tarjetas NVIDIA GTX 16 y RTX usan otro controlador: tendrán su propia varia
 
 Cada versión queda también con fecha (`testing-45.20261204`, `stable-45.20261204`) por si hace falta volver a ella.
 
-## Probarla
+## Instalar con la ISO
 
-Antes de empezar, los paquetes de GHCR tienen que ser públicos (paso 3 de «Configuración inicial»). Mientras sean privados, el equipo no tiene permiso para descargar la imagen ni sus actualizaciones.
+Cada variante tiene su ISO de instalación directa: se arranca desde ella, se elige el disco y Andromeda queda instalada. No necesita internet para instalar, porque el sistema viaja dentro de la ISO.
 
-1. Instala Bazzite con la ISO que corresponde a tu tarjeta (en la máquina virtual, la de AMD/Intel; en la PC con GTX 1060, la de NVIDIA GTX 9xx/10xx).
+| ISO | Para |
+|---|---|
+| `andromeda-…-x86_64.iso` | Máquinas virtuales en una Mac Intel (Andromeda Capsule) o en una PC, y PCs con tarjeta AMD o Intel |
+| `andromeda-nvidia-…-x86_64.iso` | PC con NVIDIA GTX 900 o 1000 (como la GTX 1060) |
+| `andromeda-arm-…-aarch64.iso` | Máquinas virtuales en una Mac con Apple Silicon (la Mac Studio) |
+
+**Cómo se consigue.** *Actions → Compilar ISO → Run workflow*, eliges la variante y esperas unos 40 minutos. Al terminar, la página de esa corrida muestra un resumen con el enlace de descarga (hay que tener la sesión de GitHub iniciada) y la suma SHA-256. La ISO se guarda 7 días; se puede volver a generar cuando haga falta. Pesa varios GB.
+
+**Cómo está hecha.** Es el instalador oficial de Fedora (se descarga de Fedora y se comprueba su firma) con dos añadidos: la imagen publicada de Andromeda, copiada tal cual del registro, y unas instrucciones para que instale esa imagen. En Intel/AMD, antes de publicarla GitHub la prueba sola en una máquina virtual sin red: la arranca, instala en un disco vacío y enciende el sistema instalado. La de ARM no se puede probar así (GitHub no virtualiza ARM); se comprueba su contenido.
+
+### Instalar
+
+1. **Arranca desde la ISO.**
+   - *Máquina virtual:* crea una máquina nueva con la ISO, un disco de 64 GB o más y 4 GB de memoria como mínimo (8 GB van mejor). En Andromeda Capsule, en una Mac Intel usa la ISO `x86_64`, y en la Mac Studio la `aarch64`.
+   - *PC:* graba la ISO en una USB de 16 GB o más con [balenaEtcher](https://etcher.balena.io/) o Fedora Media Writer (copiar el archivo a la USB no sirve) y arranca desde ella.
+2. En el menú, deja **Comprobar la ISO e instalar Andromeda Linux**: revisa que la descarga o la USB no estén dañadas (uno o dos minutos) y abre el instalador.
+3. Elige el idioma. El instalador es el de Fedora, por eso dice «Fedora» en sus pantallas.
+4. En el resumen, entra a lo que tenga un aviso naranja:
+   - **Teclado** y **Fecha y hora:** basta con abrirlos, revisar y pulsar *Hecho*.
+   - **Destino de la instalación:** marca el disco donde va Andromeda y pulsa *Hecho*. **Ese disco se borra.** En una PC con varios discos, fíjate en el nombre y el tamaño; si vas a instalar en un disco externo, lo más seguro es desconectar los demás.
+   - **Creación de usuario:** tu nombre y contraseña, con la casilla de administrador marcada.
+5. **Empezar instalación.** Hasta ese momento el instalador no toca ningún disco. Tarda entre 10 y 20 minutos.
+6. **Reiniciar el sistema**, y quita la ISO o la USB (en Capsule: quita la ISO de la máquina).
+
+En las variantes de Bazzite, el primer arranque se reinicia solo una vez para terminar de ajustarse. Las apps que Bazzite instala por Flatpak se descargan al conectarse a internet.
+
+### Arranque seguro (Secure Boot) en una PC
+
+El núcleo de Bazzite va firmado con la llave de Universal Blue, que la PC todavía no conoce. Si la PC tiene el arranque seguro activado, el instalador deja pedida la inscripción de esa llave y, **al reiniciar, aparece una pantalla azul** («Perform MOK management»):
+
+1. *Enroll MOK* → *Continue* → *Yes*.
+2. Contraseña: `universalblue` (el teclado está en inglés en esa pantalla).
+3. *Reboot*.
+
+Si eliges *Continue boot* sin inscribirla, el sistema no arranca: apaga y enciende de nuevo para que la pantalla vuelva a salir, o desactiva el arranque seguro en la configuración de la PC. En máquinas virtuales y en la variante ARM esto no aparece.
+
+## Probarla sin reinstalar
+
+Si ya tienes Bazzite (o Fedora Kinoite, en ARM) instalado, no hace falta la ISO: el sistema se cambia a Andromeda con un comando y conserva tus archivos.
+
+1. Parte de un Bazzite ya instalado con la ISO que corresponde a tu tarjeta (en la máquina virtual, la de AMD/Intel; en la PC con GTX 1060, la de NVIDIA GTX 9xx/10xx).
 2. Abre una terminal y cámbiate a Andromeda:
 
    ```bash
@@ -183,19 +223,21 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
-| `Justfile` | `just build`, `just lint`, `just logo` |
+| `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`) y prueba en máquina virtual (`test/`) |
+| `Justfile` | `just build`, `just iso`, `just lint`, `just logo` |
 | `assets/logo/`, `assets/phantom/` | Generadores del emblema y de los íconos del Modo Phantom |
-| `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub) y `promote.yml` (testing → stable) |
+| `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub), `promote.yml` (testing → stable) y `build-iso.yml` (generar y probar la ISO) |
 
 Para añadir un paso de construcción, crea `build_files/NN-nombre.sh`; `build.sh` los corre en orden. Si una revisión de los pasos `90` o `95` falla, la imagen no se publica.
 
-Para compilar en un equipo con Linux y podman: `just build`, `just build andromeda-nvidia` o, en una máquina ARM, `just build andromeda-arm`.
+Para compilar en un equipo con Linux y podman: `just build`, `just build andromeda-nvidia` o, en una máquina ARM, `just build andromeda-arm`. Para generar una ISO ahí mismo (hacen falta podman, skopeo y unos 25 GB libres): `just iso` o `just iso andromeda-nvidia`.
 
 ## Créditos y licencia
 
 - Basado en [ublue-os/image-template](https://github.com/ublue-os/image-template) de Universal Blue (Apache-2.0), con cambios para Andromeda Linux.
 - Construido sobre [Bazzite](https://github.com/ublue-os/bazzite) y [Fedora Kinoite](https://fedoraproject.org/atomic-desktops/kinoite/). Andromeda Linux no está afiliada a Universal Blue, Bazzite ni Fedora.
 - El Navegador Phantom es [Tor Browser](https://www.torproject.org/), del Proyecto Tor; la llave con la que se comprueba su firma viene de [torbrowser-launcher](https://gitlab.torproject.org/tpo/applications/torbrowser-launcher) (MIT). Andromeda Linux no está afiliada al Proyecto Tor.
+- La ISO usa el instalador de Fedora ([Anaconda](https://github.com/rhinstaller/anaconda)) y se arma con `mkksiso`, de [lorax](https://github.com/weldr/lorax).
 - Licencia: [Apache-2.0](LICENSE).
 
 Linux® es marca registrada de Linus Torvalds en EE. UU. y otros países.
