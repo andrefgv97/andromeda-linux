@@ -103,6 +103,12 @@ fin_grupo
 
 grupo "Armado de ${ISO_NAME}"
 rm -f "${ISO_NAME}"
+# El mkefiboot de lorax anterior a 45.5 pide ser root de verdad; ver el guion.
+if ! grep -qs "_mtools_copy_contents" /usr/lib/python3*/site-packages/pylorax/imgutils.py; then
+    install -D -m 0755 /src/mkefiboot-rootless.sh /usr/local/bin/mkefiboot
+    export PATH="/usr/local/bin:${PATH}"
+    echo "lorax $(rpm -q --qf '%{VERSION}' lorax): se usa iso/mkefiboot-rootless.sh para la partición de arranque UEFI"
+fi
 v="${FEDORA_VERSION}"
 mkksiso --ks ks.cfg --add container --volid "${ISO_VOLID}" \
     --replace "Test this media & install Fedora ${v}" "Comprobar la ISO e instalar Andromeda Linux" \
