@@ -114,14 +114,18 @@ maquina() {
         -device virtio-rng-pci -device virtio-balloon-pci \
         -nic none -rtc base=utc \
         -serial "file:${serie}" -monitor "unix:${monitor},server,nowait" \
-        "$@" &
+        "$@" >"${trabajo}/qemu.log" 2>&1 &
     pid_qemu=$!
     sleep 3
     kill -0 "${pid_qemu}" 2>/dev/null || {
-        echo "QEMU no arrancó" >&2
+        echo "QEMU no arrancó:" >&2
+        cat "${trabajo}/qemu.log" >&2
         return 1
     }
 }
+
+# Texto legible de un registro del puerto serie (sin colores ni retornos de carro).
+limpio() { tr -d '\r' <"$1" | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\x1b\][^\\]*\\//g'; }
 
 # Espera a que QEMU termine solo. $1: segundos como máximo.
 espera_apagado() {
@@ -216,8 +220,12 @@ if [[ " ${fases} " == *" instalacion "* ]]; then
         captura 04-instalacion-atascada
         terminar
     fi
-    echo "::group::Registro del instalador (final)"
-    tr -d '\r' <"${trabajo}/serie-instalacion.log" | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g' | tail -n "${PRUEBA_LINEAS_REGISTRO:-120}"
+    echo "::group::Registro del instalador"
+    # Lo que dijo el instalador (sin el arranque ni el apagado) y los guiones de Andromeda.
+    limpio "${trabajo}/serie-instalacion.log" |
+        grep -vE '^\[ *[0-9]+\.[0-9]+\] |^\[  OK  \]|^ +(Starting|Stopping|Unmounting|Mounting|Deactivating|Activating) ' |
+        grep -aE 'anaconda|Anaconda|ANDROMEDA|Andromeda|rror|ostree|[Dd]eploy|[Ii]nstal|[Cc]onfigur|[Pp]ost|kickstart|Kickstart|storage|Storage|boot ?loader|[Uu]suario|user' |
+        tail -n "${PRUEBA_LINEAS_REGISTRO:-150}"
     echo "::endgroup::"
     usado="$(qemu-img info --output=json "${disco}" | jq -r '."actual-size"')"
     echo "   disco instalado: $((usado / 1024 / 1024)) MB ocupados"
@@ -239,7 +247,7 @@ if [[ " ${fases} " == *" primer-arranque "* && ${#fallos[@]} -eq 0 ]]; then
     pasado=0
     listo=0
     while kill -0 "${pid_qemu}" 2>/dev/null && ((pasado < limite)); do
-        if grep -q "=== ANDROMEDA-PRUEBA FIN ===" "${serie}" 2>/dev/null; then
+        if grep -aq "=== ANDROMEDA-PRUEBA FIN ===" "${serie}" 2>/dev/null; then
             listo=1
             break
         fi
@@ -252,13 +260,24 @@ if [[ " ${fases} " == *" primer-arranque "* && ${#fallos[@]} -eq 0 ]]; then
         captura 05-sistema-instalado
         espera_apagado 180 || terminar
     else
-        fallos+=("primer-arranque: el sistema instalado no dio señales en $((limite / 60)) min")
-        captura 05-sistema-atascado
+        if kill -0 "${pid_qemu}" 2>/dev/null; then
+            fallos+=("primer-arranque: el sistema instalado no dio su informe en $((limite / 60)) min")
+            captura 05-sistema-atascado
+        else
+            fallos+=("primer-arranque: la máquina virtual se apagó a los ${pasado} s sin dar su informe")
+        fi
         terminar
+        echo "::group::Arranque del sistema instalado (final del puerto serie)"
+        limpio "${serie}" | tail -n 150
+        echo "--- qemu:"
+        cat "${trabajo}/qemu.log"
+        echo "::endgroup::"
     fi
 
     informe="${trabajo}/informe.txt"
-    tr -d '\r' <"${serie}" | awk '/=== ANDROMEDA-PRUEBA INICIO ===/{buf=""} {buf=buf $0 "\n"} /=== ANDROMEDA-PRUEBA FIN ===/{ultimo=buf} END{printf "%s", ultimo}' >"${informe}"
+    # La consola antepone a veces la hora del núcleo y el nombre del programa.
+    limpio "${serie}" | sed -E 's/^(\[ *[0-9]+\.[0-9]+\] )?([A-Za-z0-9_.@-]+\[[0-9]+\]: )?//' |
+        awk '/=== ANDROMEDA-PRUEBA INICIO ===/{buf=""} {buf=buf $0 "\n"} /=== ANDROMEDA-PRUEBA FIN ===/{ultimo=buf} END{printf "%s", ultimo}' >"${informe}"
     echo "::group::Informe del sistema instalado"
     cat "${informe}"
     echo "::endgroup::"

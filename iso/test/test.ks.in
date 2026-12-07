@@ -11,6 +11,9 @@ zerombr
 clearpart --all --initlabel
 autopart
 rootpw --lock
+# Solo en la prueba: el sistema instalado también habla por el puerto serie, para
+# poder leer desde fuera su arranque y su informe.
+bootloader --append="console=tty0 console=ttyS0,115200"
 user --name=prueba --gecos="Prueba" --groups=wheel --password=prueba --plaintext
 poweroff
 
@@ -21,15 +24,14 @@ set -euo pipefail
 
 cat >/etc/andromeda-prueba-iso.sh <<'GUION'
 #!/usr/bin/bash
-salida=/dev/ttyS0
-[[ -c ${salida} ]] || exit 0
+# La salida de este guion va a la consola (el puerto serie): ver la unidad de abajo.
 
 # Espera a que termine el arranque. Bazzite se reinicia solo la primera vez para
 # fijar sus argumentos de arranque: en ese caso el informe sale en el siguiente.
 estado="$(timeout 900 systemctl is-system-running --wait 2>/dev/null)" || true
 if [[ ${estado} == stopping ]] ||
     systemctl list-jobs --no-legend 2>/dev/null | grep -Eq '(reboot|poweroff|halt|shutdown)\.target'; then
-    echo "ANDROMEDA-PRUEBA: reinicio en curso (estado: ${estado:-desconocido})" >"${salida}"
+    echo "ANDROMEDA-PRUEBA: reinicio en curso (estado: ${estado:-desconocido})"
     exit 0
 fi
 
@@ -57,7 +59,7 @@ fi
     fi
     sed 's/^/instalacion: /' /var/log/andromeda-instalacion.log 2>/dev/null
     echo "=== ANDROMEDA-PRUEBA FIN ==="
-} >"${salida}" 2>&1
+} 2>&1
 
 # Deja tiempo para que la prueba tome una captura de la pantalla de inicio de sesión.
 sleep 40
@@ -72,6 +74,8 @@ After=systemd-user-sessions.service
 [Service]
 Type=simple
 ExecStart=/usr/bin/bash /etc/andromeda-prueba-iso.sh
+StandardOutput=journal+console
+StandardError=journal+console
 
 [Install]
 WantedBy=multi-user.target
