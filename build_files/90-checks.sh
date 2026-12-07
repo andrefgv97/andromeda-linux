@@ -76,7 +76,9 @@ if [[ -z "${ROOT}" ]]; then
     command -v nft >/dev/null
     command -v gpg >/dev/null
     # La llave del Navegador Phantom es la del Proyecto Tor (misma huella que usa el guion).
-    huella="$(gpg --batch --show-keys --with-colons /usr/share/andromeda/phantom/tor-browser-developers.asc |
+    # (gpg necesita una carpeta propia; durante la compilación no existe la de root)
+    huella="$(gpg --homedir "$(mktemp -d)" --batch --show-keys --with-colons \
+        /usr/share/andromeda/phantom/tor-browser-developers.asc |
         awk -F: '$1 == "fpr" {print $10; exit}')"
     [[ "${huella}" == "EF6E286DDA85EA2A4BA7DE684E2C6E8793298290" ]]
     grep -q "KEY_FINGERPRINT=\"${huella}\"" /usr/bin/andromeda-phantom-browser
