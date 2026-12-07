@@ -22,6 +22,10 @@ poweroff
 %post --erroronfail
 set -euo pipefail
 
+# Sin inicio de sesión por el puerto serie: al arrancar, ese getty vacía la salida
+# pendiente del puerto y se comía trozos del informe.
+systemctl mask serial-getty@ttyS0.service
+
 cat >/etc/andromeda-prueba-iso.sh <<'GUION'
 #!/usr/bin/bash
 # La salida de este guion va a la consola (el puerto serie): ver la unidad de abajo.
