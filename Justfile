@@ -4,6 +4,7 @@
 #   just build                     construye la variante andromeda (canal testing)
 #   just build andromeda-nvidia    construye la variante NVIDIA
 #   just build andromeda-arm       construye la variante ARM (en una máquina ARM)
+#   just iso                       genera la ISO de instalación de andromeda
 #   just lint                      revisa los scripts con shellcheck
 
 set dotenv-filename := "andromeda.env"
@@ -95,10 +96,16 @@ build $target_image=image_name $tag=default_tag:
         --tag "${target_image}:${tag}" \
         --file Containerfile .
 
+# Genera la ISO de instalación de una variante: just iso [variante] [canal]
+[group('Build')]
+iso $variant=image_name $channel=default_tag:
+    iso/build-iso.sh "${variant}" "${channel}"
+
 # Revisa los scripts con shellcheck
 [group('Utility')]
 lint:
-    shellcheck build_files/*.sh system_files/usr/bin/andromeda
+    shellcheck -x -P build_files build_files/*.sh system_files/usr/bin/andromeda
+    shellcheck iso/*.sh iso/test/*.sh
 
 # Vuelve a generar el emblema provisional (SVG y PNG)
 [group('Utility')]

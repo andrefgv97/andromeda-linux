@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Andromeda Linux — arma la ISO. Lo llama iso/build-iso.sh dentro de un contenedor de
+# Fedora de la misma versión que la imagen, con la carpeta de trabajo en /work:
+#
+#   /work/container   la imagen del sistema, en formato OCI
+#   /work/ks.cfg      el kickstart ya rellenado
+#
+# Deja en /work la ISO terminada y el nombre del instalador de Fedora que usó.
+set -euo pipefail
+
+: "${FEDORA_VERSION:?}" "${ISO_ARCH:?}" "${ISO_VOLID:?}" "${ISO_NAME:?}"
+espejo="${ISO_FEDORA_MIRROR:-https://dl.fedoraproject.org/pub/fedora/linux}"
+
+grupo() { echo "::group::$*"; }
+fin_grupo() { echo "::endgroup::"; }
+falla() {
+    echo "::error::$*" >&2
+    exit 1
+}
+
+cd /work
+[[ -s ks.cfg && -s container/index.json && -s container/oci-layout ]] ||
+    falla "faltan /work/ks.cfg o la imagen en /work/container"
+
+grupo "Herramientas de Fedora ${FEDORA_VERSION}"
+dnf -y -q install --setopt=install_weak_deps=False \
+    lorax xorriso isomd5sum pykickstart gnupg2 mtools dosfstools diffutils
+rpm -q lorax xorriso pykickstart
+fin_grupo
+
+grupo "Kickstart"
+if ! ksvalidator -v "F${FEDORA_VERSION}" ks.cfg; then
+    falla "el kickstart no es válido para Fedora ${FEDORA_VERSION}"
+fi
+echo "kickstart válido"
+fin_grupo
+
+grupo "Instalador oficial de Fedora ${FEDORA_VERSION} (${ISO_ARCH})"
+indice=""
+url=""
+for rama in "releases/${FEDORA_VERSION}" "development/${FEDORA_VERSION}"; do
+    url="${espejo}/${rama}/Everything/${ISO_ARCH}/iso"
+    if indice="$(curl -fsSL --retry 5 --retry-all-errors "${url}/")"; then
+        break
+    fi
+    indice=""
+done
+[[ -n "${indice}" ]] || falla "no encontré el instalador de Fedora ${FEDORA_VERSION} en ${espejo}"
+
+iso_base="$(grep -oE "Fedora-Everything-netinst-${ISO_ARCH}-[A-Za-z0-9_.-]+\.iso" <<<"${indice}" | sort -u | tail -n 1)"
+sumas="$(grep -oE "Fedora-Everything-[A-Za-z0-9_.-]*CHECKSUM" <<<"${indice}" | grep -F -- "${ISO_ARCH}" | sort -u | tail -n 1)"
+[[ -n "${iso_base}" && -n "${sumas}" ]] || falla "no reconocí los archivos de ${url}"
+echo "instalador: ${url}/${iso_base}"
+
+curl -fL --retry 5 --retry-all-errors --silent --show-error -o "${sumas}" "${url}/${sumas}"
+curl -fL --retry 5 --retry-all-errors --silent --show-error -C - -o "${iso_base}" "${url}/${iso_base}"
+
+# La lista de sumas va firmada con la llave de Fedora, que ya trae este contenedor.
+llave="/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-${FEDORA_VERSION}-primary"
+[[ -s "${llave}" ]] || falla "este contenedor no trae la llave de Fedora ${FEDORA_VERSION}"
+GNUPGHOME="$(mktemp -d)"
+export GNUPGHOME
+gpg --batch --quiet --import "${llave}"
+gpg --batch --quiet --output sumas-verificadas.txt --decrypt "${sumas}" ||
+    falla "la firma de ${sumas} no es de Fedora"
+sha256sum --check --ignore-missing sumas-verificadas.txt ||
+    falla "la suma de ${iso_base} no coincide con la que publica Fedora"
+rm -rf "${GNUPGHOME}" "${sumas}" sumas-verificadas.txt
+echo "${iso_base}" >instalador-base.txt
+fin_grupo
+
+grupo "Armado de ${ISO_NAME}"
+rm -f "${ISO_NAME}"
+v="${FEDORA_VERSION}"
+mkksiso --ks ks.cfg --add container --volid "${ISO_VOLID}" \
+    --replace "Test this media & install Fedora ${v}" "Comprobar la ISO e instalar Andromeda Linux" \
+    --replace "Install Fedora ${v} in basic graphics mode" "Instalar Andromeda Linux en modo grafico basico" \
+    --replace "Install Fedora ${v}" "Instalar Andromeda Linux" \
+    --replace "Troubleshooting -->" "Solucion de problemas -->" \
+    --replace "Rescue a Fedora system" "Rescatar un sistema instalado" \
+    "${iso_base}" "${ISO_NAME}"
+rm -f "${iso_base}"
+fin_grupo
+
+grupo "Comprobaciones"
+revisar="$(mktemp -d)"
+osirrox -indev "${ISO_NAME}" \
+    -extract /ks.cfg "${revisar}/ks.cfg" \
+    -extract /container/index.json "${revisar}/index.json" \
+    -extract /container/oci-layout "${revisar}/oci-layout" >/dev/null 2>&1 ||
+    falla "a la ISO le falta el kickstart o la imagen"
+cmp -s ks.cfg "${revisar}/ks.cfg" || falla "el kickstart de la ISO no es el esperado"
+cmp -s container/index.json "${revisar}/index.json" || falla "la imagen de la ISO no es la esperada"
+
+# El menú de arranque (UEFI); si esta ISO lo guarda en otro sitio, el de BIOS.
+for menu in /EFI/BOOT/grub.cfg /boot/grub2/grub.cfg; do
+    if osirrox -indev "${ISO_NAME}" -extract "${menu}" "${revisar}/grub.cfg" >/dev/null 2>&1; then
+        break
+    fi
+done
+[[ -s "${revisar}/grub.cfg" ]] || falla "no encontré el menú de arranque de la ISO"
+
+echo "Menú de arranque:"
+grep -E "^[[:space:]]*(menuentry|submenu|linux|linuxefi|set (default|timeout))" "${revisar}/grub.cfg" | sed 's/^/    /'
+grep -q "inst.ks=hd:LABEL=${ISO_VOLID}:/ks.cfg" "${revisar}/grub.cfg" ||
+    falla "el menú de arranque no carga el kickstart"
+grep -q "inst.stage2=hd:LABEL=${ISO_VOLID}" "${revisar}/grub.cfg" ||
+    falla "el menú de arranque no apunta a esta ISO"
+grep -q "Andromeda Linux" "${revisar}/grub.cfg" ||
+    echo "::warning::El menú de arranque conserva los textos de Fedora"
+
+# Cada capa de la imagen tiene que estar completa dentro de la ISO.
+en_origen="$(find container/blobs -type f | wc -l)"
+en_iso="$(xorriso -indev "${ISO_NAME}" -find /container/blobs -type f 2>/dev/null | wc -l)"
+echo "Capas y manifiestos: ${en_iso} en la ISO, ${en_origen} en el origen"
+[[ "${en_iso}" == "${en_origen}" ]] || falla "la ISO no contiene todas las capas de la imagen"
+
+echo "Arranque de la ISO:"
+xorriso -indev "${ISO_NAME}" -report_el_torito plain 2>/dev/null | sed 's/^/    /' | head -n 20
+
+# La misma comprobación que hace «Comprobar la ISO e instalar» al arrancar.
+checkisomd5 "${ISO_NAME}" || falla "la comprobación interna de la ISO falla"
+echo "comprobación interna (md5) correcta"
+rm -rf "${revisar}"
+fin_grupo

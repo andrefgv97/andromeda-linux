@@ -25,6 +25,8 @@ on:
       - "assets/**"
       - ".github/dependabot.yml"
       - ".github/workflows/promote.yml"
+      - ".github/workflows/build-iso.yml"
+      - "iso/**"
   schedule:
     - cron: "23 11 * * *" # 11:23 UTC, 5:23 en el centro de México
   workflow_dispatch:
