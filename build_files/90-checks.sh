@@ -63,7 +63,8 @@ done
 for archivo in "${lnf}/contents/defaults" "${lnf}/contents/splash/Splash.qml" \
     "${lnf}/contents/layouts/org.kde.plasma.desktop-layout.js" "${lnf}/contents/previews/preview.png" \
     "${fondo}/contents/ui/main.qml" "${fondo}/contents/ui/config.qml" "${fondo}/contents/ui/Vigia.qml" \
-    "${fondo}/contents/ui/Bateria.qml" "${fondo}/contents/config/main.xml" "${fondo}/contents/images/cielo.jpg" \
+    "${fondo}/contents/ui/Bateria.qml" "${fondo}/contents/ui/Aceleracion.qml" "${fondo}/contents/config/main.xml" \
+    "${fondo}/contents/images/cielo.jpg" \
     "${fondo}/contents/images/disco.png" /usr/share/wallpapers/AndromedaCosmico/contents/images/3840x2160.jpg \
     /usr/share/color-schemes/AndromedaCosmico.colors /usr/share/fonts/andromeda/Syncopate-Bold.ttf \
     /usr/share/fonts/andromeda/Tomorrow-Regular.ttf /usr/share/licenses/andromeda-fonts/Tomorrow-OFL.txt \
@@ -71,8 +72,13 @@ for archivo in "${lnf}/contents/defaults" "${lnf}/contents/splash/Splash.qml" \
     /etc/xdg/kscreenlockerrc /etc/xdg/autostart/andromeda-tema.desktop; do
     [[ -s "${ROOT}${archivo}" ]]
 done
-[[ -x "${ROOT}/usr/libexec/andromeda-tema-usuario" ]]
-bash -n "${ROOT}/usr/libexec/andromeda-tema-usuario"
+for script in /usr/libexec/andromeda-tema-usuario /usr/libexec/andromeda-aceleracion-grafica; do
+    [[ -x "${ROOT}${script}" ]]
+    bash -n "${ROOT}${script}"
+done
+# Sin aceleración gráfica (máquinas virtuales), el fondo se queda quieto de fábrica.
+grep -q '<entry name="PausarSinAceleracion" type="Bool">' "${ROOT}${fondo}/contents/config/main.xml"
+grep -q 'Aceleracion.qml' "${ROOT}${fondo}/contents/ui/main.qml"
 # Los seis temas de sonido traen todos sus sonidos (y los enlaces apuntan a archivos reales).
 for tema in cosmico cristal metal papel lino consola; do
     [[ -s "${ROOT}/usr/share/sounds/andromeda-${tema}/index.theme" ]]

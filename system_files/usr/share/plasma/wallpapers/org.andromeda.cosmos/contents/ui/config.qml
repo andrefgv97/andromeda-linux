@@ -18,6 +18,7 @@ Kirigami.FormLayout {
     property alias cfg_Animacion: animacion.checked
     property alias cfg_PausarTapado: tapado.checked
     property alias cfg_PausarConBateria: bateria.checked
+    property alias cfg_PausarSinAceleracion: aceleracion.checked
 
     readonly property bool es: Qt.locale().name.startsWith("es")
 
@@ -37,5 +38,11 @@ Kirigami.FormLayout {
         id: bateria
         enabled: animacion.checked
         text: root.es ? "Pausar con batería baja" : "Pause on low battery"
+    }
+
+    QQC2.CheckBox {
+        id: aceleracion
+        enabled: animacion.checked
+        text: root.es ? "Quedarse quieto sin aceleración gráfica (máquinas virtuales)" : "Stay still without graphics acceleration (virtual machines)"
     }
 }

@@ -28,18 +28,45 @@ fi
 mkdir -p "${estado}"
 
 # Espera a que el escritorio (plasmashell) esté listo para recibir el diseño.
-for _ in $(seq 1 60); do
+for _ in $(seq 1 90); do
     busctl --user --no-pager status org.kde.plasmashell >/dev/null 2>&1 && break
     sleep 1
 done
-sleep 2
 
-# Una cuenta nueva ya nace con todo el tema (la galaxia de fondo lo delata): solo se
-# anota. A las demás se les ponen la barra, el dock, el fondo y los colores nuevos.
+# El fondo que tiene el escritorio ahora, preguntado a Plasma. Su archivo de diseño
+# se escribe unos segundos después: en el primer inicio de una cuenta nueva, y más en
+# una máquina lenta, todavía no existe, y leerlo antes de tiempo hacía creer que la
+# cuenta era vieja y rehacía todo el escritorio.
 diseno="${config}/plasma-org.kde.plasma.desktop-appletsrc"
-if ((!forzar)) && grep -q 'org.andromeda.cosmos' "${diseno}" 2>/dev/null; then
-    echo "${VERSION_TEMA}" >"${marca}"
-    exit 0
+fondo_actual() {
+    local respuesta
+    respuesta="$(busctl --user --no-pager call org.kde.plasmashell /PlasmaShell \
+        org.kde.PlasmaShell wallpaper u 0 2>/dev/null || true)"
+    if [[ "${respuesta}" =~ \"wallpaperPlugin\"\ s\ \"([^\"]+)\" ]]; then
+        echo "${BASH_REMATCH[1]}"
+    # Si Plasma no lo dice, el archivo, cuando ya lo haya escrito (con sus paneles).
+    elif grep -q '^wallpaperplugin=org.andromeda.cosmos' "${diseno}" 2>/dev/null; then
+        echo org.andromeda.cosmos
+    elif grep -q '^plugin=org.kde.panel' "${diseno}" 2>/dev/null; then
+        echo otro
+    fi
+}
+
+if ((!forzar)); then
+    fondo=""
+    for _ in $(seq 1 45); do
+        fondo="$(fondo_actual)"
+        [[ -n "${fondo}" ]] && break
+        sleep 2
+    done
+    # Sin respuesta: se vuelve a intentar en el próximo inicio de sesión.
+    [[ -n "${fondo}" ]] || exit 0
+    # Una cuenta nueva ya nace con todo el tema (la galaxia de fondo lo delata): solo
+    # se anota. A las demás se les ponen la barra, el dock, el fondo y los colores.
+    if [[ "${fondo}" == org.andromeda.cosmos ]]; then
+        echo "${VERSION_TEMA}" >"${marca}"
+        exit 0
+    fi
 fi
 plasma-apply-lookandfeel --apply "${LNF}" --resetLayout >/dev/null 2>&1 || true
 plasma-apply-colorscheme AndromedaCosmico >/dev/null 2>&1 || true

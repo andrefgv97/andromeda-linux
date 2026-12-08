@@ -96,13 +96,20 @@ if [[ -f ${autologin} ]]; then
         echo "escritorio_paneles: $(grep -c '^plugin=org.kde.panel' "${casa}/.config/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null)"
         echo "escritorio_marca_tema: $(cat "${casa}/.local/state/andromeda/tema" 2>/dev/null || echo ninguna)"
         echo "escritorio_letras: $(fc-list : family 2>/dev/null | grep -cE '^(Syncopate|Tomorrow)')"
+        # Lo que el fondo animado pregunta al cargar: sin aceleración gráfica (en esta
+        # máquina virtual el procesador dibuja todo), la galaxia se queda quieta.
+        uid_prueba="$(id -u prueba)"
+        echo "escritorio_aceleracion: $(runuser -u prueba -- env XDG_RUNTIME_DIR="/run/user/${uid_prueba}" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${uid_prueba}/bus" \
+            /usr/libexec/andromeda-aceleracion-grafica 2>/dev/null || echo error)"
         # Solo lo del tema (el nombre del equipo también es «andromeda»).
         journalctl -b -q --no-pager _UID="$(id -u prueba)" 2>/dev/null |
             grep -E 'org\.andromeda|andromeda-tema|look-and-feel|Splash\.qml' |
             head -n 30 | sed 's/^/escritorio_log: /'
         echo "=== ANDROMEDA-PRUEBA ESCRITORIO LISTO ==="
     } 2>&1
-    # Segunda captura: la galaxia tuvo que girar unos 24 grados.
+    # Segunda captura: con aceleración gráfica, la galaxia gira unos 24 grados; sin
+    # ella, queda igual.
     sleep 20
     echo "=== ANDROMEDA-PRUEBA ESCRITORIO OTRA ==="
     sleep 10

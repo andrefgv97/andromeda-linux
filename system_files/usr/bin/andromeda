@@ -10,7 +10,8 @@
 #   andromeda phantom [on|off|probar]   Modo Phantom: todo por la red Tor (ver
 #                                       andromeda-phantom)
 #   andromeda tema [aplicar]            vuelve a poner el tema Andromeda cósmico
-#   andromeda tema animacion on|off     enciende o apaga el movimiento del fondo
+#   andromeda tema animacion on|off|auto  movimiento del fondo (auto: quieto sin
+#                                       aceleración gráfica, en máquinas virtuales)
 #   andromeda ayuda                     ayuda (también: help)
 #
 # Habla español si el sistema está en español; si no, inglés.
@@ -222,7 +223,7 @@ cmd_base() {
 
 # Tema «Andromeda cósmico»: volver a aplicarlo o encender/apagar el fondo animado.
 cmd_theme() {
-    local accion="${1:-aplicar}" valor="${2:-}" activo script
+    local accion="${1:-aplicar}" valor="${2:-}" ajustes script
     if [[ "${XDG_CURRENT_DESKTOP:-}" != *KDE* ]]; then
         die "Esto se hace dentro de la sesión de Plasma." "Run this inside a Plasma session."
     fi
@@ -234,21 +235,30 @@ cmd_theme() {
         printf '%s%s%s\n' "${GREEN}" "$(t 'Listo. Cierra sesión y vuelve a entrar para ver las letras nuevas en todas las apps.' 'Done. Log out and back in to see the new fonts in every app.')" "${N}"
         ;;
     animacion | animación | animation)
+        # on: siempre se mueve. auto: se mueve, salvo si el escritorio se dibuja sin
+        # aceleración gráfica (máquinas virtuales). off: quieto.
         case "${valor}" in
-        on | si | sí | yes | encender) activo=true ;;
-        off | no | apagar) activo=false ;;
-        *) die "Usa: andromeda tema animacion on|off" "Use: andromeda theme animation on|off" ;;
+        on | si | sí | yes | encender) ajustes="d[i].writeConfig('Animacion', true); d[i].writeConfig('PausarSinAceleracion', false);" ;;
+        auto | automatico | automático) ajustes="d[i].writeConfig('Animacion', true); d[i].writeConfig('PausarSinAceleracion', true);" ;;
+        off | no | apagar) ajustes="d[i].writeConfig('Animacion', false);" ;;
+        *) die "Usa: andromeda tema animacion on|off|auto" "Use: andromeda theme animation on|off|auto" ;;
         esac
-        script="var d = desktops(); for (var i = 0; i < d.length; ++i) { if (d[i].wallpaperPlugin != 'org.andromeda.cosmos') continue; d[i].currentConfigGroup = ['Wallpaper', 'org.andromeda.cosmos', 'General']; d[i].writeConfig('Animacion', ${activo}); d[i].reloadConfig(); }"
+        script="var d = desktops(); for (var i = 0; i < d.length; ++i) { if (d[i].wallpaperPlugin != 'org.andromeda.cosmos') continue; d[i].currentConfigGroup = ['Wallpaper', 'org.andromeda.cosmos', 'General']; ${ajustes} d[i].reloadConfig(); }"
         busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "${script}" >/dev/null ||
             die "No pude hablar con el escritorio de Plasma." "Could not reach the Plasma desktop."
-        if [[ "${activo}" == true ]]; then
-            say "El fondo vuelve a moverse." "The wallpaper moves again."
-        else
-            say "El fondo queda quieto." "The wallpaper stays still."
-        fi
+        case "${valor}" in
+        off | no | apagar) say "El fondo queda quieto." "The wallpaper stays still." ;;
+        auto | automatico | automático)
+            say "El fondo se mueve, salvo sin aceleración gráfica (máquinas virtuales)." \
+                "The wallpaper moves, except without graphics acceleration (virtual machines)."
+            ;;
+        *)
+            say "El fondo se mueve siempre, también sin aceleración gráfica." \
+                "The wallpaper always moves, even without graphics acceleration."
+            ;;
+        esac
         ;;
-    *) die "Usa: andromeda tema [aplicar|animacion on|off]" "Use: andromeda theme [apply|animation on|off]" ;;
+    *) die "Usa: andromeda tema [aplicar|animacion on|off|auto]" "Use: andromeda theme [apply|animation on|off|auto]" ;;
     esac
 }
 
@@ -263,7 +273,8 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
   andromeda base [-y]                 vuelve a la base: Bazzite, o Fedora Kinoite en ARM
   andromeda phantom [on|off|probar]   Modo Phantom: todo sale por la red Tor
   andromeda tema [aplicar]            vuelve a poner el tema Andromeda cósmico
-  andromeda tema animacion on|off     enciende o apaga el movimiento del fondo
+  andromeda tema animacion on|off|auto  movimiento del fondo (auto: quieto sin
+                                        aceleración gráfica, en máquinas virtuales)
   andromeda ayuda                     esta ayuda
 
 Desde ujust (en Bazzite): andromeda-info, andromeda-channel, andromeda-back-to-bazzite
@@ -278,7 +289,8 @@ ${B}andromeda${N} — Andromeda Linux image info, updates and channels
   andromeda base [-y]                 go back to the base: Bazzite, or Fedora Kinoite on ARM
   andromeda phantom [on|off|test]     Phantom Mode: everything goes through Tor
   andromeda theme [apply]             re-apply the Andromeda Cosmic theme
-  andromeda theme animation on|off    turn the wallpaper motion on or off
+  andromeda theme animation on|off|auto  wallpaper motion (auto: still without
+                                         graphics acceleration, in virtual machines)
   andromeda help                      this help
 
 From ujust (on Bazzite): andromeda-info, andromeda-channel, andromeda-back-to-bazzite

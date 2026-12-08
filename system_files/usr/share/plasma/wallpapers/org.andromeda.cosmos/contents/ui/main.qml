@@ -3,7 +3,8 @@
 
     La galaxia de Andrómeda gira despacio, como un disco, y las estrellas titilan.
     Para gastar poco dibuja a 20 cuadros por segundo, y se pausa sola cuando una
-    ventana maximizada o un juego tapa el escritorio, o con batería baja.
+    ventana maximizada o un juego tapa el escritorio, con batería baja o si el
+    escritorio se dibuja sin aceleración gráfica (máquinas virtuales).
     Las medidas son las mismas del fondo fijo (assets/tema/componer.py).
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
@@ -26,7 +27,10 @@ WallpaperItem {
         && vigia.status === Loader.Ready && vigia.item.tapado
     readonly property bool bateriaBaja: configuration.PausarConBateria
         && bateria.status === Loader.Ready && bateria.item.baja
+    readonly property bool sinAceleracion: configuration.PausarSinAceleracion
+        && aceleracion.status === Loader.Ready && aceleracion.item.sinAceleracion
     readonly property bool animando: configuration.Animacion && !tapado && !bateriaBaja
+        && !sinAceleracion
 
     property real angulo: 0
     property real fase: 0
@@ -139,5 +143,11 @@ WallpaperItem {
         id: bateria
         active: fondo.configuration.PausarConBateria
         source: "Bateria.qml"
+    }
+
+    Loader {
+        id: aceleracion
+        active: fondo.configuration.PausarSinAceleracion
+        source: "Aceleracion.qml"
     }
 }

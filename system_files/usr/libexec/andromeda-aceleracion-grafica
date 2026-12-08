@@ -1,0 +1,18 @@
+#!/usr/bin/bash
+# Dice si el escritorio de esta sesión se dibuja con aceleración gráfica:
+#   si           con una tarjeta gráfica (o una virtual con 3D)
+#   no           sin ella: el procesador dibuja todo (llvmpipe). Pasa en las máquinas
+#                virtuales de Apple Virtualization, como Andromeda Capsule
+#   desconocido  KWin no respondió
+# El fondo animado lo pregunta al cargar: sin aceleración se queda quieto, porque
+# moverlo haría lento todo el escritorio.
+set -uo pipefail
+
+info="$(busctl --user --no-pager call org.kde.KWin /KWin org.kde.KWin supportInformation 2>/dev/null || true)"
+if [[ -z "${info}" ]]; then
+    echo desconocido
+elif grep -qiE 'llvmpipe|softpipe|swrast|lavapipe|software rasterizer|Compositing Type: QPainter' <<<"${info}"; then
+    echo no
+else
+    echo si
+fi

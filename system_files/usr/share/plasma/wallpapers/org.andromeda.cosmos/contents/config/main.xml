@@ -18,6 +18,10 @@
       <label>Pause on low battery</label>
       <default>true</default>
     </entry>
+    <entry name="PausarSinAceleracion" type="Bool">
+      <label>Stay still when the desktop is drawn without graphics acceleration (virtual machines)</label>
+      <default>true</default>
+    </entry>
   </group>
 
 </kcfg>

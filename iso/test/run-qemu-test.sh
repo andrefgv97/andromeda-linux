@@ -94,12 +94,28 @@ trap terminar EXIT
 
 orden() { printf '%s\n' "$1" | socat - "UNIX-CONNECT:${monitor}" >/dev/null 2>&1 || true; }
 
+# Recorta el centro de la galaxia del fondo (en el 58 % del ancho y el 47 % del alto)
+# de una captura sin comprimir, para ver después si se movió.
+recorte_galaxia() {
+    local origen="$1" destino="$2" ancho alto w h
+    command -v identify >/dev/null || return 0
+    read -r ancho alto < <(identify -format '%w %h\n' "${origen}" 2>/dev/null) || return 0
+    w=$((alto * 40 / 100))
+    h=$((alto * 20 / 100))
+    convert "${origen}" -crop "${w}x${h}+$((ancho * 58 / 100 - w / 2))+$((alto * 47 / 100 - h / 2))" +repage \
+        "${destino}" 2>/dev/null || true
+}
+
+# $2 = «galaxia»: además guarda el recorte de la galaxia.
 captura() {
     local nombre="$1" crudo="${trabajo}/capturas/$1.ppm"
     rm -f "${crudo}"
     orden "screendump ${crudo}"
     sleep 2
     [[ -s ${crudo} ]] || return 0
+    if [[ "${2:-}" == galaxia ]]; then
+        recorte_galaxia "${crudo}" "${trabajo}/capturas/$1-galaxia.png"
+    fi
     if command -v convert >/dev/null; then
         convert "${crudo}" -resize '1024x1024>' -quality 72 "${trabajo}/capturas/${nombre}.jpg" 2>/dev/null &&
             rm -f "${crudo}"
@@ -369,11 +385,11 @@ if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
         if ((!capturado_escritorio)) && grep -aq "=== ANDROMEDA-PRUEBA ESCRITORIO LISTO ===" "${serie}" 2>/dev/null; then
             capturado_escritorio=1
             sleep 2
-            captura 07-escritorio
+            captura 07-escritorio galaxia
         fi
         if ((!capturado_otra)) && grep -aq "=== ANDROMEDA-PRUEBA ESCRITORIO OTRA ===" "${serie}" 2>/dev/null; then
             capturado_otra=1
-            captura 08-escritorio-20-s-despues
+            captura 08-escritorio-20-s-despues galaxia
         fi
         if grep -aq "=== ANDROMEDA-PRUEBA EXTRA FIN ===" "${serie}" 2>/dev/null; then
             listo=1
@@ -409,6 +425,25 @@ if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
             avisos+=("el escritorio no usa el fondo animado de Andromeda")
         [[ "$(escritorio 'escritorio_paneles: ')" =~ ^[2-9] ]] ||
             avisos+=("el escritorio no tiene la barra y el dock de Andromeda")
+        # ¿Se movió la galaxia entre las dos capturas? Sin aceleración gráfica debe
+        # quedarse quieta; con ella, girar.
+        aceleracion_escritorio="$(escritorio 'escritorio_aceleracion: ')"
+        movimiento=desconocido
+        galaxia_a="${trabajo}/capturas/07-escritorio-galaxia.png"
+        galaxia_b="${trabajo}/capturas/08-escritorio-20-s-despues-galaxia.png"
+        if [[ -s ${galaxia_a} && -s ${galaxia_b} ]] && command -v compare >/dev/null; then
+            distintos="$(compare -metric AE -fuzz 4% "${galaxia_a}" "${galaxia_b}" null: 2>&1 | awk '{print int($1)}')"
+            total="$(identify -format '%[fx:w*h]' "${galaxia_a}" 2>/dev/null || echo 0)"
+            if [[ ${distintos} =~ ^[0-9]+$ && ${total} =~ ^[0-9]+$ && ${total} -gt 0 ]]; then
+                if ((distintos * 100 > total * 2)); then movimiento="se mueve"; else movimiento=quieto; fi
+                movimiento+=" (${distintos} de ${total} puntos cambiaron)"
+            fi
+        fi
+        notas+=("fondo animado: ${movimiento}; aceleración gráfica: ${aceleracion_escritorio:-sin dato}")
+        case "${aceleracion_escritorio}:${movimiento}" in
+            no:"se mueve"*) avisos+=("sin aceleración gráfica la galaxia debía quedarse quieta, y se movió") ;;
+            si:quieto*) avisos+=("con aceleración gráfica la galaxia debía girar, y se quedó quieta") ;;
+        esac
         registros="$(grep -c 'escritorio_log: ' "${informe_escritorio}" || true)"
         ((registros == 0)) || avisos+=("Plasma registró ${registros} mensajes sobre el tema (ver «Escritorio»)")
     else
