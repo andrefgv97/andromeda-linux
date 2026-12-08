@@ -1,0 +1,500 @@
+---
+# Andromeda Linux — publica la ISO en GitHub Releases, donde se descarga sin iniciar
+# sesión. De ahí la baja Andromeda Capsule.
+#
+# Se corre a mano: Actions → «Publicar ISO» → Run workflow, con la versión
+# (0.1 → etiqueta v0.1).
+#
+# Qué hace:
+#   1. Prepara un Release en borrador con la etiqueta v<versión>. Si ya hay uno
+#      publicado con esa etiqueta, se detiene: una versión publicada no se cambia.
+#   2. Compila y prueba la ISO de cada arquitectura con «Compilar ISO»
+#      (build-iso.yml): x86_64 (variante andromeda) y aarch64 (andromeda-arm). Ahí se
+#      revisa que arranque por UEFI, como CD y como unidad USB.
+#   3. Parte cada ISO en pedazos de 1900 MiB (GitHub no acepta archivos de más de
+#      2 GiB), escribe su manifiesto y comprueba que al unir los pedazos sale la misma
+#      ISO (iso/publicar/partir-iso.sh). Sube los pedazos y el manifiesto.
+#   4. Sube SHA256SUMS, revisa que el Release tenga todo y completo, y lo publica:
+#      sin borrador, sin prerelease y marcado como «latest».
+#   5. Descarga lo publicado sin iniciar sesión, como Andromeda Capsule, y lo compara
+#      con los manifiestos (iso/publicar/verificar-descarga.py). Si algo no coincide,
+#      el Release vuelve a borrador.
+#
+# Se publica si la ISO de x86_64 pasó todo; la de aarch64 va si también lo pasó.
+# Con «ensayo», hace todo menos publicar: el Release queda en borrador para revisarlo
+# (la siguiente corrida con la misma versión lo reemplaza).
+name: Publicar ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión (la etiqueta será v<versión>)"
+        type: string
+        required: true
+        default: "0.1"
+      canal:
+        description: "Canal de la imagen que va dentro de la ISO"
+        type: choice
+        default: testing
+        options:
+          - testing
+          - stable
+      aarch64:
+        description: "Incluir aarch64 (Mac con Apple Silicon)"
+        type: boolean
+        default: true
+      probar:
+        description: "Probar las ISO en máquinas virtuales antes de publicarlas"
+        type: boolean
+        default: true
+      ensayo:
+        description: "Ensayo: todo menos publicar (el Release queda en borrador)"
+        type: boolean
+        default: false
+
+# Una publicación a la vez; si se pide otra, espera a que termine esta.
+concurrency:
+  group: publicar-iso
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  preparar:
+    name: Preparar el Release
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      etiqueta: ${{ steps.release.outputs.etiqueta }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - name: Create the draft release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "::error title=Versión no válida::«${VERSION}»: usa números con puntos, como 0.1 o 1.2.3"
+            exit 1
+          fi
+          etiqueta="v${VERSION}"
+
+          mapfile -t existentes < <(gh api --paginate "repos/${GH_REPO}/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"${etiqueta}\") | \"\(.id) \(.draft)\"")
+          for linea in "${existentes[@]}"; do
+            read -r id borrador <<<"${linea}"
+            if [[ "${borrador}" == "true" ]]; then
+              echo "Se borra un borrador anterior de ${etiqueta} (id ${id})."
+              gh api -X DELETE "repos/${GH_REPO}/releases/${id}" >/dev/null
+            else
+              echo "::error title=${etiqueta} ya está publicada::Una versión publicada no se cambia (Andromeda Capsule pudo haberla descargado ya). Usa otra versión."
+              exit 1
+            fi
+          done
+          if gh api "repos/${GH_REPO}/git/ref/tags/${etiqueta}" >/dev/null 2>&1; then
+            echo "::error title=La etiqueta ${etiqueta} ya existe::Usa otra versión, o borra la etiqueta si ningún Release la usa."
+            exit 1
+          fi
+
+          # Borrador: nadie lo ve hasta el final. La etiqueta se crea al publicarlo,
+          # sobre el commit con el que corre esta publicación.
+          gh release create "${etiqueta}" --draft --target "${GITHUB_SHA}" \
+            --title "Andromeda Linux ${VERSION}" \
+            --notes "Preparando la publicación de la ISO…"
+          {
+            echo "etiqueta=${etiqueta}"
+            echo "version=${VERSION}"
+          } >>"${GITHUB_OUTPUT}"
+
+  iso-x86_64:
+    name: ISO x86_64
+    needs: preparar
+    uses: ./.github/workflows/build-iso.yml
+    permissions:
+      contents: read
+      packages: read
+    with:
+      variante: andromeda
+      canal: ${{ inputs.canal }}
+      probar: ${{ inputs.probar }}
+
+  iso-aarch64:
+    name: ISO aarch64
+    needs: preparar
+    if: inputs.aarch64
+    uses: ./.github/workflows/build-iso.yml
+    permissions:
+      contents: read
+      packages: read
+    with:
+      variante: andromeda-arm
+      canal: ${{ inputs.canal }}
+      probar: ${{ inputs.probar }}
+
+  partir:
+    name: Partir y subir ${{ matrix.arquitectura }}
+    needs: [preparar, iso-x86_64, iso-aarch64]
+    if: ${{ !cancelled() && needs.preparar.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        arquitectura: [x86_64, aarch64]
+    env:
+      ARQ: ${{ matrix.arquitectura }}
+      ETIQUETA: ${{ needs.preparar.outputs.etiqueta }}
+      VERSION: ${{ needs.preparar.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      - name: Check that this ISO is ready
+        id: lista
+        env:
+          RESULTADO_X86_64: ${{ needs.iso-x86_64.result }}
+          RESULTADO_AARCH64: ${{ needs.iso-aarch64.result }}
+          NOMBRE_X86_64: ${{ needs.iso-x86_64.outputs.nombre }}
+          NOMBRE_AARCH64: ${{ needs.iso-aarch64.outputs.nombre }}
+        run: |
+          set -euo pipefail
+          if [[ "${ARQ}" == x86_64 ]]; then
+            resultado="${RESULTADO_X86_64}"
+            nombre="${NOMBRE_X86_64}"
+          else
+            resultado="${RESULTADO_AARCH64}"
+            nombre="${NOMBRE_AARCH64}"
+          fi
+          if [[ "${ARQ}" != x86_64 && "${RESULTADO_X86_64}" != success ]]; then
+            echo "::notice title=${ARQ} sin publicar::Sin la ISO de x86_64 no se publica nada."
+            echo "lista=false" >>"${GITHUB_OUTPUT}"
+          elif [[ "${resultado}" == success && "${nombre}" == *-"${ARQ}".iso ]]; then
+            echo "ISO de ${ARQ}: ${nombre}"
+            {
+              echo "lista=true"
+              echo "nombre=${nombre}"
+            } >>"${GITHUB_OUTPUT}"
+          elif [[ "${resultado}" == skipped ]]; then
+            echo "::notice title=${ARQ} sin publicar::No se pidió esta arquitectura."
+            echo "lista=false" >>"${GITHUB_OUTPUT}"
+          else
+            echo "::warning title=${ARQ} sin publicar::Su ISO no se compiló o no pasó sus pruebas (${resultado:-sin resultado}); el Release sale sin ella."
+            echo "lista=false" >>"${GITHUB_OUTPUT}"
+          fi
+
+      - name: Checkout
+        if: steps.lista.outputs.lista == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Prepare disk space
+        id: disco
+        if: steps.lista.outputs.lista == 'true'
+        run: |
+          set -euo pipefail
+          # La ISO y sus pedazos: unas dos veces su tamaño.
+          base="${RUNNER_TEMP}/andromeda-publicar"
+          mkdir -p "${base}"
+          libres="$(df --output=avail -BG "${base}" | tail -n 1 | tr -dc '0-9')"
+          echo "Carpeta de trabajo: ${base} (${libres} GB libres)"
+          if ((libres < 16)); then
+            echo "::error::Hacen falta 16 GB libres y hay ${libres}."
+            exit 1
+          fi
+          echo "base=${base}" >>"${GITHUB_OUTPUT}"
+
+      # Las tres salen de «Compilar ISO»: la ISO, su suma y sus datos. La acción
+      # comprueba el resumen (digest) de cada una al descargarla.
+      - name: Download the ISO
+        if: steps.lista.outputs.lista == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.lista.outputs.nombre }}
+          path: ${{ steps.disco.outputs.base }}/compilada
+
+      - name: Download its checksum
+        if: steps.lista.outputs.lista == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.lista.outputs.nombre }}.sha256
+          path: ${{ steps.disco.outputs.base }}/compilada
+
+      - name: Download its details
+        if: steps.lista.outputs.lista == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.lista.outputs.nombre }}.json
+          path: ${{ steps.disco.outputs.base }}/compilada
+
+      - name: Split the ISO and write its manifest
+        if: steps.lista.outputs.lista == 'true'
+        env:
+          COMPILADA: ${{ steps.disco.outputs.base }}/compilada
+          SALIDA: ${{ steps.disco.outputs.base }}/publicar
+          NOMBRE: ${{ steps.lista.outputs.nombre }}
+        run: |
+          set -euo pipefail
+          iso="${COMPILADA}/${NOMBRE}"
+          for archivo in "${iso}" "${iso}.sha256" "${iso}.json"; do
+            if [[ ! -s "${archivo}" ]]; then
+              find "${COMPILADA}" -maxdepth 3 -ls || true
+              echo "::error::No llegó $(basename "${archivo}")"
+              exit 1
+            fi
+          done
+          arq_iso="$(jq -r '.arquitectura' "${iso}.json")"
+          if [[ "${arq_iso}" != "${ARQ}" ]]; then
+            echo "::error::La ISO ${NOMBRE} es de ${arq_iso}, no de ${ARQ}"
+            exit 1
+          fi
+          esperada="$(cut -d' ' -f1 "${iso}.sha256")"
+
+          SHA256_ESPERADA="${esperada}" iso/publicar/partir-iso.sh "${iso}" "${VERSION}" "${ARQ}" "${SALIDA}"
+
+          # Lo que necesita el último paso: el manifiesto, las sumas y los datos.
+          mkdir -p "${SALIDA}/datos"
+          cp "${SALIDA}/andromeda-linux-${VERSION}-${ARQ}.json" "${SALIDA}/datos/"
+          mv "${SALIDA}/sumas-${ARQ}.txt" "${SALIDA}/datos/"
+          cp "${iso}.json" "${SALIDA}/datos/metadatos-${ARQ}.json"
+
+      - name: Upload the parts and the manifest to the draft release
+        if: steps.lista.outputs.lista == 'true'
+        env:
+          SALIDA: ${{ steps.disco.outputs.base }}/publicar
+        run: |
+          set -euo pipefail
+          cd "${SALIDA}"
+          subir() {
+            local archivo="$1" intento inicio
+            for intento in 1 2 3 4; do
+              inicio=${SECONDS}
+              if gh release upload "${ETIQUETA}" "${archivo}" --clobber; then
+                echo "subido: ${archivo} ($(stat -c %s "${archivo}") bytes, $((SECONDS - inicio)) s)"
+                return 0
+              fi
+              echo "::warning::Falló la subida de ${archivo} (intento ${intento} de 4); se reintenta."
+              sleep $((intento * 20))
+            done
+            echo "::error::No se pudo subir ${archivo}"
+            return 1
+          }
+          manifiesto="andromeda-linux-${VERSION}-${ARQ}.json"
+          mapfile -t partes < <(jq -r '.partes[].archivo' "${manifiesto}")
+          for parte in "${partes[@]}"; do
+            subir "${parte}"
+          done
+          # El manifiesto, al final: si está en el Release, sus partes también.
+          subir "${manifiesto}"
+
+      - name: Keep the manifest for the last step
+        if: steps.lista.outputs.lista == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: publicacion-${{ matrix.arquitectura }}
+          path: ${{ steps.disco.outputs.base }}/publicar/datos/
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  publicar:
+    name: Publicar el Release
+    needs: [preparar, partir]
+    if: ${{ !cancelled() && needs.preparar.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      ETIQUETA: ${{ needs.preparar.outputs.etiqueta }}
+      VERSION: ${{ needs.preparar.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PROBADA: ${{ inputs.probar }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set the data folder
+        run: echo "DATOS=${RUNNER_TEMP}/publicacion" >>"${GITHUB_ENV}"
+
+      - name: Collect the manifests
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: publicacion-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/publicacion
+
+      - name: Decide what gets published
+        id: contenido
+        run: |
+          set -euo pipefail
+          mkdir -p "${DATOS}"
+          cd "${DATOS}"
+          if [[ ! -s "andromeda-linux-${VERSION}-x86_64.json" ]]; then
+            echo "::error title=No se publica::La ISO de x86_64 no está lista (revisa «ISO x86_64» y «Partir y subir x86_64»). El Release sigue en borrador."
+            exit 1
+          fi
+          arquitecturas=(x86_64)
+          if [[ -s "andromeda-linux-${VERSION}-aarch64.json" ]]; then
+            arquitecturas+=(aarch64)
+          fi
+          for arq in "${arquitecturas[@]}"; do
+            cat "sumas-${arq}.txt"
+          done >SHA256SUMS
+          echo "SHA256SUMS:"
+          sed 's/^/    /' SHA256SUMS
+          echo "arquitecturas=${arquitecturas[*]}" >>"${GITHUB_OUTPUT}"
+
+      - name: Upload SHA256SUMS
+        run: |
+          set -euo pipefail
+          for intento in 1 2 3; do
+            if gh release upload "${ETIQUETA}" "${DATOS}/SHA256SUMS" --clobber; then
+              exit 0
+            fi
+            sleep $((intento * 15))
+          done
+          echo "::error::No se pudo subir SHA256SUMS"
+          exit 1
+
+      - name: Check the draft release
+        env:
+          ARQUITECTURAS: ${{ steps.contenido.outputs.arquitecturas }}
+        run: |
+          set -euo pipefail
+          id="$(gh api --paginate "repos/${GH_REPO}/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"${ETIQUETA}\" and .draft) | .id" | head -n 1)"
+          [[ -n "${id}" ]] || {
+            echo "::error::No encontré el borrador de ${ETIQUETA}"
+            exit 1
+          }
+
+          # Lo que debe haber: cada parte y cada manifiesto, y SHA256SUMS.
+          esperados="$(
+            for arq in ${ARQUITECTURAS}; do
+              m="${DATOS}/andromeda-linux-${VERSION}-${arq}.json"
+              jq -c '.partes[] | {name: .archivo, size: .tamano, sha256: .sha256}' "${m}"
+              jq -cn --arg name "$(basename "${m}")" --argjson size "$(stat -c %s "${m}")" \
+                --arg sha256 "$(sha256sum "${m}" | cut -d' ' -f1)" '{name: $name, size: $size, sha256: $sha256}'
+            done
+            jq -cn --argjson size "$(stat -c %s "${DATOS}/SHA256SUMS")" \
+              --arg sha256 "$(sha256sum "${DATOS}/SHA256SUMS" | cut -d' ' -f1)" \
+              '{name: "SHA256SUMS", size: $size, sha256: $sha256}'
+          )"
+          presentes="$(gh api --paginate "repos/${GH_REPO}/releases/${id}/assets?per_page=100" \
+            --jq '.[] | {id, name, size, state, digest}')"
+
+          # Lo que sobra (por ejemplo, partes de una arquitectura que falló a medias) se quita.
+          while read -r sobrante; do
+            [[ -n "${sobrante}" ]] || continue
+            nombre="$(jq -r '.name' <<<"${sobrante}")"
+            echo "::warning::Se quita ${nombre}: no es de lo que se publica."
+            gh api -X DELETE "repos/${GH_REPO}/releases/assets/$(jq -r '.id' <<<"${sobrante}")" </dev/null
+          done < <(jq -c --slurpfile esperados <(printf '%s\n' "${esperados}") \
+            'select(.name as $n | [$esperados[].name] | index($n) | not)' <<<"${presentes}")
+
+          fallas=0
+          while read -r esperado; do
+            nombre="$(jq -r '.name' <<<"${esperado}")"
+            presente="$(jq -c --arg n "${nombre}" 'select(.name == $n)' <<<"${presentes}")"
+            if [[ -z "${presente}" ]]; then
+              echo "::error::Falta ${nombre} en el Release"
+              fallas=1
+              continue
+            fi
+            tamano="$(jq -r '.size' <<<"${esperado}")"
+            if [[ "$(jq -r '.state' <<<"${presente}")" != uploaded || "$(jq -r '.size' <<<"${presente}")" != "${tamano}" ]]; then
+              echo "::error::${nombre} está incompleto en el Release: $(jq -c '{size, state}' <<<"${presente}"), se esperaban ${tamano} bytes"
+              fallas=1
+              continue
+            fi
+            digest="$(jq -r '.digest // ""' <<<"${presente}")"
+            if [[ -n "${digest}" && "${digest}" != "sha256:$(jq -r '.sha256' <<<"${esperado}")" ]]; then
+              echo "::error::${nombre}: GitHub calculó ${digest} y debía ser sha256:$(jq -r '.sha256' <<<"${esperado}")"
+              fallas=1
+              continue
+            fi
+            echo "bien: ${nombre} (${tamano} bytes${digest:+, ${digest}})"
+          done <<<"${esperados}"
+          ((fallas == 0)) || exit 1
+
+      - name: Write the release notes
+        run: |
+          set -euo pipefail
+          descarga="https://github.com/${GH_REPO}/releases/download/${ETIQUETA}"
+          iso/publicar/notas-del-release.sh "${VERSION}" "${DATOS}" "${descarga}" >"${RUNNER_TEMP}/notas.md"
+          gh release edit "${ETIQUETA}" --title "Andromeda Linux ${VERSION}" --notes-file "${RUNNER_TEMP}/notas.md"
+
+      - name: Publish the release
+        if: ${{ !inputs.ensayo }}
+        run: |
+          set -euo pipefail
+          gh release edit "${ETIQUETA}" --draft=false --prerelease=false --latest
+
+          estado="$(gh api "repos/${GH_REPO}/releases/tags/${ETIQUETA}" --jq '{draft, prerelease, url: .html_url}')"
+          ultima="$(gh api "repos/${GH_REPO}/releases/latest" --jq '.tag_name')"
+          echo "Release: ${estado} · «latest»: ${ultima}"
+          if [[ "$(jq -r '.draft' <<<"${estado}")" != false || "$(jq -r '.prerelease' <<<"${estado}")" != false ]]; then
+            echo "::error::${ETIQUETA} quedó como borrador o prerelease"
+            exit 1
+          fi
+          if [[ "${ultima}" != "${ETIQUETA}" ]]; then
+            echo "::error::«latest» apunta a ${ultima}, no a ${ETIQUETA}"
+            exit 1
+          fi
+
+      # Sin token, como cualquier persona o app: Python no usa el de GitHub.
+      - name: Download it without signing in, like Andromeda Capsule
+        if: ${{ !inputs.ensayo }}
+        env:
+          ARQUITECTURAS: ${{ steps.contenido.outputs.arquitecturas }}
+        run: |
+          set -euo pipefail
+          descarga="https://github.com/${GH_REPO}/releases/download/${ETIQUETA}"
+          manifiestos=()
+          for arq in ${ARQUITECTURAS}; do
+            manifiestos+=("${descarga}/andromeda-linux-${VERSION}-${arq}.json")
+          done
+          if ! env -u GH_TOKEN -u GITHUB_TOKEN python3 iso/publicar/verificar-descarga.py \
+            --sha256sums "${descarga}/SHA256SUMS" "${manifiestos[@]}"; then
+            echo "::error title=La descarga pública no coincide::El Release vuelve a borrador para que nadie baje una ISO rota."
+            gh release edit "${ETIQUETA}" --draft=true || true
+            exit 1
+          fi
+
+      - name: Summary
+        if: always()
+        env:
+          ARQUITECTURAS: ${{ steps.contenido.outputs.arquitecturas }}
+          ENSAYO: ${{ inputs.ensayo }}
+        run: |
+          set -euo pipefail
+          url="https://github.com/${GH_REPO}/releases/tag/${ETIQUETA}"
+          descarga="https://github.com/${GH_REPO}/releases/download/${ETIQUETA}"
+          estado="$(gh api "repos/${GH_REPO}/releases/tags/${ETIQUETA}" --jq 'if .draft then "borrador" elif .prerelease then "prerelease" else "publicado" end' 2>/dev/null || echo "borrador, sin publicar")"
+          if [[ "${ENSAYO}" == "true" ]]; then
+            estado="ensayo: queda en borrador"
+          fi
+          {
+            echo "## Andromeda Linux ${VERSION} · ${estado}"
+            echo
+            echo "Release: ${url}"
+            echo
+            if [[ -n "${ARQUITECTURAS:-}" ]]; then
+              echo "| Arquitectura | Manifiesto | ISO | Partes |"
+              echo "|---|---|---|---|"
+              for arq in ${ARQUITECTURAS}; do
+                m="${DATOS}/andromeda-linux-${VERSION}-${arq}.json"
+                echo "| ${arq} | ${descarga}/$(basename "${m}") | \`$(jq -r .archivo "${m}")\` · $(jq -r '.tamano' "${m}") bytes | $(jq -r '.partes | length' "${m}") |"
+              done
+            fi
+          } >>"${GITHUB_STEP_SUMMARY}"

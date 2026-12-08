@@ -153,8 +153,8 @@ en_iso="$(xorriso -indev "${ISO_NAME}" -find /container/blobs -type f 2>/dev/nul
 echo "Capas y manifiestos: ${en_iso} en la ISO, ${en_origen} en el origen"
 [[ "${en_iso}" == "${en_origen}" ]] || falla "la ISO no contiene todas las capas de la imagen"
 
-echo "Arranque de la ISO:"
-xorriso -indev "${ISO_NAME}" -report_el_torito plain 2>/dev/null | sed 's/^/    /' | head -n 20
+# Arranque por UEFI, como CD y conectada como unidad USB o disco (ver el guion).
+bash /src/comprobar-uefi.sh "${ISO_NAME}" "${ISO_ARCH}" "${ISO_VOLID}"
 
 # La misma comprobación que hace «Comprobar la ISO e instalar» al arrancar.
 checkisomd5 "${ISO_NAME}" || falla "la comprobación interna de la ISO falla"

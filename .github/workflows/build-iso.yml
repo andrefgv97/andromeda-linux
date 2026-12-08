@@ -3,12 +3,17 @@
 #
 # Se corre a mano: Actions → «Compilar ISO» → Run workflow, eligiendo la variante.
 # No corre solo: una ISO pesa varios GB y solo hace falta al instalar en un equipo
-# nuevo (los equipos ya instalados se actualizan sin ISO).
+# nuevo (los equipos ya instalados se actualizan sin ISO). «Publicar ISO»
+# (publicar-iso.yml) también lo usa, una vez por arquitectura, antes de publicar.
 #
 # Qué hace (ver iso/build-iso.sh):
 #   1. Toma la imagen publicada de la variante y el instalador oficial de Fedora.
-#   2. Los une en una ISO que instala sin internet.
-#   3. En Intel/AMD, la prueba en una máquina virtual: instala y arranca el sistema.
+#   2. Los une en una ISO que instala sin internet, y revisa dentro de ella que
+#      arranca por UEFI como CD y como unidad USB (iso/comprobar-uefi.sh).
+#   3. La prueba en una máquina virtual con UEFI y la ISO conectada como USB:
+#      en Intel/AMD instala y arranca el sistema (iso/test/run-qemu-test.sh); en ARM,
+#      donde GitHub no virtualiza y la máquina se emula, arranca hasta cargar Linux
+#      (iso/test/probar-arranque-uefi.sh).
 #   4. Si la repo es pública, deja la ISO para descargar durante 30 días.
 name: Compilar ISO
 
@@ -31,9 +36,24 @@ on:
           - testing
           - stable
       probar:
-        description: "Probarla en una máquina virtual (solo Intel/AMD)"
+        description: "Probarla en una máquina virtual"
         type: boolean
         default: true
+  workflow_call:
+    inputs:
+      variante:
+        type: string
+        default: andromeda
+      canal:
+        type: string
+        default: testing
+      probar:
+        type: boolean
+        default: true
+    outputs:
+      nombre:
+        description: "Nombre de la ISO; sus artefactos se llaman así (más .sha256 y .json)"
+        value: ${{ jobs.iso.outputs.nombre }}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.variante || 'andromeda' }}
@@ -49,6 +69,8 @@ jobs:
     permissions:
       contents: read
       packages: read
+    outputs:
+      nombre: ${{ steps.iso.outputs.nombre }}
     env:
       VARIANTE: ${{ inputs.variante || 'andromeda' }}
       CANAL: ${{ inputs.canal || 'testing' }}
@@ -98,6 +120,8 @@ jobs:
           command -v skopeo >/dev/null || paquetes+=(skopeo)
           if [[ "${PROBAR}" == "true" && "$(uname -m)" == "x86_64" ]]; then
             paquetes+=(qemu-system-x86 qemu-utils ovmf xorriso socat mtools dosfstools imagemagick)
+          elif [[ "${PROBAR}" == "true" && "$(uname -m)" == "aarch64" ]]; then
+            paquetes+=(qemu-system-arm qemu-efi-aarch64 xorriso)
           fi
           if ((${#paquetes[@]} > 0)); then
             sudo apt-get update -q
@@ -116,7 +140,8 @@ jobs:
       - name: Log in to GitHub Container Registry
         env:
           GH_ACTOR: ${{ github.actor }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # github.token también existe cuando otro flujo llama a este.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           echo "REGISTRY_AUTH_FILE=${RUNNER_TEMP}/containers-auth.json" >>"${GITHUB_ENV}"
@@ -173,6 +198,23 @@ jobs:
             exit 1
           fi
 
+      # En ARM no hay KVM: la máquina se emula y solo se prueba hasta que carga Linux.
+      - name: Test UEFI boot in an emulated ARM machine
+        id: prueba_arm
+        if: env.PROBAR == 'true' && runner.arch == 'ARM64'
+        env:
+          ISO: ${{ steps.iso.outputs.archivo }}
+          TRABAJO: ${{ steps.disco.outputs.base }}/prueba-uefi
+        run: |
+          set -euo pipefail
+          if iso/test/probar-arranque-uefi.sh "${ISO}" "${TRABAJO}"; then
+            echo "resultado=bien" >>"${GITHUB_OUTPUT}"
+          else
+            echo "resultado=mal" >>"${GITHUB_OUTPUT}"
+            echo "::error title=La ISO no arrancó por UEFI::Revisa el registro de este paso. La ISO no se publica."
+            exit 1
+          fi
+
       # En una repo privada puede no haber cupo ni para esto: que no detenga la tarea.
       - name: Upload test screenshots
         if: always() && steps.prueba.outcome != 'skipped'
@@ -210,24 +252,40 @@ jobs:
           retention-days: 30
           overwrite: true
 
+      # Los datos de la ISO (imagen, versión, digest…); «Publicar ISO» los pone en las notas.
+      - name: Upload ISO details
+        if: env.REPO_PRIVADA == 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.iso.outputs.archivo }}.json
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
       - name: Summary
         if: always() && steps.iso.outcome == 'success'
         env:
           ISO: ${{ steps.iso.outputs.archivo }}
           PRUEBA: ${{ steps.prueba.outputs.resultado }}
           PRUEBA_PASO: ${{ steps.prueba.outcome }}
+          PRUEBA_ARM: ${{ steps.prueba_arm.outputs.resultado }}
           ENLACE: ${{ steps.subir.outputs.artifact-url }}
           RESULTADO: ${{ steps.disco.outputs.base }}/prueba/resultado.txt
         run: |
           set -euo pipefail
           dato() { jq -r "$1" "${ISO}.json"; }
-          case "${PRUEBA:-}" in
+          case "${PRUEBA:-}${PRUEBA_ARM:+arm-${PRUEBA_ARM}}" in
             bien) prueba="✅ Se instaló sola en una máquina virtual sin red y el sistema arrancó" ;;
             mal) prueba="❌ No pasó la prueba en máquina virtual" ;;
             sin-kvm) prueba="⚠️ Sin probar: esta máquina de GitHub no ofrece virtualización" ;;
+            arm-bien) prueba="✅ Arrancó por UEFI desde USB hasta cargar Linux, en una máquina ARM emulada (GitHub no virtualiza ARM, así que no se instaló)" ;;
+            arm-mal) prueba="❌ No arrancó por UEFI en la máquina ARM emulada" ;;
             *)
-              if [[ "${PRUEBA_PASO}" == "skipped" && "$(uname -m)" != "x86_64" ]]; then
-                prueba="⚠️ Sin probar en máquina virtual (GitHub no puede virtualizar ARM); sí se comprobó su contenido"
+              if [[ "${PRUEBA_PASO}" == "skipped" && "$(uname -m)" != "x86_64" && "${PROBAR}" == "true" ]]; then
+                prueba="❌ La prueba de arranque no terminó"
+              elif [[ "${PRUEBA_PASO}" == "skipped" && "$(uname -m)" != "x86_64" ]]; then
+                prueba="Sin probar en máquina virtual (se pidió no probarla); sí se revisó su arranque UEFI"
               elif [[ "${PRUEBA_PASO}" == "skipped" ]]; then
                 prueba="Sin probar (se pidió no probarla)"
               else

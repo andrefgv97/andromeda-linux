@@ -41,9 +41,35 @@ Cada variante tiene su ISO de instalación directa: se arranca desde ella, se el
 | `andromeda-nvidia-…-x86_64.iso` | PC con NVIDIA GTX 900 o 1000 (como la GTX 1060) |
 | `andromeda-arm-…-aarch64.iso` | Máquinas virtuales en una Mac con Apple Silicon (la Mac Studio) |
 
-**Cómo se consigue.** *Actions → Compilar ISO → Run workflow*, eliges la variante y esperas unos 40 minutos. Al terminar, la página de esa corrida muestra un resumen con el enlace de descarga (hay que tener la sesión de GitHub iniciada) y la suma SHA-256. La ISO se guarda 30 días; se puede volver a generar cuando haga falta (también instala bien una ISO de hace semanas: el sistema se pone al día solo al conectarse). Pesa varios GB.
+**Cómo se consigue.** Las versiones publicadas están en [Releases](https://github.com/andrefgv97/andromeda-linux/releases) y se bajan sin iniciar sesión: la ISO `x86_64` (variante andromeda) y la `aarch64` (andromeda-arm). Cada una va partida en pedazos de 1900 MiB, porque GitHub no acepta archivos de más de 2 GiB, con un manifiesto `.json` que Andromeda Capsule lee para bajarla, comprobarla y unirla sola. A mano: baja las partes y `SHA256SUMS`, únelas con `cat andromeda-linux-0.1-x86_64.iso.part* > andromeda-linux-0.1-x86_64.iso` y compruébala como dicen las notas del Release. También instala bien una ISO de hace semanas: el sistema se pone al día solo al conectarse.
 
-**Cómo está hecha.** Es el instalador oficial de Fedora (se descarga de Fedora y se comprueba su firma) con dos añadidos: la imagen publicada de Andromeda, copiada tal cual del registro, y unas instrucciones para que instale esa imagen. En Intel/AMD, antes de publicarla GitHub la prueba sola en una máquina virtual sin red: la arranca, instala en un disco vacío y enciende el sistema instalado. La de ARM no se puede probar así (GitHub no virtualiza ARM); se comprueba su contenido.
+**Publicar una versión.** *Actions → Publicar ISO → Run workflow*, con la versión (`0.1` → etiqueta `v0.1`). Compila y prueba las dos ISO, las parte, sube todo a un Release en borrador y lo publica como «latest»; al final baja lo publicado sin sesión, como Capsule, y lo compara con los manifiestos (si algo no coincide, el Release vuelve a borrador). Tarda alrededor de una hora. Una versión publicada no se cambia: una ISO nueva lleva otro número.
+
+**Sin publicarla.** *Actions → Compilar ISO → Run workflow* genera y prueba la ISO de cualquier variante, también la de NVIDIA, en unos 40 minutos. La página de esa corrida muestra el enlace de descarga (pide la sesión de GitHub iniciada) y la suma SHA-256; se guarda 30 días.
+
+**Cómo está hecha.** Es el instalador oficial de Fedora (se descarga de Fedora y se comprueba su firma) con dos añadidos: la imagen publicada de Andromeda, copiada tal cual del registro, y unas instrucciones para que instale esa imagen. Dentro de cada ISO se revisa que arranque por UEFI de las dos maneras: como CD y conectada como unidad USB, que es como la usa Andromeda Capsule (`iso/comprobar-uefi.sh`). Antes de publicarla, GitHub la prueba en una máquina virtual con UEFI y la ISO conectada como USB: en Intel/AMD la arranca sin red, instala en un disco vacío y enciende el sistema instalado; en ARM, donde GitHub no virtualiza y la máquina se emula, la arranca hasta que carga Linux.
+
+### El manifiesto (para Andromeda Capsule)
+
+Cada arquitectura tiene el suyo, en `https://github.com/andrefgv97/andromeda-linux/releases/download/v<versión>/andromeda-linux-<versión>-<arquitectura>.json` (arquitectura `x86_64` o `aarch64`):
+
+```json
+{
+  "nombre": "Andromeda Linux",
+  "version": "0.1",
+  "arquitectura": "x86_64",
+  "archivo": "andromeda-linux-0.1-x86_64.iso",
+  "tamano": 5805637632,
+  "sha256": "…de la ISO completa…",
+  "partes": [
+    {"archivo": "andromeda-linux-0.1-x86_64.iso.part01", "tamano": 1992294400, "sha256": "…"},
+    {"archivo": "andromeda-linux-0.1-x86_64.iso.part02", "tamano": 1992294400, "sha256": "…"},
+    {"archivo": "andromeda-linux-0.1-x86_64.iso.part03", "tamano": 1821048832, "sha256": "…"}
+  ]
+}
+```
+
+Las partes están junto al manifiesto, en la misma carpeta de descarga; unidas en orden dan la ISO con el `tamano` y el `sha256` del manifiesto. La versión más reciente se consulta sin sesión en `https://api.github.com/repos/andrefgv97/andromeda-linux/releases/latest` (campo `tag_name`; GitHub permite 60 consultas por hora sin sesión). `iso/publicar/verificar-descarga.py` hace la descarga completa como Capsule y la compara con el manifiesto.
 
 ### Instalar
 
@@ -235,10 +261,10 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
-| `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`) y prueba en máquina virtual (`test/`) |
+| `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`), revisión del arranque UEFI (`comprobar-uefi.sh`), pruebas en máquina virtual (`test/`) y publicación en Releases (`publicar/`: partes, manifiesto y comprobación de la descarga) |
 | `Justfile` | `just build`, `just iso`, `just lint`, `just logo` |
 | `assets/logo/`, `assets/phantom/`, `assets/tema/` | Generadores del emblema, de los íconos del Modo Phantom y de las imágenes y sonidos del tema |
-| `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub), `promote.yml` (testing → stable) y `build-iso.yml` (generar y probar la ISO) |
+| `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub), `promote.yml` (testing → stable), `build-iso.yml` (generar y probar la ISO) y `publicar-iso.yml` (publicarla en Releases) |
 
 Para añadir un paso de construcción, crea `build_files/NN-nombre.sh`; `build.sh` los corre en orden. Si una revisión de los pasos `90` o `95` falla, la imagen no se publica.
 
