@@ -80,8 +80,12 @@ for tema in cosmico cristal metal papel lino consola; do
     ((sonidos >= 20))
 done
 if [[ -z "${ROOT}" ]] && command -v fc-list >/dev/null; then
-    fc-list : family | grep -qx 'Syncopate'
-    fc-list : family | grep -q 'Tomorrow'
+    # A un archivo primero: con «| grep -q» fc-list podría morir por la tubería cerrada.
+    familias="$(mktemp)"
+    fc-list : family >"${familias}"
+    grep -qx 'Syncopate' "${familias}"
+    grep -q 'Tomorrow' "${familias}"
+    rm -f "${familias}"
 fi
 if command -v kreadconfig6 >/dev/null; then
     [[ "$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group KDE --key LookAndFeelPackage)" == org.andromeda.cosmico.desktop ]]
