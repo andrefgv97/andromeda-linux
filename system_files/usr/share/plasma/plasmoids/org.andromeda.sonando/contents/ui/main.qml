@@ -55,7 +55,7 @@ PlasmoidItem {
         duration: 1800
         loops: Animation.Infinite
         running: raiz.hay
-        paused: !raiz.sonando
+        paused: running && !raiz.sonando
     }
 
     fullRepresentation: Item {
