@@ -1,0 +1,238 @@
+#!/usr/bin/bash
+# Despegue, la bienvenida de Andromeda: lo que la app necesita del sistema.
+#
+#   andromeda-despegue inicio          (autoinicio) abre Despegue la primera vez o si
+#                                      hay novedades; si no, no hace nada
+#   andromeda-despegue abrir           abre Despegue (lo usa el menú)
+#   andromeda-despegue estado          JSON: versión vista, arquitectura, base, fondo,
+#                                      movimiento del fondo, Modo Phantom…
+#   andromeda-despegue visto           anota que ya se vio esta versión
+#   andromeda-despegue apps            JSON: las apps que ofrece y si ya están
+#   andromeda-despegue instalar ID     instala una de esas apps desde Flathub
+#   andromeda-despegue waydroid        abre la terminal con el asistente de Waydroid
+#   andromeda-despegue fondo galaxia|lluvia
+#   andromeda-despegue animacion on|auto|off
+#   andromeda-despegue phantom on|off
+#   andromeda-despegue navegador       abre el Navegador Phantom
+#
+# Lo que imprime para la app es JSON de una línea. Nada sale del equipo salvo las
+# descargas de Flathub que la persona pide.
+set -uo pipefail
+
+# Súbela cuando haya novedades que contar (y escríbelas en el main.qml de Despegue).
+VERSION=1
+estado_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/andromeda"
+marca="${estado_dir}/despegue"
+
+# Los avisos van en español si el sistema está en español; si no, en inglés.
+idioma="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
+t() { if [[ "${idioma}" == es* ]]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+
+# Las apps que ofrece: id|categoría|dónde (todas, x86_64 o bazzite)
+APPS=(
+    "steam|juegos|bazzite"
+    "com.heroicgameslauncher.hgl|juegos|x86_64"
+    "net.lutris.Lutris|juegos|x86_64"
+    "waydroid|android|bazzite"
+    "org.kde.krita|creatividad|todas"
+    "org.blender.Blender|creatividad|todas"
+    "com.obsproject.Studio|creatividad|todas"
+    "org.kde.kdenlive|creatividad|todas"
+    "org.gimp.GIMP|creatividad|todas"
+    "org.inkscape.Inkscape|creatividad|todas"
+)
+
+vista() {
+    local v
+    v="$(cat "${marca}" 2>/dev/null || echo 0)"
+    [[ "${v}" =~ ^[0-9]+$ ]] || v=0
+    echo "${v}"
+}
+
+es_bazzite() { [[ -d /usr/share/ublue-os ]] && grep -qi bazzite /etc/os-release /usr/lib/os-release 2>/dev/null; }
+con_nvidia() { grep -qi nvidia /etc/os-release /usr/lib/os-release 2>/dev/null || [[ -e /proc/driver/nvidia/version ]]; }
+
+abrir() {
+    setsid -f plasmawindowed org.andromeda.despegue >/dev/null 2>&1 </dev/null
+}
+
+# El fondo de la primera pantalla, como lo cuenta Plasma: el plugin y sus ajustes.
+fondo_plasma() {
+    busctl --user --no-pager call org.kde.plasmashell /PlasmaShell \
+        org.kde.PlasmaShell wallpaper u 0 2>/dev/null || true
+}
+
+fondo_actual() {
+    if [[ "$1" =~ \"wallpaperPlugin\"\ s\ \"([^\"]+)\" ]]; then
+        echo "${BASH_REMATCH[1]}"
+    fi
+}
+
+# on, auto u off, como «andromeda tema animacion». Sin ajustes guardados vale lo de
+# fábrica de los fondos: se mueve y se queda quieto sin aceleración gráfica (auto).
+animacion_actual() {
+    local anima=true pausa=true
+    [[ "$1" =~ \"Animacion\"\ [sb]\ \"?(true|false) ]] && anima="${BASH_REMATCH[1]}"
+    [[ "$1" =~ \"PausarSinAceleracion\"\ [sb]\ \"?(true|false) ]] && pausa="${BASH_REMATCH[1]}"
+    if [[ "${anima}" == false ]]; then
+        echo off
+    elif [[ "${pausa}" == true ]]; then
+        echo auto
+    else
+        echo on
+    fi
+}
+
+disponible() {
+    local donde="$1"
+    case "${donde}" in
+    todas) return 0 ;;
+    x86_64) [[ "$(uname -m)" == x86_64 ]] ;;
+    bazzite) es_bazzite ;;
+    esac
+}
+
+instalada() {
+    local id="$1"
+    case "${id}" in
+    steam) command -v steam >/dev/null ;;
+    waydroid) [[ -d /var/lib/waydroid/images ]] ;;
+    *) flatpak info "${id}" >/dev/null 2>&1 ;;
+    esac
+}
+
+json() { jq -cn "$@"; }
+
+case "${1:-}" in
+inicio)
+    # Las cuentas creadas antes de Despegue traen el asistente de Bazzite (yafti) de
+    # /etc/skel; Despegue lo reemplaza.
+    portal="${XDG_CONFIG_HOME:-${HOME}/.config}/autostart/bazzite-portal.desktop"
+    if [[ -f "${portal}" ]] && grep -q yafti "${portal}"; then
+        rm -f "${portal}"
+    fi
+    # Autoinicio: la primera vez en la cuenta, o cuando hay una versión nueva de Despegue.
+    (($(vista) < VERSION)) || exit 0
+    [[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]] || exit 0
+    # Que el escritorio termine de cargar antes de abrir la ventana.
+    for _ in $(seq 1 60); do
+        busctl --user --no-pager status org.kde.plasmashell >/dev/null 2>&1 && break
+        sleep 1
+    done
+    sleep 4
+    abrir
+    ;;
+abrir) abrir ;;
+estado)
+    aceleracion="$(/usr/libexec/andromeda-aceleracion-grafica 2>/dev/null || echo desconocido)"
+    phantom=false
+    [[ -e /run/andromeda-phantom/activo ]] && phantom=true
+    base=kinoite
+    es_bazzite && base=bazzite
+    nvidia=false
+    con_nvidia && nvidia=true
+    plasma="$(fondo_plasma)"
+    json --argjson version "${VERSION}" --argjson vista "$(vista)" --arg arquitectura "$(uname -m)" \
+        --arg base "${base}" --argjson nvidia "${nvidia}" --arg fondo "$(fondo_actual "${plasma}")" \
+        --arg animacion "$(animacion_actual "${plasma}")" \
+        --argjson phantom "${phantom}" --arg aceleracion "${aceleracion}" \
+        '{version: $version, vista: $vista, arquitectura: $arquitectura, base: $base, nvidia: $nvidia,
+          fondo: $fondo, animacion: $animacion, phantom: $phantom, aceleracion: $aceleracion}'
+    ;;
+visto)
+    mkdir -p "${estado_dir}"
+    echo "${VERSION}" >"${marca}"
+    json '{visto: true}'
+    ;;
+apps)
+    lista="[]"
+    for app in "${APPS[@]}"; do
+        IFS='|' read -r id categoria donde <<<"${app}"
+        esta=false
+        hay=false
+        if disponible "${donde}"; then
+            hay=true
+            instalada "${id}" && esta=true
+        fi
+        lista="$(jq -c --arg id "${id}" --arg categoria "${categoria}" --argjson hay "${hay}" --argjson esta "${esta}" \
+            '. + [{id: $id, categoria: $categoria, disponible: $hay, instalada: $esta}]' <<<"${lista}")"
+    done
+    nota=""
+    [[ "$(uname -m)" != x86_64 ]] && nota="arm"
+    con_nvidia && nota="nvidia"
+    jq -c --arg nota "${nota}" '{apps: ., nota: $nota}' <<<"${lista}"
+    ;;
+instalar)
+    id="${2:-}"
+    permitida=false
+    for app in "${APPS[@]}"; do
+        [[ "${app%%|*}" == "${id}" ]] && permitida=true
+    done
+    if [[ "${permitida}" != true || "${id}" == steam || "${id}" == waydroid ]]; then
+        json --arg id "${id}" --arg error "$(t 'Esa app no se instala desde aquí.' 'That app is not installed from here.')" \
+            '{id: $id, error: $error}'
+        exit 0
+    fi
+    # Flathub: en Fedora Kinoite puede venir apagado o sin agregar.
+    if ! flatpak remotes --system --columns=name 2>/dev/null | grep -qx flathub; then
+        flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1
+    fi
+    flatpak remote-modify --system --enable flathub >/dev/null 2>&1 || true
+    if salida="$(flatpak install --system --noninteractive -y flathub "${id}" 2>&1)"; then
+        json --arg id "${id}" '{id: $id, instalada: true}'
+    else
+        json --arg id "${id}" --arg detalle "$(tail -n 2 <<<"${salida}")" \
+            --arg error "$(t 'No se pudo instalar. ¿Hay internet?' 'Could not install. Is there internet?')" \
+            '{id: $id, error: $error, detalle: $detalle}'
+    fi
+    ;;
+waydroid)
+    # El asistente de Bazzite pregunta en la terminal; Bazzite trae Ptyxis o Konsole.
+    if ! es_bazzite || ! command -v ujust >/dev/null; then
+        json --arg error "$(t 'Waydroid no viene en esta versión de Andromeda.' 'Waydroid is not part of this Andromeda version.')" \
+            '{error: $error}'
+    elif command -v ptyxis >/dev/null; then
+        setsid -f ptyxis --new-window -- ujust setup-waydroid >/dev/null 2>&1 </dev/null
+        json '{abierto: true}'
+    elif command -v konsole >/dev/null; then
+        setsid -f konsole --hold -e ujust setup-waydroid >/dev/null 2>&1 </dev/null
+        json '{abierto: true}'
+    else
+        json --arg error "$(t 'No encontré una terminal para configurar Waydroid.' 'No terminal found to set up Waydroid.')" \
+            '{error: $error}'
+    fi
+    ;;
+fondo)
+    case "${2:-}" in
+    galaxia | lluvia) andromeda tema fondo "$2" >/dev/null 2>&1 && json --arg f "$2" '{fondo: $f}' ||
+        json --arg error "$(t 'No pude cambiar el fondo.' 'Could not change the wallpaper.')" '{error: $error}' ;;
+    *) json --arg error "$(t 'Fondo desconocido.' 'Unknown wallpaper.')" '{error: $error}' ;;
+    esac
+    ;;
+animacion)
+    case "${2:-}" in
+    on | auto | off) andromeda tema animacion "$2" >/dev/null 2>&1 && json --arg a "$2" '{animacion: $a}' ||
+        json --arg error "$(t 'No pude cambiar el movimiento del fondo.' 'Could not change the wallpaper motion.')" '{error: $error}' ;;
+    *) json --arg error "$(t 'Valor desconocido.' 'Unknown value.')" '{error: $error}' ;;
+    esac
+    ;;
+phantom)
+    case "${2:-}" in
+    on | off)
+        andromeda phantom "$2" >/dev/null 2>&1
+        activo=false
+        [[ -e /run/andromeda-phantom/activo ]] && activo=true
+        json --argjson activo "${activo}" '{phantom: $activo}'
+        ;;
+    *) json --arg error "$(t 'Valor desconocido.' 'Unknown value.')" '{error: $error}' ;;
+    esac
+    ;;
+navegador)
+    setsid -f andromeda-phantom-browser >/dev/null 2>&1 </dev/null
+    json '{abierto: true}'
+    ;;
+*)
+    echo "Uso: andromeda-despegue inicio|abrir|estado|visto|apps|instalar ID|waydroid|fondo F|animacion A|phantom on|off|navegador" >&2
+    exit 2
+    ;;
+esac

@@ -380,7 +380,14 @@ if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
     listo=0
     capturado_escritorio=0
     capturado_otra=0
+    capturado_despegue=0
     while kill -0 "${pid_qemu}" 2>/dev/null && ((pasado < limite)); do
+        # Despegue, la bienvenida, abierta en la primera sesión.
+        if ((!capturado_despegue)) && grep -aq "=== ANDROMEDA-PRUEBA DESPEGUE ===" "${serie}" 2>/dev/null; then
+            capturado_despegue=1
+            sleep 2
+            captura 07-despegue
+        fi
         # El sistema avisa cuando el escritorio de la sesión automática ya cargó.
         if ((!capturado_escritorio)) && grep -aq "=== ANDROMEDA-PRUEBA ESCRITORIO LISTO ===" "${serie}" 2>/dev/null; then
             capturado_escritorio=1
@@ -450,6 +457,22 @@ if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
         avisos+=("no llegó el informe del escritorio")
     fi
     ((capturado_escritorio)) || avisos+=("no hubo captura del escritorio")
+    # Despegue: se abrió sola, anotó que ya se vio y no salió ninguna otra bienvenida.
+    despegue() { sed -n "s/^.*$1//p" "${trabajo}/serie-con-red.txt" | head -n 1; }
+    echo "::group::Despegue (la bienvenida)"
+    grep -a 'despegue_' "${trabajo}/serie-con-red.txt" | sed -E 's/^.*(despegue_)/\1/' || true
+    echo "::endgroup::"
+    if [[ "$(despegue 'despegue_ventana: ')" == si ]]; then
+        notas+=("Despegue se abrió solo en la primera sesión")
+    else
+        avisos+=("Despegue no se abrió solo en la primera sesión")
+    fi
+    [[ "$(despegue 'despegue_visto: ')" =~ ^[1-9] ]] || avisos+=("Despegue no anotó que ya se vio")
+    [[ "$(despegue 'despegue_portal: ')" == no ]] || avisos+=("se abrió el Portal de Bazzite")
+    [[ "$(despegue 'despegue_bienvenida_kde: ')" == no ]] || avisos+=("se abrió la bienvenida de KDE")
+    registros_despegue="$(grep -ac 'despegue_log: ' "${trabajo}/serie-con-red.txt" || true)"
+    ((registros_despegue == 0)) || avisos+=("Despegue registró ${registros_despegue} mensajes (ver «Despegue»)")
+    ((capturado_despegue)) || avisos+=("no hubo captura de Despegue")
     # La captura que mandó el sistema instalado (el Navegador Phantom sin ventana). Solo
     # se toman líneas de base64: la consola puede intercalar otros mensajes.
     awk '/CAPTURA-INVITADO-INICIO /{dentro=1; next} /CAPTURA-INVITADO-FIN/{dentro=0} dentro' \

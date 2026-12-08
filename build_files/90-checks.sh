@@ -111,7 +111,44 @@ for ayudante in metronomo ideas afinador cielo letra; do
     [[ -x "${ROOT}/usr/libexec/andromeda-${ayudante}" ]]
     python3 -m py_compile "${ROOT}/usr/libexec/andromeda-${ayudante}"
 done
+# Despegue, la bienvenida: su plasmoide (oculto en «Añadir widgets»), sus imágenes y
+# su sonido, el ayudante, la entrada del menú y el autoinicio; lo que usa de otros
+# paquetes; y ya sin el Portal de Bazzite, sus anuncios ni la bienvenida de KDE.
+despegue=/usr/share/plasma/plasmoids/org.andromeda.despegue
+[[ "$(jq -r '.KPlugin.Id' "${ROOT}${despegue}/metadata.json")" == org.andromeda.despegue ]]
+[[ "$(jq -r '.NoDisplay' "${ROOT}${despegue}/metadata.json")" == true ]]
+for archivo in main Fondo Intro Novedades Constelacion Sudo Hueco Encabezado Palomita Interruptor \
+    PasoConoce PasoLook PasoApps PasoPrivacidad PasoFinal; do
+    [[ -s "${ROOT}${despegue}/contents/ui/${archivo}.qml" ]]
+done
+for imagen in sudo-piloto sudo-piloto-saluda sudo-dj sudo-superusuario llama brillo-cian brillo-violeta \
+    sombra destello rotulo; do
+    [[ -s "${ROOT}${despegue}/contents/images/${imagen}.png" && -s "${ROOT}${despegue}/contents/images/${imagen}@2x.png" ]]
+done
+[[ -s "${ROOT}${despegue}/contents/sounds/despegue.oga" ]]
+for archivo in /usr/share/wallpapers/AndromedaCosmico/contents/screenshot.png \
+    /usr/share/wallpapers/AndromedaLluvia/contents/screenshot.png \
+    /usr/share/plasma/wallpapers/org.andromeda.cosmos/contents/images/cielo.jpg \
+    /usr/share/plasma/wallpapers/org.andromeda.cosmos/contents/images/disco.png \
+    /usr/share/plasma/wallpapers/org.andromeda.cosmos/contents/images/estrellas-a.png \
+    /usr/share/plasma/wallpapers/org.andromeda.cosmos/contents/images/estrellas-b.png \
+    /usr/share/icons/hicolor/scalable/apps/andromeda-phantom.svg \
+    /usr/share/icons/hicolor/scalable/apps/andromeda-phantom-browser.svg \
+    /usr/share/applications/andromeda-despegue.desktop /etc/xdg/autostart/andromeda-despegue.desktop; do
+    [[ -s "${ROOT}${archivo}" ]]
+done
+[[ -x "${ROOT}/usr/libexec/andromeda-despegue" ]]
+bash -n "${ROOT}/usr/libexec/andromeda-despegue"
+[[ ! -e "${ROOT}/etc/skel/.config/autostart/bazzite-portal.desktop" ]]
+[[ ! -e "${ROOT}/etc/xdg/autostart/bazzite-announcement.desktop" ]]
+grep -qx 'ShowUpdatePage=false' "${ROOT}/etc/xdg/plasma-welcomerc"
+grep -qx 'LastSeenVersion=6.0.0' "${ROOT}/etc/xdg/plasma-welcomerc"
+
 if [[ -z "${ROOT}" ]]; then
+    # Despegue: el ayudante responde aun sin sesión de Plasma, y plasmawindowed está.
+    command -v plasmawindowed >/dev/null
+    [[ "$(/usr/libexec/andromeda-despegue estado | jq -r '.version')" =~ ^[0-9]+$ ]]
+    [[ "$(/usr/libexec/andromeda-despegue apps | jq '.apps | length')" -eq 10 ]]
     # El afinador reconoce un La de 440 Hz (y numpy está para buscarlo).
     prueba="$(mktemp -d)"
     python3 -c 'import math, struct, sys; open(sys.argv[1], "wb").write(b"".join(struct.pack("<h", int(12000 * math.sin(2 * math.pi * 440 * i / 48000))) for i in range(24000)))' "${prueba}/la.raw"

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Despegue
+Comment=Opens the Andromeda welcome the first time and when there is news
+Comment[es]=Abre la bienvenida de Andromeda la primera vez y cuando hay novedades
+Exec=/usr/libexec/andromeda-despegue inicio
+Icon=andromeda-logo
+Terminal=false
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

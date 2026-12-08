@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Despegue
+GenericName=Welcome to Andromeda
+GenericName[es]=Bienvenida de Andromeda
+Comment=Tour Andromeda: wallpaper, apps and privacy, with Sudo the space penguin
+Comment[es]=Recorre Andromeda: fondo, apps y privacidad, con Sudo, el pingüino espacial
+Exec=plasmawindowed org.andromeda.despegue
+Icon=andromeda-logo
+Terminal=false
+OnlyShowIn=KDE;
+Categories=System;
+Keywords=welcome;tour;getting started;andromeda;sudo;bienvenida;recorrido;primeros pasos;
+StartupNotify=true
