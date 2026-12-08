@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+  <kcfgfile name=""/>
+
+  <group name="General">
+    <entry name="Animacion" type="Bool">
+      <label>Let the code and the notes fall</label>
+      <default>true</default>
+    </entry>
+    <entry name="PausarTapado" type="Bool">
+      <label>Pause while a maximized or full-screen window covers the desktop</label>
+      <default>true</default>
+    </entry>
+    <entry name="PausarConBateria" type="Bool">
+      <label>Pause on low battery</label>
+      <default>true</default>
+    </entry>
+    <entry name="PausarSinAceleracion" type="Bool">
+      <label>Stay still when the desktop is drawn without graphics acceleration (virtual machines)</label>
+      <default>true</default>
+    </entry>
+  </group>
+
+</kcfg>

@@ -1,0 +1,21 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "",
+        "Description": "Code and music notes fall in cyan and violet. It pauses when a window or a game covers it.",
+        "Description[es]": "Caen código y notas musicales en cian y violeta. Se pausa cuando una ventana o un juego lo tapa.",
+        "Icon": "andromeda-logo",
+        "Id": "org.andromeda.lluvia",
+        "License": "GPL-2.0-or-later",
+        "Name": "Code and notes rain (animated)",
+        "Name[es]": "Lluvia de código y notas (animado)",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

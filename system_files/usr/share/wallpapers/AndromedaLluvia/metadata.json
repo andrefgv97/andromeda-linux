@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Id": "AndromedaLluvia",
+        "License": "CC-BY-SA-4.0",
+        "Name": "Code and notes rain",
+        "Name[es]": "Lluvia de código y notas"
+    }
+}

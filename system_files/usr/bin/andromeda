@@ -243,7 +243,8 @@ cmd_theme() {
         off | no | apagar) ajustes="d[i].writeConfig('Animacion', false);" ;;
         *) die "Usa: andromeda tema animacion on|off|auto" "Use: andromeda theme animation on|off|auto" ;;
         esac
-        script="var d = desktops(); for (var i = 0; i < d.length; ++i) { if (d[i].wallpaperPlugin != 'org.andromeda.cosmos') continue; d[i].currentConfigGroup = ['Wallpaper', 'org.andromeda.cosmos', 'General']; ${ajustes} d[i].reloadConfig(); }"
+        # Vale para los dos fondos animados de Andromeda: la galaxia y la lluvia.
+        script="var d = desktops(); for (var i = 0; i < d.length; ++i) { var p = d[i].wallpaperPlugin; if (p != 'org.andromeda.cosmos' && p != 'org.andromeda.lluvia') continue; d[i].currentConfigGroup = ['Wallpaper', p, 'General']; ${ajustes} d[i].reloadConfig(); }"
         busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "${script}" >/dev/null ||
             die "No pude hablar con el escritorio de Plasma." "Could not reach the Plasma desktop."
         case "${valor}" in
@@ -258,7 +259,26 @@ cmd_theme() {
             ;;
         esac
         ;;
-    *) die "Usa: andromeda tema [aplicar|animacion on|off|auto]" "Use: andromeda theme [apply|animation on|off|auto]" ;;
+    fondo | wallpaper)
+        local plugin nombre_es nombre_en
+        case "${valor}" in
+        galaxia | galaxy | cosmos)
+            plugin=org.andromeda.cosmos nombre_es="la galaxia" nombre_en="the galaxy"
+            ;;
+        lluvia | rain | codigo | código)
+            plugin=org.andromeda.lluvia nombre_es="la lluvia de código y notas" nombre_en="the code and notes rain"
+            ;;
+        *) die "Usa: andromeda tema fondo galaxia|lluvia" "Use: andromeda theme wallpaper galaxy|rain" ;;
+        esac
+        [[ -f "/usr/share/plasma/wallpapers/${plugin}/metadata.json" ]] ||
+            die "Esta versión de Andromeda no trae ese fondo." "This Andromeda version does not include that wallpaper."
+        script="var d = desktops(); for (var i = 0; i < d.length; ++i) { d[i].wallpaperPlugin = '${plugin}'; d[i].reloadConfig(); }"
+        busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "${script}" >/dev/null ||
+            die "No pude hablar con el escritorio de Plasma." "Could not reach the Plasma desktop."
+        say "Listo: de fondo, ${nombre_es}." "Done: ${nombre_en} is now the wallpaper."
+        ;;
+    *) die "Usa: andromeda tema [aplicar|fondo galaxia|lluvia|animacion on|off|auto]" \
+        "Use: andromeda theme [apply|wallpaper galaxy|rain|animation on|off|auto]" ;;
     esac
 }
 
@@ -273,6 +293,8 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
   andromeda base [-y]                 vuelve a la base: Bazzite, o Fedora Kinoite en ARM
   andromeda phantom [on|off|probar]   Modo Phantom: todo sale por la red Tor
   andromeda tema [aplicar]            vuelve a poner el tema Andromeda cósmico
+  andromeda tema fondo galaxia|lluvia  fondo animado: la galaxia o la lluvia de
+                                        código y notas
   andromeda tema animacion on|off|auto  movimiento del fondo (auto: quieto sin
                                         aceleración gráfica, en máquinas virtuales)
   andromeda ayuda                     esta ayuda
@@ -289,6 +311,8 @@ ${B}andromeda${N} — Andromeda Linux image info, updates and channels
   andromeda base [-y]                 go back to the base: Bazzite, or Fedora Kinoite on ARM
   andromeda phantom [on|off|test]     Phantom Mode: everything goes through Tor
   andromeda theme [apply]             re-apply the Andromeda Cosmic theme
+  andromeda theme wallpaper galaxy|rain  animated wallpaper: the galaxy or the
+                                         code and notes rain
   andromeda theme animation on|off|auto  wallpaper motion (auto: still without
                                          graphics acceleration, in virtual machines)
   andromeda help                      this help

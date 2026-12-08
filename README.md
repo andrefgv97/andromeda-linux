@@ -220,6 +220,7 @@ El escritorio de fábrica: barra arriba con el menú de la app, dock flotante ab
 
 - **Letras:** Syncopate para los títulos y el nombre, Tomorrow para el texto (licencias Apache 2.0 y SIL OFL, en `/usr/share/licenses/andromeda-fonts/`).
 - **Fondo animado:** dibuja a 20 cuadros por segundo y se pausa solo cuando una ventana maximizada o un juego tapa el escritorio, con batería baja o si no hay aceleración gráfica (en máquinas virtuales como Andromeda Capsule el procesador dibuja todo y moverlo haría lento el escritorio). Se cambia en *Configurar escritorio y fondo* o con `andromeda tema animacion on|off|auto`. También hay una versión fija, «Andromeda cósmico», entre los fondos normales.
+- **Lluvia de código y notas:** el segundo fondo animado. Caen columnas de código en cian con notas musicales en violeta y rosa; las lejanas, más chicas y tenues. Se elige en *Configurar escritorio y fondo* (tipo de fondo) o con `andromeda tema fondo lluvia` (y `andromeda tema fondo galaxia` para volver). Se pausa igual que la galaxia y también tiene versión fija. Sus imágenes salen de `assets/lluvia/generar.sh`, que baja la letra Martian Mono (licencia OFL).
 - **Widgets** (en *Añadir widgets*, y los tres primeros ya en el escritorio): **Sonando ahora** (lo que suena en cualquier app, en un vinilo que gira con la galaxia), **Metrónomo** (el clic es un compás de audio en bucle, así que no se desfasa; tempo con toques y compases) y **Medidores del sistema** (procesador, memoria y temperatura en agujas de consola de grabación). Comparten el estilo del módulo QML `org.andromeda.estilo`, cuyas imágenes salen de `assets/widgets/`.
 - **Colores** violeta y cian, **sonidos** propios (seis temas de sonido: cósmico, cristal, metal, papel, lino y consola) y las pantallas de bienvenida, inicio de sesión y bloqueo con la galaxia.
 - **Equipos que ya tenían Andromeda:** al iniciar sesión después de actualizar, el tema se pone solo una vez (barra, dock, fondo, colores, letras y sonidos) y avisa con una notificación. Para volver a ponerlo: `andromeda tema aplicar`.
@@ -264,7 +265,7 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | `andromeda.env` | Nombres de la imagen y del repositorio |
 | `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`), revisión del arranque UEFI (`comprobar-uefi.sh`), pruebas en máquina virtual (`test/`) y publicación en Releases (`publicar/`: partes, manifiesto y comprobación de la descarga) |
 | `Justfile` | `just build`, `just iso`, `just lint`, `just logo` |
-| `assets/logo/`, `assets/phantom/`, `assets/tema/` | Generadores del emblema, de los íconos del Modo Phantom y de las imágenes y sonidos del tema |
+| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/widgets/`, `assets/lluvia/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de los widgets y de la lluvia de código |
 | `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub), `promote.yml` (testing → stable), `build-iso.yml` (generar y probar la ISO) y `publicar-iso.yml` (publicarla en Releases) |
 
 Para añadir un paso de construcción, crea `build_files/NN-nombre.sh`; `build.sh` los corre en orden. Si una revisión de los pasos `90` o `95` falla, la imagen no se publica.

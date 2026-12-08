@@ -84,8 +84,8 @@ fondo_actual() {
     if [[ "${respuesta}" =~ \"wallpaperPlugin\"\ s\ \"([^\"]+)\" ]]; then
         echo "${BASH_REMATCH[1]}"
     # Si Plasma no lo dice, el archivo, cuando ya lo haya escrito (con sus paneles).
-    elif grep -q '^wallpaperplugin=org.andromeda.cosmos' "${diseno}" 2>/dev/null; then
-        echo org.andromeda.cosmos
+    elif grep -qE '^wallpaperplugin=org\.andromeda\.(cosmos|lluvia)$' "${diseno}" 2>/dev/null; then
+        grep -m1 -oE 'org\.andromeda\.(cosmos|lluvia)$' "${diseno}"
     elif grep -q '^plugin=org.kde.panel' "${diseno}" 2>/dev/null; then
         echo otro
     fi
@@ -100,9 +100,10 @@ if ((!forzar)); then
     done
     # Sin respuesta: se vuelve a intentar en el próximo inicio de sesión.
     [[ -n "${fondo}" ]] || exit 0
-    # Una cuenta nueva ya nace con todo el tema (la galaxia de fondo lo delata): solo
-    # se anota. A las demás se les ponen la barra, el dock, el fondo y los colores.
-    if [[ "${fondo}" == org.andromeda.cosmos ]]; then
+    # Una cuenta nueva ya nace con todo el tema (la galaxia de fondo lo delata, o la
+    # lluvia si la eligió después): solo se anota. A las demás se les ponen la barra,
+    # el dock, el fondo y los colores.
+    if [[ "${fondo}" == org.andromeda.cosmos || "${fondo}" == org.andromeda.lluvia ]]; then
         echo "${VERSION_TEMA}" >"${marca}"
         # Las cuentas nuevas ya traen los widgets en su diseño; si no, se agregan.
         widgets && echo "${VERSION_WIDGETS}" >"${marca_widgets}"

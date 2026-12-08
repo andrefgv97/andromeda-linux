@@ -79,6 +79,21 @@ done
 # Sin aceleración gráfica (máquinas virtuales), el fondo se queda quieto de fábrica.
 grep -q '<entry name="PausarSinAceleracion" type="Bool">' "${ROOT}${fondo}/contents/config/main.xml"
 grep -q 'Aceleracion.qml' "${ROOT}${fondo}/contents/ui/main.qml"
+# Fondo «Lluvia de código y notas»: el animado y su versión fija, con sus 24 tiras.
+lluvia=/usr/share/plasma/wallpapers/org.andromeda.lluvia
+[[ "$(jq -r '.KPlugin.Id' "${ROOT}${lluvia}/metadata.json")" == org.andromeda.lluvia ]]
+[[ "$(jq -r '.KPlugin.Id' "${ROOT}/usr/share/wallpapers/AndromedaLluvia/metadata.json")" == AndromedaLluvia ]]
+for archivo in main.qml config.qml Vigia.qml Bateria.qml Aceleracion.qml; do
+    [[ -s "${ROOT}${lluvia}/contents/ui/${archivo}" ]]
+done
+for archivo in "${lluvia}/contents/config/main.xml" "${lluvia}/contents/images/fondo.jpg" \
+    "${lluvia}/contents/images/fondo@2x.jpg" /usr/share/wallpapers/AndromedaLluvia/contents/images/3840x2160.jpg \
+    /usr/share/wallpapers/AndromedaLluvia/contents/screenshot.png; do
+    [[ -s "${ROOT}${archivo}" ]]
+done
+[[ "$(find "${ROOT}${lluvia}/contents/images" -name 'tira-[0-9][0-9].png' -size +1k | wc -l)" -eq 24 ]]
+[[ "$(find "${ROOT}${lluvia}/contents/images" -name 'tira-[0-9][0-9]@2x.png' -size +1k | wc -l)" -eq 24 ]]
+grep -q '<entry name="PausarSinAceleracion" type="Bool">' "${ROOT}${lluvia}/contents/config/main.xml"
 # Widgets de Andromeda: sus paquetes son válidos y cada módulo QML que importan existe.
 estilo=/usr/lib64/qt6/qml/org/andromeda/estilo
 for archivo in qmldir Estilo.qml Tarjeta.qml Boton.qml Medidor.qml tarjeta.png tarjeta@2x.png \
