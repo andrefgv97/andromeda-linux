@@ -23,12 +23,25 @@ cd /work
     falla "faltan /work/ks.cfg o la imagen en /work/container"
 
 grupo "Herramientas de Fedora ${FEDORA_VERSION}"
-if ! dnf -y install --setopt=install_weak_deps=False \
-    lorax xorriso isomd5sum pykickstart gnupg2 mtools dosfstools diffutils findutils \
-    >/tmp/dnf.log 2>&1; then
-    cat /tmp/dnf.log
-    falla "no pude instalar las herramientas de Fedora"
-fi
+# Los espejos de Fedora a veces fallan a media descarga: se reintenta con otro
+# espejo y, desde el segundo intento, sin los índices en partes (zchunk).
+opciones_dnf=(--setopt=install_weak_deps=False)
+for intento in 1 2 3 4; do
+    if dnf -y install "${opciones_dnf[@]}" \
+        lorax xorriso isomd5sum pykickstart gnupg2 mtools dosfstools diffutils findutils \
+        >/tmp/dnf.log 2>&1; then
+        break
+    fi
+    tail -n 5 /tmp/dnf.log | sed 's/^/    /'
+    if ((intento == 4)); then
+        cat /tmp/dnf.log
+        falla "no pude instalar las herramientas de Fedora"
+    fi
+    echo "Falló la descarga de las herramientas (intento ${intento} de 4); se reintenta."
+    dnf clean metadata >/dev/null 2>&1 || true
+    opciones_dnf=(--setopt=install_weak_deps=False --setopt=zchunk=False)
+    sleep $((intento * 20))
+done
 rpm -q lorax xorriso isomd5sum pykickstart
 fin_grupo
 
