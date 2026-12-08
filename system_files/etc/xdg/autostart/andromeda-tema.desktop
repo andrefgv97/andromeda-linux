@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Andromeda theme setup
+Name[es]=Preparar el tema de Andromeda
+Comment=Applies the Andromeda Cosmic theme once to accounts created before it existed
+Comment[es]=Pone una vez el tema Andromeda cósmico en las cuentas que existían antes de él
+Exec=/usr/libexec/andromeda-tema-usuario
+Icon=andromeda-logo
+Terminal=false
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

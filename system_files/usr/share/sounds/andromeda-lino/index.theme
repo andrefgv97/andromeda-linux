@@ -1,0 +1,10 @@
+[Sound Theme]
+Name=Andromeda: Leather and Linen
+Name[es]=Andromeda: Cuero y lino
+Comment=Brass, cloth and leather, by Andromeda Linux
+Comment[es]=Latón, tela y cuero, de Andromeda Linux
+Inherits=ocean,freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

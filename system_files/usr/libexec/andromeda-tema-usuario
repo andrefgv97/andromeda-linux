@@ -1,0 +1,69 @@
+#!/usr/bin/bash
+# Pone el tema «Andromeda cósmico» una sola vez en cada cuenta. Las cuentas nuevas ya
+# nacen con él; las que existían antes de esta versión lo reciben al iniciar sesión.
+# Se vuelve a aplicar con: andromeda tema aplicar   (que llama a este guion con --forzar)
+set -uo pipefail
+
+VERSION_TEMA=1
+LNF=org.andromeda.cosmico.desktop
+
+forzar=0
+[[ "${1:-}" == "--forzar" ]] && forzar=1
+
+estado="${XDG_STATE_HOME:-${HOME}/.local/state}/andromeda"
+marca="${estado}/tema"
+config="${XDG_CONFIG_HOME:-${HOME}/.config}"
+
+lang="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
+t() { if [[ "${lang}" == es* ]]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+
+actual="$(cat "${marca}" 2>/dev/null || echo 0)"
+[[ "${actual}" =~ ^[0-9]+$ ]] || actual=0
+if ((!forzar && actual >= VERSION_TEMA)); then
+    exit 0
+fi
+
+# Solo dentro de una sesión de Plasma.
+[[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]] || exit 0
+mkdir -p "${estado}"
+
+# Espera a que el escritorio (plasmashell) esté listo para recibir el diseño.
+for _ in $(seq 1 60); do
+    busctl --user --no-pager status org.kde.plasmashell >/dev/null 2>&1 && break
+    sleep 1
+done
+sleep 2
+
+# Una cuenta nueva ya trae la galaxia de fondo y no se le toca el diseño; a las demás
+# se les ponen la barra, el dock y el fondo nuevos.
+diseno="${config}/plasma-org.kde.plasma.desktop-appletsrc"
+if ((forzar)) || ! grep -q 'org.andromeda.cosmos' "${diseno}" 2>/dev/null; then
+    plasma-apply-lookandfeel --apply "${LNF}" --resetLayout >/dev/null 2>&1 || true
+else
+    plasma-apply-lookandfeel --apply "${LNF}" >/dev/null 2>&1 || true
+fi
+plasma-apply-colorscheme AndromedaCosmico >/dev/null 2>&1 || true
+
+# Letras, acento y sonidos: se quitan los valores guardados de la base (Noto Sans,
+# sonidos Ocean) para que manden los de Andromeda.
+for par in General:font General:menuFont General:toolBarFont General:smallestReadableFont WM:activeFont; do
+    grupo="${par%%:*}" clave="${par#*:}"
+    valor="$(kreadconfig6 --file "${config}/kdeglobals" --group "${grupo}" --key "${clave}" 2>/dev/null || true)"
+    if ((forzar)) || [[ "${valor}" == "Noto Sans,"* ]]; then
+        kwriteconfig6 --file kdeglobals --group "${grupo}" --key "${clave}" --delete --notify
+    fi
+done
+kwriteconfig6 --file kdeglobals --group General --key AccentColor --delete --notify
+sonido="$(kreadconfig6 --file "${config}/kdeglobals" --group Sounds --key Theme 2>/dev/null || true)"
+if ((forzar)) || [[ -z "${sonido}" || "${sonido}" == ocean || "${sonido}" == freedesktop ]]; then
+    kwriteconfig6 --file kdeglobals --group Sounds --key Theme --delete --notify
+fi
+
+echo "${VERSION_TEMA}" >"${marca}"
+
+if command -v notify-send >/dev/null; then
+    notify-send --app-name=Andromeda --icon=andromeda-logo \
+        "$(t 'Tema Andromeda cósmico' 'Andromeda Cosmic theme')" \
+        "$(t 'Listo. Cierra sesión y vuelve a entrar para ver las letras nuevas en todas las apps.' 'Done. Log out and back in to see the new fonts in every app.')" ||
+        true
+fi

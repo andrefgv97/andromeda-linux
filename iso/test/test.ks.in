@@ -73,8 +73,41 @@ fi
     echo "=== ANDROMEDA-PRUEBA FIN ==="
 } 2>&1
 
-# Deja tiempo para que la prueba tome una captura de la pantalla de inicio de sesión.
-sleep 40
+# Escritorio. El primer arranque deja la pantalla de inicio de sesión para la captura y
+# luego activa el inicio de sesión automático de «prueba»; en el siguiente arranque se
+# espera a que cargue Plasma (con el tema de Andromeda) y se avisa para la captura.
+autologin=/etc/plasmalogin.conf.d/zz-andromeda-prueba.conf
+if [[ -f ${autologin} ]]; then
+    for _ in $(seq 1 90); do
+        pgrep -u prueba -x plasmashell >/dev/null && break
+        sleep 2
+    done
+    # La bienvenida, el fondo y el tema de la primera sesión tardan en asentarse.
+    sleep 75
+    # El asistente de Bazzite de la primera sesión taparía la captura.
+    pkill -u prueba -f yafti 2>/dev/null || true
+    sleep 3
+    casa="$(getent passwd prueba | cut -d: -f6)"
+    {
+        echo "=== ANDROMEDA-PRUEBA ESCRITORIO INICIO ==="
+        echo "escritorio_plasmashell: $(pgrep -u prueba -x plasmashell >/dev/null && echo si || echo no)"
+        echo "escritorio_tema_sistema: $(sed -n 's/^LookAndFeelPackage=//p' /etc/xdg/kdeglobals | head -n 1)"
+        echo "escritorio_fondo: $(grep -c 'org.andromeda.cosmos' "${casa}/.config/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null)"
+        echo "escritorio_paneles: $(grep -c '^plugin=org.kde.panel' "${casa}/.config/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null)"
+        echo "escritorio_marca_tema: $(cat "${casa}/.local/state/andromeda/tema" 2>/dev/null || echo ninguna)"
+        echo "escritorio_letras: $(fc-list : family 2>/dev/null | grep -cE '^(Syncopate|Tomorrow)')"
+        journalctl -b -q --no-pager _UID="$(id -u prueba)" 2>/dev/null |
+            grep -iE 'andromeda|cosmos|qml' | grep -iE 'error|warn|fail|cannot|unable|not ' |
+            head -n 30 | sed 's/^/escritorio_log: /'
+        echo "=== ANDROMEDA-PRUEBA ESCRITORIO LISTO ==="
+    } 2>&1
+    sleep 30
+else
+    # Tiempo para la captura de la pantalla de inicio de sesión.
+    sleep 40
+    mkdir -p /etc/plasmalogin.conf.d
+    printf '[Autologin]\nUser=prueba\nSession=plasma\n' >"${autologin}"
+fi
 
 # Pruebas extra: si la máquina trae un disco con la etiqueta ANDROEXTRA, corre su
 # guion pruebas.sh (fase «con-red» de run-qemu-test.sh) antes de apagar.

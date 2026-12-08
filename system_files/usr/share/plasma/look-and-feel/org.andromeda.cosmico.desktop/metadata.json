@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "",
+        "Description": "Cosmic glass, a galaxy that spins like a record, a top bar and a dock",
+        "Description[es]": "Cristal cósmico, una galaxia que gira como un disco, barra arriba y dock abajo",
+        "Id": "org.andromeda.cosmico.desktop",
+        "License": "GPL-2.0-or-later",
+        "Name": "Andromeda Cosmic",
+        "Name[es]": "Andromeda cósmico",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    }
+}

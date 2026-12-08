@@ -1,0 +1,41 @@
+/*
+    Ajustes del fondo animado de Andromeda.
+
+    SPDX-FileCopyrightText: 2026 Andromeda Linux
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+import QtQuick
+import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
+
+Kirigami.FormLayout {
+    id: root
+
+    twinFormLayouts: parentLayout
+
+    property alias formLayout: root
+    property alias cfg_Animacion: animacion.checked
+    property alias cfg_PausarTapado: tapado.checked
+    property alias cfg_PausarConBateria: bateria.checked
+
+    readonly property bool es: Qt.locale().name.startsWith("es")
+
+    QQC2.CheckBox {
+        id: animacion
+        Kirigami.FormData.label: root.es ? "Movimiento:" : "Motion:"
+        text: root.es ? "La galaxia gira despacio y las estrellas titilan" : "The galaxy spins slowly and the stars twinkle"
+    }
+
+    QQC2.CheckBox {
+        id: tapado
+        enabled: animacion.checked
+        text: root.es ? "Pausar cuando una ventana maximizada o un juego lo tapa" : "Pause while a maximized window or a game covers it"
+    }
+
+    QQC2.CheckBox {
+        id: bateria
+        enabled: animacion.checked
+        text: root.es ? "Pausar con batería baja" : "Pause on low battery"
+    }
+}

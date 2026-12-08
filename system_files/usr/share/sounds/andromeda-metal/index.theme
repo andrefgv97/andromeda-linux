@@ -1,0 +1,10 @@
+[Sound Theme]
+Name=Andromeda: Metal and Cloth
+Name[es]=Andromeda: Metal y tela
+Comment=Aluminum and springs, by Andromeda Linux
+Comment[es]=Aluminio y resortes, de Andromeda Linux
+Inherits=ocean,freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

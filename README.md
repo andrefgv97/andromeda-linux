@@ -107,6 +107,8 @@ Cuando la firma esté configurada, corre una vez `andromeda canal testing`: a pa
 - [ ] Abre un juego de Steam en la PC.
 - [ ] Arranca en una máquina virtual ARM en la Mac Studio (variante `andromeda-arm`).
 - [ ] `andromeda actualizar` encuentra una versión nueva y entra al reiniciar.
+- [ ] Tema: barra arriba, dock abajo, la galaxia girando, letras Tomorrow, colores violeta y los sonidos nuevos (al iniciar sesión y al subir el volumen).
+- [ ] El fondo se queda quieto con una ventana maximizada y vuelve a moverse al minimizarla.
 
 ## Actualizar
 
@@ -186,6 +188,16 @@ Mientras está activo:
 
 Qué no es: no te vuelve invisible. Tu proveedor de internet puede ver que usas Tor (no qué haces), y el Modo Phantom no cambia lo que tú mismo escribes o inicias sesión. Para situaciones de riesgo real existe [Tails](https://tails.net/index.es.html), un sistema hecho solo para eso.
 
+## Tema «Andromeda cósmico»
+
+El escritorio de fábrica: barra arriba con el menú de la app, dock flotante abajo y la galaxia de Andrómeda de fondo, girando despacio como un disco.
+
+- **Letras:** Syncopate para los títulos y el nombre, Tomorrow para el texto (licencias Apache 2.0 y SIL OFL, en `/usr/share/licenses/andromeda-fonts/`).
+- **Fondo animado:** dibuja a 20 cuadros por segundo y se pausa solo cuando una ventana maximizada o un juego tapa el escritorio, o con batería baja. Se apaga en *Configurar escritorio y fondo* o con `andromeda tema animacion off`. También hay una versión fija, «Andromeda cósmico», entre los fondos normales.
+- **Colores** violeta y cian, **sonidos** propios (seis temas de sonido: cósmico, cristal, metal, papel, lino y consola) y las pantallas de bienvenida, inicio de sesión y bloqueo con la galaxia.
+- **Equipos que ya tenían Andromeda:** al iniciar sesión después de actualizar, el tema se pone solo una vez (barra, dock, fondo, colores, letras y sonidos) y avisa con una notificación. Para volver a ponerlo: `andromeda tema aplicar`.
+- Las imágenes y los sonidos se generan con los programas de `assets/tema/` (no usan fotos ni sonidos ajenos).
+
 ## Configuración inicial (una sola vez)
 
 1. **Repositorio público.** *Settings → General → Danger Zone → Change visibility → Public*. En repositorios públicos GitHub Actions es gratis y sin límite, y cualquier equipo puede descargar la imagen sin iniciar sesión.
@@ -219,13 +231,13 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | Ruta | Qué es |
 |---|---|
 | `Containerfile` | Receta de la imagen: parte de Bazzite y corre los pasos de `build_files/` |
-| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `90` revisiones, `95` revisión de privacidad y acceso |
+| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `90` revisiones, `95` revisión de privacidad y acceso |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
 | `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`) y prueba en máquina virtual (`test/`) |
 | `Justfile` | `just build`, `just iso`, `just lint`, `just logo` |
-| `assets/logo/`, `assets/phantom/` | Generadores del emblema y de los íconos del Modo Phantom |
+| `assets/logo/`, `assets/phantom/`, `assets/tema/` | Generadores del emblema, de los íconos del Modo Phantom y de las imágenes y sonidos del tema |
 | `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub), `promote.yml` (testing → stable) y `build-iso.yml` (generar y probar la ISO) |
 
 Para añadir un paso de construcción, crea `build_files/NN-nombre.sh`; `build.sh` los corre en orden. Si una revisión de los pasos `90` o `95` falla, la imagen no se publica.
@@ -237,6 +249,7 @@ Para compilar en un equipo con Linux y podman: `just build`, `just build androme
 - Basado en [ublue-os/image-template](https://github.com/ublue-os/image-template) de Universal Blue (Apache-2.0), con cambios para Andromeda Linux.
 - Construido sobre [Bazzite](https://github.com/ublue-os/bazzite) y [Fedora Kinoite](https://fedoraproject.org/atomic-desktops/kinoite/). Andromeda Linux no está afiliada a Universal Blue, Bazzite ni Fedora.
 - El Navegador Phantom es [Tor Browser](https://www.torproject.org/), del Proyecto Tor; la llave con la que se comprueba su firma viene de [torbrowser-launcher](https://gitlab.torproject.org/tpo/applications/torbrowser-launcher) (MIT). Andromeda Linux no está afiliada al Proyecto Tor.
+- Letras: [Syncopate](https://fonts.google.com/specimen/Syncopate) (Astigmatic, Apache 2.0) y [Tomorrow](https://github.com/MonicaRizzolli/Tomorrow) (Tony de Marco y Monica Rizzolli, SIL OFL 1.1), tomadas de google/fonts.
 - La ISO usa el instalador de Fedora ([Anaconda](https://github.com/rhinstaller/anaconda)) y se arma con `mkksiso`, de [lorax](https://github.com/weldr/lorax).
 - Licencia: [Apache-2.0](LICENSE).
 

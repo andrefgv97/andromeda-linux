@@ -53,6 +53,42 @@ if [[ -z "${ROOT}" && -f /usr/share/ublue-os/justfile ]] && command -v just >/de
     [[ " ${recipes} " == *" andromeda-info "* ]]
 fi
 
+# Tema «Andromeda cósmico»: sus piezas están, los metadatos son válidos, las letras se
+# encuentran por su nombre y Plasma lo usa de fábrica.
+lnf=/usr/share/plasma/look-and-feel/org.andromeda.cosmico.desktop
+fondo=/usr/share/plasma/wallpapers/org.andromeda.cosmos
+for metadatos in "${lnf}/metadata.json" "${fondo}/metadata.json" /usr/share/wallpapers/AndromedaCosmico/metadata.json; do
+    jq -e '.KPlugin.Id' "${ROOT}${metadatos}" >/dev/null
+done
+for archivo in "${lnf}/contents/defaults" "${lnf}/contents/splash/Splash.qml" \
+    "${lnf}/contents/layouts/org.kde.plasma.desktop-layout.js" "${lnf}/contents/previews/preview.png" \
+    "${fondo}/contents/ui/main.qml" "${fondo}/contents/ui/config.qml" "${fondo}/contents/ui/Vigia.qml" \
+    "${fondo}/contents/ui/Bateria.qml" "${fondo}/contents/config/main.xml" "${fondo}/contents/images/cielo.jpg" \
+    "${fondo}/contents/images/disco.png" /usr/share/wallpapers/AndromedaCosmico/contents/images/3840x2160.jpg \
+    /usr/share/color-schemes/AndromedaCosmico.colors /usr/share/fonts/andromeda/Syncopate-Bold.ttf \
+    /usr/share/fonts/andromeda/Tomorrow-Regular.ttf /usr/share/licenses/andromeda-fonts/Tomorrow-OFL.txt \
+    /usr/share/licenses/andromeda-fonts/Syncopate-LICENSE.txt /usr/lib/plasmalogin/defaults.conf \
+    /etc/xdg/kscreenlockerrc /etc/xdg/autostart/andromeda-tema.desktop; do
+    [[ -s "${ROOT}${archivo}" ]]
+done
+[[ -x "${ROOT}/usr/libexec/andromeda-tema-usuario" ]]
+bash -n "${ROOT}/usr/libexec/andromeda-tema-usuario"
+# Los seis temas de sonido traen todos sus sonidos (y los enlaces apuntan a archivos reales).
+for tema in cosmico cristal metal papel lino consola; do
+    [[ -s "${ROOT}/usr/share/sounds/andromeda-${tema}/index.theme" ]]
+    sonidos="$(find -L "${ROOT}/usr/share/sounds/andromeda-${tema}/stereo" -name '*.oga' -size +1k | wc -l)"
+    ((sonidos >= 20))
+done
+if [[ -z "${ROOT}" ]] && command -v fc-list >/dev/null; then
+    fc-list : family | grep -qx 'Syncopate'
+    fc-list : family | grep -q 'Tomorrow'
+fi
+if command -v kreadconfig6 >/dev/null; then
+    [[ "$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group KDE --key LookAndFeelPackage)" == org.andromeda.cosmico.desktop ]]
+    [[ "$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group Colors:Window --key BackgroundNormal)" == 21,19,52 ]]
+    [[ "$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group General --key font)" == Tomorrow,* ]]
+fi
+
 # Modo Phantom: sus piezas están, su sintaxis es válida y nada queda encendido.
 for script in /usr/bin/andromeda-phantom /usr/bin/andromeda-phantom-browser \
     /usr/libexec/andromeda-phantom-root /usr/libexec/andromeda-phantom-net; do

@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Paso 75 — tema «Andromeda cósmico» de fábrica para todos los usuarios: letras
+# (Syncopate y Tomorrow), colores, fondo animado, sonidos y las pantallas de
+# bienvenida, inicio de sesión y bloqueo. Los archivos ya los copió el paso 10; aquí
+# se dejan como valores de sistema. Las cuentas que ya existían lo reciben una vez al
+# iniciar sesión (/usr/libexec/andromeda-tema-usuario).
+set -xeuo pipefail
+
+ROOT="${ROOT:-}"
+
+LNF="org.andromeda.cosmico.desktop"
+ESQUEMA="${ROOT}/usr/share/color-schemes/AndromedaCosmico.colors"
+# Formato de letra de Qt 6: familia, puntos, píxeles, estilo, peso (400 normal, 600 seminegrita)…
+letra() { printf '%s,%s,-1,5,%s,0,0,0,0,0,0,0,0,0,0,1' "$1" "$2" "$3"; }
+
+export XDG_CONFIG_HOME="$(mktemp -d)"
+kw() { kwriteconfig6 --file "$@"; }
+
+chmod 0755 "${ROOT}/usr/libexec/andromeda-tema-usuario"
+
+# Los valores de sistema van a /etc/xdg y, si existe, al perfil de kde-settings de
+# Fedora, que en algunas bases se lee antes que /etc/xdg.
+destinos=("${ROOT}/etc/xdg")
+perfil="${ROOT}/usr/share/kde-settings/kde-profile/default/xdg"
+if [[ -d "${perfil}" ]]; then
+    destinos+=("${perfil}")
+fi
+
+for dir in "${destinos[@]}"; do
+    globales="${dir}/kdeglobals"
+    kw "${globales}" --group KDE --key LookAndFeelPackage "${LNF}"
+    kw "${globales}" --group KDE --key widgetStyle Breeze
+    kw "${globales}" --group General --key ColorScheme AndromedaCosmico
+    kw "${globales}" --group General --key AccentColor "139,92,246"
+    kw "${globales}" --group General --key font "$(letra Tomorrow 10 400)"
+    kw "${globales}" --group General --key menuFont "$(letra Tomorrow 10 400)"
+    kw "${globales}" --group General --key toolBarFont "$(letra Tomorrow 9 400)"
+    kw "${globales}" --group General --key smallestReadableFont "$(letra Tomorrow 8 400)"
+    kw "${globales}" --group WM --key activeFont "$(letra Tomorrow 10 600)"
+    kw "${globales}" --group Icons --key Theme breeze-dark
+    kw "${globales}" --group Sounds --key Theme andromeda-cosmico
+
+    # Los colores del esquema, copiados tal cual: así las apps los ven desde la
+    # primera sesión, sin tener que aplicar el esquema a mano.
+    grupos=()
+    while IFS= read -r linea || [[ -n "${linea}" ]]; do
+        linea="${linea%$'\r'}"
+        if [[ "${linea}" =~ ^\[(.*)\]$ ]]; then
+            # [Colors:Header][Inactive] → grupos anidados «Colors:Header» e «Inactive»
+            interior="${BASH_REMATCH[1]}"
+            grupos=()
+            while [[ "${interior}" == *"]["* ]]; do
+                grupos+=("${interior%%][*}")
+                interior="${interior#*][}"
+            done
+            grupos+=("${interior}")
+            continue
+        fi
+        [[ "${linea}" == *=* && ${#grupos[@]} -gt 0 ]] || continue
+        case "${grupos[0]}" in
+        General | KDE) continue ;; # el nombre y el contraste ya van arriba
+        esac
+        argumentos=()
+        for g in "${grupos[@]}"; do
+            argumentos+=(--group "${g}")
+        done
+        kw "${globales}" "${argumentos[@]}" --key "${linea%%=*}" "${linea#*=}"
+    done <"${ESQUEMA}"
+
+    kw "${dir}/plasmarc" --group Theme --key name default
+    kw "${dir}/ksplashrc" --group KSplash --key Engine KSplashQML
+    kw "${dir}/ksplashrc" --group KSplash --key Theme "${LNF}"
+done
+
+# Caché de letras, para que las apps encuentren Syncopate y Tomorrow desde el primer
+# arranque.
+if command -v fc-cache >/dev/null; then
+    fc-cache -f "${ROOT}/usr/share/fonts/andromeda" || true
+fi
+
+rm -rf "${XDG_CONFIG_HOME}"

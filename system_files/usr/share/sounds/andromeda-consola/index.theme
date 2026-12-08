@@ -1,0 +1,10 @@
+[Sound Theme]
+Name=Andromeda: Glowing Console
+Name[es]=Andromeda: Consola luminosa
+Comment=Synth and sweeps, by Andromeda Linux
+Comment[es]=Sintetizador y barridos, de Andromeda Linux
+Inherits=ocean,freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

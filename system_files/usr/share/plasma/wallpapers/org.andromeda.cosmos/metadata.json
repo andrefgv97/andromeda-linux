@@ -1,0 +1,21 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "",
+        "Description": "The Andromeda galaxy spins slowly, like a record. It pauses when a window or a game covers it.",
+        "Description[es]": "La galaxia de Andrómeda gira despacio, como un disco. Se pausa cuando una ventana o un juego la tapa.",
+        "Icon": "andromeda-logo",
+        "Id": "org.andromeda.cosmos",
+        "License": "GPL-2.0-or-later",
+        "Name": "Andromeda Cosmic (animated)",
+        "Name[es]": "Andromeda cósmico (animado)",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

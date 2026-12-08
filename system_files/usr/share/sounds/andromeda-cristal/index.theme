@@ -1,0 +1,10 @@
+[Sound Theme]
+Name=Andromeda: Glossy Glass
+Name[es]=Andromeda: Cristal brillante
+Comment=Crystal bells, by Andromeda Linux
+Comment[es]=Campanas de cristal, de Andromeda Linux
+Inherits=ocean,freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

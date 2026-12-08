@@ -362,7 +362,14 @@ if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
     limite=$((35 * 60 * factor))
     pasado=0
     listo=0
+    capturado_escritorio=0
     while kill -0 "${pid_qemu}" 2>/dev/null && ((pasado < limite)); do
+        # El sistema avisa cuando el escritorio de la sesión automática ya cargó.
+        if ((!capturado_escritorio)) && grep -aq "=== ANDROMEDA-PRUEBA ESCRITORIO LISTO ===" "${serie}" 2>/dev/null; then
+            capturado_escritorio=1
+            sleep 2
+            captura 07-escritorio
+        fi
         if grep -aq "=== ANDROMEDA-PRUEBA EXTRA FIN ===" "${serie}" 2>/dev/null; then
             listo=1
             break
@@ -381,6 +388,28 @@ if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
 
     informe_red="${trabajo}/informe-con-red.txt"
     limpio "${serie}" | sed -E 's/^(\[ *[0-9]+\.[0-9]+\] )?([A-Za-z0-9_.@-]+\[[0-9]+\]: )?//' >"${trabajo}/serie-con-red.txt"
+
+    # El escritorio con el tema de Andromeda (sesión automática del usuario de prueba).
+    informe_escritorio="${trabajo}/informe-escritorio.txt"
+    awk '/=== ANDROMEDA-PRUEBA ESCRITORIO INICIO ===/{dentro=1} dentro {print} /=== ANDROMEDA-PRUEBA ESCRITORIO LISTO ===/{dentro=0}' \
+        "${trabajo}/serie-con-red.txt" >"${informe_escritorio}"
+    echo "::group::Escritorio (tema Andromeda cósmico)"
+    cat "${informe_escritorio}"
+    echo "::endgroup::"
+    if [[ -s ${informe_escritorio} ]]; then
+        escritorio() { sed -n "s/^.*$1//p" "${informe_escritorio}" | head -n 1; }
+        [[ "$(escritorio 'escritorio_plasmashell: ')" == si ]] ||
+            avisos+=("el escritorio de Plasma no arrancó con el inicio de sesión automático")
+        [[ "$(escritorio 'escritorio_fondo: ')" =~ ^[1-9] ]] ||
+            avisos+=("el escritorio no usa el fondo animado de Andromeda")
+        [[ "$(escritorio 'escritorio_paneles: ')" =~ ^[2-9] ]] ||
+            avisos+=("el escritorio no tiene la barra y el dock de Andromeda")
+        registros="$(grep -c 'escritorio_log: ' "${informe_escritorio}" || true)"
+        ((registros == 0)) || avisos+=("Plasma registró ${registros} mensajes sobre el tema (ver «Escritorio»)")
+    else
+        avisos+=("no llegó el informe del escritorio")
+    fi
+    ((capturado_escritorio)) || avisos+=("no hubo captura del escritorio")
     # La captura que mandó el sistema instalado (el Navegador Phantom sin ventana). Solo
     # se toman líneas de base64: la consola puede intercalar otros mensajes.
     awk '/CAPTURA-INVITADO-INICIO /{dentro=1; next} /CAPTURA-INVITADO-FIN/{dentro=0} dentro' \

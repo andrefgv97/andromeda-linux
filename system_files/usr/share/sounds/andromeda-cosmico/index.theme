@@ -1,0 +1,10 @@
+[Sound Theme]
+Name=Andromeda Cosmic
+Name[es]=Andromeda cósmico
+Comment=Pads and glass bells, by Andromeda Linux
+Comment[es]=Pads y campanas de vidrio, de Andromeda Linux
+Inherits=ocean,freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

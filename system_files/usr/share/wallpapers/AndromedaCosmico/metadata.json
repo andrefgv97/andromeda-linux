@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Id": "AndromedaCosmico",
+        "License": "CC-BY-SA-4.0",
+        "Name": "Andromeda Cosmic",
+        "Name[es]": "Andromeda cósmico"
+    }
+}

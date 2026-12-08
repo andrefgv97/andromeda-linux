@@ -1,0 +1,10 @@
+[Sound Theme]
+Name=Andromeda: Leather and Paper
+Name[es]=Andromeda: Cuero y papel
+Comment=Paper, a stamp and wood, by Andromeda Linux
+Comment[es]=Papel, un sello y madera, de Andromeda Linux
+Inherits=ocean,freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

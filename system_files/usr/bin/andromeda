@@ -9,6 +9,8 @@
 #                                       (también: bazzite, back-to-bazzite)
 #   andromeda phantom [on|off|probar]   Modo Phantom: todo por la red Tor (ver
 #                                       andromeda-phantom)
+#   andromeda tema [aplicar]            vuelve a poner el tema Andromeda cósmico
+#   andromeda tema animacion on|off     enciende o apaga el movimiento del fondo
 #   andromeda ayuda                     ayuda (también: help)
 #
 # Habla español si el sistema está en español; si no, inglés.
@@ -218,6 +220,38 @@ cmd_base() {
     say "Para volver a Andromeda: ${back}" "To come back to Andromeda: ${back}"
 }
 
+# Tema «Andromeda cósmico»: volver a aplicarlo o encender/apagar el fondo animado.
+cmd_theme() {
+    local accion="${1:-aplicar}" valor="${2:-}" activo script
+    if [[ "${XDG_CURRENT_DESKTOP:-}" != *KDE* ]]; then
+        die "Esto se hace dentro de la sesión de Plasma." "Run this inside a Plasma session."
+    fi
+    case "${accion}" in
+    aplicar | apply)
+        say "Poniendo el tema Andromeda cósmico: barra, dock, fondo, colores, letras y sonidos…" \
+            "Applying the Andromeda Cosmic theme: bar, dock, wallpaper, colors, fonts and sounds…"
+        "${ANDROMEDA_THEME_SETUP:-/usr/libexec/andromeda-tema-usuario}" --forzar
+        printf '%s%s%s\n' "${GREEN}" "$(t 'Listo. Cierra sesión y vuelve a entrar para ver las letras nuevas en todas las apps.' 'Done. Log out and back in to see the new fonts in every app.')" "${N}"
+        ;;
+    animacion | animación | animation)
+        case "${valor}" in
+        on | si | sí | yes | encender) activo=true ;;
+        off | no | apagar) activo=false ;;
+        *) die "Usa: andromeda tema animacion on|off" "Use: andromeda theme animation on|off" ;;
+        esac
+        script="var d = desktops(); for (var i = 0; i < d.length; ++i) { if (d[i].wallpaperPlugin != 'org.andromeda.cosmos') continue; d[i].currentConfigGroup = ['Wallpaper', 'org.andromeda.cosmos', 'General']; d[i].writeConfig('Animacion', ${activo}); d[i].reloadConfig(); }"
+        busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "${script}" >/dev/null ||
+            die "No pude hablar con el escritorio de Plasma." "Could not reach the Plasma desktop."
+        if [[ "${activo}" == true ]]; then
+            say "El fondo vuelve a moverse." "The wallpaper moves again."
+        else
+            say "El fondo queda quieto." "The wallpaper stays still."
+        fi
+        ;;
+    *) die "Usa: andromeda tema [aplicar|animacion on|off]" "Use: andromeda theme [apply|animation on|off]" ;;
+    esac
+}
+
 usage() {
     if ((ES)); then
         cat <<EOF
@@ -228,6 +262,8 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
   andromeda canal [testing|stable]    cambia de canal (también: channel)
   andromeda base [-y]                 vuelve a la base: Bazzite, o Fedora Kinoite en ARM
   andromeda phantom [on|off|probar]   Modo Phantom: todo sale por la red Tor
+  andromeda tema [aplicar]            vuelve a poner el tema Andromeda cósmico
+  andromeda tema animacion on|off     enciende o apaga el movimiento del fondo
   andromeda ayuda                     esta ayuda
 
 Desde ujust (en Bazzite): andromeda-info, andromeda-channel, andromeda-back-to-bazzite
@@ -241,6 +277,8 @@ ${B}andromeda${N} — Andromeda Linux image info, updates and channels
   andromeda channel [testing|stable]  switch channel (also: canal)
   andromeda base [-y]                 go back to the base: Bazzite, or Fedora Kinoite on ARM
   andromeda phantom [on|off|test]     Phantom Mode: everything goes through Tor
+  andromeda theme [apply]             re-apply the Andromeda Cosmic theme
+  andromeda theme animation on|off    turn the wallpaper motion on or off
   andromeda help                      this help
 
 From ujust (on Bazzite): andromeda-info, andromeda-channel, andromeda-back-to-bazzite
@@ -256,6 +294,7 @@ actualizar | update | upgrade) cmd_update ;;
 canal | channel) cmd_channel "${1:-}" ;;
 base | back-to-base | bazzite | back-to-bazzite | volver) cmd_base "${1:-}" ;;
 phantom | fantasma) exec "${ANDROMEDA_PHANTOM:-/usr/bin/andromeda-phantom}" "$@" ;;
+tema | theme) cmd_theme "$@" ;;
 ayuda | help | -h | --help) usage ;;
 *)
     usage >&2
