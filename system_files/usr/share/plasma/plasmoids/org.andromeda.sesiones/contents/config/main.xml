@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+  <kcfgfile name=""/>
+
+  <group name="General">
+    <entry name="Sesiones" type="String">
+      <label>Sessions as JSON: [{"inicio": ms since 1970, "titulo": text, "avisada": bool, "empezada": bool}]</label>
+      <default>[]</default>
+    </entry>
+    <entry name="Aviso" type="Int">
+      <label>Minutes before a session to show the reminder</label>
+      <default>15</default>
+      <min>0</min>
+      <max>120</max>
+    </entry>
+  </group>
+
+</kcfg>

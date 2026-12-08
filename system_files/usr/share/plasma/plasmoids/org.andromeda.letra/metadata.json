@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "Multimedia",
+        "Description": "Lyrics of the song that is playing, from your own .lrc or .txt files; synced lines follow the song",
+        "Description[es]": "La letra de la canción que suena, de tus propios archivos .lrc o .txt; los versos con hora siguen la canción",
+        "Icon": "view-media-lyrics",
+        "Id": "org.andromeda.letra",
+        "License": "GPL-2.0-or-later",
+        "Name": "Lyrics",
+        "Name[es]": "Letra",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

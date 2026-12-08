@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "Multimedia",
+        "Description": "Record an idea with one touch: humming, a riff or a chorus, saved in Music/Ideas",
+        "Description[es]": "Graba una idea con un toque: una melodía, un riff o un coro, guardados en Música/Ideas",
+        "Icon": "media-record",
+        "Id": "org.andromeda.ideas",
+        "License": "GPL-2.0-or-later",
+        "Name": "Idea recorder",
+        "Name[es]": "Grabadora de ideas",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

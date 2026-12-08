@@ -1,0 +1,239 @@
+#!/usr/bin/python3
+"""Grabadora de ideas de Andromeda (lo usa el widget «Grabadora de ideas»).
+
+Graba del micrófono con PipeWire (pw-record) a FLAC de 24 bits en Música/Ideas, sin
+nada en internet. Mientras graba, Plasma muestra el aviso de micrófono en uso. Todo
+lo que imprime es JSON de una línea.
+
+    andromeda-ideas grabar              empieza una idea nueva («Idea 15»)
+    andromeda-ideas parar               la termina (si duró menos de medio segundo, la quita)
+    andromeda-ideas lista [N]           las N ideas más recientes y si hay una grabándose
+    andromeda-ideas renombrar RUTA NOMBRE
+    andromeda-ideas papelera RUTA       la manda a la papelera
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+EXTENSIONES = {".flac", ".wav", ".ogg", ".opus", ".mp3", ".m4a"}
+MINIMO = 0.6  # segundos: menos que esto fue un toque sin querer
+
+
+def responder(**datos):
+    print(json.dumps(datos, ensure_ascii=False))
+    sys.exit(0)
+
+
+def estado_dir():
+    base = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    ruta = Path(base) / "andromeda"
+    ruta.mkdir(parents=True, exist_ok=True)
+    return ruta
+
+
+def carpeta_musica():
+    """La carpeta de música del usuario (XDG_MUSIC_DIR), p. ej. ~/Música."""
+    casa = Path.home()
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or casa / ".config") / "user-dirs.dirs"
+    try:
+        for linea in config.read_text(encoding="utf-8").splitlines():
+            m = re.match(r'\s*XDG_MUSIC_DIR="(.*)"\s*$', linea)
+            if m:
+                valor = m.group(1).replace("$HOME", str(casa))
+                if valor and Path(valor) != casa:
+                    return Path(valor)
+    except OSError:
+        pass
+    for nombre in ("Música", "Music"):
+        if (casa / nombre).is_dir():
+            return casa / nombre
+    return casa / ("Música" if os.environ.get("LANG", "").startswith("es") else "Music")
+
+
+def carpeta():
+    ruta = carpeta_musica() / "Ideas"
+    ruta.mkdir(parents=True, exist_ok=True)
+    return ruta
+
+
+def duracion(ruta):
+    """Segundos de audio leyendo solo la cabecera (FLAC y WAV); -1 si no se sabe."""
+    try:
+        with open(ruta, "rb") as f:
+            cabeza = f.read(64)
+            if cabeza[:4] == b"fLaC" and len(cabeza) >= 42:
+                # STREAMINFO: frecuencia (20 bits) ... total de muestras (36 bits).
+                info = cabeza[8:42]
+                frecuencia = (info[10] << 12) | (info[11] << 4) | (info[12] >> 4)
+                muestras = ((info[13] & 0x0F) << 32) | int.from_bytes(info[14:18], "big")
+                if frecuencia and muestras:
+                    return muestras / frecuencia
+                return -1
+            if cabeza[:4] == b"RIFF" and cabeza[8:12] == b"WAVE":
+                f.seek(12)
+                por_segundo = 0
+                while True:
+                    trozo = f.read(8)
+                    if len(trozo) < 8:
+                        return -1
+                    nombre, largo = trozo[:4], int.from_bytes(trozo[4:8], "little")
+                    if nombre == b"fmt ":
+                        fmt = f.read(largo)
+                        por_segundo = int.from_bytes(fmt[8:12], "little")
+                        continue
+                    if nombre == b"data":
+                        if por_segundo and largo not in (0, 0xFFFFFFFF):
+                            return largo / por_segundo
+                        tam = os.path.getsize(ruta) - f.tell()
+                        return tam / por_segundo if por_segundo else -1
+                    f.seek(largo + (largo & 1), 1)
+    except OSError:
+        pass
+    return -1
+
+
+def proceso_vivo(pid, ruta):
+    """Que el pid siga siendo nuestro pw-record (y no otro proceso que heredó el número)."""
+    try:
+        linea = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+    except OSError:
+        return False
+    return any(b"pw-record" in p or b"pw-cat" in p for p in linea[:2]) and str(ruta).encode() in linea
+
+
+def grabacion_actual():
+    marca = estado_dir() / "ideas.json"
+    try:
+        datos = json.loads(marca.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if proceso_vivo(int(datos.get("pid", 0)), datos.get("ruta", "")):
+        return datos
+    marca.unlink(missing_ok=True)
+    return None
+
+
+def siguiente_nombre(dentro):
+    mayor = 0
+    for archivo in dentro.iterdir():
+        m = re.fullmatch(r"(?:Idea|idea) (\d+)", archivo.stem)
+        if m:
+            mayor = max(mayor, int(m.group(1)))
+    return f"Idea {mayor + 1}"
+
+
+def grabar():
+    actual = grabacion_actual()
+    if actual:
+        responder(grabando=True, **actual)
+    if not shutil.which("pw-record"):
+        responder(error="Falta pw-record (PipeWire).")
+    dentro = carpeta()
+    nombre = siguiente_nombre(dentro)
+    ruta = dentro / f"{nombre}.flac"
+    orden = ["pw-record", "--rate", "48000", "--channels", "2", "--format", "s24",
+             "-P", '{ "media.name": "Grabadora de ideas", "application.name": "Andromeda" }', str(ruta)]
+    proceso = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, start_new_session=True)
+    time.sleep(0.3)
+    if proceso.poll() is not None:
+        ruta.unlink(missing_ok=True)
+        responder(error="No se pudo abrir el micrófono.")
+    datos = {"pid": proceso.pid, "ruta": str(ruta), "nombre": nombre, "inicio": time.time()}
+    (estado_dir() / "ideas.json").write_text(json.dumps(datos), encoding="utf-8")
+    responder(grabando=True, **datos)
+
+
+def parar():
+    actual = grabacion_actual()
+    if not actual:
+        responder(grabando=False)
+    pid = int(actual["pid"])
+    os.kill(pid, signal.SIGINT)  # pw-record cierra bien el archivo con SIGINT
+    for _ in range(40):
+        if not proceso_vivo(pid, actual["ruta"]):
+            break
+        time.sleep(0.1)
+    else:
+        os.kill(pid, signal.SIGTERM)
+        time.sleep(0.3)
+    (estado_dir() / "ideas.json").unlink(missing_ok=True)
+    ruta = Path(actual["ruta"])
+    segundos = duracion(ruta)
+    if segundos < 0:
+        segundos = time.time() - float(actual.get("inicio", time.time()))
+    if not ruta.exists() or segundos < MINIMO:
+        ruta.unlink(missing_ok=True)
+        responder(grabando=False, descartada=True)
+    responder(grabando=False, ruta=str(ruta), nombre=ruta.stem, segundos=round(segundos, 1))
+
+
+def lista(cuantas):
+    dentro = carpeta()
+    actual = grabacion_actual()
+    archivos = [a for a in dentro.iterdir()
+                if a.is_file() and a.suffix.lower() in EXTENSIONES and (not actual or str(a) != actual["ruta"])]
+    archivos.sort(key=lambda a: a.stat().st_mtime, reverse=True)
+    ideas = [{"nombre": a.stem, "ruta": str(a), "segundos": round(duracion(a), 1), "fecha": int(a.stat().st_mtime)}
+             for a in archivos[:cuantas]]
+    responder(carpeta=str(dentro), ideas=ideas, total=len(archivos), grabando=actual)
+
+
+def dentro_de_ideas(ruta):
+    ruta = Path(ruta).resolve()
+    if ruta.parent != carpeta().resolve() or not ruta.is_file():
+        responder(error="Esa idea no está en la carpeta de ideas.")
+    return ruta
+
+
+def renombrar(ruta, nombre):
+    ruta = dentro_de_ideas(ruta)
+    limpio = re.sub(r"[/\\\x00-\x1f]", " ", nombre)
+    limpio = re.sub(r"\s+", " ", limpio).strip(" .")[:80].strip()
+    if not limpio:
+        responder(error="El nombre está vacío.")
+    nueva = ruta.with_name(limpio + ruta.suffix)
+    if nueva == ruta:
+        responder(ruta=str(ruta), nombre=ruta.stem)
+    if nueva.exists():
+        responder(error="Ya hay una idea con ese nombre.")
+    ruta.rename(nueva)
+    responder(ruta=str(nueva), nombre=nueva.stem)
+
+
+def papelera(ruta):
+    ruta = dentro_de_ideas(ruta)
+    hecho = subprocess.run(["gio", "trash", str(ruta)], capture_output=True)
+    if hecho.returncode != 0:
+        responder(error="No se pudo mandar a la papelera.")
+    responder(ruta=str(ruta), papelera=True)
+
+
+def main():
+    orden = sys.argv[1] if len(sys.argv) > 1 else "lista"
+    if orden == "grabar":
+        grabar()
+    elif orden == "parar":
+        parar()
+    elif orden == "lista":
+        lista(max(1, min(50, int(sys.argv[2]) if len(sys.argv) > 2 else 3)))
+    elif orden == "renombrar" and len(sys.argv) == 4:
+        renombrar(sys.argv[2], sys.argv[3])
+    elif orden == "papelera" and len(sys.argv) == 3:
+        papelera(sys.argv[2])
+    else:
+        responder(error=f"Orden desconocida: {orden}")
+
+
+if __name__ == "__main__":
+    main()

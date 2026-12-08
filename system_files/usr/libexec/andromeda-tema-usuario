@@ -1,13 +1,15 @@
 #!/usr/bin/bash
 # Pone el tema «Andromeda cósmico» una sola vez en cada cuenta. Las cuentas nuevas ya
 # nacen con él; las que existían antes de esta versión lo reciben al iniciar sesión.
-# También pone, una vez, los widgets de Andromeda en el escritorio (sonando ahora,
-# metrónomo y medidores del sistema) a las cuentas que ya tenían el tema.
+# También pone, una vez por versión, los widgets nuevos de Andromeda en el escritorio
+# de las cuentas que ya tenían el tema (1: sonando ahora, metrónomo y medidores del
+# sistema; 2: afinador, grabadora de ideas y cielo de esta noche). Un widget que la
+# persona quitó no vuelve con la versión siguiente.
 # Se vuelve a aplicar con: andromeda tema aplicar   (que llama a este guion con --forzar)
 set -uo pipefail
 
 VERSION_TEMA=1
-VERSION_WIDGETS=1
+VERSION_WIDGETS=2
 LNF=org.andromeda.cosmico.desktop
 
 forzar=0
@@ -39,26 +41,42 @@ for _ in $(seq 1 90); do
     sleep 1
 done
 
-# Agrega a la pantalla principal los widgets de Andromeda que le falten, en el mismo
-# acomodo que el diseño del tema (contents/layouts del tema global). No toca nada más.
+# Agrega a la pantalla principal los widgets de Andromeda de las versiones que la
+# cuenta todavía no recibió, en el mismo acomodo que el diseño del tema (contents/layouts
+# del tema global) y solo si caben sobre el dock. No toca nada más.
 widgets() {
-    local guion
-    guion="$(cat <<'JS'
+    local desde="${1:-0}" guion
+    [[ "${desde}" =~ ^[0-9]+$ ]] || desde=0
+    guion="var desde = ${desde};
+$(cat <<'JS'
 var escritorios = desktops();
 for (var i = 0; i < escritorios.length; ++i) {
     var e = escritorios[i];
     if (e.screen !== 0) continue;
+    var lista = e.widgets();
     var tiene = function (tipo) {
-        var lista = e.widgets();
         for (var j = 0; j < lista.length; ++j) if (lista[j].type === tipo) return true;
         return false;
     };
     var pantalla = screenGeometry(e.screen);
     var ancho = 384, orilla = Math.round(gridUnit * 1.5), arriba = Math.round(gridUnit * 3);
+    var hueco = Math.round(gridUnit / 2), limite = pantalla.height - Math.round(gridUnit * 5);
     var derecha = pantalla.width - ancho - orilla;
-    if (!tiene("org.andromeda.sonando")) e.addWidget("org.andromeda.sonando", orilla, arriba, ancho, 198);
-    if (!tiene("org.andromeda.metronomo")) e.addWidget("org.andromeda.metronomo", derecha, arriba, ancho, 262);
-    if (!tiene("org.andromeda.sistema")) e.addWidget("org.andromeda.sistema", derecha, arriba + 262 + Math.round(gridUnit / 2), ancho, 182);
+    // [tipo, alto, versión en que llegó]
+    var columnas = [
+        [orilla, [["org.andromeda.sonando", 198, 1], ["org.andromeda.afinador", 258, 2], ["org.andromeda.ideas", 206, 2]]],
+        [derecha, [["org.andromeda.metronomo", 262, 1], ["org.andromeda.sistema", 182, 1], ["org.andromeda.cielo", 214, 2]]]
+    ];
+    for (var c = 0; c < columnas.length; ++c) {
+        var y = arriba;
+        var fila = columnas[c][1];
+        for (var w = 0; w < fila.length; ++w) {
+            var tipo = fila[w][0], alto = fila[w][1], version = fila[w][2];
+            if (y + alto > limite) break;
+            if (version > desde && !tiene(tipo)) e.addWidget(tipo, columnas[c][0], y, ancho, alto);
+            y += alto + hueco;
+        }
+    }
 }
 JS
 )"
@@ -68,7 +86,7 @@ JS
 
 # Cuenta que ya tiene el tema: solo le faltan los widgets.
 if ((!forzar && actual >= VERSION_TEMA)); then
-    widgets && echo "${VERSION_WIDGETS}" >"${marca_widgets}"
+    widgets "${actual_widgets}" && echo "${VERSION_WIDGETS}" >"${marca_widgets}"
     exit 0
 fi
 
@@ -106,7 +124,7 @@ if ((!forzar)); then
     if [[ "${fondo}" == org.andromeda.cosmos || "${fondo}" == org.andromeda.lluvia ]]; then
         echo "${VERSION_TEMA}" >"${marca}"
         # Las cuentas nuevas ya traen los widgets en su diseño; si no, se agregan.
-        widgets && echo "${VERSION_WIDGETS}" >"${marca_widgets}"
+        widgets "${actual_widgets}" && echo "${VERSION_WIDGETS}" >"${marca_widgets}"
         exit 0
     fi
 fi

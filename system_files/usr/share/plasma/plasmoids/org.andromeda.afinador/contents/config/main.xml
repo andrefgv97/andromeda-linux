@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+  <kcfgfile name=""/>
+
+  <group name="General">
+    <entry name="Afinacion" type="String">
+      <label>Tuning: guitarra, dropd, bajo, ukelele or cromatico</label>
+      <default>guitarra</default>
+    </entry>
+    <entry name="La4" type="Int">
+      <label>Reference A4 in hertz</label>
+      <default>440</default>
+      <min>415</min>
+      <max>466</max>
+    </entry>
+  </group>
+
+</kcfg>

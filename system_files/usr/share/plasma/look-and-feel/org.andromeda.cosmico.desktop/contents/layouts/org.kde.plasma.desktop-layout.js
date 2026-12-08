@@ -55,9 +55,11 @@ for (let i = 0; i < escritorios.length; ++i) {
     escritorio.writeConfig("Animacion", true);
 }
 
-// Widgets en la pantalla principal: sonando ahora a la izquierda; metrónomo y
-// medidores del sistema a la derecha, debajo de la barra. (El mismo acomodo usa
-// /usr/libexec/andromeda-tema-usuario para las cuentas que ya existían.)
+// Widgets en la pantalla principal, debajo de la barra: a la izquierda sonando ahora,
+// el afinador y la grabadora de ideas; a la derecha el metrónomo, los medidores del
+// sistema y el cielo de esta noche. Los que no caben sobre el dock (pantallas bajas)
+// se quedan en «Añadir widgets». (El mismo acomodo usa /usr/libexec/andromeda-tema-usuario
+// para las cuentas que ya existían.)
 for (let i = 0; i < escritorios.length; ++i) {
     const escritorio = escritorios[i];
     if (escritorio.screen !== 0) {
@@ -67,8 +69,21 @@ for (let i = 0; i < escritorios.length; ++i) {
     const ancho = 384;
     const orilla = Math.round(gridUnit * 1.5);
     const arriba = Math.round(gridUnit * 3);
+    const hueco = Math.round(gridUnit / 2);
+    const limite = pantalla.height - Math.round(gridUnit * 5);
     const derecha = pantalla.width - ancho - orilla;
-    escritorio.addWidget("org.andromeda.sonando", orilla, arriba, ancho, 198);
-    escritorio.addWidget("org.andromeda.metronomo", derecha, arriba, ancho, 262);
-    escritorio.addWidget("org.andromeda.sistema", derecha, arriba + 262 + Math.round(gridUnit / 2), ancho, 182);
+    const columnas = [
+        [orilla, [["org.andromeda.sonando", 198], ["org.andromeda.afinador", 258], ["org.andromeda.ideas", 206]]],
+        [derecha, [["org.andromeda.metronomo", 262], ["org.andromeda.sistema", 182], ["org.andromeda.cielo", 214]]]
+    ];
+    for (const [x, lista] of columnas) {
+        let y = arriba;
+        for (const [tipo, alto] of lista) {
+            if (y + alto > limite) {
+                break;
+            }
+            escritorio.addWidget(tipo, x, y, ancho, alto);
+            y += alto + hueco;
+        }
+    }
 }

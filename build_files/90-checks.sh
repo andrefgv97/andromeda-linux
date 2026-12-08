@@ -97,19 +97,34 @@ grep -q '<entry name="PausarSinAceleracion" type="Bool">' "${ROOT}${lluvia}/cont
 # Widgets de Andromeda: sus paquetes son válidos y cada módulo QML que importan existe.
 estilo=/usr/lib64/qt6/qml/org/andromeda/estilo
 for archivo in qmldir Estilo.qml Tarjeta.qml Boton.qml Medidor.qml tarjeta.png tarjeta@2x.png \
-    sombra.png esfera.png vidrio.png metronomo.png vinilo.png galaxia.png; do
+    sombra.png esfera.png vidrio.png metronomo.png vinilo.png galaxia.png grabar.png grabar@2x.png \
+    cielo.png cielo@2x.png; do
     [[ -s "${ROOT}${estilo}/${archivo}" ]]
 done
-for widget in metronomo sistema sonando; do
+for widget in metronomo sistema sonando ideas afinador cielo letra sesiones; do
     paquete="/usr/share/plasma/plasmoids/org.andromeda.${widget}"
     [[ "$(jq -r '.KPlugin.Id' "${ROOT}${paquete}/metadata.json")" == "org.andromeda.${widget}" ]]
     [[ -s "${ROOT}${paquete}/contents/ui/main.qml" ]]
 done
-[[ -x "${ROOT}/usr/libexec/andromeda-metronomo" ]]
-python3 -m py_compile "${ROOT}/usr/libexec/andromeda-metronomo"
+[[ -s "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.cielo/contents/ui/astronomia.js" ]]
+for ayudante in metronomo ideas afinador cielo letra; do
+    [[ -x "${ROOT}/usr/libexec/andromeda-${ayudante}" ]]
+    python3 -m py_compile "${ROOT}/usr/libexec/andromeda-${ayudante}"
+done
 if [[ -z "${ROOT}" ]]; then
-    for modulo in QtMultimedia QtQuick/Effects org/kde/ksysguard/sensors org/kde/plasma/private/mpris \
-        org/kde/plasma/plasma5support org/kde/kirigami; do
+    # El afinador reconoce un La de 440 Hz (y numpy está para buscarlo).
+    prueba="$(mktemp -d)"
+    python3 -c 'import math, struct, sys; open(sys.argv[1], "wb").write(b"".join(struct.pack("<h", int(12000 * math.sin(2 * math.pi * 440 * i / 48000))) for i in range(24000)))' "${prueba}/la.raw"
+    leido="$(/usr/libexec/andromeda-afinador analizar "${prueba}/la.raw" | awk 'NR == 3 { print $3 }')"
+    rm -rf "${prueba}"
+    awk -v f="${leido}" 'BEGIN { exit !(f > 439.9 && f < 440.1) }'
+    # El cielo de esta noche sabe dónde está la Ciudad de México por su zona horaria.
+    [[ "$(TZ=America/Mexico_City /usr/libexec/andromeda-cielo | jq -r '.lat')" == 19.4 ]]
+    for orden in pw-record gio notify-send busctl; do
+        command -v "${orden}" >/dev/null
+    done
+    for modulo in QtMultimedia QtQuick/Effects QtQuick/Shapes org/kde/ksysguard/sensors org/kde/plasma/private/mpris \
+        org/kde/plasma/plasma5support org/kde/kirigami org/kde/kcmutils org/kde/plasma/configuration; do
         if ! compgen -G "/usr/lib*/qt6/qml/${modulo}/qmldir" >/dev/null; then
             echo "::error::Falta el módulo QML ${modulo} que usan los widgets de Andromeda"
             exit 1

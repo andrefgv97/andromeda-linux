@@ -1,0 +1,67 @@
+#!/usr/bin/python3
+"""Dónde está el equipo, más o menos, para el widget «Cielo de esta noche».
+
+Sin internet ni servicios de ubicación: toma la zona horaria del sistema y busca las
+coordenadas de su ciudad principal en la base de zonas horarias (zone1970.tab). Para
+el cielo de esta noche alcanza: unos cientos de kilómetros no cambian lo que se ve.
+
+    andromeda-cielo     → {"lat": 19.4, "lon": -99.15, "zona": "America/Mexico_City"}
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import re
+
+BASE = "/usr/share/zoneinfo"
+
+
+def zona_del_sistema():
+    if os.environ.get("TZ", "").strip(":"):
+        return os.environ["TZ"].strip(":")
+    try:
+        destino = os.path.realpath("/etc/localtime")
+    except OSError:
+        return ""
+    marca = "zoneinfo/"
+    return destino[destino.index(marca) + len(marca):] if marca in destino else ""
+
+
+def grados(signo, g, m, s):
+    valor = int(g) + int(m) / 60 + (int(s) if s else 0) / 3600
+    return -valor if signo == "-" else valor
+
+
+def coordenadas(zona):
+    # Los nombres viejos (US/Central, Mexico/General…) son enlaces a otro nombre.
+    try:
+        with open(f"{BASE}/tzdata.zi", encoding="utf-8") as f:
+            for linea in f:
+                partes = linea.split()
+                if len(partes) == 3 and partes[0] == "L" and partes[2] == zona:
+                    zona = partes[1]
+                    break
+    except OSError:
+        pass
+    for tabla in ("zone1970.tab", "zone.tab"):
+        try:
+            with open(f"{BASE}/{tabla}", encoding="utf-8") as f:
+                for linea in f:
+                    if linea.startswith("#"):
+                        continue
+                    columnas = linea.rstrip("\n").split("\t")
+                    if len(columnas) >= 3 and columnas[2] == zona:
+                        m = re.fullmatch(r"([+-])(\d\d)(\d\d)(\d\d)?([+-])(\d\d\d)(\d\d)(\d\d)?", columnas[1])
+                        if m:
+                            g = m.groups()
+                            return round(grados(*g[0:4]), 3), round(grados(*g[4:8]), 3), zona
+        except OSError:
+            continue
+    return None, None, zona
+
+
+zona = zona_del_sistema()
+lat, lon, zona = coordenadas(zona) if zona else (None, None, "")
+print(json.dumps({"lat": lat, "lon": lon, "zona": zona}))

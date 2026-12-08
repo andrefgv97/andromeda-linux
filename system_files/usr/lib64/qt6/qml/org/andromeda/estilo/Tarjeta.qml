@@ -14,6 +14,8 @@ Item {
 
     default property alias contenido: area.data
     property int relleno: 16
+    // Un color que tiñe la parte de arriba de la tarjeta (la de la letra va en rosa).
+    property color tinte: "transparent"
 
     BorderImage {
         // La sombra cae por fuera de la tarjeta, sobre todo hacia abajo.
@@ -32,6 +34,29 @@ Item {
         // El grano se repite en vez de estirarse.
         horizontalTileMode: BorderImage.Repeat
         verticalTileMode: BorderImage.Repeat
+    }
+
+    // La luz: más clara arriba y un poco más oscura abajo, a la altura de cada tarjeta.
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 6
+        radius: 16
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.rgba(0.62, 0.56, 1, 0.11) }
+            GradientStop { position: 0.5; color: Qt.rgba(0.62, 0.56, 1, 0) }
+            GradientStop { position: 1; color: Qt.rgba(0, 0, 0.05, 0.14) }
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 6
+        radius: 16
+        visible: tarjeta.tinte.a > 0
+        gradient: Gradient {
+            GradientStop { position: 0; color: tarjeta.tinte }
+            GradientStop { position: 0.4; color: Qt.rgba(tarjeta.tinte.r, tarjeta.tinte.g, tarjeta.tinte.b, 0) }
+        }
     }
 
     Item {

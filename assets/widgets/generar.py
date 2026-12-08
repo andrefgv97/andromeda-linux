@@ -12,6 +12,8 @@ de alta densidad):
   vidrio.png    el reflejo del vidrio que va encima de la aguja
   metronomo.png la caja del metrónomo (sin péndulo, que se mueve en QML)
   vinilo.png    un disco de vinilo con surcos y el centro libre para la portada
+  grabar.png    el botón de la grabadora de ideas: una gota de laca rosa con aro claro
+  cielo.png     el disco del cielo (mapa de esta noche): azul noche, círculos de altura
 
     python3 assets/widgets/generar.py <carpeta de salida>
 """
@@ -59,14 +61,13 @@ def tarjeta(escala):
     d = ImageDraw.Draw(borde)
     d.rounded_rectangle((0, 0, w - 1, h - 1), radius=22 * escala * SS, outline=255, width=escala * SS)
     im.paste(Image.new("RGBA", (w, h), (232, 230, 255, 30)), (0, 0), borde)
-    # Tarjeta interior: violeta noche que se aclara arriba, con grano.
+    # Tarjeta interior: violeta noche con grano. El centro de la imagen se repite en
+    # mosaico, así que aquí el color es parejo (un degradado haría franjas donde se
+    # repite); la luz de arriba la pone Tarjeta.qml, estirada a la altura real.
     m = 6 * escala * SS
     interior = mascara_redondeada(w, h, 16 * escala * SS, (m, m, w - 1 - m, h - 1 - m))
-    y = np.linspace(0, 1, h)[:, None]
-    arriba = np.array([38, 35, 88], float)
-    abajo = np.array([21, 19, 52], float)
-    color = arriba * (1 - y[..., None]) + abajo * y[..., None]
-    color = np.broadcast_to(color, (h, w, 3)).copy()
+    color = np.empty((h, w, 3), float)
+    color[:] = np.array([28, 26, 68], float)
     color += grano(w // SS, h // SS, 7).repeat(SS, 0).repeat(SS, 1)[..., None]
     alfa = np.full((h, w), 214, float)
     rgba = np.dstack([color.clip(0, 255), alfa]).astype(np.uint8)
@@ -226,11 +227,57 @@ def vinilo(escala):
     return reducir(im, lado, lado)
 
 
+def grabar(escala):
+    lado = 72 * escala
+    L = lado * SS
+    yy, xx = (np.mgrid[0:L, 0:L] + 0.5) / L
+    r = np.hypot(xx - 0.5, yy - 0.5) / 0.5
+    # Laca rosa iluminada desde arriba a la izquierda: clara, rosa y frambuesa en el borde.
+    luz = np.clip(np.hypot(xx - 0.40, yy - 0.33) / 0.66, 0, 1)[..., None]
+    claro, medio, oscuro = (np.array(c, float) for c in ((251, 207, 232), (244, 114, 182), (176, 22, 88)))
+    color = np.where(luz < 0.42, claro + (medio - claro) * (luz / 0.42),
+                     medio + (oscuro - medio) * ((luz - 0.42) / 0.58))
+    # Abajo, donde la gota se apoya, un poco más oscuro.
+    color *= (1 - 0.22 * np.clip((yy - 0.5) / 0.5, 0, 1) ** 2)[..., None]
+    color += grano(lado, lado, 6).repeat(SS, 0).repeat(SS, 1)[..., None]
+    alfa = np.where(r <= 1, 255, 0)
+    im = Image.fromarray(np.dstack([color.clip(0, 255), alfa]).astype(np.uint8), "RGBA")
+    # Brillo de la gota arriba a la izquierda.
+    brillo = Image.new("L", (L, L), 0)
+    ImageDraw.Draw(brillo).ellipse((0.22 * L, 0.13 * L, 0.56 * L, 0.36 * L), fill=150)
+    brillo = brillo.filter(ImageFilter.GaussianBlur(3 * escala * SS))
+    im.paste(Image.new("RGBA", (L, L), (255, 255, 255, 255)), (0, 0), brillo)
+    # Aro claro de 3 px por fuera, como en el lienzo.
+    d = ImageDraw.Draw(im)
+    d.ellipse((0, 0, L - 1, L - 1), outline=(240, 238, 255, 222), width=3 * escala * SS)
+    return reducir(im, lado, lado)
+
+
+def cielo(escala):
+    lado = 130 * escala
+    L = lado * SS
+    yy, xx = (np.mgrid[0:L, 0:L] + 0.5) / L
+    r = np.hypot(xx - 0.5, yy - 0.5) / 0.5
+    # Más oscuro en el cenit y con un resplandor violeta tenue hacia el horizonte.
+    cenit, horizonte = np.array((7, 7, 24), float), np.array((24, 20, 58), float)
+    t = np.clip(r, 0, 1)[..., None] ** 2.2
+    color = cenit + (horizonte - cenit) * t
+    color += grano(lado, lado, 5).repeat(SS, 0).repeat(SS, 1)[..., None]
+    alfa = np.where(r <= 1, 250, 0)
+    im = Image.fromarray(np.dstack([color.clip(0, 255), alfa]).astype(np.uint8), "RGBA")
+    d = ImageDraw.Draw(im)
+    # Círculos de 30° y 60° de altura, apenas visibles, y el filo del horizonte.
+    for frac, tono in ((2 / 3, (232, 230, 255, 26)), (1 / 3, (232, 230, 255, 20)), (0.995, (232, 230, 255, 54))):
+        rr = frac * L / 2
+        d.ellipse((L / 2 - rr, L / 2 - rr, L / 2 + rr, L / 2 + rr), outline=tono, width=escala * SS)
+    return reducir(im, lado, lado)
+
+
 def main():
     salida = Path(sys.argv[1] if len(sys.argv) > 1 else "salida")
     salida.mkdir(parents=True, exist_ok=True)
     for nombre, hacer in (("tarjeta", tarjeta), ("sombra", sombra), ("esfera", esfera), ("vidrio", vidrio),
-                          ("metronomo", metronomo), ("vinilo", vinilo)):
+                          ("metronomo", metronomo), ("vinilo", vinilo), ("grabar", grabar), ("cielo", cielo)):
         for escala, sufijo in ((1, ""), (2, "@2x")):
             hacer(escala).save(salida / f"{nombre}{sufijo}.png", optimize=True)
     print("listo:", ", ".join(sorted(p.name for p in salida.glob("*.png"))))

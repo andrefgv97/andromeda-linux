@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "Date and Time",
+        "Description": "Your next studio sessions (recording, mixing, practice) with a reminder 15 minutes before",
+        "Description[es]": "Tus próximas sesiones de estudio (grabar, mezclar, ensayar) con aviso 15 minutos antes",
+        "Icon": "view-calendar-upcoming-events",
+        "Id": "org.andromeda.sesiones",
+        "License": "GPL-2.0-or-later",
+        "Name": "Upcoming sessions",
+        "Name[es]": "Próximas sesiones",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

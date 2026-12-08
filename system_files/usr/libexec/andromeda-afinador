@@ -1,0 +1,256 @@
+#!/usr/bin/python3
+"""Afinador de Andromeda: escucha el micrófono y dice qué nota suena (lo usa el widget).
+
+Lee el audio con PipeWire (pw-record) y busca la frecuencia con el método YIN: primero
+con el audio a 12 kHz y después afinando el periodo sobre el audio completo de 48 kHz,
+así la nota sale exacta en centésimas. Nada se graba ni sale del equipo: cada lectura
+queda en $XDG_RUNTIME_DIR/andromeda/afinador.txt («frecuencia claridad dB hora») y el
+widget la pide varias veces por segundo. Si el widget deja de pedirla, el micrófono se
+cierra solo a los pocos segundos.
+
+    andromeda-afinador escuchar     abre el micrófono (si no estaba abierto ya)
+    andromeda-afinador parar        lo cierra
+    andromeda-afinador servir       (interno) el proceso que escucha
+    andromeda-afinador analizar ARCHIVO.raw   prueba: s16 mono a 48 kHz, una lectura por ventana
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import math
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+FRECUENCIA = 48000
+VENTANA = 4096       # 85 ms: alcanza para el Mi grave de un bajo (41 Hz) con dos periodos
+PASO = 2048          # una lectura cada 43 ms
+DIEZMO = 4           # 48 kHz → 12 kHz para la búsqueda gruesa
+MINIMA, MAXIMA = 38.0, 1400.0
+SILENCIO_DB = -52.0
+UMBRAL = 0.15
+SIN_PEDIDOS = 4.0    # segundos sin que el widget pregunte: se cierra
+MAXIMO = 15 * 60     # y nunca más de un cuarto de hora seguido
+
+
+def estado_dir():
+    base = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    ruta = Path(base) / "andromeda"
+    ruta.mkdir(parents=True, exist_ok=True)
+    return ruta
+
+
+ESTADO = estado_dir()
+LECTURA = ESTADO / "afinador.txt"
+VIVO = ESTADO / "afinador.vivo"
+PID = ESTADO / "afinador.pid"
+
+# Filtro pasabajos (sinc con ventana de Blackman, corte en 5 kHz) antes de diezmar.
+_n = np.arange(-24, 25)
+_FILTRO = np.sinc(2 * 5000 / FRECUENCIA * _n) * np.blackman(len(_n))
+_FILTRO /= _FILTRO.sum()
+
+
+def diferencia(x, retardos, ancho):
+    """Función de diferencia de YIN para cada retardo."""
+    base = x[:ancho]
+    return np.array([np.dot(base - x[t:t + ancho], base - x[t:t + ancho]) for t in retardos])
+
+
+def parabola(y0, y1, y2):
+    """Desplazamiento del mínimo de una parábola por tres puntos (de -0.5 a 0.5)."""
+    divisor = y0 - 2 * y1 + y2
+    return 0.0 if divisor == 0 else max(-0.5, min(0.5, 0.5 * (y0 - y2) / divisor))
+
+
+def tono(muestras):
+    """(frecuencia, claridad, dB) de una ventana de audio; frecuencia 0 si no hay nota."""
+    x = muestras.astype(np.float64) / 32768.0
+    x -= x.mean()
+    rms = math.sqrt(float(np.mean(x * x))) + 1e-12
+    db = 20 * math.log10(rms)
+    if db < SILENCIO_DB:
+        return 0.0, 0.0, db
+    # Búsqueda gruesa a 12 kHz.
+    y = np.convolve(x, _FILTRO, mode="same")[::DIEZMO]
+    tasa = FRECUENCIA / DIEZMO
+    t_min, t_max = int(tasa / MAXIMA), int(tasa / MINIMA) + 2
+    ancho = len(y) - t_max
+    d = diferencia(y, range(0, t_max + 1), ancho)
+    acumulada = np.cumsum(d[1:])
+    normal = np.ones_like(d)
+    normal[1:] = d[1:] * np.arange(1, len(d)) / np.maximum(acumulada, 1e-12)
+    candidato = None
+    for t in range(max(2, t_min), t_max):
+        if normal[t] < UMBRAL:
+            while t + 1 < t_max and normal[t + 1] < normal[t]:
+                t += 1
+            candidato = t
+            break
+    if candidato is None:
+        t = int(np.argmin(normal[max(2, t_min):t_max])) + max(2, t_min)
+        if normal[t] > 0.35:
+            return 0.0, 0.0, db
+        candidato = t
+    claridad = 1.0 - float(normal[candidato])
+    grueso = candidato + parabola(normal[candidato - 1], normal[candidato], normal[candidato + 1])
+    # Afinación fina sobre el audio completo, alrededor del periodo encontrado.
+    periodo = grueso * DIEZMO
+    centro = int(round(periodo))
+    retardos = list(range(max(2, centro - 4), centro + 5))
+    ancho = len(x) - retardos[-1] - 1
+    if ancho < 256:
+        return tasa / grueso, claridad, db
+    fino = diferencia(x, retardos, ancho)
+    i = int(np.argmin(fino))
+    if 0 < i < len(fino) - 1:
+        periodo = retardos[i] + parabola(fino[i - 1], fino[i], fino[i + 1])
+    else:
+        periodo = float(retardos[i])
+    return FRECUENCIA / periodo, claridad, db
+
+
+class Suavizado:
+    """Mediana de las últimas lecturas de la misma nota; se reinicia al cambiar de nota."""
+
+    def __init__(self):
+        self.lecturas = []
+        self.nota = None
+
+    def poner(self, frecuencia):
+        if frecuencia <= 0:
+            self.lecturas, self.nota = [], None
+            return 0.0
+        nota = round(12 * math.log2(frecuencia / 440.0))
+        if nota != self.nota:
+            self.lecturas, self.nota = [], nota
+        self.lecturas = (self.lecturas + [frecuencia])[-5:]
+        return float(np.median(self.lecturas))
+
+
+def escribir(texto):
+    temporal = LECTURA.with_suffix(".tmp")
+    temporal.write_text(texto + "\n", encoding="utf-8")
+    temporal.replace(LECTURA)
+
+
+def proceso_vivo(pid):
+    try:
+        linea = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        return False
+    return b"andromeda-afinador" in linea and b"servir" in linea
+
+
+def pid_actual():
+    try:
+        pid = int(PID.read_text().strip())
+    except (OSError, ValueError):
+        return 0
+    return pid if proceso_vivo(pid) else 0
+
+
+def abrir_microfono():
+    propiedades = '{ "media.name": "Afinador", "application.name": "Andromeda" }'
+    for crudo in (["--raw", "-"], ["-"]):
+        orden = ["pw-record", "--rate", str(FRECUENCIA), "--channels", "1", "--format", "s16",
+                 "-P", propiedades] + crudo
+        proceso = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL)
+        time.sleep(0.2)
+        if proceso.poll() is None:
+            return proceso
+    return None
+
+
+def servir():
+    PID.write_text(str(os.getpid()))
+    VIVO.touch()
+    proceso = abrir_microfono()
+    if proceso is None:
+        escribir("error micrófono")
+        PID.unlink(missing_ok=True)
+        return
+    terminar = []
+    signal.signal(signal.SIGTERM, lambda *_: terminar.append(1))
+    signal.signal(signal.SIGINT, lambda *_: terminar.append(1))
+    inicio = time.monotonic()
+    ventana = np.zeros(VENTANA, np.int16)
+    suave = Suavizado()
+    try:
+        while not terminar:
+            datos = proceso.stdout.read(PASO * 2)
+            if not datos or len(datos) < PASO * 2:
+                break
+            ventana = np.concatenate([ventana[PASO:], np.frombuffer(datos, "<i2")])
+            frecuencia, claridad, db = tono(ventana)
+            frecuencia = suave.poner(frecuencia)
+            escribir(f"{frecuencia:.3f} {claridad:.3f} {db:.1f} {time.time():.2f}")
+            try:
+                callado = time.time() - VIVO.stat().st_mtime
+            except OSError:
+                callado = SIN_PEDIDOS + 1
+            if callado > SIN_PEDIDOS or time.monotonic() - inicio > MAXIMO:
+                break
+    finally:
+        proceso.terminate()
+        try:
+            proceso.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            proceso.kill()
+        escribir("0 0 -120 0")
+        PID.unlink(missing_ok=True)
+
+
+def escuchar():
+    VIVO.touch()
+    if pid_actual():
+        print(json.dumps({"escuchando": True}))
+        return
+    if not any(Path(d, "pw-record").exists() for d in os.environ.get("PATH", "/usr/bin").split(":")):
+        print(json.dumps({"error": "Falta pw-record (PipeWire)."}))
+        return
+    escribir("0 0 -120 0")
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), "servir"], stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    print(json.dumps({"escuchando": True}))
+
+
+def parar():
+    pid = pid_actual()
+    if pid:
+        os.kill(pid, signal.SIGTERM)
+    print(json.dumps({"escuchando": False}))
+
+
+def analizar(archivo):
+    """Para probar sin micrófono: una lectura por ventana de un archivo crudo s16 mono."""
+    audio = np.fromfile(archivo, "<i2")
+    suave = Suavizado()
+    for inicio in range(0, len(audio) - VENTANA, PASO):
+        f, c, db = tono(audio[inicio:inicio + VENTANA])
+        print(f"{inicio / FRECUENCIA:6.2f} s  {suave.poner(f):9.3f} Hz  claridad {c:.2f}  {db:6.1f} dB")
+
+
+def main():
+    orden = sys.argv[1] if len(sys.argv) > 1 else "escuchar"
+    if orden == "escuchar":
+        escuchar()
+    elif orden == "parar":
+        parar()
+    elif orden == "servir":
+        servir()
+    elif orden == "analizar" and len(sys.argv) == 3:
+        analizar(sys.argv[2])
+    else:
+        print(json.dumps({"error": f"Orden desconocida: {orden}"}))
+
+
+if __name__ == "__main__":
+    main()

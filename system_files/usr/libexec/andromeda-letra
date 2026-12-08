@@ -1,0 +1,155 @@
+#!/usr/bin/python3
+"""Busca la letra de la canción que suena, solo en el equipo (lo usa el widget «Letra»).
+
+Mira, en este orden:
+  1. junto al archivo que suena (si el reproductor dice cuál es): «canción.lrc» o «.txt»;
+  2. en Música/Letras (o Music/Lyrics): «Artista - Título», «Título - Artista» o «Título», en .lrc o .txt
+     (sin importar mayúsculas, acentos ni signos).
+Los .lrc traen la hora de cada verso ([01:23.45]) y el widget los sigue al cantar.
+Nada se busca en internet.
+
+    andromeda-letra "Título" ["Artista"]
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import unicodedata
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+EXTENSIONES = (".lrc", ".txt")
+
+
+def carpeta_musica():
+    casa = Path.home()
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or casa / ".config") / "user-dirs.dirs"
+    try:
+        for linea in config.read_text(encoding="utf-8").splitlines():
+            m = re.match(r'\s*XDG_MUSIC_DIR="(.*)"\s*$', linea)
+            if m:
+                valor = m.group(1).replace("$HOME", str(casa))
+                if valor and Path(valor) != casa:
+                    return Path(valor)
+    except OSError:
+        pass
+    for nombre in ("Música", "Music"):
+        if (casa / nombre).is_dir():
+            return casa / nombre
+    return casa / ("Música" if os.environ.get("LANG", "").startswith("es") else "Music")
+
+
+def carpetas_de_letras():
+    """Música/Letras (o Music/Lyrics en inglés); se miran las dos si existen."""
+    musica = carpeta_musica()
+    propia = "Letras" if os.environ.get("LANG", "es").startswith("es") else "Lyrics"
+    return [musica / propia] + [musica / otra for otra in ("Letras", "Lyrics") if otra != propia]
+
+
+def normal(texto):
+    """«Canción Única!» → «cancion unica»."""
+    sin_acentos = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", " ", sin_acentos.lower()).strip()
+
+
+def busctl(*argumentos):
+    try:
+        hecho = subprocess.run(["busctl", "--user", "--json=short", *argumentos],
+                               capture_output=True, text=True, timeout=2)
+        return json.loads(hecho.stdout) if hecho.returncode == 0 else None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
+def archivo_que_suena(titulo):
+    """La ruta local de la canción con ese título, si algún reproductor la dice (MPRIS)."""
+    nombres = busctl("call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames")
+    if not nombres:
+        return None
+    for nombre in nombres.get("data", [[]])[0]:
+        if not nombre.startswith("org.mpris.MediaPlayer2."):
+            continue
+        datos = busctl("get-property", nombre, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", "Metadata")
+        if not datos:
+            continue
+        metadatos = datos.get("data", {})
+        este = metadatos.get("xesam:title", {}).get("data", "")
+        url = metadatos.get("xesam:url", {}).get("data", "")
+        if normal(este) == normal(titulo) and url.startswith("file://"):
+            return Path(unquote(urlparse(url).path))
+    return None
+
+
+def candidatos(titulo, artista):
+    sonando = archivo_que_suena(titulo)
+    if sonando:
+        for ext in EXTENSIONES:
+            yield sonando.with_suffix(ext)
+    archivos = []
+    for letras in carpetas_de_letras():
+        if letras.is_dir():
+            archivos += [p for p in letras.rglob("*") if p.suffix.lower() in EXTENSIONES and p.is_file()]
+    t, a = normal(titulo), normal(artista)
+    buscados = [f"{a} {t}", f"{t} {a}", t] if a else [t]
+    for buscado in buscados:
+        for archivo in archivos:
+            if normal(archivo.stem) == buscado:
+                yield archivo
+
+
+def leer(archivo):
+    texto = archivo.read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n")
+    desfase = 0.0
+    sincronizadas = []
+    simples = []
+    for linea in texto.split("\n"):
+        m = re.match(r"\[offset:\s*([+-]?\d+)\]", linea.strip(), re.I)
+        if m:
+            desfase = int(m.group(1)) / 1000
+            continue
+        if re.match(r"\[[a-z]+:.*\]$", linea.strip(), re.I):
+            continue  # etiquetas del .lrc: [ar:…], [ti:…], [al:…]
+        tiempos = re.findall(r"\[(\d+):(\d+(?:[.:]\d+)?)\]", linea)
+        verso = re.sub(r"\[\d+:\d+(?:[.:]\d+)?\]", "", linea).strip()
+        if tiempos:
+            for minutos, segundos in tiempos:
+                momento = int(minutos) * 60 + float(segundos.replace(":", "."))
+                sincronizadas.append({"t": round(max(0.0, momento - desfase), 2), "x": verso})
+        else:
+            simples.append(linea.rstrip())
+    if sincronizadas:
+        sincronizadas.sort(key=lambda v: v["t"])
+        return True, sincronizadas
+    # Texto simple: sin líneas vacías al principio ni al final.
+    while simples and not simples[0].strip():
+        simples.pop(0)
+    while simples and not simples[-1].strip():
+        simples.pop()
+    return False, [{"t": -1, "x": v} for v in simples]
+
+
+def main():
+    titulo = sys.argv[1] if len(sys.argv) > 1 else ""
+    artista = sys.argv[2] if len(sys.argv) > 2 else ""
+    respuesta = {"encontrada": False, "carpeta": str(carpetas_de_letras()[0])}
+    if titulo.strip():
+        for archivo in candidatos(titulo, artista):
+            if archivo.is_file():
+                try:
+                    sincronizada, lineas = leer(archivo)
+                except OSError:
+                    continue
+                if lineas:
+                    respuesta = {"encontrada": True, "sincronizada": sincronizada, "lineas": lineas[:400],
+                                 "archivo": str(archivo), "carpeta": respuesta["carpeta"]}
+                    break
+    print(json.dumps(respuesta, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "Multimedia",
+        "Description": "Chromatic tuner with a needle: guitar, drop D, bass and ukulele",
+        "Description[es]": "Afinador cromático con aguja: guitarra, drop D, bajo y ukelele",
+        "Icon": "audio-input-microphone",
+        "Id": "org.andromeda.afinador",
+        "License": "GPL-2.0-or-later",
+        "Name": "Tuner",
+        "Name[es]": "Afinador",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

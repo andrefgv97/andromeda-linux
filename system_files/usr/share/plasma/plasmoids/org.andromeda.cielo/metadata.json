@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "Astronomy",
+        "Description": "Tonight's sky: when and where to look for the Andromeda galaxy, with a star map",
+        "Description[es]": "El cielo de esta noche: cuándo y hacia dónde buscar la galaxia de Andrómeda, con un mapa de estrellas",
+        "Icon": "kstars",
+        "Id": "org.andromeda.cielo",
+        "License": "GPL-2.0-or-later",
+        "Name": "Tonight's sky",
+        "Name[es]": "Cielo de esta noche",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

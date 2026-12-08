@@ -18,7 +18,7 @@ import org.andromeda.estilo
 PlasmoidItem {
     id: raiz
 
-    readonly property var jugador: mpris2Model.currentPlayer
+    readonly property var jugador: mpris2Model ? mpris2Model.currentPlayer : null
     readonly property int estado: jugador ? jugador.playbackStatus : 0
     readonly property bool hay: estado > Mpris.PlaybackStatus.Stopped
     readonly property bool sonando: estado === Mpris.PlaybackStatus.Playing
