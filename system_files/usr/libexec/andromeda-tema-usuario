@@ -34,14 +34,14 @@ for _ in $(seq 1 60); do
 done
 sleep 2
 
-# Una cuenta nueva ya trae la galaxia de fondo y no se le toca el diseño; a las demás
-# se les ponen la barra, el dock y el fondo nuevos.
+# Una cuenta nueva ya nace con todo el tema (la galaxia de fondo lo delata): solo se
+# anota. A las demás se les ponen la barra, el dock, el fondo y los colores nuevos.
 diseno="${config}/plasma-org.kde.plasma.desktop-appletsrc"
-if ((forzar)) || ! grep -q 'org.andromeda.cosmos' "${diseno}" 2>/dev/null; then
-    plasma-apply-lookandfeel --apply "${LNF}" --resetLayout >/dev/null 2>&1 || true
-else
-    plasma-apply-lookandfeel --apply "${LNF}" >/dev/null 2>&1 || true
+if ((!forzar)) && grep -q 'org.andromeda.cosmos' "${diseno}" 2>/dev/null; then
+    echo "${VERSION_TEMA}" >"${marca}"
+    exit 0
 fi
+plasma-apply-lookandfeel --apply "${LNF}" --resetLayout >/dev/null 2>&1 || true
 plasma-apply-colorscheme AndromedaCosmico >/dev/null 2>&1 || true
 
 # Letras, acento y sonidos: se quitan los valores guardados de la base (Noto Sans,
