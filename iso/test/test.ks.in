@@ -96,17 +96,25 @@ if [[ -f ${autologin} ]]; then
         echo "escritorio_paneles: $(grep -c '^plugin=org.kde.panel' "${casa}/.config/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null)"
         echo "escritorio_marca_tema: $(cat "${casa}/.local/state/andromeda/tema" 2>/dev/null || echo ninguna)"
         echo "escritorio_letras: $(fc-list : family 2>/dev/null | grep -cE '^(Syncopate|Tomorrow)')"
+        # Solo lo del tema (el nombre del equipo también es «andromeda»).
         journalctl -b -q --no-pager _UID="$(id -u prueba)" 2>/dev/null |
-            grep -iE 'andromeda|cosmos|qml' | grep -iE 'error|warn|fail|cannot|unable|not ' |
+            grep -E 'org\.andromeda|andromeda-tema|look-and-feel|Splash\.qml' |
             head -n 30 | sed 's/^/escritorio_log: /'
         echo "=== ANDROMEDA-PRUEBA ESCRITORIO LISTO ==="
     } 2>&1
-    sleep 30
+    # Segunda captura: la galaxia tuvo que girar unos 14 grados.
+    sleep 12
+    echo "=== ANDROMEDA-PRUEBA ESCRITORIO OTRA ==="
+    sleep 18
 else
     # Tiempo para la captura de la pantalla de inicio de sesión.
     sleep 40
     mkdir -p /etc/plasmalogin.conf.d
     printf '[Autologin]\nUser=prueba\nSession=plasma\n' >"${autologin}"
+    # Solo en la prueba: sin el asistente ni los anuncios de Bazzite en la primera
+    # sesión, para que la captura muestre el escritorio.
+    rm -f /etc/xdg/autostart/bazzite-announcement.desktop \
+        "$(getent passwd prueba | cut -d: -f6)/.config/autostart/bazzite-portal.desktop"
 fi
 
 # Pruebas extra: si la máquina trae un disco con la etiqueta ANDROEXTRA, corre su

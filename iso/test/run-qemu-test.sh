@@ -363,12 +363,17 @@ if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
     pasado=0
     listo=0
     capturado_escritorio=0
+    capturado_otra=0
     while kill -0 "${pid_qemu}" 2>/dev/null && ((pasado < limite)); do
         # El sistema avisa cuando el escritorio de la sesión automática ya cargó.
         if ((!capturado_escritorio)) && grep -aq "=== ANDROMEDA-PRUEBA ESCRITORIO LISTO ===" "${serie}" 2>/dev/null; then
             capturado_escritorio=1
             sleep 2
             captura 07-escritorio
+        fi
+        if ((!capturado_otra)) && grep -aq "=== ANDROMEDA-PRUEBA ESCRITORIO OTRA ===" "${serie}" 2>/dev/null; then
+            capturado_otra=1
+            captura 08-escritorio-12-s-despues
         fi
         if grep -aq "=== ANDROMEDA-PRUEBA EXTRA FIN ===" "${serie}" 2>/dev/null; then
             listo=1
