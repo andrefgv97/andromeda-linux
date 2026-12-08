@@ -84,9 +84,9 @@ if [[ -f ${autologin} ]]; then
     done
     # La bienvenida, el fondo y el tema de la primera sesión tardan en asentarse.
     sleep 75
-    # El asistente de Bazzite de la primera sesión taparía la captura.
-    pkill -u prueba -f yafti 2>/dev/null || true
-    sleep 3
+    # Las ventanas de la primera sesión (la descarga de Steam) taparían la galaxia.
+    pkill -u prueba -f -i 'steam|yafti' 2>/dev/null || true
+    sleep 4
     casa="$(getent passwd prueba | cut -d: -f6)"
     {
         echo "=== ANDROMEDA-PRUEBA ESCRITORIO INICIO ==="
@@ -102,10 +102,10 @@ if [[ -f ${autologin} ]]; then
             head -n 30 | sed 's/^/escritorio_log: /'
         echo "=== ANDROMEDA-PRUEBA ESCRITORIO LISTO ==="
     } 2>&1
-    # Segunda captura: la galaxia tuvo que girar unos 14 grados.
-    sleep 12
+    # Segunda captura: la galaxia tuvo que girar unos 24 grados.
+    sleep 20
     echo "=== ANDROMEDA-PRUEBA ESCRITORIO OTRA ==="
-    sleep 18
+    sleep 10
 else
     # Tiempo para la captura de la pantalla de inicio de sesión.
     sleep 40

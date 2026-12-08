@@ -373,7 +373,7 @@ if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
         fi
         if ((!capturado_otra)) && grep -aq "=== ANDROMEDA-PRUEBA ESCRITORIO OTRA ===" "${serie}" 2>/dev/null; then
             capturado_otra=1
-            captura 08-escritorio-12-s-despues
+            captura 08-escritorio-20-s-despues
         fi
         if grep -aq "=== ANDROMEDA-PRUEBA EXTRA FIN ===" "${serie}" 2>/dev/null; then
             listo=1
