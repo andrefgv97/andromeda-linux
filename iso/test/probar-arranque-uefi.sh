@@ -83,10 +83,13 @@ case "${arq}" in
             "/usr/share/AAVMF/AAVMF_CODE.fd|/usr/share/AAVMF/AAVMF_VARS.fd" \
             "/usr/share/edk2/aarch64/QEMU_EFI-pflash.raw|/usr/share/edk2/aarch64/vars-template-pflash.raw" ||
             falla "no encontré el firmware UEFI para ARM (paquete qemu-efi-aarch64)"
+        # Emulando, un Cortex-A72 (ARMv8.0, lo mínimo de Fedora): con «-cpu max», QEMU
+        # emula la autenticación de punteros, y el firmware, GRUB y Linux la usan en
+        # cada función; así la máquina se arrastra y no pasa del aviso del firmware.
         if ((kvm)); then
             maquina=(-machine virt -accel kvm -cpu host)
         else
-            maquina=(-machine virt -accel "tcg,thread=multi" -cpu max)
+            maquina=(-machine virt -accel "tcg,thread=multi" -cpu cortex-a72)
         fi
         ;;
     x86_64)
@@ -144,9 +147,15 @@ motivo=""
 inicio=${SECONDS}
 visto_firmware=0
 visto_menu=0
+siguiente_aviso=60
 while ((SECONDS - inicio < espera)); do
     sleep 3
     texto="$(limpio)"
+    # Cada minuto, la última línea del puerto serie: si algo se atora, se ve dónde.
+    if ((SECONDS - inicio >= siguiente_aviso)); then
+        echo "  [$((SECONDS - inicio)) s] … $(tail -n 1 <<<"${texto}" | cut -c1-150)"
+        siguiente_aviso=$((siguiente_aviso + 60))
+    fi
     if ((!visto_firmware)) && grep -qiE 'BdsDxe|UEFI|EDK II|Booting|Boot0' <<<"${texto}"; then
         visto_firmware=1
         echo "  [$((SECONDS - inicio)) s] el firmware arrancó"
