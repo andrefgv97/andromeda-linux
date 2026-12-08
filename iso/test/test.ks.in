@@ -104,7 +104,7 @@ if [[ -f ${autologin} ]]; then
             /usr/libexec/andromeda-aceleracion-grafica 2>/dev/null || echo error)"
         # Solo lo del tema (el nombre del equipo también es «andromeda»).
         journalctl -b -q --no-pager _UID="$(id -u prueba)" 2>/dev/null |
-            grep -E 'org\.andromeda|andromeda-tema|look-and-feel|Splash\.qml' |
+            grep -E 'org[./]andromeda|andromeda-tema|andromeda-metronomo|look-and-feel|Splash\.qml' |
             head -n 30 | sed 's/^/escritorio_log: /'
         echo "=== ANDROMEDA-PRUEBA ESCRITORIO LISTO ==="
     } 2>&1

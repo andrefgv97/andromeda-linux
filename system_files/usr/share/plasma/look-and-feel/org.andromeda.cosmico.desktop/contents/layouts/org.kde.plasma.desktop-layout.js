@@ -1,5 +1,5 @@
-// Andromeda cósmico: barra arriba con el menú de la app, dock flotante abajo
-// y la galaxia animada de fondo.
+// Andromeda cósmico: barra arriba con el menú de la app, dock flotante abajo,
+// la galaxia animada de fondo y los widgets de Andromeda en el escritorio.
 
 const barra = new Panel;
 barra.location = "top";
@@ -53,4 +53,22 @@ for (let i = 0; i < escritorios.length; ++i) {
     escritorio.wallpaperPlugin = "org.andromeda.cosmos";
     escritorio.currentConfigGroup = ["Wallpaper", "org.andromeda.cosmos", "General"];
     escritorio.writeConfig("Animacion", true);
+}
+
+// Widgets en la pantalla principal: sonando ahora a la izquierda; metrónomo y
+// medidores del sistema a la derecha, debajo de la barra. (El mismo acomodo usa
+// /usr/libexec/andromeda-tema-usuario para las cuentas que ya existían.)
+for (let i = 0; i < escritorios.length; ++i) {
+    const escritorio = escritorios[i];
+    if (escritorio.screen !== 0) {
+        continue;
+    }
+    const pantalla = screenGeometry(escritorio.screen);
+    const ancho = 384;
+    const orilla = Math.round(gridUnit * 1.5);
+    const arriba = Math.round(gridUnit * 3);
+    const derecha = pantalla.width - ancho - orilla;
+    escritorio.addWidget("org.andromeda.sonando", orilla, arriba, ancho, 198);
+    escritorio.addWidget("org.andromeda.metronomo", derecha, arriba, ancho, 262);
+    escritorio.addWidget("org.andromeda.sistema", derecha, arriba + 262 + Math.round(gridUnit / 2), ancho, 182);
 }

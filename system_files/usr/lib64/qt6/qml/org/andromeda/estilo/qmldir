@@ -1,0 +1,5 @@
+module org.andromeda.estilo
+singleton Estilo 1.0 Estilo.qml
+Tarjeta 1.0 Tarjeta.qml
+Boton 1.0 Boton.qml
+Medidor 1.0 Medidor.qml

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+  <kcfgfile name=""/>
+
+  <group name="General">
+    <entry name="Bpm" type="Int">
+      <label>Tempo in beats per minute</label>
+      <default>96</default>
+      <min>30</min>
+      <max>300</max>
+    </entry>
+    <entry name="Tiempos" type="Int">
+      <label>Beats per bar</label>
+      <default>4</default>
+      <min>1</min>
+      <max>12</max>
+    </entry>
+    <entry name="Volumen" type="Double">
+      <label>Click volume, from 0 to 1</label>
+      <default>0.8</default>
+    </entry>
+  </group>
+
+</kcfg>

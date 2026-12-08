@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Processor, memory and temperature on needle meters, like a recording console",
+        "Description[es]": "Procesador, memoria y temperatura en medidores de aguja, como en una consola de grabación",
+        "Icon": "utilities-system-monitor",
+        "Id": "org.andromeda.sistema",
+        "License": "GPL-2.0-or-later",
+        "Name": "System meters",
+        "Name[es]": "Medidores del sistema",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

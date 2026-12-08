@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "Multimedia",
+        "Description": "Metronome with a click that never drifts, tap tempo and time signatures",
+        "Description[es]": "Metrónomo con un clic que no se desfasa, tempo con toques y compases",
+        "Icon": "chronometer",
+        "Id": "org.andromeda.metronomo",
+        "License": "GPL-2.0-or-later",
+        "Name": "Metronome",
+        "Name[es]": "Metrónomo",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

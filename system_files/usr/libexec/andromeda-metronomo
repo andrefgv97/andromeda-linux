@@ -1,0 +1,79 @@
+#!/usr/bin/python3
+"""Andromeda Linux — arma un compás de metrónomo en un WAV y dice dónde quedó.
+
+    andromeda-metronomo <bpm> <tiempos>
+
+El widget Metrónomo lo reproduce en bucle: como todo el compás es un solo archivo,
+los clics caen siempre a la muestra exacta y el tempo no se desfasa, aunque el
+escritorio esté ocupado. El primer tiempo suena más agudo (el acento).
+
+Los archivos quedan en $XDG_RUNTIME_DIR/andromeda (se borran al cerrar la sesión).
+"""
+
+import array
+import math
+import os
+import sys
+
+TASA = 48000
+
+
+def clic(frecuencia, ganancia):
+    """Un golpe corto de madera: seno con un armónico que se apaga muy rápido."""
+    largo = int(TASA * 0.05)
+    muestras = []
+    for i in range(largo):
+        t = i / TASA
+        envolvente = min(1.0, t / 0.0012) * math.exp(-t / 0.011)
+        golpe = math.exp(-t / 0.004)
+        s = math.sin(2 * math.pi * frecuencia * t) + 0.45 * golpe * math.sin(2 * math.pi * frecuencia * 2.76 * t)
+        muestras.append(ganancia * envolvente * s / 1.45)
+    return muestras
+
+
+def main():
+    try:
+        bpm = max(30, min(300, int(sys.argv[1])))
+        tiempos = max(1, min(12, int(sys.argv[2])))
+    except (IndexError, ValueError):
+        print("uso: andromeda-metronomo <bpm> <tiempos>", file=sys.stderr)
+        return 2
+
+    carpeta = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/andromeda-{os.getuid()}", "andromeda")
+    os.makedirs(carpeta, mode=0o700, exist_ok=True)
+    ruta = os.path.join(carpeta, f"metronomo-{bpm}-{tiempos}.wav")
+
+    if not os.path.exists(ruta):
+        por_tiempo = round(TASA * 60 / bpm)
+        total = por_tiempo * tiempos
+        mezcla = [0.0] * total
+        acento = clic(1760.0, 0.95)
+        normal = clic(1175.0, 0.7)
+        for tiempo in range(tiempos):
+            golpe = acento if tiempo == 0 else normal
+            inicio = tiempo * por_tiempo
+            for i, s in enumerate(golpe):
+                if inicio + i < total:
+                    mezcla[inicio + i] += s
+        datos = array.array("h", (int(max(-1.0, min(1.0, s)) * 32000) for s in mezcla))
+        if sys.byteorder != "little":
+            datos.byteswap()
+        cuerpo = datos.tobytes()
+        cabecera = b"".join((
+            b"RIFF", (36 + len(cuerpo)).to_bytes(4, "little"), b"WAVE",
+            b"fmt ", (16).to_bytes(4, "little"), (1).to_bytes(2, "little"), (1).to_bytes(2, "little"),
+            TASA.to_bytes(4, "little"), (TASA * 2).to_bytes(4, "little"), (2).to_bytes(2, "little"),
+            (16).to_bytes(2, "little"),
+            b"data", len(cuerpo).to_bytes(4, "little"),
+        ))
+        temporal = ruta + f".{os.getpid()}"
+        with open(temporal, "wb") as archivo:
+            archivo.write(cabecera + cuerpo)
+        os.replace(temporal, ruta)
+
+    print(ruta)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

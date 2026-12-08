@@ -79,6 +79,32 @@ done
 # Sin aceleración gráfica (máquinas virtuales), el fondo se queda quieto de fábrica.
 grep -q '<entry name="PausarSinAceleracion" type="Bool">' "${ROOT}${fondo}/contents/config/main.xml"
 grep -q 'Aceleracion.qml' "${ROOT}${fondo}/contents/ui/main.qml"
+# Widgets de Andromeda: sus paquetes son válidos y cada módulo QML que importan existe.
+estilo=/usr/lib64/qt6/qml/org/andromeda/estilo
+for archivo in qmldir Estilo.qml Tarjeta.qml Boton.qml Medidor.qml tarjeta.png tarjeta@2x.png \
+    sombra.png esfera.png vidrio.png metronomo.png vinilo.png galaxia.png; do
+    [[ -s "${ROOT}${estilo}/${archivo}" ]]
+done
+for widget in metronomo sistema sonando; do
+    paquete="/usr/share/plasma/plasmoids/org.andromeda.${widget}"
+    [[ "$(jq -r '.KPlugin.Id' "${ROOT}${paquete}/metadata.json")" == "org.andromeda.${widget}" ]]
+    [[ -s "${ROOT}${paquete}/contents/ui/main.qml" ]]
+done
+[[ -x "${ROOT}/usr/libexec/andromeda-metronomo" ]]
+python3 -m py_compile "${ROOT}/usr/libexec/andromeda-metronomo"
+if [[ -z "${ROOT}" ]]; then
+    for modulo in QtMultimedia QtQuick/Effects org/kde/ksysguard/sensors org/kde/plasma/private/mpris \
+        org/kde/plasma/plasma5support org/kde/kirigami; do
+        if ! compgen -G "/usr/lib*/qt6/qml/${modulo}/qmldir" >/dev/null; then
+            echo "::error::Falta el módulo QML ${modulo} que usan los widgets de Andromeda"
+            exit 1
+        fi
+    done
+    # El compás del metrónomo se arma en un segundo (96 BPM, 4/4: 2.5 s de audio).
+    compas="$(XDG_RUNTIME_DIR="$(mktemp -d)" /usr/libexec/andromeda-metronomo 96 4)"
+    [[ "$(stat -c %s "${compas}")" -eq $((44 + 120000 * 2)) ]]
+fi
+
 # Los seis temas de sonido traen todos sus sonidos (y los enlaces apuntan a archivos reales).
 for tema in cosmico cristal metal papel lino consola; do
     [[ -s "${ROOT}/usr/share/sounds/andromeda-${tema}/index.theme" ]]

@@ -25,3 +25,14 @@ if [[ -z "${ROOT}" ]]; then
         dnf5 install -y "${faltan[@]}"
     fi
 fi
+
+# Widgets de Andromeda: el metrónomo suena con QtMultimedia (su módulo QML) y arma
+# su compás con python3.
+if [[ -z "${ROOT}" ]]; then
+    faltan=()
+    rpm -q qt6-qtmultimedia >/dev/null 2>&1 || faltan+=(qt6-qtmultimedia)
+    command -v python3 >/dev/null || faltan+=(python3)
+    if ((${#faltan[@]} > 0)); then
+        dnf5 install -y "${faltan[@]}"
+    fi
+fi

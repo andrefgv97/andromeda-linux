@@ -1,0 +1,71 @@
+/*
+    Medidor de aguja, como los de una consola de grabación: carátula de crema con su
+    escala y la zona roja, la aguja que se mueve con inercia y el vidrio encima.
+    valor va de 0 a 100.
+
+    SPDX-FileCopyrightText: 2026 Andromeda Linux
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+import QtQuick
+
+Column {
+    id: medidor
+
+    property real valor: 0
+    property string nombre: ""
+    property string lectura: ""
+
+    spacing: 4
+
+    Item {
+        width: 92
+        height: 52
+        anchors.horizontalCenter: parent.horizontalCenter
+        clip: true
+
+        Image {
+            anchors.fill: parent
+            source: Estilo.imagen("esfera")
+        }
+
+        // Nace por debajo de la carátula, como en los medidores de verdad.
+        Rectangle {
+            id: aguja
+            x: 45
+            y: 58 - height
+            width: 2
+            height: 52
+            radius: 1
+            antialiasing: true
+            color: "#1A1545"
+            transformOrigin: Item.Bottom
+            rotation: -45 + 90 * Math.max(0, Math.min(100, medidor.valor)) / 100
+
+            Behavior on rotation {
+                SpringAnimation {
+                    spring: 2.4
+                    damping: 0.3
+                    epsilon: 0.05
+                }
+            }
+        }
+
+        Image {
+            anchors.fill: parent
+            source: Estilo.imagen("vidrio")
+        }
+    }
+
+    Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        textFormat: Text.StyledText
+        text: medidor.nombre + " <b>" + medidor.lectura + "</b>"
+        color: Estilo.texto
+        font.family: Estilo.letra
+        font.pixelSize: 12
+    }
+
+    Accessible.role: Accessible.Indicator
+    Accessible.name: medidor.nombre + " " + medidor.lectura
+}

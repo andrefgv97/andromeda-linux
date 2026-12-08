@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "Multimedia",
+        "Description": "What is playing in any app, on a spinning record with the galaxy",
+        "Description[es]": "Lo que suena en cualquier app, en un disco que gira con la galaxia",
+        "Icon": "media-album-cover",
+        "Id": "org.andromeda.sonando",
+        "License": "GPL-2.0-or-later",
+        "Name": "Now playing",
+        "Name[es]": "Sonando ahora",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

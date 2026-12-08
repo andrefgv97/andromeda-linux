@@ -16,7 +16,8 @@ letra() { printf '%s,%s,-1,5,%s,0,0,0,0,0,0,0,0,0,0,1' "$1" "$2" "$3"; }
 export XDG_CONFIG_HOME="$(mktemp -d)"
 kw() { kwriteconfig6 --file "$@"; }
 
-chmod 0755 "${ROOT}/usr/libexec/andromeda-tema-usuario" "${ROOT}/usr/libexec/andromeda-aceleracion-grafica"
+chmod 0755 "${ROOT}/usr/libexec/andromeda-tema-usuario" "${ROOT}/usr/libexec/andromeda-aceleracion-grafica" \
+    "${ROOT}/usr/libexec/andromeda-metronomo"
 
 # Los valores de sistema van a /etc/xdg y, si existe, al perfil de kde-settings de
 # Fedora, que en algunas bases se lee antes que /etc/xdg.
