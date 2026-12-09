@@ -7,11 +7,13 @@
 # (andromeda-linux-<versión>-<arq>.json) y los datos de su compilación
 # (metadatos-<arq>.json, el .json que deja iso/build-iso.sh).
 # Con PROBADA=true, las notas dicen qué pruebas pasó cada ISO antes de publicarse.
+# Lo nuevo de la versión, si está escrito, sale de iso/publicar/novedades/<versión>.md.
 set -euo pipefail
 
 version="${1:?uso: notas-del-release.sh <versión> <carpeta> [URL de descarga]}"
 carpeta="${2:?uso: notas-del-release.sh <versión> <carpeta> [URL de descarga]}"
 descarga="${3:-}"
+novedades="$(dirname "${BASH_SOURCE[0]}")/novedades/${version}.md"
 
 arquitecturas=()
 for arq in x86_64 aarch64; do
@@ -42,6 +44,12 @@ enlace() {
 
 echo "Instalador de **Andromeda Linux ${version}**. Arranca por UEFI, como CD o conectado como unidad USB (en Intel/AMD también por BIOS)."
 echo
+if [[ -s "${novedades}" ]]; then
+    echo "### Novedades"
+    echo
+    cat "${novedades}"
+    echo
+fi
 echo "| Arquitectura | Para | ISO completa | Partes | Manifiesto |"
 echo "|---|---|---|---|---|"
 for arq in "${arquitecturas[@]}"; do
