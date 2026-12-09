@@ -77,7 +77,7 @@ Las partes están junto al manifiesto, en la misma carpeta de descarga; unidas e
    - *Máquina virtual:* crea una máquina nueva con la ISO, un disco de 64 GB o más y 4 GB de memoria como mínimo (8 GB van mejor). En Andromeda Capsule, en una Mac Intel usa la ISO `x86_64`, y en la Mac Studio la `aarch64`.
    - *PC:* graba la ISO en una USB de 16 GB o más con [balenaEtcher](https://etcher.balena.io/) o Fedora Media Writer (copiar el archivo a la USB no sirve) y arranca desde ella.
 2. En el menú, deja **Comprobar la ISO e instalar Andromeda Linux**: revisa que la descarga o la USB no estén dañadas (uno o dos minutos) y abre el instalador.
-3. Elige el idioma. El instalador es el de Fedora, por eso dice «Fedora» en sus pantallas.
+3. Elige el idioma. El instalador es el de Fedora, con la marca de Andromeda (nombre, logo y colores; sale de `assets/instalador/` y viaja en la ISO como `andromeda.img`).
 4. En el resumen, entra a lo que tenga un aviso naranja:
    - **Teclado** y **Fecha y hora:** basta con abrirlos, revisar y pulsar *Hecho*.
    - **Destino de la instalación:** marca el disco donde va Andromeda y pulsa *Hecho*. **Ese disco se borra.** En una PC con varios discos, fíjate en el nombre y el tamaño; si vas a instalar en un disco externo, lo más seguro es desconectar los demás.
@@ -85,7 +85,7 @@ Las partes están junto al manifiesto, en la misma carpeta de descarga; unidas e
 5. **Empezar instalación.** Hasta ese momento el instalador no toca ningún disco. Tarda entre 10 y 20 minutos.
 6. **Reiniciar el sistema**, y quita la ISO o la USB (en Capsule: quita la ISO de la máquina).
 
-En las variantes de Bazzite, el primer arranque se reinicia solo una vez para terminar de ajustarse. Las apps que Bazzite instala por Flatpak se descargan al conectarse a internet.
+En las variantes de Bazzite, el primer arranque se reinicia solo una vez para terminar de ajustarse. Las apps que Bazzite instala por Flatpak se descargan al conectarse a internet. Al entrar por primera vez se abre **Despegue**, la bienvenida de Andromeda; en ARM no aparece el asistente de primer arranque de Fedora (plasma-setup), porque la cuenta ya se creó en el instalador.
 
 ### Arranque seguro (Secure Boot) en una PC
 
@@ -266,7 +266,7 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | `andromeda.env` | Nombres de la imagen y del repositorio |
 | `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`), revisión del arranque UEFI (`comprobar-uefi.sh`), pruebas en máquina virtual (`test/`) y publicación en Releases (`publicar/`: partes, manifiesto y comprobación de la descarga) |
 | `Justfile` | `just build`, `just iso`, `just lint`, `just logo` |
-| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de los widgets, de la lluvia de código y de Despegue (Sudo, sus luces y su sonido) |
+| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de los widgets, de la lluvia de código, de Despegue (Sudo, sus luces y su sonido) y de la marca del instalador (`iso/marca/`) |
 | `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub), `promote.yml` (testing → stable), `build-iso.yml` (generar y probar la ISO) y `publicar-iso.yml` (publicarla en Releases) |
 
 Para añadir un paso de construcción, crea `build_files/NN-nombre.sh`; `build.sh` los corre en orden. Si una revisión de los pasos `90` o `95` falla, la imagen no se publica.

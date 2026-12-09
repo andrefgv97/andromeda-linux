@@ -1,0 +1,52 @@
+/* Andromeda Linux: la marca del instalador.
+ * Sustituye a la hoja de Fedora (fedora.css) que el perfil de Fedora de Anaconda
+ * carga como custom_stylesheet. La genera assets/instalador/generar.py.
+ */
+
+@define-color andromeda_noche #0B0B1E;
+@define-color andromeda_violeta #8B5CF6;
+@define-color anaconda_bg_color #120E2E;
+
+/* La franja de la izquierda: el cielo con la galaxia. */
+.logo-sidebar {
+    background-color: @andromeda_noche;
+    background-image: url('/usr/share/anaconda/pixmaps/sidebar-bg.png');
+    background-repeat: no-repeat;
+    background-position: 50% 50%;
+    background-size: cover;
+}
+
+/* El logo arriba, a lo ancho de la franja. */
+.logo {
+    background-image: url('/usr/share/anaconda/pixmaps/sidebar-logo.png');
+    background-repeat: no-repeat;
+    background-position: 50% 24px;
+    background-size: 84% auto;
+    background-color: transparent;
+}
+
+/* La barra de arriba de cada pantalla, con el botón «Listo». */
+AnacondaSpokeWindow #nav-box {
+    background-color: @anaconda_bg_color;
+    background-image: url('/usr/share/anaconda/pixmaps/topbar-bg.png');
+    background-repeat: no-repeat;
+    background-position: 0 50%;
+    background-size: cover;
+    color: white;
+}
+
+/* Los botones principales (Continuar, Empezar la instalación…) en violeta. */
+button.suggested-action {
+    background-image: linear-gradient(to bottom, #A78BFA, #7C3AED);
+    border-color: #5B21B6;
+    color: white;
+    text-shadow: none;
+}
+
+button.suggested-action:hover {
+    background-image: linear-gradient(to bottom, #B9A2FF, #8B5CF6);
+}
+
+button.suggested-action:active {
+    background-image: linear-gradient(to bottom, #7C3AED, #6D28D9);
+}

@@ -166,3 +166,19 @@ printf 'universalblue\nuniversalblue\n' | mokutil --import "${llave}" ||
     echo "Andromeda: no se pudo pedir la inscripción; hazlo después con: ujust enroll-secure-boot-key" >&2
 exit 0
 %end
+
+# 5) Primer arranque. La cuenta ya se creó aquí, en el instalador, así que el
+#    asistente de KDE (plasma-setup, el primer arranque de Fedora Kinoite en ARM)
+#    sobra: volvería a pedir idioma, teclado y hora. A la cuenta la recibe Despegue,
+#    la bienvenida de Andromeda, al entrar. Si no se creó ninguna cuenta (solo la
+#    contraseña de root), plasma-setup sí aparece para crearla.
+%post
+mkdir -p /var/lib/andromeda
+exec > >(tee -a /var/lib/andromeda/instalacion.log) 2>&1
+if [[ -f /usr/lib/systemd/system/plasma-setup.service ]] &&
+    awk -F: '$3 >= 1000 && $3 < 60000 { hay = 1 } END { exit !hay }' /etc/passwd; then
+    touch /etc/plasma-setup-done
+    echo "Andromeda: la cuenta ya existe; plasma-setup no se abre en el primer arranque"
+fi
+exit 0
+%end

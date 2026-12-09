@@ -29,6 +29,7 @@ opciones_dnf=(--setopt=install_weak_deps=False)
 for intento in 1 2 3 4; do
     if dnf -y install "${opciones_dnf[@]}" \
         lorax xorriso isomd5sum pykickstart gnupg2 mtools dosfstools diffutils findutils \
+        dracut cpio gzip \
         >/tmp/dnf.log 2>&1; then
         break
     fi
@@ -42,7 +43,7 @@ for intento in 1 2 3 4; do
     opciones_dnf=(--setopt=install_weak_deps=False --setopt=zchunk=False)
     sleep $((intento * 20))
 done
-rpm -q lorax xorriso isomd5sum pykickstart
+rpm -q lorax xorriso isomd5sum pykickstart dracut cpio
 fin_grupo
 
 grupo "Kickstart"
@@ -114,6 +115,40 @@ rm -rf "${GNUPGHOME}" "${sumas}" sumas-verificadas.txt gpg-error.txt fedora.gpg
 echo "${iso_base}" >instalador-base.txt
 fin_grupo
 
+# La marca de Andromeda en las pantallas del instalador. Anaconda toma el nombre del
+# producto de /.buildstamp («Instalación de Fedora 45» → «de Andromeda Linux 45») y
+# los colores, el fondo y el logo de la hoja que carga el perfil de Fedora
+# (/usr/share/anaconda/pixmaps/fedora.css). Van en un updates.img que el instalador
+# pone encima de su sistema al arrancar (inst.updates, lo agrega mkksiso).
+grupo "Marca de Andromeda para el instalador"
+marca="$(mktemp -d)"
+mkdir -p "${marca}/usr/share/anaconda/pixmaps"
+for imagen in sidebar-bg.png sidebar-logo.png topbar-bg.png; do
+    [[ -s "/src/marca/${imagen}" ]] || falla "falta iso/marca/${imagen} (assets/instalador/generar.sh)"
+    install -m 0644 "/src/marca/${imagen}" "${marca}/usr/share/anaconda/pixmaps/${imagen}"
+done
+install -m 0644 /src/marca/andromeda.css "${marca}/usr/share/anaconda/pixmaps/fedora.css"
+# El .buildstamp original viaja en el initrd del instalador; solo cambian el nombre y
+# a dónde reportar fallas.
+osirrox -indev "${iso_base}" -extract /images/pxeboot/initrd.img initrd.img >/dev/null 2>&1 ||
+    falla "no encontré el initrd del instalador"
+lsinitrd -f .buildstamp initrd.img >buildstamp.txt 2>/dev/null || true
+rm -f initrd.img
+if grep -q '^Product=' buildstamp.txt; then
+    sed -E -e 's/^Product=.*/Product=Andromeda Linux/' \
+        -e 's|^BugURL=.*|BugURL=https://github.com/andrefgv97/andromeda-linux/issues|' \
+        buildstamp.txt >"${marca}/.buildstamp"
+    echo "buildstamp:"
+    sed 's/^/    /' "${marca}/.buildstamp"
+else
+    echo "::warning::No encontré el .buildstamp del instalador: seguirá diciendo «Fedora» arriba a la derecha"
+fi
+rm -f buildstamp.txt
+(cd "${marca}" && find . -mindepth 1 | LC_ALL=C sort | cpio --quiet -o -H newc | gzip -9) >andromeda.img
+echo "andromeda.img: $(stat -c %s andromeda.img) bytes"
+rm -rf "${marca}"
+fin_grupo
+
 grupo "Armado de ${ISO_NAME}"
 rm -f "${ISO_NAME}"
 # El mkefiboot de lorax anterior a 45.5 pide ser root de verdad; ver el guion.
@@ -123,14 +158,14 @@ if ! grep -qs "_mtools_copy_contents" /usr/lib/python3*/site-packages/pylorax/im
     echo "lorax $(rpm -q --qf '%{VERSION}' lorax): se usa iso/mkefiboot-rootless.sh para la partición de arranque UEFI"
 fi
 v="${FEDORA_VERSION}"
-mkksiso --ks ks.cfg --add container --volid "${ISO_VOLID}" \
+mkksiso --ks ks.cfg --add container --updates andromeda.img --volid "${ISO_VOLID}" \
     --replace "Test this media & install Fedora ${v}" "Comprobar la ISO e instalar Andromeda Linux" \
     --replace "Install Fedora ${v} in basic graphics mode" "Instalar Andromeda Linux en modo grafico basico" \
     --replace "Install Fedora ${v}" "Instalar Andromeda Linux" \
     --replace "Troubleshooting -->" "Solucion de problemas -->" \
     --replace "Rescue a Fedora system" "Rescatar un sistema instalado" \
     "${iso_base}" "${ISO_NAME}"
-rm -f "${iso_base}"
+rm -f "${iso_base}" andromeda.img
 fin_grupo
 
 grupo "Comprobaciones"
@@ -155,6 +190,8 @@ echo "Menú de arranque:"
 grep -E "^[[:space:]]*(menuentry|submenu|linux|linuxefi|set (default|timeout))" "${revisar}/grub.cfg" | sed 's/^/    /'
 grep -q "inst.ks=hd:LABEL=${ISO_VOLID}:/ks.cfg" "${revisar}/grub.cfg" ||
     falla "el menú de arranque no carga el kickstart"
+grep -q "inst.updates=hd:LABEL=${ISO_VOLID}:/andromeda.img" "${revisar}/grub.cfg" ||
+    falla "el menú de arranque no carga la marca de Andromeda (inst.updates)"
 grep -q "inst.stage2=hd:LABEL=${ISO_VOLID}" "${revisar}/grub.cfg" ||
     falla "el menú de arranque no apunta a esta ISO"
 grep -q "Andromeda Linux" "${revisar}/grub.cfg" ||

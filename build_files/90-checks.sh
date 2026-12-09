@@ -143,6 +143,11 @@ bash -n "${ROOT}/usr/libexec/andromeda-despegue"
 [[ ! -e "${ROOT}/etc/xdg/autostart/bazzite-announcement.desktop" ]]
 grep -qx 'ShowUpdatePage=false' "${ROOT}/etc/xdg/plasma-welcomerc"
 grep -qx 'LastSeenVersion=6.0.0' "${ROOT}/etc/xdg/plasma-welcomerc"
+# En plasma-setup (si la base lo trae), Sudo en lugar de Konqi.
+final="${ROOT}/usr/share/plasma/packages/org.kde.plasmasetup.finished/contents/ui"
+if [[ -f "${final}/main.qml" ]] && grep -q 'konqi-calling.png' "${final}/main.qml"; then
+    cmp -s "${final}/konqi-calling.png" "${ROOT}${despegue}/contents/images/sudo-piloto-saluda@2x.png"
+fi
 
 if [[ -z "${ROOT}" ]]; then
     # Despegue: el ayudante responde aun sin sesión de Plasma, y plasmawindowed está.

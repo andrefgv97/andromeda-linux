@@ -9,6 +9,10 @@
 #  - Fuera la bienvenida de KDE (plasma-welcome): su módulo de kded la abre la primera
 #    vez y tras cada versión grande de Plasma, salvo que vea una versión ya vista y
 #    que no se pidan las novedades.
+#  - plasma-setup (el primer arranque de KDE, que crea la cuenta cuando el instalador
+#    no la creó): Sudo despide en su última página en lugar de Konqi. Con la ISO de
+#    Andromeda la cuenta se crea en el instalador y plasma-setup ni se abre (ver
+#    iso/andromeda.ks.in).
 #
 # Los archivos ya los copió el paso 10. ROOT permite probar el script sobre una copia
 # del sistema (vacío = la imagen real).
@@ -33,3 +37,11 @@ for dir in "${destinos[@]}"; do
     kwriteconfig6 --file "${dir}/plasma-welcomerc" --group General --key LastSeenVersion 6.0.0
     kwriteconfig6 --file "${dir}/plasma-welcomerc" --group General --key ShowUpdatePage false
 done
+
+final="${ROOT}/usr/share/plasma/packages/org.kde.plasmasetup.finished/contents/ui"
+if [[ -f "${final}/main.qml" ]] && grep -q 'konqi-calling.png' "${final}/main.qml"; then
+    install -m 0644 "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.despegue/contents/images/sudo-piloto-saluda@2x.png" \
+        "${final}/konqi-calling.png"
+    printf 'SPDX-FileCopyrightText: 2026 Andromeda Linux\nSPDX-License-Identifier: GPL-2.0-or-later\n' \
+        >"${final}/konqi-calling.png.license"
+fi
