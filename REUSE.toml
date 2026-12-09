@@ -1,0 +1,15 @@
+# Licencias por archivo, en el formato de REUSE (https://reuse.software).
+# La repo es Apache-2.0 (ver LICENSE), salvo los archivos que dicen otra licencia en su
+# encabezado y Sudo, la mascota, que es CC BY-NC 4.0 (ver MASCOTA.md).
+version = 1
+
+[[annotations]]
+path = [
+    "assets/despegue/sudo.py",
+    "assets/sudo3d/original/**",
+    "assets/sudo3d/Sudo.blend",
+    "assets/sudo3d/Sudo.glb",
+    "system_files/usr/share/plasma/plasmoids/org.andromeda.despegue/contents/images/sudo-*.png",
+]
+SPDX-FileCopyrightText = "2026 Andromeda Phantom"
+SPDX-License-Identifier = "CC-BY-NC-4.0"

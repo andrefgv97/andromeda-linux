@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Andromeda Phantom
+# SPDX-License-Identifier: CC-BY-NC-4.0
+# Sudo es la mascota de Andromeda Linux: su dibujo no es Apache-2.0 (ver MASCOTA.md).
+
 """Sudo, el pingüino espacial de Andromeda, en SVG (sin fotos ni dibujos ajenos).
 
 Un pingüino azul pequeño, índigo con estrellas, patas rosas de tres dedos con

@@ -42,6 +42,7 @@ final="${ROOT}/usr/share/plasma/packages/org.kde.plasmasetup.finished/contents/u
 if [[ -f "${final}/main.qml" ]] && grep -q 'konqi-calling.png' "${final}/main.qml"; then
     install -m 0644 "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.despegue/contents/images/sudo-piloto-saluda@2x.png" \
         "${final}/konqi-calling.png"
-    printf 'SPDX-FileCopyrightText: 2026 Andromeda Linux\nSPDX-License-Identifier: GPL-2.0-or-later\n' \
+    # Es Sudo, no Konqi: lleva la licencia de la mascota (ver MASCOTA.md).
+    printf 'SPDX-FileCopyrightText: 2026 Andromeda Phantom\nSPDX-License-Identifier: CC-BY-NC-4.0\n' \
         >"${final}/konqi-calling.png.license"
 fi

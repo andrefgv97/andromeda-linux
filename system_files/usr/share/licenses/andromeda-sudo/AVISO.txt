@@ -1,0 +1,36 @@
+Sudo, la mascota de Andromeda Linux
+===================================
+
+Sudo Space Penguin (Sudo, el pingüino espacial) es la mascota oficial de
+Andromeda Linux. Su imagen está bajo la licencia Creative Commons
+Atribución-NoComercial 4.0 Internacional (CC BY-NC 4.0, texto completo en
+CC-BY-NC-4.0.txt, en esta carpeta). El resto de lo que es de Andromeda Linux
+es software libre (Apache-2.0, o GPL-2.0-or-later donde el archivo lo dice), y
+lo que viene de Fedora y Bazzite conserva sus licencias.
+
+Son Sudo, en este sistema:
+  /usr/share/plasma/plasmoids/org.andromeda.despegue/contents/images/sudo-*.png
+  /usr/share/plasma/packages/org.kde.plasmasetup.finished/contents/ui/konqi-calling.png
+      (Sudo en lugar de Konqi, cuando el sistema trae plasma-setup)
+
+Puedes usarlo y modificarlo sin fines comerciales, dando el crédito:
+«Sudo © Andromeda Phantom / Andromeda Linux, CC BY-NC 4.0». Para cualquier
+uso comercial (venderlo o ponerlo en algo que se vende, publicidad, o una
+distribución o un servicio por el que se cobra) hace falta permiso por
+escrito. Nadie puede usar a Sudo para dar a entender que algo es Andromeda
+Linux o que Andromeda Linux lo respalda.
+
+Más detalles y cómo pedir permiso:
+https://github.com/andrefgv97/andromeda-linux/blob/main/MASCOTA.md
+
+
+Sudo, the Andromeda Linux mascot
+--------------------------------
+
+Sudo Space Penguin is the official mascot of Andromeda Linux. Its artwork
+(the files listed above) is licensed under CC BY-NC 4.0 (full text in
+CC-BY-NC-4.0.txt); the rest of Andromeda Linux's own files are free software
+(Apache-2.0, or GPL-2.0-or-later where a file says so). You may share
+and adapt Sudo for non-commercial purposes with credit; commercial use needs
+written permission, and Sudo may not be used to suggest endorsement by
+Andromeda Linux. Details: the link above.

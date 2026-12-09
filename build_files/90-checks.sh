@@ -147,7 +147,15 @@ grep -qx 'LastSeenVersion=6.0.0' "${ROOT}/etc/xdg/plasma-welcomerc"
 final="${ROOT}/usr/share/plasma/packages/org.kde.plasmasetup.finished/contents/ui"
 if [[ -f "${final}/main.qml" ]] && grep -q 'konqi-calling.png' "${final}/main.qml"; then
     cmp -s "${final}/konqi-calling.png" "${ROOT}${despegue}/contents/images/sudo-piloto-saluda@2x.png"
+    # REUSE-IgnoreStart
+    grep -qx 'SPDX-License-Identifier: CC-BY-NC-4.0' "${final}/konqi-calling.png.license"
+    # REUSE-IgnoreEnd
 fi
+# Sudo es la mascota: su imagen lleva su propia licencia (CC BY-NC 4.0) y el aviso.
+for archivo in CC-BY-NC-4.0.txt AVISO.txt; do
+    [[ -s "${ROOT}/usr/share/licenses/andromeda-sudo/${archivo}" ]]
+done
+grep -q 'Attribution-NonCommercial 4.0 International' "${ROOT}/usr/share/licenses/andromeda-sudo/CC-BY-NC-4.0.txt"
 
 if [[ -z "${ROOT}" ]]; then
     # Despegue: el ayudante responde aun sin sesión de Plasma, y plasmawindowed está.
