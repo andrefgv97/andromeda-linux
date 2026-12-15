@@ -1,0 +1,7 @@
+# Todas las cabinas juntas, para repartirles el equipo: lo que haces tú va primero.
+[Unit]
+Description=Cabinas de los agentes
+
+[Slice]
+CPUWeight=30
+IOWeight=30

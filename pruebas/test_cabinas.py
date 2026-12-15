@@ -1,0 +1,202 @@
+"""Cabinas sin pantalla: qué carpetas se pueden compartir, deshacer lo que hizo el agente,
+los cursores con nombre, las combinaciones de teclas y la conversación MCP."""
+
+import io
+import json
+import os
+import shutil
+import struct
+import unittest
+from pathlib import Path
+
+from apoyo import CasaDePrueba, cargar
+
+from andromeda import cabina_mcp, cabinas, cursores, ei, ocupado
+
+cabina = cargar("usr/bin/andromeda-cabina")
+
+
+class ConCasa(unittest.TestCase):
+    def setUp(self):
+        self._casa = CasaDePrueba()
+        self.casa = Path(os.path.realpath(self._casa.__enter__()))
+        self.addCleanup(self._casa.__exit__)
+        self.cancion = self.casa / "Música" / "Canción"
+        (self.cancion / "tomas").mkdir(parents=True)
+        (self.cancion / "letra.txt").write_text("verso uno")
+        (self.cancion / "tomas" / "1.flac").write_bytes(b"uno")
+        os.symlink("/etc/passwd", self.cancion / "enlace")
+
+
+class Compartir(ConCasa):
+    def test_nunca_todo_ni_lo_privado(self):
+        (self.casa / ".ssh").mkdir()
+        (self.casa / ".config" / "algo").mkdir(parents=True)
+        os.symlink(self.casa / ".ssh", self.casa / "parece inocente")
+        for ruta, clave in ((self.casa, "demasiado"), (self.casa.parent, "demasiado"), ("/", "demasiado"), (self.casa / ".ssh", "privada"),
+                            (self.casa / ".config" / "algo", "privada"), (self.casa / "parece inocente", "privada"), (self.casa / "no existe", "otro")):
+            with self.subTest(ruta=str(ruta)), self.assertRaises(cabinas.Fallo) as f:
+                cabinas.puede_compartirse(str(ruta))
+            self.assertEqual(f.exception.clave, clave)
+        self.assertEqual(cabinas.puede_compartirse(str(self.cancion)), self.cancion)
+
+    def test_nombres(self):
+        self.assertEqual(cabinas.nombre_seguro("Mezcla de Órbita (2)!"), "mezcla-de-orbita-2")
+        self.assertEqual(cabinas.nombre_seguro("../../etc"), "etc")
+        self.assertEqual(cabinas.nombre_seguro("日本"), "")
+        self.assertIsNone(cabinas.leer("../x"))
+        uno = cabinas.nueva("Mezcla")
+        self.assertEqual((uno["nombre"], uno["color"]), ("mezcla", "violeta"))
+        self.assertEqual(cabinas.nueva("Otra")["color"], "cian")
+        with self.assertRaises(cabinas.Fallo):
+            cabinas.nueva("mezcla")
+        self.addCleanup(setattr, cabinas, "sistema", cabinas.sistema)
+        cabinas.sistema = lambda *a: None
+        cabinas.borrar("mezcla")
+        self.assertEqual([c["nombre"] for c in cabinas.todas()], ["otra"])
+
+
+class Deshacer(ConCasa):
+    def setUp(self):
+        super().setUp()
+        self.papelera = []
+        self.addCleanup(setattr, cabinas, "a_la_papelera", cabinas.a_la_papelera)
+
+        def tirar(ruta):
+            self.papelera.append(os.path.relpath(ruta, self.cancion))
+            shutil.rmtree(ruta) if os.path.isdir(ruta) and not os.path.islink(ruta) else os.unlink(ruta)
+        cabinas.a_la_papelera = tirar
+        self.conf = cabinas.nueva("Mezcla", [(str(self.cancion), "rw")])
+        cabinas.guardar_antes(self.conf)
+
+    def cambios(self):
+        return [(c["que"], c["ruta"]) for c in cabinas.cambios("mezcla")]
+
+    def foto(self):
+        return {r: (os.readlink(self.cancion / r) if os.path.islink(self.cancion / r) else (self.cancion / r).read_bytes() if (self.cancion / r).is_file() else None)
+                for r in cabinas._arbol(self.cancion)}
+
+    def test_sin_tocar_nada(self):
+        self.assertEqual(self.cambios(), [])
+        os.utime(self.cancion / "letra.txt", (1, 1))          # otra fecha, mismo contenido: no es un cambio
+        self.assertEqual(self.cambios(), [])
+
+    def test_vuelve_a_estar_igual(self):
+        antes = self.foto()
+        (self.cancion / "letra.txt").write_text("otra cosa")
+        shutil.rmtree(self.cancion / "tomas")
+        (self.cancion / "demos" / "a").mkdir(parents=True)
+        (self.cancion / "demos" / "a" / "x").write_text("x")
+        os.unlink(self.cancion / "enlace")
+        (self.cancion / "enlace").write_text("ahora soy un archivo")
+        self.assertEqual(self.cambios(), [("nuevo", "demos"), ("cambiado", "enlace"), ("cambiado", "letra.txt"), ("borrado", "tomas")])
+        self.assertEqual(len(cabinas.deshacer("mezcla")), 4)
+        self.assertEqual(self.foto(), antes)
+        self.assertEqual(self.cambios(), [])
+        self.assertEqual(sorted(self.papelera), ["demos", "enlace", "letra.txt"])
+
+    def test_lo_pendiente_sobrevive_a_abrirla_otra_vez(self):
+        (self.cancion / "letra.txt").write_text("cambio sin revisar")
+        cabinas.guardar_antes(self.conf)                       # como al volver a abrir la cabina
+        self.assertEqual(self.cambios(), [("cambiado", "letra.txt")])
+        cabinas.aceptar("mezcla")
+        cabinas.guardar_antes(self.conf)
+        self.assertEqual(self.cambios(), [])
+
+    def test_solo_leer_no_guarda_antes(self):
+        conf = cabinas.nueva("Lectora", [(str(self.cancion), "ro")])
+        cabinas.guardar_antes(conf)
+        self.assertFalse((cabinas.carpeta("lectora") / "antes").exists())
+
+
+class Teclas(unittest.TestCase):
+    def test_combinaciones(self):
+        self.assertEqual(ei.combinacion("ctrl+s"), [29, 31])
+        self.assertEqual(ei.combinacion("Ctrl + Mayús + Z"), [29, 42, 44])
+        self.assertEqual(ei.combinacion("ctrl++"), [29, 13])
+        self.assertEqual(ei.combinacion("Return"), [28])
+        for mala in ("", "ctrl+nada", "hola"):
+            with self.assertRaises(ValueError):
+                ei.combinacion(mala)
+
+
+class Grabando(unittest.TestCase):
+    def nodo(self, estado="running", **props):
+        return {"info": {"state": estado, "props": {k.replace("_", "."): v for k, v in props.items()}}}
+
+    def test_que_cuenta_como_grabar(self):
+        graba = {"media_class": "Stream/Input/Audio", "node_name": "ardour"}
+        self.assertTrue(ocupado.grabando([self.nodo(**graba)]))
+        self.assertTrue(ocupado.grabando([self.nodo(client_api="jack", node_name="ardour")]))
+        self.assertFalse(ocupado.grabando([]))
+        self.assertFalse(ocupado.grabando([self.nodo("idle", **graba)]))
+        self.assertFalse(ocupado.grabando([self.nodo(media_class="Stream/Input/Audio", node_name="andromeda-semefue")]))
+        self.assertFalse(ocupado.grabando([self.nodo(media_class="Stream/Input/Audio", node_name="plasmashell", stream_monitor="true")]))
+        self.assertFalse(ocupado.grabando([self.nodo(media_class="Stream/Output/Audio", node_name="firefox")]))
+
+
+@unittest.skipUnless(cursores.BASE.is_dir(), "sin el tema de cursores Breeze")
+class Cursores(unittest.TestCase):
+    def test_tema_con_nombre(self):
+        with CasaDePrueba() as casa:
+            cursores.crear_tema(casa / "tema", cursores.COLORES["cian"], "Claude")
+            con, sin = (cursores.leer((casa / "tema" / "cursors" / f).read_bytes()) for f in ("default", "grabbing"))
+            self.assertEqual([i[0] for i in con], [24, 48])
+            self.assertGreater(con[0][1], 60)                  # cabe el nombre
+            self.assertEqual(sin[0][1:3], (32, 32))
+            original = next(i for i in cursores.leer((cursores.BASE / "default").read_bytes()) if i[0] == 24)
+            self.assertEqual(con[0][3:5], original[3:5])       # la punta sigue en su lugar
+            b, g, r, a = struct.unpack("4B", con[0][6][(12 * con[0][1] + 6) * 4:][:4])
+            self.assertGreater(b, r)                           # cian, no negro
+            self.assertEqual(a, 255)
+
+
+class Conversacion(ConCasa):
+    def setUp(self):
+        super().setUp()
+        cabinas.nueva("Mezcla", [(str(self.cancion), "rw")], internet=False)
+        self.pedidos = []
+        captura = self.casa / "c.png"
+        captura.write_bytes(b"\x89PNG de mentira")
+
+        def hablar(nombre, pedido, espera=0):
+            self.pedidos.append(pedido)
+            if pedido["hacer"] == "ver":
+                return {"listo": True, "archivo": str(captura)}
+            if pedido.get("x") == 666:
+                return {"error": "espera", "mensaje": "La persona tomó el control."}
+            return {"listo": True, "x": 10, "y": 20}
+        for nombre, falsa in (("hablar", hablar), ("estado", lambda n: {"lista": True})):
+            self.addCleanup(setattr, cabinas, nombre, getattr(cabinas, nombre))
+            setattr(cabinas, nombre, falsa)
+
+    def conversar(self, *mensajes):
+        salida = io.StringIO()
+        cabina_mcp.Servidor("mezcla").servir(io.StringIO("".join((m if isinstance(m, str) else json.dumps(m)) + "\n" for m in mensajes)), salida)
+        return [json.loads(linea) for linea in salida.getvalue().splitlines()]
+
+    def test_saludo_herramientas_y_uso(self):
+        pedir = lambda n, metodo, **p: {"jsonrpc": "2.0", "id": n, "method": metodo, "params": p}  # noqa: E731
+        r = self.conversar(
+            pedir(1, "initialize", protocolVersion="2025-06-18", capabilities={}), {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            pedir(2, "tools/list"), pedir(3, "tools/call", name="clic", arguments={"x": 5, "y": 6, "ver": True}),
+            pedir(4, "tools/call", name="escribir", arguments={"texto": "hola", "ver": False}), pedir(5, "tools/call", name="clic", arguments={"x": 666, "y": 1}),
+            pedir(6, "tools/call", name="borrar_todo"), pedir(7, "nada"), "esto no es json", pedir(8, "ping"))
+        self.assertEqual([m.get("id") for m in r], [1, 2, 3, 4, 5, 6, 7, None, 8])
+        self.assertEqual(r[0]["result"]["protocolVersion"], "2025-06-18")
+        self.assertIn("~/Canción (puedes escribir)", r[0]["result"]["instructions"])
+        self.assertIn("No tiene internet", r[0]["result"]["instructions"])
+        nombres = {h["name"] for h in r[1]["result"]["tools"]}
+        self.assertLessEqual({"ver", "clic", "escribir", "tecla", "abrir", "arrastrar", "rueda"}, nombres)
+        for h in r[1]["result"]["tools"]:
+            self.assertLessEqual(set(h["inputSchema"]["required"]), set(h["inputSchema"]["properties"]))
+        self.assertEqual([c["type"] for c in r[2]["result"]["content"]], ["text", "image"])
+        self.assertEqual([c["type"] for c in r[3]["result"]["content"]], ["text"])
+        self.assertTrue(r[4]["result"]["isError"])
+        self.assertIn("error", r[5])
+        self.assertEqual(r[6]["error"]["code"], -32601)
+        self.assertEqual(self.pedidos[0], {"x": 5, "y": 6, "hacer": "clic"})
+
+
+if __name__ == "__main__":
+    unittest.main()

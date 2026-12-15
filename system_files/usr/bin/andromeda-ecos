@@ -45,7 +45,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
 sys.dont_write_bytecode = True
-from andromeda import comun  # noqa: E402
+from andromeda import comun, ocupado  # noqa: E402
 from andromeda.comun import Color, fila, salir, t  # noqa: E402
 
 CARPETA = "Andromeda Ecos"
@@ -61,7 +61,6 @@ REVISAR_CADA = 30 * 86400
 RECORDAR = 10 * 86400            # días sin copia antes de recordarlo
 MIRAR_CADA = 4                   # segundos entre vistazos a si conviene hacer una pausa
 ESPERA_MAXIMA = 2 * 3600         # grabando o jugando, la copia espera; nunca más que esto
-SIN_GRABAR = {"andromeda-semefue"}
 
 
 class Fallo(Exception):
@@ -294,55 +293,12 @@ def copias(repo, conf):
 
 
 # ── Esperar a que no estorbe ─────────────────────────────────────────────────
-def grabando():
-    """¿Alguna app está grabando audio, o hay un estudio (JACK) abierto?"""
-    try:
-        nodos = json.loads(subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=10).stdout)
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        return False
-    for nodo in nodos:
-        info = nodo.get("info") or {}
-        p = info.get("props") or {}
-        if info.get("state") != "running" or p.get("node.name") in SIN_GRABAR:
-            continue
-        if str(p.get("stream.monitor", "")).lower() == "true":      # un medidor de volumen
-            continue
-        if p.get("media.class") == "Stream/Input/Audio" or (p.get("client.api") == "jack" and not p.get("media.class")):
-            return True
-    return False
-
-
-def jugando():
-    for carpeta in Path("/proc").iterdir():
-        if not carpeta.name.isdigit():
-            continue
-        try:
-            if (carpeta / "comm").read_text().strip() in ("wineserver", "gamescope", "gamescope-wl"):
-                return True
-            if b"SteamLaunch" in (carpeta / "cmdline").read_bytes()[:400]:
-                return True
-        except OSError:
-            continue
-    return False
-
-
-def con_poca_bateria():
-    for fuente in Path("/sys/class/power_supply").glob("*"):
-        try:
-            if (fuente / "type").read_text().strip() == "Battery" and (fuente / "scope").exists() is False:
-                if (fuente / "status").read_text().strip() == "Discharging" and int((fuente / "capacity").read_text()) < 30:
-                    return True
-        except (OSError, ValueError):
-            continue
-    return False
-
-
 def estorba():
     """Por qué conviene esperar: «grabando», «jugando», «bateria» o nada."""
     if os.environ.get("ANDROMEDA_ECOS_ESTORBA") is not None:          # para las pruebas
         return Path(os.environ["ANDROMEDA_ECOS_ESTORBA"]).read_text().strip() \
             if Path(os.environ["ANDROMEDA_ECOS_ESTORBA"]).exists() else ""
-    return "grabando" if grabando() else "jugando" if jugando() else "bateria" if con_poca_bateria() else ""
+    return "grabando" if ocupado.grabando() else "jugando" if ocupado.jugando() else "bateria" if ocupado.con_poca_bateria() else ""
 
 
 MOTIVOS = {"grabando": ("mientras grabas", "while you record"), "jugando": ("mientras juegas", "while you play"),
@@ -827,10 +783,14 @@ def abrir(carpeta, clave):
 
 
 # ── Automático ───────────────────────────────────────────────────────────────
+def novedades(copia):
+    return comun.cuantos(copia["cambiados"], t("archivo nuevo o cambiado", "new or changed file"), t("archivos nuevos o cambiados", "new or changed files"))
+
+
 def aviso_listo(ultima, conf):
     """«Copia lista», con el botón para quitar el disco."""
-    cuerpo = t(f"{ultima['cambiados']} archivos nuevos o cambiados ({comun.tamano(ultima['nuevo'])}). Ya puedes quitar el disco.",
-               f"{ultima['cambiados']} new or changed files ({comun.tamano(ultima['nuevo'])}). You can remove the disk now.")
+    cuerpo = t(f"{novedades(ultima)} ({comun.tamano(ultima['nuevo'])}). Ya puedes quitar el disco.",
+               f"{novedades(ultima)} ({comun.tamano(ultima['nuevo'])}). You can remove the disk now.")
     if not conf.get("uuid"):
         comun.avisar(t("Tus ecos están al día", "Your echoes are up to date"), cuerpo, "andromeda-ecos", "Ecos")
         return
@@ -1061,8 +1021,7 @@ def cmd_copiar(banderas):
         return
     if terminal:
         print("\r" + " " * 60, end="\r")
-    print(f"{Color.verde}✓{Color.fin} " + t(f"Copia lista: {hecha['cambiados']} archivos nuevos o cambiados, {comun.tamano(hecha['nuevo'])}.",
-                                           f"Copy ready: {hecha['cambiados']} new or changed files, {comun.tamano(hecha['nuevo'])}."))
+    print(f"{Color.verde}✓{Color.fin} " + t(f"Copia lista: {novedades(hecha)}, {comun.tamano(hecha['nuevo'])}.", f"Copy ready: {novedades(hecha)}, {comun.tamano(hecha['nuevo'])}."))
     if hecha["sin_leer"]:
         print(f"  {Color.amarillo}{t('Algunos archivos estaban en uso y no se pudieron leer.', 'Some files were in use and could not be read.')}{Color.fin}")
 
@@ -1078,7 +1037,7 @@ def cmd_fechas(argumentos, banderas):
             return
         if not lista:
             raise Fallo(f"No hay ecos de «{ruta.name}».", f"There are no echoes of “{ruta.name}”.", "nada")
-        comun.titulo(ruta.name, t(f"{len(lista)} versiones", f"{len(lista)} versions") if len(lista) != 1 else t("1 versión", "1 version"))
+        comun.titulo(ruta.name, comun.cuantos(len(lista), t("versión", "version"), t("versiones", "versions")))
         print()
         for n, v in enumerate(lista, 1):
             detalle = comun.tamano(v["tamano"]) if v["tipo"] == "file" else t("carpeta", "folder")
@@ -1089,7 +1048,7 @@ def cmd_fechas(argumentos, banderas):
     if "--json" in banderas:
         print(json.dumps({"copias": lista}, ensure_ascii=False))
         return
-    comun.titulo("Ecos", t(f"{len(lista)} copias", f"{len(lista)} copies") if len(lista) != 1 else t("1 copia", "1 copy"))
+    comun.titulo("Ecos", comun.cuantos(len(lista), t("copia", "copy"), t("copias", "copies")))
     print()
     for n, c in enumerate(lista[:40], 1):
         print(f"  {Color.cian}{n:>3}{Color.fin}  {comun.fecha(c['cuando']):<22}  {Color.tenue}+{comun.tamano(c['nuevo'])}{Color.fin}")

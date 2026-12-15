@@ -1,0 +1,269 @@
+#!/usr/bin/python3
+"""Cabinas: un escritorio, un ratón y un teclado para cada agente, mientras tú usas los tuyos.
+
+Cada cabina es un escritorio aparte que ves en una ventana. Lo que pasa ahí no mueve tu
+ratón ni tus ventanas, y de tus archivos solo ve las carpetas que le compartas.
+
+    andromeda cabina                          tus cabinas
+    andromeda cabina nueva NOMBRE [APP]       crea una y la abre
+        --compartir CARPETA                   el agente puede leer y cambiar esa carpeta
+        --solo-leer CARPETA                   solo leerla
+        --sin-internet  --tamano 1280x800  --color violeta|cian|rosa|ambar|verde|coral
+    andromeda cabina abrir NOMBRE [APP …]     la abre, o abre una app en ella
+    andromeda cabina ver                      la ventana para verlas y tomar el control
+    andromeda cabina pausa NOMBRE             la congela (seguir: la descongela)
+    andromeda cabina cerrar NOMBRE            la cierra (sus archivos se quedan)
+    andromeda cabina cambios NOMBRE           qué cambió en tus carpetas compartidas
+    andromeda cabina deshacer NOMBRE          las deja como estaban; lo nuevo va a la papelera
+    andromeda cabina aceptar NOMBRE           da por buenos los cambios
+    andromeda cabina conectar NOMBRE          cómo conectarle un agente de IA (MCP)
+    andromeda cabina borrar NOMBRE            la quita del todo
+    andromeda cabina demo                     dos cabinas trabajando solas, para verlo
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import cabinas, comun  # noqa: E402
+from andromeda.cabinas import Fallo  # noqa: E402
+from andromeda.comun import Color, salir, t  # noqa: E402
+
+PUNTOS = {"violeta": Color.violeta, "cian": Color.cian, "rosa": Color.rosa, "ambar": Color.amarillo, "verde": Color.verde, "coral": Color.rojo}
+
+
+def como_va(conf):
+    e = cabinas.estado(conf["nombre"])
+    if not e:
+        return "cerrada", f"{Color.tenue}{t('cerrada', 'closed')}{Color.fin}"
+    if e["control"] == "persona":
+        return "tuya", t("la tienes tú", "you are in control")
+    if e["pausa"]:
+        return "pausa", f"{Color.amarillo}{t('en pausa', 'paused')}{t(' mientras grabas', ' while you record') if e['pausa'] == 'grabando' else ''}{Color.fin}"
+    return "abierta", f"{Color.verde}{t('abierta', 'open')}{Color.fin}"
+
+
+def cmd_lista(banderas):
+    todas = cabinas.todas()
+    if "--json" in banderas:
+        salida = []
+        for conf in todas:
+            e = cabinas.estado(conf["nombre"])
+            salida.append({**conf, "abierta": bool(e), "estado": e, "carpetas": conf["carpetas"]})
+        print(json.dumps({"cabinas": salida}, ensure_ascii=False))
+        return
+    comun.titulo(t("Cabinas", "Booths"), t("un escritorio y un ratón para cada agente", "a desktop and a mouse for each agent"))
+    print()
+    if not todas:
+        print("  " + t("Todavía no hay ninguna.", "None yet."))
+        print(f"\n  {Color.tenue}{t('Para probar: andromeda cabina demo · Para crear una: andromeda cabina nueva Mezcla', 'Try it: andromeda cabina demo · Create one: andromeda cabina new Mixing')}{Color.fin}\n")
+        return
+    for conf in todas:
+        compartidas = ", ".join(c["dentro"] + ("" if c["modo"] == "rw" else t(" (solo leer)", " (read only)")) for c in conf["carpetas"])
+        print(f"  {PUNTOS.get(conf['color'], '')}●{Color.fin} {conf['titulo']:<18} {como_va(conf)[1]}" + (f"  {Color.tenue}{compartidas}{Color.fin}" if compartidas else ""))
+    print(f"\n  {Color.tenue}{t('Verlas: andromeda cabina ver', 'See them: andromeda cabina view')}{Color.fin}\n")
+
+
+def cmd_nueva(argumentos):
+    titulo, carpetas, internet, ancho, alto, color, app = "", [], True, 1280, 800, "", []
+    cola = list(argumentos)
+    while cola:
+        a = cola.pop(0)
+        if a in ("--compartir", "--share", "--solo-leer", "--read-only"):
+            if not cola:
+                raise Fallo("Falta la carpeta.", "The folder is missing.")
+            carpetas.append((cola.pop(0), "rw" if a in ("--compartir", "--share") else "ro"))
+        elif a in ("--sin-internet", "--no-internet"):
+            internet = False
+        elif a in ("--tamano", "--tamaño", "--size") and cola:
+            m = re.fullmatch(r"(\d+)[x×](\d+)", cola.pop(0))
+            if not m:
+                raise Fallo("El tamaño va así: 1280x800", "The size goes like this: 1280x800")
+            ancho, alto = int(m[1]), int(m[2])
+        elif a == "--color" and cola:
+            color = cola.pop(0)
+        elif a == "--":
+            app, cola = cola, []
+        elif a.startswith("--"):
+            raise Fallo(f"No conozco la opción {a}.", f"Unknown option {a}.")
+        elif not titulo:
+            titulo = a
+        else:
+            app.append(a)
+    conf = cabinas.nueva(titulo, carpetas, internet, ancho, alto, color)
+    cabinas.encender(conf["nombre"])
+    if app:
+        abrir_app(conf["nombre"], app)
+    print(f"{Color.verde}✓{Color.fin} " + t(f"La cabina «{conf['titulo']}» está abierta.", f"The booth “{conf['titulo']}” is open."))
+    faltan = (cabinas.estado(conf["nombre"]) or {}).get("sin_deshacer")
+    if faltan:
+        print(f"  {Color.amarillo}" + t(f"«{', '.join(faltan)}» es muy grande para guardar cómo estaba: ahí no se podrá deshacer.",
+                                        f"“{', '.join(faltan)}” is too big to keep a copy of: changes there cannot be undone.") + Color.fin)
+    print(f"  {Color.tenue}{t('Verla: andromeda cabina ver · Conectarle un agente: andromeda cabina conectar', 'See it: andromeda cabina view · Connect an agent: andromeda cabina connect')} {conf['nombre']}{Color.fin}")
+
+
+def abrir_app(nombre, orden):
+    r = cabinas.hablar(nombre, {"hacer": "abrir", "programa": orden[0], "argumentos": orden[1:]})
+    if r.get("error"):
+        raise Fallo(r.get("mensaje") or r["error"], r.get("mensaje") or r["error"])
+
+
+def ventana():
+    subprocess.Popen(["/usr/libexec/andromeda-ventana", "cabinas"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def cmd_cambios(nombre, banderas):
+    lista = cabinas.cambios(nombre)
+    if "--json" in banderas:
+        print(json.dumps({"cambios": lista}, ensure_ascii=False))
+        return
+    if not lista:
+        print(t("Nada cambió en tus carpetas.", "Nothing changed in your folders."))
+        return
+    marca = {"nuevo": (Color.verde, "+", t("nuevo", "new")), "cambiado": (Color.amarillo, "~", t("cambió", "changed")), "borrado": (Color.rojo, "−", t("borrado", "deleted"))}
+    for c in lista[:200]:
+        color, signo, palabra = marca[c["que"]]
+        print(f"  {color}{signo}{Color.fin} {c['carpeta']}/{c['ruta']}  {Color.tenue}{palabra}{Color.fin}")
+    if len(lista) > 200:
+        print(f"  … {len(lista) - 200} " + t("más", "more"))
+    print(f"\n  {Color.tenue}{t('Dejarlas como estaban: andromeda cabina deshacer', 'Put them back: andromeda cabina undo')} {nombre} · "
+          f"{t('Quedarte con los cambios: andromeda cabina aceptar', 'Keep the changes: andromeda cabina accept')} {nombre}{Color.fin}")
+
+
+def cmd_conectar(nombre):
+    conf = cabinas.existe(nombre)
+    comun.titulo(t(f"Conectar un agente a «{conf['titulo']}»", f"Connect an agent to “{conf['titulo']}”"))
+    print("\n  " + t("La cabina habla MCP, así que sirve con cualquier agente que use servidores MCP.", "The booth speaks MCP, so it works with any agent that uses MCP servers."))
+    print(f"\n  Claude Code:\n    {Color.cian}claude mcp add cabina-{nombre} -- andromeda cabina mcp {nombre}{Color.fin}")
+    print("\n  " + t("En otros, agrega esto a su configuración:", "In others, add this to their configuration:"))
+    ajuste = {"mcpServers": {f"cabina-{nombre}": {"command": "andromeda", "args": ["cabina", "mcp", nombre]}}}
+    print("    " + json.dumps(ajuste, indent=2).replace("\n", "\n    ") + "\n")
+
+
+# ── La demostración: dos agentes de mentira (guiones, sin IA) ────────────────
+def cmd_demo():
+    print(t("Abro dos cabinas, cada una con su editor. Sigue usando tu ratón: no te lo van a mover.",
+            "Opening two booths, each with its editor. Keep using your mouse: they will not move it."))
+    guiones = {
+        "Verso": t("La galaxia gira despacio,\ncomo un disco de vinilo,\ny yo escribo en mi cabina\nsin moverte el cursor.\n",
+                   "The galaxy turns slowly,\nlike a vinyl record,\nand I write in my booth\nwithout moving your cursor.\n"),
+        "Acordes": t("Intro:   Lam  Fa  Do  Sol\nVerso:   Lam  Mi7  Fa  Do\nCoro:    Fa  Sol  Lam  Lam\nPuente:  Rem  Mi7\n",
+                     "Intro:   Am  F  C  G\nVerse:   Am  E7  F  C\nChorus:  F  G  Am  Am\nBridge:  Dm  E7\n")}
+
+    def actuar(titulo, texto, color):
+        nombre = cabinas.nombre_seguro(titulo)
+        if not cabinas.leer(nombre):
+            cabinas.nueva(titulo, internet=False, ancho=960, alto=640, color=color)
+        cabinas.encender(nombre)
+        hacer = lambda **p: cabinas.hablar(nombre, p)  # noqa: E731
+        hacer(hacer="abrir", programa="kwrite")
+        hacer(hacer="esperar", segundos=4)
+        hacer(hacer="tecla", tecla="ctrl+n")
+        hacer(hacer="esperar", segundos=1)
+        hacer(hacer="clic", x=420, y=300)
+        hacer(hacer="escribir", texto=texto)
+        for x, y in ((700, 420), (260, 360), (520, 240)):
+            hacer(hacer="mover", x=x, y=y)
+        hacer(hacer="tecla", tecla="ctrl+a")
+        hacer(hacer="clic", x=600, y=460)
+    hilos = [threading.Thread(target=actuar, args=(*par, color)) for par, color in zip(guiones.items(), ("violeta", "cian"))]
+    for h in hilos:
+        h.start()
+    ventana()
+    for h in hilos:
+        h.join()
+    print(f"{Color.verde}✓{Color.fin} " + t("Listo. Ciérralas con: andromeda cabina borrar verso · andromeda cabina borrar acordes",
+                                           "Done. Close them with: andromeda cabina delete verso · andromeda cabina delete acordes"))
+
+
+SINONIMOS = {"list": "lista", "new": "nueva", "open": "abrir", "view": "ver", "pause": "pausa", "resume": "seguir", "close": "cerrar", "changes": "cambios",
+             "undo": "deshacer", "accept": "aceptar", "connect": "conectar", "delete": "borrar", "help": "ayuda", "do": "hacer"}
+
+
+def main():
+    argumentos = sys.argv[1:]
+    orden = argumentos.pop(0) if argumentos and argumentos[0] != "--json" else "lista"
+    orden = SINONIMOS.get(orden, orden)
+    if orden == "servir":                        # lo llama andromeda-cabina@.service
+        from andromeda.cabina_servicio import Servicio
+        sys.exit(Servicio(argumentos[0]).servir())
+    if orden == "nueva":
+        argumentos_todos, argumentos, banderas = argumentos, [], set()
+    else:
+        banderas = {a for a in argumentos if a == "--json"}
+        argumentos_todos = argumentos = [a for a in argumentos if a != "--json"]
+
+    def cual():
+        if not argumentos:
+            abiertas = [c["nombre"] for c in cabinas.todas()]
+            if len(abiertas) == 1:
+                return abiertas[0]
+            raise Fallo(f"Dime cuál: andromeda cabina {orden} NOMBRE", f"Tell me which: andromeda cabina {orden} NAME")
+        return cabinas.nombre_seguro(argumentos[0])
+    try:
+        if orden == "lista":
+            cmd_lista(banderas)
+        elif orden == "nueva":
+            cmd_nueva(argumentos_todos)
+        elif orden == "abrir":
+            nombre = cual()
+            cabinas.encender(nombre)
+            if len(argumentos) > 1:
+                abrir_app(nombre, argumentos[1:])
+        elif orden == "ver":
+            ventana()
+        elif orden in ("pausa", "seguir"):
+            cabinas.hablar(cual(), {"hacer": "pausa", "valor": orden == "pausa"})
+        elif orden == "cerrar":
+            cabinas.cerrar(cual())
+        elif orden == "cambios":
+            cmd_cambios(cual(), banderas)
+        elif orden == "deshacer":
+            nombre = cual()
+            hechos = cabinas.deshacer(nombre)
+            print(json.dumps({"listo": True, "cambios": len(hechos)}) if "--json" in banderas else
+                  t(f"Listo: {comun.cuantos(len(hechos), 'cambio deshecho', 'cambios deshechos')}. Lo de la cabina está en la papelera.",
+                    f"Done: {comun.cuantos(len(hechos), 'change undone', 'changes undone')}. The booth's files are in the trash."))
+        elif orden == "aceptar":
+            cabinas.aceptar(cual())
+            print(json.dumps({"listo": True}) if "--json" in banderas else t("Listo: te quedas con los cambios.", "Done: you keep the changes."))
+        elif orden == "conectar":
+            cmd_conectar(cual())
+        elif orden == "mcp":
+            from andromeda.cabina_mcp import Servidor
+            Servidor(cual()).servir()
+        elif orden == "hacer":
+            print(json.dumps(cabinas.hablar(cual(), json.loads(argumentos[1])), ensure_ascii=False))
+        elif orden == "borrar":
+            nombre = cual()
+            if "--json" in banderas or cabinas.cambios(nombre) == [] or comun.preguntar(
+                    "Quedan cambios sin revisar en tus carpetas (se quedan como están). ¿Borrar la cabina?",
+                    "There are unreviewed changes in your folders (they stay as they are). Delete the booth?"):
+                cabinas.borrar(nombre)
+                print(json.dumps({"listo": True}) if "--json" in banderas else t("Cabina borrada.", "Booth deleted."))
+        elif orden == "demo":
+            cmd_demo()
+        elif orden == "ayuda":
+            print(__doc__.split("SPDX")[0].strip())
+        else:
+            salir(f"No conozco «{orden}». Mira: andromeda cabina ayuda", f"Unknown command “{orden}”. See: andromeda cabina help", 2)
+    except Fallo as f:
+        if "--json" in banderas:
+            print(json.dumps({"error": f.clave, "mensaje": str(f)}, ensure_ascii=False))
+            sys.exit(1)
+        salir(str(f), str(f))
+    except KeyboardInterrupt:
+        sys.exit(130)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,344 @@
+"""Cabinas: lo que comparten el comando, el servicio de cada cabina y la conexión de los agentes.
+
+Una cabina es un escritorio propio para un agente: su KWin sin pantalla, con su ratón, su
+teclado y su foco; su carpeta personal; y, de tus archivos, solo las carpetas que le
+compartas.
+
+    ~/.local/share/andromeda/cabinas/NOMBRE/cabina.json   cómo es
+                                           /casa          su carpeta personal
+                                           /antes         tus carpetas compartidas, como estaban
+    $XDG_RUNTIME_DIR/andromeda/cabinas/NOMBRE/            sus enchufes mientras está abierta
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import filecmp
+import json
+import os
+import re
+import shutil
+import socket
+import stat
+import subprocess
+import time
+import unicodedata
+from pathlib import Path
+
+from . import comun
+from .comun import t
+
+COLORES = ("violeta", "cian", "rosa", "ambar", "verde", "coral")
+CASA_DENTRO = "/home/cabina"
+TOPE_ANTES = 2_000_000_000       # sin copias instantáneas (btrfs), hasta aquí se guarda el «antes»
+
+
+class Fallo(Exception):
+    def __init__(self, es, en, clave="otro"):
+        super().__init__(t(es, en))
+        self.clave = clave
+
+
+def carpeta(nombre=""):
+    return comun.carpeta_datos() / "cabinas" / nombre
+
+
+def sesion(nombre):
+    return comun.carpeta_sesion() / "cabinas" / nombre
+
+
+def unidad(nombre):
+    return f"andromeda-cabina@{nombre}.service"
+
+
+def ambito(nombre):
+    """El grupo de procesos de las apps: es lo que se congela al hacer pausa."""
+    return f"andromeda-cabina-{nombre}-apps.scope"
+
+
+def nombre_seguro(texto):
+    """«Mezcla de Órbita» → «mezcla-de-orbita»: sirve para carpetas, servicios y enchufes."""
+    llano = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", llano).strip("-")[:24].strip("-")
+
+
+def leer(nombre):
+    datos = comun.leer_json(carpeta(nombre) / "cabina.json") if nombre == nombre_seguro(nombre) and nombre else None
+    return datos if isinstance(datos, dict) else None
+
+
+def existe(nombre):
+    conf = leer(nombre)
+    if not conf:
+        raise Fallo(f"No hay una cabina que se llame «{nombre}».", f"There is no booth called “{nombre}”.", "no-existe")
+    return conf
+
+
+def guardar(conf):
+    comun.escribir_json(carpeta(conf["nombre"]) / "cabina.json", conf)
+
+
+def todas():
+    base = carpeta()
+    return [c for c in (leer(d.name) for d in sorted(base.iterdir())) if c] if base.is_dir() else []
+
+
+def puede_compartirse(ruta):
+    """Solo carpetas concretas: nunca la personal entera ni donde viven llaves y ajustes."""
+    real = Path(os.path.realpath(os.path.expanduser(ruta)))
+    casa = Path(os.path.realpath(comun.casa()))
+    if not real.is_dir():
+        raise Fallo(f"No encuentro esa carpeta: {ruta}", f"I cannot find that folder: {ruta}")
+    if real == casa or real in casa.parents:
+        raise Fallo("Eso es toda tu carpeta personal. Comparte solo la carpeta en la que va a trabajar.",
+                    "That is your whole home folder. Share only the folder it will work in.", "demasiado")
+    if casa in real.parents:
+        if real.relative_to(casa).parts[0].startswith("."):
+            raise Fallo("Esa carpeta guarda ajustes o llaves tuyas; no se puede compartir con una cabina.",
+                        "That folder holds your settings or keys; it cannot be shared with a booth.", "privada")
+    elif not any(str(real).startswith(p) for p in ("/run/media/", "/media/", "/mnt/", "/var/mnt/")) and real.stat().st_uid != os.getuid():
+        raise Fallo("Esa carpeta es del sistema; no se puede compartir con una cabina.",
+                    "That folder belongs to the system; it cannot be shared with a booth.", "privada")
+    return real
+
+
+def nueva(titulo, carpetas=(), internet=True, ancho=1280, alto=800, color="", al_abrir=(), pausar_al_grabar=True):
+    nombre = nombre_seguro(titulo)
+    if not nombre:
+        raise Fallo("Ponle un nombre con letras: andromeda cabina nueva Mezcla", "Give it a name with letters: andromeda cabina new Mixing")
+    if leer(nombre):
+        raise Fallo(f"Ya hay una cabina «{nombre}».", f"There is already a booth “{nombre}”.", "ya-existe")
+    compartidas, vistos = [], set()
+    for ruta, modo in carpetas:
+        real = puede_compartirse(ruta)
+        dentro = base = re.sub(r"[/\x00]", "", real.name) or "carpeta"
+        n = 2
+        while dentro in vistos:
+            dentro, n = f"{base} {n}", n + 1
+        vistos.add(dentro)
+        compartidas.append({"ruta": str(real), "modo": modo, "dentro": dentro})
+    usados = [c.get("color") for c in todas()]
+    conf = {"nombre": nombre, "titulo": titulo.strip()[:40], "creada": time.time(), "carpetas": compartidas, "internet": bool(internet),
+            "color": color if color in COLORES else min(COLORES, key=lambda c: (usados.count(c), COLORES.index(c))),
+            "ancho": max(640, min(3840, int(ancho))), "alto": max(480, min(2160, int(alto))), "al_abrir": list(al_abrir),
+            "pausar_al_grabar": bool(pausar_al_grabar)}
+    casa = carpeta(nombre) / "casa"
+    casa.mkdir(parents=True, mode=0o700)
+    preparar_casa(casa)
+    guardar(conf)
+    return conf
+
+
+def preparar_casa(casa):
+    """Una carpeta personal recién hecha: sin animaciones (gastan y despistan al agente)."""
+    for sub in (".config", ".local/share", ".cache", t("Documentos", "Documents"), t("Descargas", "Downloads")):
+        (casa / sub).mkdir(parents=True, exist_ok=True)
+    (casa / ".config" / "kdeglobals").write_text(
+        "[KDE]\nAnimationDurationFactor=0\nLookAndFeelPackage=org.andromeda.cosmico.desktop\n", encoding="utf-8")
+    (casa / ".config" / "user-dirs.dirs").write_text(
+        f'XDG_DOCUMENTS_DIR="$HOME/{t("Documentos", "Documents")}"\nXDG_DOWNLOAD_DIR="$HOME/{t("Descargas", "Downloads")}"\n', encoding="utf-8")
+
+
+# ── Hablar con una cabina abierta ────────────────────────────────────────────
+def estado(nombre):
+    """Lo que publica el servicio; None si la cabina no está abierta."""
+    datos = comun.leer_json(sesion(nombre) / "estado.json")
+    if isinstance(datos, dict):
+        try:
+            os.kill(int(datos["pid"]), 0)
+            return datos
+        except (KeyError, ValueError, OSError):
+            pass
+    return None
+
+
+def hablar(nombre, pedido, espera=60):
+    """Una orden y su respuesta. Fallo si la cabina está cerrada."""
+    enchufe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        enchufe.settimeout(espera)
+        enchufe.connect(str(sesion(nombre) / "control.sock"))
+        enchufe.sendall((json.dumps(pedido, ensure_ascii=False) + "\n").encode())
+        return json.loads(enchufe.makefile("r", encoding="utf-8").readline() or "{}")
+    except (OSError, ValueError) as e:
+        raise Fallo(f"La cabina «{nombre}» no está abierta.", f"The booth “{nombre}” is not open.", "cerrada") from e
+    finally:
+        enchufe.close()
+
+
+def sistema(*orden):
+    return subprocess.run(["systemctl", "--user", *orden], capture_output=True, text=True)
+
+
+def encender(nombre, espera=40):
+    existe(nombre)
+    if not estado(nombre):
+        hecho = sistema("start", unidad(nombre))
+        limite = time.monotonic() + espera
+        while not (estado(nombre) or {}).get("lista"):
+            fallo = comun.leer_json(sesion(nombre) / "fallo.json")
+            if fallo or time.monotonic() > limite or sistema("is-failed", unidad(nombre)).stdout.strip() == "failed":
+                detalle = (fallo or {}).get("mensaje") or hecho.stderr.strip()[-200:]
+                raise Fallo(f"La cabina no se pudo abrir. {detalle}", f"The booth could not open. {detalle}", "arranque")
+            time.sleep(0.15)
+    return estado(nombre)
+
+
+def cerrar(nombre):
+    # Las apps congeladas no reciben la señal de cierre: primero se descongelan.
+    sistema("thaw", ambito(nombre))
+    sistema("stop", unidad(nombre))
+    sistema("stop", ambito(nombre))
+
+
+def borrar(nombre):
+    existe(nombre)
+    cerrar(nombre)
+    subprocess.run(["chmod", "-R", "u+rwX", str(carpeta(nombre))], capture_output=True)
+    shutil.rmtree(carpeta(nombre), ignore_errors=True)
+
+
+# ── Antes y después de lo que hizo el agente ─────────────────────────────────
+def _copiar_arbol(origen, destino):
+    """Copia con fechas y permisos; en btrfs es instantánea y no ocupa más espacio."""
+    subprocess.run(["cp", "-a", "--reflink=auto", "-T", str(origen), str(destino)], check=True, capture_output=True)
+
+
+def _copia_instantanea(carpeta_):
+    """¿Este disco sabe copiar sin duplicar (btrfs, xfs)?"""
+    uno, dos = Path(carpeta_) / ".reflink-a", Path(carpeta_) / ".reflink-b"
+    try:
+        uno.write_bytes(b"x" * 8192)
+        return subprocess.run(["cp", "--reflink=always", str(uno), str(dos)], capture_output=True).returncode == 0
+    except OSError:
+        return False
+    finally:
+        uno.unlink(missing_ok=True)
+        dos.unlink(missing_ok=True)
+
+
+def _pesa_mas_que(ruta, tope):
+    total = 0
+    for base, _, archivos in os.walk(ruta):
+        for a in archivos:
+            try:
+                total += os.lstat(os.path.join(base, a)).st_size
+            except OSError:
+                continue
+            if total > tope:
+                return True
+    return False
+
+
+def guardar_antes(conf):
+    """Al abrir: guarda cómo están las carpetas compartidas, salvo que queden cambios sin revisar."""
+    base = carpeta(conf["nombre"]) / "antes"
+    sin_copia = []
+    for c in conf["carpetas"]:
+        if c["modo"] != "rw":
+            continue
+        lugar = base / c["dentro"]
+        if lugar.exists():
+            if any(cambios_de(c, lugar)):
+                continue                     # lo de la vez pasada sigue sin aceptarse
+            shutil.rmtree(lugar, ignore_errors=True)
+        base.mkdir(parents=True, exist_ok=True)
+        origen = Path(c["ruta"])
+        if (origen.stat().st_dev != base.stat().st_dev or not _copia_instantanea(base)) and _pesa_mas_que(origen, TOPE_ANTES):
+            sin_copia.append(c["dentro"])
+            continue
+        try:
+            _copiar_arbol(origen, lugar)
+        except (subprocess.CalledProcessError, OSError):
+            shutil.rmtree(lugar, ignore_errors=True)
+            sin_copia.append(c["dentro"])
+    return sin_copia
+
+
+def _arbol(raiz):
+    """Todo lo que hay en una carpeta, sin seguir enlaces: {ruta relativa: lstat}."""
+    salida = {}
+    for base, carpetas_, archivos in os.walk(raiz, followlinks=False):
+        for nombre in carpetas_ + archivos:
+            completa = os.path.join(base, nombre)
+            try:
+                salida[os.path.relpath(completa, raiz)] = os.lstat(completa)
+            except OSError:
+                pass
+    return salida
+
+
+def _iguales(a, sa, b, sb):
+    if stat.S_IFMT(sa.st_mode) != stat.S_IFMT(sb.st_mode):
+        return False
+    if stat.S_ISLNK(sa.st_mode):
+        return os.readlink(a) == os.readlink(b)
+    if not stat.S_ISREG(sa.st_mode):
+        return True
+    if sa.st_size != sb.st_size:
+        return False
+    return sa.st_mtime_ns == sb.st_mtime_ns or filecmp.cmp(a, b, shallow=False)
+
+
+def cambios_de(c, lugar):
+    """(qué, ruta relativa) de cada diferencia: «nuevo», «cambiado» o «borrado»."""
+    hoy, antes = _arbol(c["ruta"]), _arbol(lugar)
+    for rel in sorted(hoy.keys() | antes.keys()):
+        if rel not in antes:
+            if os.path.dirname(rel) not in hoy or os.path.dirname(rel) in antes or os.path.dirname(rel) == "":
+                yield "nuevo", rel           # de una carpeta nueva basta con nombrarla a ella
+        elif rel not in hoy:
+            if os.path.dirname(rel) == "" or os.path.dirname(rel) in hoy:
+                yield "borrado", rel
+        elif not _iguales(os.path.join(c["ruta"], rel), hoy[rel], os.path.join(lugar, rel), antes[rel]):
+            yield "cambiado", rel
+
+
+def cambios(nombre):
+    """Lo que cambió en las carpetas compartidas desde que se abrió (o desde lo último que aceptaste)."""
+    conf = existe(nombre)
+    salida = []
+    for c in conf["carpetas"]:
+        lugar = carpeta(nombre) / "antes" / c["dentro"]
+        if c["modo"] == "rw" and lugar.is_dir() and os.path.isdir(c["ruta"]):
+            salida += [{"que": que, "carpeta": c["dentro"], "ruta": rel, "completa": os.path.join(c["ruta"], rel)}
+                       for que, rel in cambios_de(c, lugar)]
+    return salida
+
+
+def aceptar(nombre):
+    """Da por buenos los cambios: el «antes» pasa a ser como está ahora."""
+    conf = existe(nombre)
+    shutil.rmtree(carpeta(nombre) / "antes", ignore_errors=True)
+    if estado(nombre):
+        guardar_antes(conf)
+
+
+def a_la_papelera(ruta):
+    if subprocess.run(["gio", "trash", "--", str(ruta)], capture_output=True).returncode != 0:
+        # Discos sin papelera: se aparta junto a lo demás, sin borrarlo.
+        apartado = Path(ruta).with_name(f"{Path(ruta).name} ({t('de la cabina', 'from the booth')} {int(time.time())})")
+        os.rename(ruta, apartado)
+
+
+def deshacer(nombre):
+    """Deja las carpetas como estaban. Lo nuevo va a la papelera; nada se borra de verdad."""
+    conf = existe(nombre)
+    abierta = estado(nombre)
+    if abierta:
+        sistema("freeze", ambito(nombre))    # que nadie escriba mientras tanto
+    try:
+        hechos = cambios(nombre)
+        por_dentro = {c["dentro"]: c for c in conf["carpetas"]}
+        for cambio in hechos:
+            lugar = carpeta(nombre) / "antes" / cambio["carpeta"] / cambio["ruta"]
+            destino = Path(por_dentro[cambio["carpeta"]]["ruta"]) / cambio["ruta"]
+            if cambio["que"] in ("nuevo", "cambiado") and (destino.exists() or destino.is_symlink()):
+                a_la_papelera(destino)
+            if cambio["que"] in ("cambiado", "borrado"):
+                destino.parent.mkdir(parents=True, exist_ok=True)
+                _copiar_arbol(lugar, destino)
+        return hechos
+    finally:
+        if abierta and not abierta.get("pausa"):
+            sistema("thaw", ambito(nombre))

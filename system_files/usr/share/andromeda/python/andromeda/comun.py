@@ -184,6 +184,11 @@ def tamano(octetos):
         valor /= 1000
 
 
+def cuantos(n, uno, varios):
+    """«1 cambio», «3 cambios»: el número con su palabra."""
+    return f"{n:,} {uno if n == 1 else varios}"
+
+
 def minutos(segundos):
     """«4:07»"""
     s = max(0, int(segundos))
