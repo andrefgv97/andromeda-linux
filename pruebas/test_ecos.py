@@ -1,7 +1,6 @@
 """Ecos de punta a punta, con una carpeta que hace de disco externo: preparar, copiar,
 ver versiones, recuperar, simulacro, clave nueva y abrir las copias en otra computadora."""
 
-import json
 import os
 import shutil
 import subprocess

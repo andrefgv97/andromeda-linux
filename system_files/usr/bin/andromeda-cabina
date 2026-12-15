@@ -30,7 +30,6 @@ import re
 import subprocess
 import sys
 import threading
-import time
 
 sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
 sys.dont_write_bytecode = True

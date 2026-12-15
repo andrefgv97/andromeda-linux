@@ -16,7 +16,7 @@ ecos | cabinas | cuarentena) ;;
 esac
 
 sesion="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/andromeda"
-mkdir -p -m 0700 "${sesion}"
+(umask 077 && mkdir -p "${sesion}")
 jq -n --arg a "${2:-}" --argjson c "$(date +%s)" '{argumento: $a, cuando: $c}' >"${sesion}/ventana-${ventana}.json"
 
 # Ya abierta: le basta con el archivo.

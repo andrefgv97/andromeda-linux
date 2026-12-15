@@ -96,7 +96,7 @@ done
 grep -q '<entry name="PausarSinAceleracion" type="Bool">' "${ROOT}${lluvia}/contents/config/main.xml"
 # Widgets de Andromeda: sus paquetes son válidos y cada módulo QML que importan existe.
 estilo=/usr/lib64/qt6/qml/org/andromeda/estilo
-for archivo in qmldir Estilo.qml Tarjeta.qml Boton.qml Medidor.qml tarjeta.png tarjeta@2x.png \
+for archivo in qmldir Estilo.qml Tarjeta.qml Boton.qml Medidor.qml Interruptor.qml Escenario.qml Ordenes.qml tarjeta.png tarjeta@2x.png \
     sombra.png esfera.png vidrio.png metronomo.png vinilo.png galaxia.png grabar.png grabar@2x.png \
     cielo.png cielo@2x.png; do
     [[ -s "${ROOT}${estilo}/${archivo}" ]]
@@ -117,7 +117,7 @@ done
 despegue=/usr/share/plasma/plasmoids/org.andromeda.despegue
 [[ "$(jq -r '.KPlugin.Id' "${ROOT}${despegue}/metadata.json")" == org.andromeda.despegue ]]
 [[ "$(jq -r '.NoDisplay' "${ROOT}${despegue}/metadata.json")" == true ]]
-for archivo in main Fondo Intro Novedades Constelacion Sudo Hueco Encabezado Palomita Interruptor \
+for archivo in main Fondo Intro Novedades Constelacion Sudo Hueco Encabezado Palomita \
     PasoConoce PasoLook PasoApps PasoPrivacidad PasoFinal; do
     [[ -s "${ROOT}${despegue}/contents/ui/${archivo}.qml" ]]
 done
@@ -183,6 +183,64 @@ if [[ -z "${ROOT}" ]]; then
     # El compás del metrónomo se arma en un segundo (96 BPM, 4/4: 2.5 s de audio).
     compas="$(XDG_RUNTIME_DIR="$(mktemp -d)" /usr/libexec/andromeda-metronomo 96 4)"
     [[ "$(stat -c %s "${compas}")" -eq $((44 + 120000 * 2)) ]]
+fi
+
+# «Se me fue», Ecos, Cabinas y Cuarentena: sus programas, sus ventanas y lo que usan.
+for programa in /usr/bin/andromeda-semefue /usr/bin/andromeda-ecos /usr/bin/andromeda-cabina /usr/bin/andromeda-cuarentena \
+    /usr/libexec/andromeda-cabina-interior /usr/libexec/andromeda-cuarentena-dentro; do
+    [[ -x "${ROOT}${programa}" ]]
+    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${programa}"
+done
+[[ -x "${ROOT}/usr/libexec/andromeda-ventana" ]]
+bash -n "${ROOT}/usr/libexec/andromeda-ventana"
+[[ -s "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.ideas/contents/ui/SeMeFue.qml" ]]
+declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Cursor Letrero Etiqueta Tecla Nueva Cambios" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid")
+declare -A dibujos=([ecos]="disco disco-luz brazo" [cabinas]="espuma marco vidrio consola tornillo letrero letrero-vidrio tecla tecla-luz boton-rojo"
+    [cuarentena]="capsula-atras capsula-frente papel broche franjas sello-peligroso-es sello-sospechoso-es sello-nada-raro-es sello-sin-probar-es sello-peligroso-en")
+for ventana in ecos cabinas cuarentena; do
+    paquete="/usr/share/plasma/plasmoids/org.andromeda.${ventana}"
+    [[ "$(jq -r '.KPlugin.Id' "${ROOT}${paquete}/metadata.json")" == "org.andromeda.${ventana}" ]]
+    [[ "$(jq -r '.NoDisplay' "${ROOT}${paquete}/metadata.json")" == true ]]
+    for archivo in main ${piezas[${ventana}]}; do
+        [[ -s "${ROOT}${paquete}/contents/ui/${archivo}.qml" ]]
+    done
+    for imagen in ${dibujos[${ventana}]}; do
+        [[ -s "${ROOT}${paquete}/contents/images/${imagen}.png" ]]
+    done
+    [[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-${ventana}.svg" ]]
+    grep -q "^Exec=/usr/libexec/andromeda-ventana ${ventana}" "${ROOT}/usr/share/applications/andromeda-${ventana}.desktop"
+done
+for unidad in andromeda-semefue.service andromeda-ecos.service andromeda-ecos.timer andromeda-ecos-conectado@.service \
+    andromeda-cabina@.service andromeda-cabinas.slice; do
+    [[ -s "${ROOT}/usr/lib/systemd/user/${unidad}" ]]
+    # Nada de esto arranca por su cuenta: ni escuchar, ni copiar, ni abrir cabinas.
+    estado="$(systemctl --root="${ROOT:-/}" --global is-enabled "${unidad}" 2>/dev/null || true)"
+    if [[ "${estado}" =~ ^(enabled|enabled-runtime|linked)$ ]]; then
+        echo "${unidad} quedó encendido y debe venir apagado" >&2
+        exit 1
+    fi
+done
+[[ -s "${ROOT}/usr/lib/udev/rules.d/99-andromeda-ecos.rules" ]]
+[[ -s "${ROOT}/usr/share/andromeda/ecos/excluir.txt" ]]
+[[ -s "${ROOT}/usr/share/andromeda/cuarentena/sintetizador-gratis.py" ]]
+if [[ -z "${ROOT}" ]]; then
+    for orden in restic flac fusermount3 bwrap pasta dbus-daemon kwin_wayland Xwayland auditctl nft ip ldd; do
+        command -v "${orden}" >/dev/null
+    done
+    for modulo in org/kde/pipewire org/kde/plasma/workspace/dbus QtQuick/Dialogs; do
+        compgen -G "/usr/lib*/qt6/qml/${modulo}/qmldir" >/dev/null
+    done
+    # La Cuarentena arranca con el núcleo de esta misma imagen: que traiga lo que necesita.
+    nucleo="$(find /usr/lib/modules -mindepth 2 -maxdepth 2 -name vmlinuz | head -1)"
+    for modulo in 9p 9pnet_virtio fuse dummy nft_redir nft_chain_nat nft_ct; do
+        if ! grep -qE "/${modulo}\\.ko" "${nucleo%/vmlinuz}/modules.dep" "${nucleo%/vmlinuz}/modules.builtin"; then
+            echo "::error::Al núcleo le falta el módulo ${modulo} que usa la Cuarentena"
+            exit 1
+        fi
+    done
+    [[ "$(HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)" andromeda-cuarentena reportes --json | jq -c '.faltan')" == '[]' ]]
+    # El demonio de auditoría de Andromeda no existe: la auditoría solo se usa dentro de la máquina.
+    [[ "$(systemctl is-enabled auditd.service 2>/dev/null || true)" != "enabled" ]] || echo "auditd viene encendido de la base"
 fi
 
 # Los seis temas de sonido traen todos sus sonidos (y los enlaces apuntan a archivos reales).
