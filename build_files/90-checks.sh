@@ -8,6 +8,11 @@ ROOT="${ROOT:-}"
 # shellcheck source=build_files/lib.sh
 source "${CTX}/lib.sh"
 
+# Lo que los programas propios apunten de la sesión al revisarlos no se queda en la imagen.
+XDG_RUNTIME_DIR="$(mktemp -d)"
+export XDG_RUNTIME_DIR
+trap 'rm -rf "${XDG_RUNTIME_DIR}"' EXIT
+
 # os-release se puede leer y dice Andromeda.
 (
     set +u
