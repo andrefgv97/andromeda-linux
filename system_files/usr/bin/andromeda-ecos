@@ -936,7 +936,7 @@ def resumen_json():
             salida.update(libre=espacio.free, total=espacio.total)
     else:
         salida["discos"] = [d for d in discos()]
-        salida["otras"] = [str(c) for c, _ in carpetas_de_copias()]
+        salida["otras"] = [{"ruta": str(c), "nombre": c.name, "disco": d["nombre"]} for c, d in carpetas_de_copias()]
     return salida
 
 
@@ -1194,6 +1194,8 @@ def cmd_abrir(argumentos, banderas):
     clave = sys.stdin.readline() if "--json" in banderas or not sys.stdin.isatty() else input(t("Clave de recuperación: ", "Recovery key: "))
     conf, cuantas = abrir(carpeta, clave)
     if "--json" in banderas:
+        if "--seguir" in banderas:
+            automatico(True)
         print(json.dumps({"listo": True, "nombre": conf["nombre"], "copias": cuantas}, ensure_ascii=False))
         return
     print(f"{Color.verde}✓{Color.fin} " + t(f"Abierto: {cuantas} copias de «{conf['equipo']}».", f"Open: {cuantas} copies of “{conf['equipo']}”."))

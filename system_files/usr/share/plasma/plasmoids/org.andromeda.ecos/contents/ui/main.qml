@@ -33,6 +33,7 @@ PlasmoidItem {
     property bool ocupado: false
     property string clave: ""
     property string hoja: ""
+    property var otra: null                // unas copias de antes que se van a abrir con su clave
     readonly property bool configurado: estado.configurado === true
     readonly property bool conectado: configurado && estado.conectado === true
     readonly property var avance: estado.avance || null
@@ -179,6 +180,27 @@ PlasmoidItem {
                 copiarAhora();             // la primera copia empieza mientras anotas la clave
             } else {
                 aviso = d.mensaje || d.error || "";
+            }
+        });
+    }
+
+    // La clave entra por la tubería: no queda en ningún archivo.
+    function abrirOtra(clave_, seguir, alFallar) {
+        ocupado = true;
+        const partes = [programa, "abrir", otra.ruta, "--json"].concat(seguir ? ["--seguir"] : []);
+        ordenes.correr("printf '%s\\n' " + ordenes.comillas(clave_) + " | " + partes.map(ordenes.comillas).join(" "), (salida) => {
+            ocupado = false;
+            let d = {};
+            try {
+                d = JSON.parse(salida);
+            } catch (e) {
+                d = { mensaje: Estilo.t("Algo no respondió como esperaba.", "Something did not answer as expected.") };
+            }
+            if (d.listo === true) {
+                otra = null;
+                refrescar();
+            } else {
+                alFallar(d.mensaje || d.error || "");
             }
         });
     }
@@ -584,7 +606,7 @@ PlasmoidItem {
             width: panel.width
             height: panel.height
             relleno: 24
-            visible: raiz.cargado && !raiz.configurado && raiz.clave === ""
+            visible: raiz.cargado && !raiz.configurado && raiz.clave === "" && raiz.otra === null
 
             ColumnLayout {
                 anchors.fill: parent
@@ -668,17 +690,59 @@ PlasmoidItem {
                     }
                 }
 
+                // Copias que ya estaban: de otra computadora, o de esta antes de reinstalar.
+                Repeater {
+                    model: (raiz.estado.otras || []).slice(0, 3)
+
+                    RowLayout {
+                        id: deAntes
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: 12
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: Estilo.t("En «" + deAntes.modelData.disco + "» ya hay copias de «" + deAntes.modelData.nombre + "».",
+                                           "“" + deAntes.modelData.disco + "” already holds copies of “" + deAntes.modelData.nombre + "”.")
+                            textFormat: Text.PlainText
+                            color: "#F5C56B"
+                            font.family: Estilo.letra
+                            font.pixelSize: 13
+                            wrapMode: Text.WordWrap
+                        }
+
+                        Boton {
+                            implicitHeight: 36
+                            texto: Estilo.t("Abrirlas", "Open them")
+                            onClicked: { raiz.otra = deAntes.modelData; puerta.empezar(); }
+                        }
+                    }
+                }
+
                 Text {
                     Layout.fillWidth: true
-                    visible: raiz.aviso !== "" || (raiz.estado.otras || []).length > 0
-                    text: raiz.aviso !== "" ? raiz.aviso : Estilo.t("Ese disco ya tiene ecos de otra computadora. Para abrirlos, con su clave: andromeda ecos abrir", "That disk already has echoes from another computer. To open them, with their key: andromeda ecos open")
+                    visible: raiz.aviso !== ""
+                    text: raiz.aviso
                     textFormat: Text.PlainText
-                    color: raiz.aviso !== "" ? "#FFB4C8" : "#F5C56B"
+                    color: "#FFB4C8"
                     font.family: Estilo.letra
                     font.pixelSize: 13
                     wrapMode: Text.WordWrap
                 }
             }
+        }
+
+        Abrir {
+            id: puerta
+            x: panel.x
+            y: panel.y
+            width: panel.width
+            height: panel.height
+            visible: raiz.otra !== null && !raiz.configurado
+            copias: raiz.otra
+            ocupada: raiz.ocupado
+            onCerrar: raiz.otra = null
+            onAbrir: (clave_, seguir) => { aviso = ""; raiz.abrirOtra(clave_, seguir, (porque) => { aviso = porque; }); }
         }
 
         // ── La clave, una sola vez ──
