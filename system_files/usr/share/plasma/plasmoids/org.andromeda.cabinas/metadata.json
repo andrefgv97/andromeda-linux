@@ -1,0 +1,22 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "See what each agent does in its own desktop, and take over whenever you want",
+        "Description[es]": "Mira qué hace cada agente en su propio escritorio y toma el control cuando quieras",
+        "Icon": "andromeda-cabinas",
+        "Id": "org.andromeda.cabinas",
+        "License": "GPL-2.0-or-later",
+        "Name": "Booths",
+        "Name[es]": "Cabinas",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "NoDisplay": true,
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

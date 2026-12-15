@@ -271,6 +271,25 @@ def letrero():
     guardar(np.dstack([np.ones((92, 292, 3)), luz * m]), "cabinas", "letrero-vidrio")
 
 
+def teclas():
+    """Las teclas de la consola: un botón cuadrado de plástico, uno redondo de laca y su luz."""
+    defs = """<linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8C84BE"/><stop offset=".10" stop-color="#5E5692"/><stop offset=".55" stop-color="#433B74"/><stop offset="1" stop-color="#2B2554"/></linearGradient>
+      <linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A0819"/><stop offset="1" stop-color="#3A3366"/></linearGradient>
+      <radialGradient id="r" cx=".4" cy=".28" r=".8"><stop offset="0" stop-color="#FFD3DF"/><stop offset=".3" stop-color="#FF5C86"/><stop offset=".75" stop-color="#B3123F"/><stop offset="1" stop-color="#5E0722"/></radialGradient>
+      <linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EDE9FF"/><stop offset=".4" stop-color="#8A83B0"/><stop offset="1" stop-color="#241F48"/></linearGradient>
+      <filter id="s" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="5"/></filter><filter id="g" x="-40%" y="-200%" width="180%" height="500%"><feGaussianBlur stdDeviation="7"/></filter>"""
+    a = svg(176, 124, """<rect x="4" y="4" width="168" height="114" rx="20" fill="url(#h)"/><rect x="12" y="16" width="152" height="98" rx="14" fill="#05040F" opacity=".7" filter="url(#s)"/>
+      <rect x="12" y="10" width="152" height="96" rx="14" fill="url(#c)"/><rect x="13" y="11" width="150" height="94" rx="13" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.6"/><rect x="18" y="13" width="140" height="20" rx="9" fill="#fff" opacity=".10"/>""", defs)
+    a[..., :3] += (grano(124, 176, 0.022) * (a[..., 3] > 0.97))[..., None]
+    guardar(a, "cabinas", "tecla")
+    luz = svg(176, 124, '<rect x="58" y="88" width="60" height="8" rx="4" fill="#fff" filter="url(#g)"/><rect x="58" y="88" width="60" height="8" rx="4" fill="#fff"/>', defs)
+    guardar(luz, "cabinas", "tecla-luz")
+    b = svg(200, 200, """<circle cx="100" cy="106" r="90" fill="#05040F" opacity=".55" filter="url(#s)"/><circle cx="100" cy="100" r="90" fill="url(#a)"/><circle cx="100" cy="100" r="76" fill="#0A0819"/>
+      <circle cx="100" cy="98" r="70" fill="url(#r)"/><ellipse cx="92" cy="62" rx="44" ry="23" fill="#fff" opacity=".42"/><circle cx="100" cy="98" r="69" fill="none" stroke="#FFB7CB" stroke-opacity=".5" stroke-width="1.6"/>""", defs)
+    b[..., :3] += (grano(200, 200, 0.016) * (b[..., 3] > 0.97))[..., None]
+    guardar(b, "cabinas", "boton-rojo")
+
+
 # ── Cuarentena ───────────────────────────────────────────────────────────────
 def capsula():
     """La cápsula de contención, en dos capas: lo de atrás y el vidrio de enfrente; lo que
@@ -376,5 +395,5 @@ def franjas():
 
 
 if __name__ == "__main__":
-    for hacer in (disco, disco_luz, brazo, espuma, marco, vidrio, consola, tornillo, letrero, capsula, papel, broche, sellos, franjas):
+    for hacer in (disco, disco_luz, brazo, espuma, marco, vidrio, consola, tornillo, letrero, teclas, capsula, papel, broche, sellos, franjas):
         hacer()

@@ -74,7 +74,7 @@ def cmd_lista(banderas):
 
 
 def cmd_nueva(argumentos):
-    titulo, carpetas, internet, ancho, alto, color, app = "", [], True, 1280, 800, "", []
+    titulo, carpetas, internet, ancho, alto, color, app, como_json = "", [], True, 1280, 800, "", [], False
     cola = list(argumentos)
     while cola:
         a = cola.pop(0)
@@ -91,6 +91,8 @@ def cmd_nueva(argumentos):
             ancho, alto = int(m[1]), int(m[2])
         elif a == "--color" and cola:
             color = cola.pop(0)
+        elif a == "--json":
+            como_json = True
         elif a == "--":
             app, cola = cola, []
         elif a.startswith("--"):
@@ -103,6 +105,9 @@ def cmd_nueva(argumentos):
     cabinas.encender(conf["nombre"])
     if app:
         abrir_app(conf["nombre"], app)
+    if como_json:
+        print(json.dumps({"listo": True, "nombre": conf["nombre"]}))
+        return
     print(f"{Color.verde}✓{Color.fin} " + t(f"La cabina «{conf['titulo']}» está abierta.", f"The booth “{conf['titulo']}” is open."))
     faltan = (cabinas.estado(conf["nombre"]) or {}).get("sin_deshacer")
     if faltan:
@@ -196,8 +201,8 @@ def main():
     if orden == "servir":                        # lo llama andromeda-cabina@.service
         from andromeda.cabina_servicio import Servicio
         sys.exit(Servicio(argumentos[0]).servir())
-    if orden == "nueva":
-        argumentos_todos, argumentos, banderas = argumentos, [], set()
+    if orden == "nueva":                          # «--json» puede ser del programa que se va a abrir
+        argumentos_todos, argumentos, banderas = argumentos, [], {"--json"} & set(argumentos)
     else:
         banderas = {a for a in argumentos if a == "--json"}
         argumentos_todos = argumentos = [a for a in argumentos if a != "--json"]
@@ -219,12 +224,16 @@ def main():
             cabinas.encender(nombre)
             if len(argumentos) > 1:
                 abrir_app(nombre, argumentos[1:])
+            if "--json" in banderas:
+                print(json.dumps({"listo": True}))
         elif orden == "ver":
             ventana()
         elif orden in ("pausa", "seguir"):
             cabinas.hablar(cual(), {"hacer": "pausa", "valor": orden == "pausa"})
         elif orden == "cerrar":
             cabinas.cerrar(cual())
+            if "--json" in banderas:
+                print(json.dumps({"listo": True}))
         elif orden == "cambios":
             cmd_cambios(cual(), banderas)
         elif orden == "deshacer":
