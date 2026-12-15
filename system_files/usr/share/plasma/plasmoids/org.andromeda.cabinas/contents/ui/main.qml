@@ -22,6 +22,9 @@ PlasmoidItem {
     // Los mismos colores que llevan los cursores de los agentes (andromeda/cursores.py).
     readonly property var colores: ({ violeta: "#8B5CF6", cian: "#22D3EE", rosa: "#F472B6", ambar: "#FBBF24", verde: "#34D399", coral: "#FB7162" })
     property var cabinas: []
+    // Solo cambia cuando hay una cabina más o una menos: si las miniaturas dependieran de
+    // «cabinas», cada repaso cortaría y volvería a pedir su imagen en vivo.
+    property var nombres: []
     property bool cargada: false
     property string elegida: ""
     readonly property var actual: cabinas.find((c) => c.nombre === elegida) || cabinas[0] || null
@@ -47,11 +50,22 @@ PlasmoidItem {
             if (d.cabinas !== undefined) {
                 cabinas = d.cabinas;
                 cargada = true;
+                const n = cabinas.map((c) => c.nombre);
+                if (n.join(" ") !== nombres.join(" ")) {
+                    nombres = n;
+                }
                 if (!cabinas.some((c) => c.nombre === elegida)) {
                     elegida = cabinas.length > 0 ? cabinas[0].nombre : "";
                 }
             }
         });
+    }
+
+    // Lo que avisa una cabina al momento: «trabajando», «en pausa», quién tiene el control.
+    function actualizar(nuevo) {
+        if (nuevo && nuevo.nombre) {
+            cabinas = cabinas.map((c) => c.nombre === nuevo.nombre ? Object.assign({}, c, { estado: nuevo, abierta: true }) : c);
+        }
     }
 
     function mirarCambios() {
@@ -170,11 +184,13 @@ PlasmoidItem {
             x: raiz.cabinas.length > 1 ? 36 + (anchoMaximo - width) / 2 : (parent.width - width) / 2
             y: 70
             cabina: raiz.actual
+            tono: raiz.tono(raiz.actual)
             sesion: raiz.sesion
             mando: raiz.mando
             calma: sala.calma
             toma: raiz.toma
-            onPedirFoto: ordenes.pedir([raiz.programa, "hacer", raiz.actual.nombre, '{"hacer":"ver"}'], () => { raiz.toma += 1; })
+            onPedirFoto: ordenes.pedir([raiz.programa, "hacer", raiz.actual.nombre, '{"hacer":"ver","sin_cursor":true}'], () => { raiz.toma += 1; })
+            onCambio: (nuevo) => raiz.actualizar(nuevo)
             onSoltar: raiz.tomar(false)
             onMandoChanged: if (mando) forceActiveFocus()
         }
@@ -197,11 +213,12 @@ PlasmoidItem {
             visible: raiz.cabinas.length > 1
 
             Repeater {
-                model: raiz.cabinas.filter((c) => !raiz.actual || c.nombre !== raiz.actual.nombre).slice(0, 3)
+                model: raiz.nombres.filter((n) => n !== raiz.elegida).slice(0, 3)
 
                 Item {
                     id: otra
-                    required property var modelData
+                    required property string modelData
+                    readonly property var cabina: raiz.cabinas.find((c) => c.nombre === modelData) || null
                     property int fotos: 0
                     width: 196
                     height: 138
@@ -210,11 +227,13 @@ PlasmoidItem {
                     Ventanal {
                         anchors.fill: parent
                         grande: false
-                        cabina: otra.modelData
+                        cabina: otra.cabina
+                        tono: raiz.tono(otra.cabina)
                         sesion: raiz.sesion
                         calma: sala.calma
                         toma: otra.fotos
-                        onPedirFoto: ordenes.pedir([raiz.programa, "hacer", otra.modelData.nombre, '{"hacer":"ver"}'], () => { otra.fotos += 1; })
+                        onCambio: (nuevo) => raiz.actualizar(nuevo)
+                        onPedirFoto: ordenes.pedir([raiz.programa, "hacer", otra.modelData, '{"hacer":"ver","sin_cursor":true}'], () => { otra.fotos += 1; })
                     }
 
                     Etiqueta {
@@ -223,8 +242,8 @@ PlasmoidItem {
                         rotation: 0.9
                         letra: 11
                         ancho: 160
-                        texto: otra.modelData.titulo
-                        tono: raiz.tono(otra.modelData)
+                        texto: otra.cabina ? otra.cabina.titulo : ""
+                        tono: raiz.tono(otra.cabina)
                     }
 
                     // Un foquito con el color de la cabina: encendido si el agente trabaja.
@@ -233,7 +252,7 @@ PlasmoidItem {
                         width: 10
                         height: 10
                         radius: 5
-                        color: otra.modelData.estado ? raiz.tono(otra.modelData) : "#2A2550"
+                        color: otra.cabina && otra.cabina.estado ? raiz.tono(otra.cabina) : "#2A2550"
                         border.width: 1
                         border.color: Qt.rgba(1, 1, 1, 0.4)
                     }
@@ -253,13 +272,13 @@ PlasmoidItem {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: raiz.elegida = otra.modelData.nombre
+                        onClicked: raiz.elegida = otra.modelData
                     }
 
-                    Keys.onReturnPressed: raiz.elegida = modelData.nombre
+                    Keys.onReturnPressed: raiz.elegida = modelData
                     Accessible.role: Accessible.Button
-                    Accessible.name: modelData.titulo
-                    Accessible.onPressAction: raiz.elegida = modelData.nombre
+                    Accessible.name: cabina ? cabina.titulo : ""
+                    Accessible.onPressAction: raiz.elegida = modelData
                 }
             }
         }
@@ -500,13 +519,25 @@ PlasmoidItem {
         Rectangle {
             anchors.fill: parent
             visible: raiz.panel !== ""
+            z: 5
             color: Qt.rgba(0.02, 0.015, 0.06, 0.66)
-            MouseArea { anchors.fill: parent; onClicked: raiz.panel = "" }
+            // Un clic fuera de la tarjeta la cierra; dentro, no.
+            MouseArea {
+                id: alrededor
+                anchors.fill: parent
+                onClicked: (m) => {
+                    const tarjeta = [nueva, revision, conectar].find((t) => t.visible);
+                    if (!tarjeta || !tarjeta.contains(mapToItem(tarjeta, m.x, m.y))) {
+                        raiz.panel = "";
+                    }
+                }
+            }
         }
 
         Nueva {
             id: nueva
             anchors.centerIn: parent
+            z: 6
             visible: raiz.panel === "nueva"
             colores: raiz.colores
             ocupada: raiz.ocupada
@@ -534,7 +565,9 @@ PlasmoidItem {
         }
 
         Cambios {
+            id: revision
             anchors.centerIn: parent
+            z: 6
             visible: raiz.panel === "cambios"
             lista: raiz.cambios
             ocupada: raiz.ocupada
@@ -550,6 +583,7 @@ PlasmoidItem {
         Tarjeta {
             id: conectar
             anchors.centerIn: parent
+            z: 6
             visible: raiz.panel === "conectar"
             relleno: 26
             width: 600

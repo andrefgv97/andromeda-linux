@@ -1,15 +1,14 @@
 """Cabinas sin pantalla: qué carpetas se pueden compartir, deshacer lo que hizo el agente,
-los cursores con nombre, las combinaciones de teclas y la conversación MCP."""
+el cursor de cada agente, las combinaciones de teclas y la conversación MCP."""
 
 import io
 import json
 import os
 import shutil
-import struct
 import unittest
 from pathlib import Path
 
-from apoyo import CasaDePrueba, cargar
+from apoyo import RAIZ, CasaDePrueba, cargar
 
 from andromeda import cabina_mcp, cabinas, cursores, ei, ocupado
 
@@ -137,18 +136,18 @@ class Grabando(unittest.TestCase):
 
 @unittest.skipUnless(cursores.BASE.is_dir(), "sin el tema de cursores Breeze")
 class Cursores(unittest.TestCase):
-    def test_tema_con_nombre(self):
-        with CasaDePrueba() as casa:
-            cursores.crear_tema(casa / "tema", cursores.COLORES["cian"], "Claude")
-            con, sin = (cursores.leer((casa / "tema" / "cursors" / f).read_bytes()) for f in ("default", "grabbing"))
-            self.assertEqual([i[0] for i in con], [24, 48])
-            self.assertGreater(con[0][1], 60)                  # cabe el nombre
-            self.assertEqual(sin[0][1:3], (32, 32))
-            original = next(i for i in cursores.leer((cursores.BASE / "default").read_bytes()) if i[0] == 24)
-            self.assertEqual(con[0][3:5], original[3:5])       # la punta sigue en su lugar
-            b, g, r, a = struct.unpack("4B", con[0][6][(12 * con[0][1] + 6) * 4:][:4])
-            self.assertGreater(b, r)                           # cian, no negro
-            self.assertEqual(a, 255)
+    def test_flecha_del_color_de_la_cabina(self):
+        dibujo, x, y = cursores.flecha(cursores.COLORES["cian"])
+        original = next(i for i in cursores.leer((cursores.BASE / "default").read_bytes()) if i[0] == 24)
+        self.assertEqual((dibujo.size, (x, y)), (original[1:3], original[3:5]))     # la punta sigue en su lugar
+        r, _, b, a = dibujo.getpixel((x + 2, y + 6))
+        self.assertGreater(b, r)                           # cian, no negro
+        self.assertEqual(a, 255)
+
+    def test_la_ventana_usa_los_mismos_colores(self):
+        qml = (RAIZ / "usr/share/plasma/plasmoids/org.andromeda.cabinas/contents/ui/main.qml").read_text(encoding="utf-8")
+        for nombre, rgb in cursores.COLORES.items():
+            self.assertIn('%s: "#%02X%02X%02X"' % (nombre, *rgb), qml)
 
 
 class Conversacion(ConCasa):

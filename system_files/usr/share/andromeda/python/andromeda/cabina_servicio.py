@@ -67,6 +67,7 @@ class Servicio(dbus.service.Object):
         self.procesos = {}
         self.manos = self.puerta = self.bus_kwin = None
         self.interior = self.flecha = None
+        self.asomando = False
         self.esperas = {}                    # número de petición al interior → cola de respuesta
         self.numero = 0
         self.pulsado = set()                 # botones y teclas que la persona tiene apretados
@@ -95,11 +96,10 @@ class Servicio(dbus.service.Object):
 
     def armar(self):
         shutil.rmtree(self.dir, ignore_errors=True)
-        for sub in ("", "config", "datos", "puerta", "iconos", "etc"):
+        for sub in ("", "config", "datos", "puerta", "etc"):
             (self.dir / sub).mkdir(parents=True, mode=0o700, exist_ok=True)
         self.publicar()
         self.sin_antes = cabinas.guardar_antes(self.conf)
-        tema = cursores.crear_tema(self.dir / "iconos" / "andromeda-cabina", cursores.COLORES[self.conf["color"]], self.conf["titulo"])
 
         # Un bus solo para KWin: nada de la sesión de la persona se asoma ahí.
         bus = self.dir / "bus-kwin"
@@ -112,7 +112,6 @@ class Servicio(dbus.service.Object):
             "[Windows]\nPlacement=Maximizing\nFocusPolicy=ClickToFocus\n[Plugins]\nblurEnabled=false\noverviewEnabled=false\n"
             "windowviewEnabled=false\nscreenedgeEnabled=false\nzoomEnabled=false\nshakecursorEnabled=false\n"
             "[ElectricBorders]\nTop=None\nTopLeft=None\n[Effect-overview]\nBorderActivate=9\n[Wayland]\nInputMethod=\n", encoding="utf-8")
-        (config / "kcminputrc").write_text(f"[Mouse]\ncursorTheme={tema}\ncursorSize=24\n", encoding="utf-8")
         (config / "kxkbrc").write_text("[Layout]\nLayoutList=us\nUse=true\n", encoding="utf-8")
         (config / "kdeglobals").write_text("[KDE]\nAnimationDurationFactor=0\nLookAndFeelPackage=org.andromeda.cosmico.desktop\n", encoding="utf-8")
         ambiente = {k: v for k, v in os.environ.items()
@@ -122,7 +121,7 @@ class Servicio(dbus.service.Object):
             XDG_RUNTIME_DIR=str(self.dir), XDG_CONFIG_HOME=str(config), XDG_DATA_HOME=str(self.dir / "datos"),
             XDG_CACHE_HOME=str(cabinas.carpeta(self.nombre) / "cache"), DBUS_SESSION_BUS_ADDRESS=f"unix:path={bus}",
             PIPEWIRE_REMOTE=f"{sesion}/pipewire-0", PIPEWIRE_RUNTIME_DIR=sesion,
-            XCURSOR_PATH=f"{self.dir / 'iconos'}:/usr/share/icons", XCURSOR_THEME=tema, XCURSOR_SIZE="24",
+            XCURSOR_THEME="breeze_cursors", XCURSOR_SIZE="24",
             # Este KWin es privado y por la puerta de las apps no se llega a estos permisos.
             KWIN_WAYLAND_NO_PERMISSION_CHECKS="1", KWIN_SCREENSHOT_NO_PERMISSION_CHECKS="1")
         extra = os.environ.get("ANDROMEDA_CABINA_PRELOAD")           # solo el laboratorio de pruebas
@@ -137,7 +136,8 @@ class Servicio(dbus.service.Object):
         self.puerta = wayland.Cliente(self.dir / "wayland")
         self.puerta.abrir_puerta(self.dir / "puerta" / "wayland-0", "cabina", self.nombre)
         try:
-            self.nodo, self.serie = self.puerta.transmitir()
+            # Sin puntero: la ventana de Cabinas dibuja el suyo, con el nombre de la cabina.
+            self.nodo, self.serie = self.puerta.transmitir(con_puntero=False)
         except wayland.ErrorWayland as e:    # sin PipeWire no hay vista en vivo, pero la cabina sirve
             print("sin imagen en vivo:", e, flush=True)
         self.conectar_manos()
@@ -231,7 +231,7 @@ class Servicio(dbus.service.Object):
     def estado(self):
         return {"pid": os.getpid(), "nombre": self.nombre, "titulo": self.conf["titulo"], "color": self.conf["color"], "lista": self.lista,
                 "ancho": self.ancho, "alto": self.alto, "nodo": self.nodo, "serie": self.serie, "control": self.control, "pausa": self.pausa,
-                "actividad": self.actividad, "haciendo": self.haciendo, "internet": self.conf["internet"],
+                "x": round(self.x), "y": round(self.y), "actividad": self.actividad, "haciendo": self.haciendo, "internet": self.conf["internet"],
                 "carpetas": [c["dentro"] for c in self.conf["carpetas"]], "sin_deshacer": self.sin_antes}
 
     def publicar(self):
@@ -239,6 +239,22 @@ class Servicio(dbus.service.Object):
         comun.escribir_json(self.dir / "estado.json", estado)
         if self.lista:
             GLib.idle_add(lambda: self.Cambio(json.dumps(estado, ensure_ascii=False)) and False)
+
+    def asomar(self):
+        """Le avisa a la ventana dónde va el cursor, a lo más unas 60 veces por segundo."""
+        if self.lista and not self.asomando:
+            self.asomando = True
+            GLib.timeout_add(16, self._asomar)
+
+    def _asomar(self):
+        self.asomando = False
+        self.Puntero(float(self.x), float(self.y))
+        return False
+
+    def avisar_clic(self, boton):
+        if self.lista:
+            x, y = float(self.x), float(self.y)
+            GLib.idle_add(lambda: self.Pulso(x, y, boton) and False)
 
     # ── Lo que hace el agente ────────────────────────────────────────────────
     def permiso(self):
@@ -268,6 +284,7 @@ class Servicio(dbus.service.Object):
             k = (1 - math.cos(math.pi * i / pasos)) / 2
             self.x, self.y = x0 + (x - x0) * k, y0 + (y - y0) * k
             self.manos.mover(self.x, self.y)
+            self.asomar()
             time.sleep(0.011)
 
     def con_teclas(self, texto, accion):
@@ -296,6 +313,7 @@ class Servicio(dbus.service.Object):
 
             def clics():
                 for _ in range(max(1, min(3, int(p.get("veces") or 1)))):
+                    self.avisar_clic(boton)
                     self.manos.boton(boton, True)
                     time.sleep(0.03)
                     self.manos.boton(boton, False)
@@ -303,6 +321,7 @@ class Servicio(dbus.service.Object):
             self.con_teclas(p.get("teclas"), clics)
         elif que == "arrastrar":
             self.llevar(p["desde_x"], p["desde_y"])
+            self.avisar_clic(ei.IZQUIERDO)
             self.manos.boton(ei.IZQUIERDO, True)
             try:
                 time.sleep(0.08)
@@ -379,7 +398,7 @@ class Servicio(dbus.service.Object):
         return self.al_interior({"hacer": "abrir", "programa": str(programa), "argumentos": dentro})
 
     def ver(self, p=None):
-        """Una captura de la cabina, en PNG. El cursor va sin el nombre, que le taparía letras al agente."""
+        """Una captura de la cabina, en PNG, con el cursor dibujado del color de la cabina."""
         from PIL import Image
         bus = dbus.bus.BusConnection(f"unix:path={self.dir / 'bus-kwin'}", mainloop=dbus.mainloop.NULL_MAIN_LOOP)
         try:
@@ -403,10 +422,11 @@ class Servicio(dbus.service.Object):
             bus.close()
         ancho, alto, paso, formato = (int(r[k]) for k in ("width", "height", "stride", "format"))
         imagen = Image.frombytes("RGB", (ancho, alto), bytes(datos[:paso * alto]), "raw", "RGBX" if formato >= 16 else "BGRX", paso, 1)
-        if not self.flecha:
-            self.flecha = cursores.flecha(cursores.COLORES[self.conf["color"]])
-        dibujo, px, py = self.flecha
-        imagen.paste(dibujo, (round(self.x) - px, round(self.y) - py), dibujo)
+        if not (p or {}).get("sin_cursor"):
+            if not self.flecha:
+                self.flecha = cursores.flecha(cursores.COLORES[self.conf["color"]])
+            dibujo, px, py = self.flecha
+            imagen.paste(dibujo, (round(self.x) - px, round(self.y) - py), dibujo)
         destino = Path((p or {}).get("archivo") or self.dir / "captura.png")
         temporal = destino.with_name(f".{destino.name}.{threading.get_ident()}")
         imagen.save(temporal, "PNG", compress_level=3)
@@ -510,6 +530,14 @@ class Servicio(dbus.service.Object):
     # ── D-Bus: la ventana de Cabinas, con la persona al mando ────────────────
     @dbus.service.signal(INTERFAZ, signature="s")
     def Cambio(self, estado):
+        return True
+
+    @dbus.service.signal(INTERFAZ, signature="dd")
+    def Puntero(self, x, y):
+        return True
+
+    @dbus.service.signal(INTERFAZ, signature="ddi")
+    def Pulso(self, x, y, boton):
         return True
 
     @dbus.service.method(INTERFAZ, in_signature="", out_signature="s")

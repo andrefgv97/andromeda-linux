@@ -30,8 +30,11 @@ Item {
     readonly property bool enVivo: vivo.item !== null && vivo.item.ready === true
     readonly property string carpetaFotos: "file://" + sesion
     property string sesion: ""         // $XDG_RUNTIME_DIR
+    property color tono: Estilo.violeta
+    readonly property string servicio: cabina ? "org.andromedalinux.Cabina.c_" + cabina.nombre.replace(/-/g, "_") : ""
     property int toma: 0
     signal pedirFoto()
+    signal cambio(var nuevo)           // la cabina avisa en cuanto cambia su estado
 
     readonly property real borde: 72 * e
     readonly property real proporcion: ancho / alto
@@ -76,6 +79,20 @@ Item {
                 }
             }
 
+            // El cursor del agente (o el tuyo, si tienes el control), con el nombre de la cabina.
+            Cursor {
+                id: cursor
+                visible: ventanal.abierta
+                nombre: ventanal.mando ? Estilo.t("Tú", "You") : ventanal.cabina ? ventanal.cabina.titulo : ""
+                tono: ventanal.mando ? "#FF3D6E" : ventanal.tono
+                chico: !ventanal.grande
+                calma: ventanal.calma
+                property real px: ventanal.ancho / 2
+                property real py: ventanal.alto / 2
+                x: px * escritorio.width / ventanal.ancho
+                y: py * escritorio.height / ventanal.alto
+            }
+
             MouseArea {
                 id: raton
                 anchors.fill: parent
@@ -91,6 +108,8 @@ Item {
                     px = m.x * ventanal.ancho / width;
                     py = m.y * ventanal.alto / height;
                     pendiente = true;
+                    cursor.px = px;
+                    cursor.py = py;
                 }
 
                 function soltarPendiente() {
@@ -180,13 +199,49 @@ Item {
 
     function llamar(que, argumentos, firma) {
         DBus.SessionBus.asyncCall({
-            service: "org.andromedalinux.Cabina.c_" + cabina.nombre.replace(/-/g, "_"),
+            service: servicio,
             path: "/org/andromedalinux/Cabina",
             iface: "org.andromedalinux.Cabina",
             member: que,
             arguments: argumentos,
             signature: firma
         });
+    }
+
+    onEstadoChanged: {
+        if (estado && !mando && estado.x !== undefined && Date.now() - ultimoAviso > 1200) {
+            cursor.px = estado.x;
+            cursor.py = estado.y;
+        }
+    }
+    property real ultimoAviso: 0
+
+    DBus.SignalWatcher {
+        enabled: ventanal.abierta
+        busType: DBus.BusType.Session
+        service: ventanal.servicio
+        path: "/org/andromedalinux/Cabina"
+        iface: "org.andromedalinux.Cabina"
+
+        function dbusCambio(texto) {
+            try {
+                ventanal.cambio(JSON.parse(String(texto)));
+            } catch (e) {
+                // El repaso de cada segundo y medio lo corrige.
+            }
+        }
+
+        function dbusPuntero(x, y) {
+            if (!ventanal.mando) {
+                ventanal.ultimoAviso = Date.now();
+                cursor.px = Number(x);
+                cursor.py = Number(y);
+            }
+        }
+
+        function dbusPulso(x, y, boton) {
+            cursor.pulsar();
+        }
     }
 
     // Las teclas pasan por su número físico: así valen los atajos y cualquier distribución.
