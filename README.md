@@ -228,6 +228,32 @@ El escritorio de fábrica: barra arriba con el menú de la app, dock flotante ab
 - **Equipos que ya tenían Andromeda:** al iniciar sesión después de actualizar, el tema se pone solo una vez (barra, dock, fondo, colores, letras y sonidos) y avisa con una notificación. Para volver a ponerlo: `andromeda tema aplicar`.
 - Las imágenes y los sonidos se generan con los programas de `assets/tema/` (no usan fotos ni sonidos ajenos).
 
+## Cuatro herramientas propias
+
+Cada una se usa desde su ventana (en el menú de apps) o con el comando `andromeda`, en español o en inglés. Ninguna viene encendida ni manda nada a internet.
+
+### «Se me fue» — guarda lo que tocaste aunque no estuvieras grabando
+Encendida, recuerda los últimos minutos de la entrada de audio en la memoria; con *Guardar* (o `Meta+Mayús+G`) los deja en Música/Ideas, en FLAC y sin el silencio de las orillas. Nada toca el disco hasta que lo pides, y al apagarla se olvida. Está dentro del widget **Grabadora de ideas** y en `andromeda semefue on|off|guardar`.
+
+### Ecos — tu carpeta personal, en el tiempo
+Copias cifradas en un disco externo: lo conectas y guarda solo lo que cambió, sin formatear el disco ni tocar lo demás que tenga. En la ventana, cada surco de un disco de vinilo es una copia: gíralo hacia atrás para ver tus carpetas como estaban, **escuchar una mezcla de antes y la de ahora** y traer de vuelta lo que quieras junto al archivo actual, sin pisarlo. Espera si estás grabando, jugando o con poca batería, y cada mes hace un simulacro de recuperación. El motor es [restic](https://restic.net): con tu clave de recuperación, las copias se abren en cualquier computadora aunque no tengas Andromeda. También `andromeda ecos ayuda`.
+
+### Cabinas — un escritorio, un ratón y un teclado para cada agente de IA
+Varios agentes y tú pueden trabajar a la vez: cada uno en su cabina, un escritorio aparte (KWin sin pantalla) que no mueve tu cursor ni tus ventanas y que **solo ve las carpetas que le compartas**. Desde la sala de control los miras en vivo, los pausas, tomas el control cuando quieras y deshaces lo que hicieron en tus archivos. Mientras grabas audio se congelan solos. Hablan MCP, así que sirven con Claude Code y cualquier otro agente que use servidores MCP: `andromeda cabina conectar NOMBRE` da la orden exacta. Para verlo sin IA: `andromeda cabina demo`.
+
+La cabina separa el escritorio, los archivos y los procesos, y su internet no llega a lo que escucha tu propio equipo. No es una máquina virtual: comparte el núcleo y la tarjeta gráfica. Para abrir algo en lo que no confías está la Cuarentena.
+
+### Cuarentena — abre un programa dudoso en una máquina desechable
+Suéltalo en la cápsula (o clic derecho en Dolphin → *Abrir en cuarentena*, o `andromeda cuarentena ARCHIVO`). Se abre en una máquina virtual sin disco ni tarjeta de red, con una casa llena de trampas (contraseñas, fotos y canciones inventadas) y un internet de mentira que contesta a todo y no va a ningún lado. Ves su pantalla, puedes darle clic, y al final la máquina desaparece y te queda el expediente: qué archivos abrió, a quién llamó, **qué se llevó**, si cifró algo o se instaló para volver.
+
+- El veredicto lo dan reglas fijas: *Peligroso*, *Sospechoso* o *No vimos nada raro*. **Nunca dice «seguro»**: hay programas que notan que los observan o que esperan días.
+- Si tienes un modelo de IA encendido en tu equipo (Ollama, RamaLama), puede explicarte el expediente en palabras sencillas. Solo redacta: no decide, no tiene herramientas y nada sale del equipo.
+- Prueba programas de Linux: ejecutables, AppImage, guiones, `.jar`, accesos `.desktop` y paquetes `.zip` o `.tar`. Todavía no abre `.exe`, `.rpm`, `.deb` ni Flatpak.
+- Usa KVM si el equipo lo ofrece (cualquier PC reciente); dentro de otra máquina virtual también funciona, pero tarda un par de minutos.
+- Para ver cómo funciona con un ladrón de mentira: `andromeda cuarentena demo`.
+
+Los programas están en `system_files/usr/bin/andromeda-*` y `system_files/usr/share/andromeda/python/andromeda/`; sus pruebas, en `pruebas/` (`just pruebas`), y las imágenes salen de `assets/ventanas/`.
+
 ## Configuración inicial (una sola vez)
 
 1. **Repositorio público.** *Settings → General → Danger Zone → Change visibility → Public*. En repositorios públicos GitHub Actions es gratis y sin límite, y cualquier equipo puede descargar la imagen sin iniciar sesión.
@@ -261,13 +287,14 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | Ruta | Qué es |
 |---|---|
 | `Containerfile` | Receta de la imagen: parte de Bazzite y corre los pasos de `build_files/` |
-| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `90` revisiones, `95` revisión de privacidad y acceso |
+| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `77` Despegue, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso |
+| `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `maquina.sh` prueba la Cuarentena completa y corre en los pull requests |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
 | `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`), revisión del arranque UEFI (`comprobar-uefi.sh`), pruebas en máquina virtual (`test/`) y publicación en Releases (`publicar/`: partes, manifiesto y comprobación de la descarga) |
-| `Justfile` | `just build`, `just iso`, `just lint`, `just logo` |
-| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de los widgets, de la lluvia de código, de Despegue (Sudo, sus luces y su sonido) y de la marca del instalador (`iso/marca/`) |
+| `Justfile` | `just build`, `just iso`, `just lint`, `just pruebas`, `just logo` |
+| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/`, `assets/ventanas/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de los widgets, de la lluvia de código, de Despegue (Sudo, sus luces y su sonido), de las ventanas de Ecos, Cabinas y Cuarentena y de la marca del instalador (`iso/marca/`) |
 | `assets/sudo3d/` | Sudo en 3D: el modelo de Tripo, su esqueleto, sus animaciones y los guiones de Blender que los hacen |
 | `MASCOTA.md`, `LICENSES/`, `REUSE.toml` | Las licencias que no son Apache-2.0: la de Sudo, la mascota (CC BY-NC 4.0, con sus reglas en `MASCOTA.md`), y la GPL de los widgets; `REUSE.toml` dice qué archivos son Sudo |
 | `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub), `promote.yml` (testing → stable), `build-iso.yml` (generar y probar la ISO) y `publicar-iso.yml` (publicarla en Releases) |

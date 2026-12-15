@@ -190,6 +190,22 @@ jobs:
           IMAGE_VERSION: ${{ steps.base.outputs.image_version }}
         run: just build "${IMAGE_NAME}" "${CHANNEL}"
 
+      # Solo en los pull requests: la máquina desechable de la Cuarentena, con el núcleo de
+      # esta imagen. En x86 hay KVM; en ARM se emula, que es como irá en una máquina virtual.
+      - name: Test the disposable machine
+        if: github.event_name == 'pull_request' && steps.changes.outputs.skip != 'true'
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          # Ubuntu no deja que un usuario cualquiera arme su jaula (bubblewrap); Fedora sí.
+          sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0 || true
+          dispositivos=()
+          if [[ -e /dev/kvm ]]; then
+            sudo chmod 666 /dev/kvm
+            dispositivos+=(--device /dev/kvm)
+          fi
+          podman run --rm --privileged "${dispositivos[@]}" -v ./pruebas:/pruebas:ro,z "localhost/${IMAGE_NAME}:${CHANNEL}" bash /pruebas/maquina.sh
+
       - name: Push dated tag
         id: push
         if: env.PUBLISH == 'true' && steps.changes.outputs.skip != 'true'
