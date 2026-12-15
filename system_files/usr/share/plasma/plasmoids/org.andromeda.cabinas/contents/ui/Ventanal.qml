@@ -142,14 +142,64 @@ Item {
             }
         }
 
-        // Cerrada: el cuarto a oscuras.
-        Text {
+        // Cerrada: el cuarto a oscuras. Si se cerró sola, dice por qué.
+        Column {
             anchors.centerIn: parent
+            width: parent.width - 60
             visible: !ventanal.abierta && ventanal.grande
-            text: Estilo.t("La cabina está cerrada", "The booth is closed")
-            color: Estilo.textoTenue
-            font.family: Estilo.letra
-            font.pixelSize: 17
+            spacing: 8
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: Estilo.t("La cabina está cerrada", "The booth is closed")
+                color: Estilo.textoTenue
+                font.family: Estilo.letra
+                font.pixelSize: 17
+            }
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                visible: text !== ""
+                text: ventanal.cabina && ventanal.cabina.fallo ? ventanal.cabina.fallo : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: "#FBBF24"
+                font.family: Estilo.letra
+                font.pixelSize: 14
+            }
+        }
+
+        // Abierta, pero sin nada en la pantalla: qué se puede hacer con ella.
+        Column {
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.verticalCenter; bottomMargin: 34 }
+            width: Math.min(parent.width - 60, 430)
+            visible: ventanal.abierta && ventanal.grande && ventanal.estado.apps === 0
+            spacing: 8
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: Estilo.t("Un escritorio vacío, con su propio ratón", "An empty desktop with its own mouse")
+                color: Estilo.texto
+                font.family: Estilo.letra
+                font.pixelSize: 18
+                font.weight: Font.DemiBold
+                wrapMode: Text.WordWrap
+            }
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: Estilo.t("Conéctale un agente para que trabaje aquí, o ábrele una app y toma el control para probarlo tú.",
+                               "Connect an agent to work here, or open an app and take control to try it yourself.")
+                color: Estilo.textoSuave
+                font.family: Estilo.letra
+                font.pixelSize: 14
+                wrapMode: Text.WordWrap
+                lineHeight: 1.15
+            }
         }
 
         // En pausa: el cuarto queda en penumbra.

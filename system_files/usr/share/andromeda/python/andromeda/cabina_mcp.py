@@ -81,7 +81,9 @@ class Servidor:
     def usar(self, nombre, argumentos):
         if not cabinas.estado(self.nombre):
             cabinas.encender(self.nombre)
-        argumentos = dict(argumentos or {})
+        # Solo lo que la herramienta declara: nada más llega a la cabina.
+        suyas = next(h for h in herramientas() if h["name"] == nombre)["inputSchema"]["properties"]
+        argumentos = {k: v for k, v in (argumentos or {}).items() if k in suyas}
         quiere_ver = argumentos.pop("ver", True) if nombre != "apps" else False
         contenido, mal = [], False
         if nombre != "ver":

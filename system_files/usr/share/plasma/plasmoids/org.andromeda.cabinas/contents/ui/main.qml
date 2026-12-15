@@ -30,8 +30,10 @@ PlasmoidItem {
     readonly property var actual: cabinas.find((c) => c.nombre === elegida) || cabinas[0] || null
     readonly property bool mando: !!actual && !!actual.estado && actual.estado.control === "persona"
     property var cambios: []
+    property bool mezclados: false
     property string sesion: ""
-    property string panel: ""               // "", nueva, cambios o conectar
+    property string panel: ""               // "", nueva, apps, cambios o conectar
+    property var apps: []                   // las que se pueden abrir en una cabina
     property bool ocupada: false
     property string aviso: ""
     property int toma: 0
@@ -77,6 +79,7 @@ PlasmoidItem {
         ordenes.leer([programa, "cambios", de, "--json"], (d) => {
             if (de === elegida) {
                 cambios = d.cambios || [];
+                mezclados = d.mezclados === true;
             }
         });
     }
@@ -114,14 +117,14 @@ PlasmoidItem {
     Ordenes { id: ordenes }
 
     Timer {
-        interval: 1500
+        interval: 3500
         repeat: true
         running: true
         onTriggered: raiz.refrescar()
     }
 
     Timer {
-        interval: 6000
+        interval: 8000
         repeat: true
         running: raiz.panel === ""
         onTriggered: raiz.mirarCambios()
@@ -485,6 +488,18 @@ PlasmoidItem {
 
                 Tecla {
                     luz: raiz.tono(raiz.actual)
+                    disponible: !!raiz.actual && !!raiz.actual.estado && raiz.actual.estado.pausa === ""
+                    icono: "view-app-grid-symbolic"
+                    texto: Estilo.t("Abrir una app", "Open an app")
+                    onClicked: {
+                        estante.empezar();
+                        raiz.panel = "apps";
+                        ordenes.leer([raiz.programa, "hacer", raiz.actual.nombre, '{"hacer":"apps"}'], (d) => { raiz.apps = d.apps || []; });
+                    }
+                }
+
+                Tecla {
+                    luz: raiz.tono(raiz.actual)
                     disponible: !!raiz.actual
                     icono: "network-connect"
                     texto: Estilo.t("Conectar un agente", "Connect an agent")
@@ -526,7 +541,7 @@ PlasmoidItem {
                 id: alrededor
                 anchors.fill: parent
                 onClicked: (m) => {
-                    const tarjeta = [nueva, revision, conectar].find((t) => t.visible);
+                    const tarjeta = [nueva, estante, revision, conectar].find((t) => t.visible);
                     if (!tarjeta || !tarjeta.contains(mapToItem(tarjeta, m.x, m.y))) {
                         raiz.panel = "";
                     }
@@ -564,12 +579,30 @@ PlasmoidItem {
             }
         }
 
+        Apps {
+            id: estante
+            anchors.centerIn: parent
+            z: 6
+            visible: raiz.panel === "apps"
+            lista: raiz.apps
+            onCerrar: raiz.panel = ""
+            onAbrir: (id) => {
+                raiz.mandar(["hacer", raiz.actual.nombre, JSON.stringify({ hacer: "abrir", programa: id, persona: true })], (d) => {
+                    if (d.error !== undefined) {
+                        aviso = d.mensaje || d.error;
+                    }
+                });
+                raiz.panel = "";
+            }
+        }
+
         Cambios {
             id: revision
             anchors.centerIn: parent
             z: 6
             visible: raiz.panel === "cambios"
             lista: raiz.cambios
+            mezclados: raiz.mezclados
             ocupada: raiz.ocupada
             onCerrar: raiz.panel = ""
             function hacer(que) {

@@ -14,6 +14,7 @@ Tarjeta {
 
     property var lista: []
     property bool ocupada: false
+    property bool mezclados: false          // el equipo se apagó con la cabina abierta
     signal deshacer()
     signal aceptar()
     signal cerrar()
@@ -58,9 +59,12 @@ Tarjeta {
 
         Text {
             Layout.fillWidth: true
-            text: Estilo.t("Si lo deshaces, tus archivos vuelven a como estaban al abrir la cabina y lo que hizo el agente queda en la papelera.",
-                           "If you undo it, your files go back to how they were when the booth opened and what the agent did goes to the trash.")
-            color: Estilo.textoSuave
+            text: hoja.mezclados
+                  ? Estilo.t("El equipo se apagó con la cabina abierta: aquí puede haber cambios tuyos de después. Si lo deshaces, lo de ahora queda en la papelera.",
+                             "The computer went off with the booth open: some of these changes may be yours, made later. If you undo it, what is there now goes to the trash.")
+                  : Estilo.t("Es todo lo que cambió mientras la cabina estuvo abierta, también lo tuyo. Si lo deshaces, esos archivos vuelven a como estaban y lo de ahora queda en la papelera.",
+                             "This is everything that changed while the booth was open, yours included. If you undo it, those files go back to how they were and what is there now goes to the trash.")
+            color: hoja.mezclados ? "#FBBF24" : Estilo.textoSuave
             font.family: Estilo.letra
             font.pixelSize: 12
             wrapMode: Text.WordWrap

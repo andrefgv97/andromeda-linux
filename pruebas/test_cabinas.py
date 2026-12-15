@@ -102,6 +102,38 @@ class Deshacer(ConCasa):
         cabinas.guardar_antes(self.conf)
         self.assertEqual(self.cambios(), [])
 
+    def test_lo_que_cambias_despues_de_cerrar_es_tuyo(self):
+        (self.cancion / "letra.txt").write_text("la cambió el agente")
+        (self.cancion / "demos" / "a").mkdir(parents=True)
+        (self.cancion / "demos" / "a" / "x").write_text("x")
+        (self.cancion / "demos" / "y").write_text("y")
+        cabinas.guardar_cierre(self.conf)                      # como al cerrar la cabina
+        self.assertEqual(self.cambios(), [("nuevo", "demos"), ("cambiado", "letra.txt")])
+        (self.cancion / "mio.txt").write_text("de la persona")
+        (self.cancion / "demos" / "mio.txt").write_text("de la persona, en la carpeta del agente")
+        shutil.rmtree(self.cancion / "tomas")                  # lo borró la persona
+        del_agente = [("nuevo", "demos/a"), ("nuevo", "demos/y"), ("cambiado", "letra.txt")]
+        self.assertEqual(self.cambios(), del_agente)
+        cabinas.guardar_antes(self.conf)                       # la abre otra vez sin haber revisado
+        self.assertEqual(self.cambios(), del_agente)
+        cabinas.guardar_cierre(self.conf)
+        self.assertEqual(len(cabinas.deshacer("mezcla")), 3)
+        self.assertEqual(sorted(self.papelera), ["demos/a", "demos/y", "letra.txt"])
+        self.assertNotEqual((self.cancion / "letra.txt").read_text(), "la cambió el agente")
+        self.assertTrue((self.cancion / "mio.txt").exists() and (self.cancion / "demos" / "mio.txt").exists())
+        self.assertFalse((self.cancion / "tomas").exists())
+        self.assertEqual(self.cambios(), [])
+
+    def test_si_sigues_tu_el_trabajo_del_agente_ya_es_tuyo(self):
+        (self.cancion / "letra.txt").write_text("la cambió el agente")
+        cabinas.guardar_cierre(self.conf)
+        (self.cancion / "letra.txt").write_text("y la persona siguió escribiendo")
+        self.assertEqual(self.cambios(), [])
+        self.assertFalse(cabinas.mal_cerrada("mezcla"))
+        (cabinas.carpeta("mezcla") / "cierre.json").unlink()   # se fue la luz con la cabina abierta
+        self.assertTrue(cabinas.mal_cerrada("mezcla"))
+        self.assertEqual(self.cambios(), [("cambiado", "letra.txt")])
+
     def test_solo_leer_no_guarda_antes(self):
         conf = cabinas.nueva("Lectora", [(str(self.cancion), "ro")])
         cabinas.guardar_antes(conf)

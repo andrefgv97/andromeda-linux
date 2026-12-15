@@ -21,6 +21,12 @@ from pathlib import Path
 
 IDIOMA = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").split(".")[0]
 APPS = [Path(d) / "applications" for d in os.environ.get("XDG_DATA_DIRS", "/usr/share").split(":")]
+# Lo que no se ofrece en la lista: herramientas del equipo de la persona (aquí dentro no tienen
+# nada que manejar) y programas que necesitan servicios del sistema que la cabina no ve.
+DEL_EQUIPO = {"Settings", "HardwareSettings", "PackageManager", "Security", "X-WayDroid-App"}
+DE_ADENTRO = {"FileManager", "TerminalEmulator"}
+FUERA = re.compile(r"(andromeda-|steam|bazzite|waydroid|net\.lutris|io\.github\.kolunmi|org\.gnome\.diskutility|org\.kde\.(kdeconnect|krdc|krfb|spectacle|kdebugsettings)"
+                   r"|(discourse|bbrew|webapp-manager|btrfs-assistant)$)", re.IGNORECASE)
 
 
 def leer_app(ruta):
@@ -39,7 +45,13 @@ def leer_app(ruta):
         return None
     nombre = datos.get(f"Name[{IDIOMA}]") or datos.get(f"Name[{IDIOMA[:2]}]") or datos.get("Name", ruta.stem)
     return {"id": ruta.stem, "nombre": nombre, "otro": datos.get("Name", ""), "orden": datos["Exec"], "terminal": datos.get("Terminal") == "true",
-            "oculta": "true" in (datos.get("NoDisplay"), datos.get("Hidden"))}
+            "icono": datos.get("Icon", ""),
+            "oculta": "true" in (datos.get("NoDisplay"), datos.get("Hidden")), "sirve": sirve(ruta.stem, datos.get("Categories", ""))}
+
+
+def sirve(ident, categorias):
+    clases = set(categorias.split(";"))
+    return not FUERA.match(ident) and not clases & DEL_EQUIPO and ("System" not in clases or bool(clases & DE_ADENTRO))
 
 
 def todas():
@@ -103,10 +115,12 @@ def main():
             except (OSError, ValueError) as e:
                 respuesta = {"error": "abrir", "mensaje": str(e)}
         elif que == "apps":
-            respuesta["apps"] = sorted(({"id": a["id"], "nombre": a["nombre"]} for a in todas().values() if not a["oculta"]),
+            respuesta["apps"] = sorted(({"id": a["id"], "nombre": a["nombre"], "icono": a["icono"]} for a in todas().values()
+                                        if not a["oculta"] and a["sirve"]),
                                        key=lambda a: a["nombre"].lower())
         procesos = [p for p in procesos if p.poll() is None]
-        print(json.dumps(dict(respuesta, n=pedido.get("n")), ensure_ascii=False), flush=True)
+        # «vivas»: cuántas de las apps que se abrieron siguen abiertas.
+        print(json.dumps(dict(respuesta, n=pedido.get("n"), vivas=len(procesos) - 1), ensure_ascii=False), flush=True)
     for p in procesos[1:]:
         try:
             os.killpg(p.pid, signal.SIGTERM)

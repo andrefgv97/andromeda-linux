@@ -43,7 +43,8 @@ PUNTOS = {"violeta": Color.violeta, "cian": Color.cian, "rosa": Color.rosa, "amb
 def como_va(conf):
     e = cabinas.estado(conf["nombre"])
     if not e:
-        return "cerrada", f"{Color.tenue}{t('cerrada', 'closed')}{Color.fin}"
+        fallo = cabinas.tropiezo(conf["nombre"])
+        return "cerrada", f"{Color.tenue}{t('cerrada', 'closed')}{Color.fin}" + (f"  {Color.amarillo}{fallo}{Color.fin}" if fallo else "")
     if e["control"] == "persona":
         return "tuya", t("la tienes tú", "you are in control")
     if e["pausa"]:
@@ -57,7 +58,7 @@ def cmd_lista(banderas):
         salida = []
         for conf in todas:
             e = cabinas.estado(conf["nombre"])
-            salida.append({**conf, "abierta": bool(e), "estado": e, "carpetas": conf["carpetas"]})
+            salida.append({**conf, "abierta": bool(e), "estado": e, "fallo": "" if e else cabinas.tropiezo(conf["nombre"]), "carpetas": conf["carpetas"]})
         print(json.dumps({"cabinas": salida}, ensure_ascii=False))
         return
     comun.titulo(t("Cabinas", "Booths"), t("un escritorio y un ratón para cada agente", "a desktop and a mouse for each agent"))
@@ -116,7 +117,7 @@ def cmd_nueva(argumentos):
 
 
 def abrir_app(nombre, orden):
-    r = cabinas.hablar(nombre, {"hacer": "abrir", "programa": orden[0], "argumentos": orden[1:]})
+    r = cabinas.hablar(nombre, {"hacer": "abrir", "programa": orden[0], "argumentos": orden[1:], "persona": True})
     if r.get("error"):
         raise Fallo(r.get("mensaje") or r["error"], r.get("mensaje") or r["error"])
 
@@ -126,9 +127,9 @@ def ventana():
 
 
 def cmd_cambios(nombre, banderas):
-    lista = cabinas.cambios(nombre)
+    lista, mezclados = cabinas.cambios(nombre), cabinas.mal_cerrada(nombre)
     if "--json" in banderas:
-        print(json.dumps({"cambios": lista}, ensure_ascii=False))
+        print(json.dumps({"cambios": lista, "mezclados": mezclados}, ensure_ascii=False))
         return
     if not lista:
         print(t("Nada cambió en tus carpetas.", "Nothing changed in your folders."))
@@ -139,6 +140,8 @@ def cmd_cambios(nombre, banderas):
         print(f"  {color}{signo}{Color.fin} {c['carpeta']}/{c['ruta']}  {Color.tenue}{palabra}{Color.fin}")
     if len(lista) > 200:
         print(f"  … {len(lista) - 200} " + t("más", "more"))
+    if mezclados:
+        print(f"\n  {Color.amarillo}{t('El equipo se apagó con la cabina abierta: aquí puede haber cambios tuyos de después.', 'The computer went off with the booth open: some of these changes may be yours, made later.')}{Color.fin}")
     print(f"\n  {Color.tenue}{t('Dejarlas como estaban: andromeda cabina deshacer', 'Put them back: andromeda cabina undo')} {nombre} · "
           f"{t('Quedarte con los cambios: andromeda cabina aceptar', 'Keep the changes: andromeda cabina accept')} {nombre}{Color.fin}")
 

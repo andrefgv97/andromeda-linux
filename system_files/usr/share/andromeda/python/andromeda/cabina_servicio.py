@@ -12,6 +12,7 @@ SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
 """
 
+import glob
 import json
 import math
 import os
@@ -67,12 +68,15 @@ class Servicio(dbus.service.Object):
         self.procesos = {}
         self.manos = self.puerta = self.bus_kwin = None
         self.interior = self.flecha = None
+        self.apps = 0                        # cuántas apps tiene abiertas
         self.asomando = False
         self.esperas = {}                    # número de petición al interior → cola de respuesta
         self.numero = 0
+        self.turno = threading.Lock()
         self.pulsado = set()                 # botones y teclas que la persona tiene apretados
         self.ordenes = queue.Queue()
         self.cerrando = threading.Event()
+        self.tropiezo = ""                   # si algo suyo se cierra solo, por qué
         self.bucle = GLib.MainLoop()
 
     # ── Armar ────────────────────────────────────────────────────────────────
@@ -101,6 +105,13 @@ class Servicio(dbus.service.Object):
         self.publicar()
         self.sin_antes = cabinas.guardar_antes(self.conf)
 
+        # Sin tarjeta, KWin dibuja con el procesador, pero necesita /dev/udmabuf. Si falta todo,
+        # arranca y se cierra a los pocos segundos: mejor decirlo antes.
+        extra = os.environ.get("ANDROMEDA_CABINA_PRELOAD")           # solo el laboratorio de pruebas
+        if not extra and not any(os.access(r, os.R_OK | os.W_OK) for r in [*glob.glob("/dev/dri/renderD*"), "/dev/udmabuf"]):
+            raise RuntimeError(t("Falta con qué dibujar su pantalla: ni tarjeta gráfica (/dev/dri) ni /dev/udmabuf.",
+                                 "There is nothing to draw its screen with: no graphics card (/dev/dri) and no /dev/udmabuf."))
+
         # Un bus solo para KWin: nada de la sesión de la persona se asoma ahí.
         bus = self.dir / "bus-kwin"
         (self.dir / "bus.conf").write_text(BUS_PRIVADO.format(ruta=bus), encoding="utf-8")
@@ -124,7 +135,6 @@ class Servicio(dbus.service.Object):
             XCURSOR_THEME="breeze_cursors", XCURSOR_SIZE="24",
             # Este KWin es privado y por la puerta de las apps no se llega a estos permisos.
             KWIN_WAYLAND_NO_PERMISSION_CHECKS="1", KWIN_SCREENSHOT_NO_PERMISSION_CHECKS="1")
-        extra = os.environ.get("ANDROMEDA_CABINA_PRELOAD")           # solo el laboratorio de pruebas
         if extra:
             ambiente["LD_PRELOAD"] = extra
         self.proceso("kwin", ["kwin_wayland", "--virtual", "--width", str(self.ancho), "--height", str(self.alto), "--no-lockscreen",
@@ -169,7 +179,11 @@ class Servicio(dbus.service.Object):
                 orden += ["--symlink", os.readlink(f"/{raiz}"), f"/{raiz}"]
         orden += ["--ro-bind", "/etc", "/etc", "--proc", "/proc", "--dev", "/dev", "--ro-bind", "/sys", "/sys", "--tmpfs", "/tmp",
                   "--tmpfs", "/var", "--tmpfs", "/run", "--dir", "/var/tmp", "--symlink", "../run", "/var/run", "--perms", "0700", "--dir", corre,
-                  "--bind", str(self.dir / "puerta" / "wayland-0"), f"{corre}/wayland-0", "--bind", str(casa), cabinas.CASA_DENTRO]
+                  "--bind", str(self.dir / "puerta" / "wayland-0"), f"{corre}/wayland-0", "--bind", str(casa), cabinas.CASA_DENTRO,
+                  # Las apps de Flatpak. Sus datos quedan en la carpeta de la cabina: el navegador
+                  # del agente no tiene tus sesiones ni tu historial.
+                  "--ro-bind-try", "/var/lib/flatpak", "/var/lib/flatpak",
+                  "--ro-bind-try", os.path.expanduser("~/.local/share/flatpak"), f"{cabinas.CASA_DENTRO}/.local/share/flatpak"]
         for archivo in ("passwd", "group", "machine-id"):
             orden += ["--ro-bind", str(etc / archivo), f"/etc/{archivo}"]
         # /etc/resolv.conf suele ser un enlace a /run: se deja listo lo que haya del otro lado.
@@ -185,7 +199,7 @@ class Servicio(dbus.service.Object):
                   "XDG_RUNTIME_DIR": corre, "WAYLAND_DISPLAY": "wayland-0", "XDG_SESSION_TYPE": "wayland", "XDG_CURRENT_DESKTOP": "KDE",
                   "XDG_SESSION_DESKTOP": "KDE", "KDE_FULL_SESSION": "true", "KDE_SESSION_VERSION": "6", "QT_QPA_PLATFORM": "wayland", "GDK_BACKEND": "wayland",
                   "SDL_VIDEODRIVER": "wayland", "MOZ_ENABLE_WAYLAND": "1", "ELECTRON_OZONE_PLATFORM_HINT": "wayland", "QT_QUICK_CONTROLS_STYLE": "org.kde.desktop",
-                  "XDG_DATA_DIRS": "/usr/local/share:/usr/share", "XDG_CONFIG_DIRS": "/etc/xdg", "TERM": "xterm-256color", "KIO_DISABLE_CACHE_CLEANER": "1"}
+                  "XDG_DATA_DIRS": f"{cabinas.CASA_DENTRO}/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share", "XDG_CONFIG_DIRS": "/etc/xdg", "TERM": "xterm-256color", "KIO_DISABLE_CACHE_CLEANER": "1"}
         propio.update({k: v for k, v in os.environ.items() if k == "LANG" or k.startswith("LC_") or k in ("TZ", "LIBGL_ALWAYS_SOFTWARE")})
         for clave, valor in propio.items():
             orden += ["--setenv", clave, valor]
@@ -213,25 +227,34 @@ class Servicio(dbus.service.Object):
                 dato = json.loads(linea)
             except ValueError:
                 continue
+            if isinstance(dato.get("vivas"), int) and dato["vivas"] != self.apps:
+                self.apps = dato["vivas"]
+                if self.lista:
+                    self.publicar()
             cola = self.esperas.pop(dato.get("n"), None)
             if cola:
                 cola.put(dato)
 
     def al_interior(self, pedido, espera=20):
-        self.numero += 1
-        cola = self.esperas[self.numero] = queue.Queue()
+        cola = queue.Queue()
         try:
-            self.interior.stdin.write((json.dumps(dict(pedido, n=self.numero)) + "\n").encode())
-            self.interior.stdin.flush()
+            with self.turno:                 # lo llaman el obrero y el vigilante a la vez
+                self.numero += 1
+                numero = self.numero
+                self.esperas[numero] = cola
+                self.interior.stdin.write((json.dumps(dict(pedido, n=numero)) + "\n").encode())
+                self.interior.stdin.flush()
             return cola.get(timeout=espera)
-        except (OSError, queue.Empty):
+        except (OSError, ValueError, queue.Empty):
+            self.esperas.pop(numero, None)
             return {"error": "interior"}
 
     # ── Contar cómo va ───────────────────────────────────────────────────────
     def estado(self):
         return {"pid": os.getpid(), "nombre": self.nombre, "titulo": self.conf["titulo"], "color": self.conf["color"], "lista": self.lista,
                 "ancho": self.ancho, "alto": self.alto, "nodo": self.nodo, "serie": self.serie, "control": self.control, "pausa": self.pausa,
-                "x": round(self.x), "y": round(self.y), "actividad": self.actividad, "haciendo": self.haciendo, "internet": self.conf["internet"],
+                "x": round(self.x), "y": round(self.y), "actividad": self.actividad, "haciendo": self.haciendo, "apps": self.apps,
+                "internet": self.conf["internet"],
                 "carpetas": [c["dentro"] for c in self.conf["carpetas"]], "sin_deshacer": self.sin_antes}
 
     def publicar(self):
@@ -257,10 +280,11 @@ class Servicio(dbus.service.Object):
             GLib.idle_add(lambda: self.Pulso(x, y, boton) and False)
 
     # ── Lo que hace el agente ────────────────────────────────────────────────
-    def permiso(self):
+    def permiso(self, persona=False):
+        """¿Puede seguir la orden? «persona»: la pidió la persona desde su ventana, no el agente."""
         if self.cerrando.is_set():
             raise Interrumpida(t("La cabina se está cerrando.", "The booth is closing."))
-        if self.control == "persona":
+        if self.control == "persona" and not persona:
             raise Interrumpida(t("La persona tomó el control de la cabina. Espera a que te la devuelva.",
                                  "The person took control of the booth. Wait until they give it back."))
         if self.pausa:
@@ -303,7 +327,7 @@ class Servicio(dbus.service.Object):
             return self.ver(p)
         if que == "apps":
             return self.al_interior({"hacer": "apps"})
-        self.permiso()
+        self.permiso(persona=que == "abrir" and p.get("persona") is True)
         if que == "mover":
             self.llevar(p["x"], p["y"])
         elif que == "clic":
@@ -509,6 +533,8 @@ class Servicio(dbus.service.Object):
         for clave in ("kwin", "interior"):
             if self.procesos[clave].poll() is not None:
                 print(clave, "terminó", flush=True)
+                self.tropiezo = t("Su escritorio (KWin) se cerró solo.", "Its desktop (KWin) quit by itself.") if clave == "kwin" else \
+                    t("El espacio de sus apps se cerró solo.", "Its app space quit by itself.")
                 self.bucle.quit()
                 return False
         if self.conf.get("pausar_al_grabar") and self.control == "agente" and self.pausa != "persona":
@@ -517,6 +543,8 @@ class Servicio(dbus.service.Object):
                 if self.pausa != "persona" and motivo != self.pausa and not self.cerrando.is_set():
                     self.poner_pausa(motivo)
             threading.Thread(target=mirar, daemon=True).start()
+        if not self.pausa:                   # congelado no contesta
+            threading.Thread(target=self.al_interior, args=({"hacer": "hola"}, 4), daemon=True).start()
         return True
 
     def latido(self):
@@ -630,6 +658,9 @@ class Servicio(dbus.service.Object):
             return 1
         self.desarmar()
         shutil.rmtree(self.dir, ignore_errors=True)
+        if self.tropiezo:
+            comun.escribir_json(self.dir / "fallo.json", {"mensaje": self.tropiezo})
+            return 1
         return 0
 
     def desarmar(self):
@@ -642,6 +673,10 @@ class Servicio(dbus.service.Object):
                 self.interior.wait(6)
             except (OSError, subprocess.TimeoutExpired):
                 cabinas.sistema("stop", cabinas.ambito(self.nombre))
+            try:
+                cabinas.guardar_cierre(self.conf)
+            except OSError as e:
+                print("sin apuntar el cierre:", e, flush=True)
         if self.puerta:
             self.puerta.cerrar()
         for clave in ("interior", "kwin", "bus"):

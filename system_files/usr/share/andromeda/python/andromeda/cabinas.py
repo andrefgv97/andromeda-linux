@@ -152,6 +152,12 @@ def estado(nombre):
     return None
 
 
+def tropiezo(nombre):
+    """Por qué se cerró sola o no se pudo abrir la última vez; "" si no pasó nada de eso."""
+    datos = comun.leer_json(sesion(nombre) / "fallo.json")
+    return str(datos.get("mensaje") or "") if isinstance(datos, dict) else ""
+
+
 def hablar(nombre, pedido, espera=60):
     """Una orden y su respuesta. Fallo si la cabina está cerrada."""
     enchufe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -173,6 +179,7 @@ def sistema(*orden):
 def encender(nombre, espera=40):
     existe(nombre)
     if not estado(nombre):
+        (sesion(nombre) / "fallo.json").unlink(missing_ok=True)      # el de la vez pasada ya no cuenta
         hecho = sistema("start", unidad(nombre))
         limite = time.monotonic() + espera
         while not (estado(nombre) or {}).get("lista"):
@@ -199,6 +206,8 @@ def borrar(nombre):
 
 
 # ── Antes y después de lo que hizo el agente ─────────────────────────────────
+# «antes/» guarda cómo estaban tus carpetas al abrir la cabina y «cierre.json», cómo quedaron
+# al cerrarla. Lo que cambie después de cerrarla ya es tuyo: ni se lista ni se deshace.
 def _copiar_arbol(origen, destino):
     """Copia con fechas y permisos; en btrfs es instantánea y no ocupa más espacio."""
     subprocess.run(["cp", "-a", "--reflink=auto", "-T", str(origen), str(destino)], check=True, capture_output=True)
@@ -233,14 +242,16 @@ def _pesa_mas_que(ruta, tope):
 def guardar_antes(conf):
     """Al abrir: guarda cómo están las carpetas compartidas, salvo que queden cambios sin revisar."""
     base = carpeta(conf["nombre"]) / "antes"
+    cierre = leer_cierre(conf["nombre"])
     sin_copia = []
     for c in conf["carpetas"]:
         if c["modo"] != "rw":
             continue
         lugar = base / c["dentro"]
         if lugar.exists():
-            if any(cambios_de(c, lugar)):
-                continue                     # lo de la vez pasada sigue sin aceptarse
+            # Lo de la vez pasada sigue sin aceptarse: se conserva, con lo tuyo puesto al día.
+            if any(cambios_de(c, lugar, cierre.get(c["dentro"]))) and _poner_al_dia(c, lugar, cierre.get(c["dentro"])):
+                continue
             shutil.rmtree(lugar, ignore_errors=True)
         base.mkdir(parents=True, exist_ok=True)
         origen = Path(c["ruta"])
@@ -252,7 +263,57 @@ def guardar_antes(conf):
         except (subprocess.CalledProcessError, OSError):
             shutil.rmtree(lugar, ignore_errors=True)
             sin_copia.append(c["dentro"])
+    (carpeta(conf["nombre"]) / "cierre.json").unlink(missing_ok=True)
     return sin_copia
+
+
+def guardar_cierre(conf):
+    """Al cerrar: apunta cómo quedó cada archivo, para distinguir lo que cambies tú después."""
+    nombre = conf["nombre"]
+    comun.escribir_json(carpeta(nombre) / "cierre.json", {
+        c["dentro"]: {rel: _firma(s) for rel, s in _arbol(c["ruta"]).items()}
+        for c in conf["carpetas"] if c["modo"] == "rw" and (carpeta(nombre) / "antes" / c["dentro"]).is_dir()})
+
+
+def leer_cierre(nombre):
+    datos = comun.leer_json(carpeta(nombre) / "cierre.json")
+    return datos if isinstance(datos, dict) else {}
+
+
+def _firma(s):
+    """Lo que delata que alguien tocó un archivo: su tipo, su tamaño y su fecha."""
+    if stat.S_ISDIR(s.st_mode):
+        return [stat.S_IFMT(s.st_mode), 0, 0]        # la fecha de una carpeta cambia con lo que tiene dentro
+    return [stat.S_IFMT(s.st_mode), s.st_size, s.st_mtime_ns]
+
+
+def _tuyas(hoy, cierre):
+    """Las rutas que cambiaron después de cerrar la cabina."""
+    if cierre is None:
+        return set()
+    return {rel for rel in hoy.keys() | cierre.keys() if rel not in hoy or rel not in cierre or _firma(hoy[rel]) != cierre[rel]}
+
+
+def _poner_al_dia(c, lugar, cierre):
+    """Lo que cambiaste tú desde que se cerró pasa al «antes»: no se le cuenta al agente."""
+    hoy = _arbol(c["ruta"])
+    try:
+        for rel in sorted(_tuyas(hoy, cierre)):
+            viejo, ahora = lugar / rel, hoy.get(rel)
+            es_carpeta = ahora is not None and stat.S_ISDIR(ahora.st_mode)
+            if viejo.is_dir() and not viejo.is_symlink():
+                if not es_carpeta:
+                    shutil.rmtree(viejo)
+            else:
+                viejo.unlink(missing_ok=True)
+            if es_carpeta:
+                viejo.mkdir(parents=True, exist_ok=True)
+            elif ahora is not None:
+                viejo.parent.mkdir(parents=True, exist_ok=True)
+                _copiar_arbol(Path(c["ruta"]) / rel, viejo)
+        return True
+    except (subprocess.CalledProcessError, OSError):
+        return False                         # en la duda, tus archivos como están son el punto de partida
 
 
 def _arbol(raiz):
@@ -280,13 +341,19 @@ def _iguales(a, sa, b, sb):
     return sa.st_mtime_ns == sb.st_mtime_ns or filecmp.cmp(a, b, shallow=False)
 
 
-def cambios_de(c, lugar):
+def cambios_de(c, lugar, cierre=None):
     """(qué, ruta relativa) de cada diferencia: «nuevo», «cambiado» o «borrado»."""
     hoy, antes = _arbol(c["ruta"]), _arbol(lugar)
+    tuyas = _tuyas(hoy, cierre)
+    con_algo_tuyo = {str(padre) for rel in tuyas for padre in Path(rel).parents}
     for rel in sorted(hoy.keys() | antes.keys()):
+        if rel in tuyas:
+            continue
         if rel not in antes:
-            if os.path.dirname(rel) not in hoy or os.path.dirname(rel) in antes or os.path.dirname(rel) == "":
-                yield "nuevo", rel           # de una carpeta nueva basta con nombrarla a ella
+            # De una carpeta nueva basta con nombrarla a ella, salvo que ya tenga algo tuyo.
+            padre = os.path.dirname(rel)
+            if rel not in con_algo_tuyo and (padre == "" or padre in antes or padre in con_algo_tuyo or padre not in hoy):
+                yield "nuevo", rel
         elif rel not in hoy:
             if os.path.dirname(rel) == "" or os.path.dirname(rel) in hoy:
                 yield "borrado", rel
@@ -295,21 +362,29 @@ def cambios_de(c, lugar):
 
 
 def cambios(nombre):
-    """Lo que cambió en las carpetas compartidas desde que se abrió (o desde lo último que aceptaste)."""
+    """Lo que cambió en las carpetas compartidas mientras la cabina estuvo abierta (o desde lo último que aceptaste)."""
     conf = existe(nombre)
+    cierre = {} if estado(nombre) else leer_cierre(nombre)
     salida = []
     for c in conf["carpetas"]:
         lugar = carpeta(nombre) / "antes" / c["dentro"]
         if c["modo"] == "rw" and lugar.is_dir() and os.path.isdir(c["ruta"]):
             salida += [{"que": que, "carpeta": c["dentro"], "ruta": rel, "completa": os.path.join(c["ruta"], rel)}
-                       for que, rel in cambios_de(c, lugar)]
+                       for que, rel in cambios_de(c, lugar, cierre.get(c["dentro"]))]
     return salida
+
+
+def mal_cerrada(nombre):
+    """Se apagó de golpe: no se sabe qué cambió después, así que entre los cambios puede haber tuyos."""
+    base = carpeta(nombre)
+    return not estado(nombre) and (base / "antes").is_dir() and not (base / "cierre.json").exists()
 
 
 def aceptar(nombre):
     """Da por buenos los cambios: el «antes» pasa a ser como está ahora."""
     conf = existe(nombre)
     shutil.rmtree(carpeta(nombre) / "antes", ignore_errors=True)
+    (carpeta(nombre) / "cierre.json").unlink(missing_ok=True)
     if estado(nombre):
         guardar_antes(conf)
 
@@ -338,6 +413,8 @@ def deshacer(nombre):
             if cambio["que"] in ("cambiado", "borrado"):
                 destino.parent.mkdir(parents=True, exist_ok=True)
                 _copiar_arbol(lugar, destino)
+        if not abierta:
+            guardar_cierre(conf)
         return hechos
     finally:
         if abierta and not abierta.get("pausa"):
