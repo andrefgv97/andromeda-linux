@@ -7,7 +7,6 @@
 */
 
 import QtQuick
-import org.andromeda.estilo
 
 Item {
     id: interruptor

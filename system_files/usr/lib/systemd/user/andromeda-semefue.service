@@ -1,0 +1,24 @@
+# «Se me fue»: recuerda en la memoria los últimos minutos de la entrada de audio.
+# Viene apagado; lo encienden «andromeda semefue on» y el widget Grabadora de ideas.
+[Unit]
+Description=Se me fue: los últimos minutos de la entrada de audio, en memoria
+Documentation=https://github.com/andrefgv97/andromeda-linux
+After=pipewire.service wireplumber.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/andromeda-semefue servir
+Restart=on-failure
+RestartSec=2
+# Lo que oye no toca el disco (ni como memoria de intercambio ni en un volcado) y
+# este proceso no puede abrir conexiones de red.
+MemorySwapMax=0
+LimitCORE=0
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+SystemCallArchitectures=native
+TimeoutStopSec=5
+Slice=session.slice
+
+[Install]
+WantedBy=graphical-session.target
