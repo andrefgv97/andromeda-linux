@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Booths
+Name[es]=Cabinas
+GenericName=Desktops for AI agents
+GenericName[es]=Escritorios para agentes de IA
+Comment=Each agent works in its own desktop, with its own mouse, while you use yours
+Comment[es]=Cada agente trabaja en su propio escritorio, con su ratón, mientras tú usas el tuyo
+Keywords=agent;ai;mcp;claude;mouse;automation;
+Keywords[es]=agente;ia;mcp;claude;ratón;automatizar;
+Exec=/usr/libexec/andromeda-ventana cabinas
+Icon=andromeda-cabinas
+Categories=System;Utility;
+StartupNotify=true
+StartupWMClass=org.andromeda.cabinas

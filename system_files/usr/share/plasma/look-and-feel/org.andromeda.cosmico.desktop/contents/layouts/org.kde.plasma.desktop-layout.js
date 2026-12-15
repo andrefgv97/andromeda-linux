@@ -73,7 +73,7 @@ for (let i = 0; i < escritorios.length; ++i) {
     const limite = pantalla.height - Math.round(gridUnit * 5);
     const derecha = pantalla.width - ancho - orilla;
     const columnas = [
-        [orilla, [["org.andromeda.sonando", 198], ["org.andromeda.afinador", 258], ["org.andromeda.ideas", 206]]],
+        [orilla, [["org.andromeda.sonando", 198], ["org.andromeda.afinador", 258], ["org.andromeda.ideas", 248]]],
         [derecha, [["org.andromeda.metronomo", 262], ["org.andromeda.sistema", 182], ["org.andromeda.cielo", 214]]]
     ];
     for (const [x, lista] of columnas) {

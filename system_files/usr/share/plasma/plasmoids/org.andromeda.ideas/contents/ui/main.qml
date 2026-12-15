@@ -4,7 +4,8 @@
     Un toque y graba del micrófono (FLAC de 24 bits en Música/Ideas, con
     /usr/libexec/andromeda-ideas); otro toque y la guarda. Las ideas recientes se
     escuchan con un clic; doble clic (o F2) les cambia el nombre y Supr las manda a la
-    papelera. Nada sale del equipo.
+    papelera. Abajo, la cinta de «Se me fue» (SeMeFue.qml) guarda lo último que tocaste
+    aunque no estuvieras grabando. Nada sale del equipo.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -167,17 +168,28 @@ PlasmoidItem {
 
     fullRepresentation: Item {
         Layout.preferredWidth: 384
-        Layout.preferredHeight: 206
+        Layout.preferredHeight: 248
         Layout.minimumWidth: 330
         Layout.minimumHeight: 196
 
         Tarjeta {
+            id: tarjeta
             anchors.fill: parent
             anchors.margins: 12
             anchors.bottomMargin: 18
 
+            // Cuántas ideas caben sobre la cinta (los widgets puestos antes son más bajos).
+            readonly property int caben: Math.max(1, Math.min(3, Math.floor((height - 2 * (6 + relleno) - cinta.height - 8 - 24) / 36)))
+
+            SeMeFue {
+                id: cinta
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: implicitHeight
+                onGuardada: raiz.pedir("lista", "3")
+            }
+
             RowLayout {
-                anchors.fill: parent
+                anchors { left: parent.left; right: parent.right; top: parent.top; bottom: cinta.top; bottomMargin: 8 }
                 spacing: 16
 
                 ColumnLayout {
@@ -315,7 +327,7 @@ PlasmoidItem {
                     }
 
                     Repeater {
-                        model: raiz.ideas
+                        model: raiz.ideas.slice(0, tarjeta.caben)
 
                         Rectangle {
                             id: fila
@@ -452,10 +464,10 @@ PlasmoidItem {
 
                     Text {
                         Layout.fillWidth: true
-                        visible: raiz.aviso !== "" || raiz.total > raiz.ideas.length
+                        readonly property int faltan: raiz.total - Math.min(raiz.ideas.length, tarjeta.caben)
+                        visible: raiz.aviso !== "" || faltan > 0
                         text: raiz.aviso !== "" ? raiz.aviso
-                                                : Estilo.t("y " + (raiz.total - raiz.ideas.length) + " más en la carpeta",
-                                                           "and " + (raiz.total - raiz.ideas.length) + " more in the folder")
+                                                : Estilo.t("y " + faltan + " más en la carpeta", "and " + faltan + " more in the folder")
                         color: raiz.aviso !== "" ? Estilo.rosa : Estilo.textoTenue
                         font.family: Estilo.letra
                         font.pixelSize: 11

@@ -1,0 +1,22 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Open doubtful programs in a disposable machine and see what they do",
+        "Description[es]": "Abre programas dudosos en una máquina desechable y mira qué hacen",
+        "Icon": "andromeda-cuarentena",
+        "Id": "org.andromeda.cuarentena",
+        "License": "GPL-2.0-or-later",
+        "Name": "Quarantine",
+        "Name[es]": "Cuarentena",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "NoDisplay": true,
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

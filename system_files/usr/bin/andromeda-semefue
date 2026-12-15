@@ -1,0 +1,573 @@
+#!/usr/bin/python3
+"""«Se me fue»: guarda lo último que tocaste aunque no estuvieras grabando.
+
+Mientras está encendido, escucha la entrada de audio y recuerda solo los últimos
+minutos, en la memoria: lo más viejo se borra conforme entra lo nuevo y nada toca el
+disco ni sale del equipo. Cuando algo valió la pena, se guarda en Música/Ideas en FLAC
+de 24 bits, sin el silencio de las orillas.
+
+Viene apagado. Encendido, Plasma muestra el aviso de micrófono en uso y el widget
+«Grabadora de ideas», su luz; al apagarlo (o al cerrar sesión) se borra lo recordado.
+
+    andromeda semefue                  cómo va
+    andromeda semefue on | off         encender y apagar
+    andromeda semefue guardar [MIN]    guarda todo lo recordado, o solo los últimos MIN minutos
+    andromeda semefue minutos N        cuánto recuerda: de 1 a 30 (de fábrica, 5)
+    andromeda semefue entrada [N]      de qué entrada escucha (de fábrica, la del sistema)
+    andromeda semefue siempre on|off   encenderlo solo al iniciar sesión
+
+Opciones: --json (para el widget), --todo (guarda también el silencio de las orillas),
+--aviso (responde con una notificación; lo usa el atajo Meta+Mayús+G).
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import ctypes
+import json
+import math
+import mmap
+import os
+import re
+import select
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import comun  # noqa: E402
+from andromeda.comun import Color, fila, t  # noqa: E402
+
+TASA = 48000
+CANALES = 2
+MUESTRA = 3                      # 24 bits
+MARCO = CANALES * MUESTRA
+POR_SEGUNDO = TASA * MARCO       # 288 kB: cinco minutos son 86 MB
+MINUTOS, TOPE_MINUTOS = 5, 30
+SILENCIO_DB = -60.0              # por debajo de esto, las orillas son silencio
+MARGEN = 1.0                     # segundos que se dejan antes y después de la música
+UNIDAD = "andromeda-semefue.service"
+MARCA = "andromeda-semefue"      # nombre del flujo en PipeWire: no cuenta como «estar grabando»
+
+
+def ruta_config():
+    return comun.carpeta_config() / "semefue.json"
+
+
+def ruta_enchufe():
+    return comun.carpeta_sesion() / "semefue.sock"
+
+
+def ajustes():
+    datos = comun.leer_json(ruta_config(), {}) or {}
+    try:
+        cuantos = min(TOPE_MINUTOS, max(1, int(datos.get("minutos", MINUTOS))))
+    except (TypeError, ValueError):
+        cuantos = MINUTOS
+    return {"minutos": cuantos, "entrada": str(datos.get("entrada") or "")}
+
+
+# ── La memoria ───────────────────────────────────────────────────────────────
+class Anillo:
+    """Los últimos N segundos de audio, siempre en marcos enteros. Al llenarse, lo nuevo
+    pisa lo más viejo."""
+
+    def __init__(self, segundos):
+        self.tam = int(segundos * TASA) * MARCO
+        self.mem = mmap.mmap(-1, self.tam)
+        self.total = 0           # octetos recibidos desde que se encendió
+        # Que el sistema no lo mande al área de intercambio ni lo incluya en un volcado.
+        try:
+            self.mem.madvise(mmap.MADV_DONTDUMP)
+        except (AttributeError, OSError, ValueError):
+            pass
+        self._ancla = ctypes.c_char.from_buffer(self.mem)
+        libc = ctypes.CDLL(None, use_errno=True)
+        self.fijada = libc.mlock(ctypes.c_void_p(ctypes.addressof(self._ancla)), ctypes.c_size_t(self.tam)) == 0
+
+    def meter(self, datos):
+        if len(datos) > self.tam:
+            self.total += len(datos) - self.tam
+            datos = datos[-self.tam:]
+        lugar = self.total % self.tam
+        cabe = min(len(datos), self.tam - lugar)
+        self.mem[lugar:lugar + cabe] = datos[:cabe]
+        if cabe < len(datos):
+            self.mem[0:len(datos) - cabe] = datos[cabe:]
+        self.total += len(datos)
+
+    @property
+    def segundos(self):
+        return min(self.total, self.tam) / POR_SEGUNDO
+
+    def sacar(self, segundos=None):
+        """Una copia de lo recordado (o de sus últimos segundos), en orden y en marcos enteros."""
+        hay = min(self.total, self.tam)
+        if segundos is not None:
+            hay = min(hay, int(segundos * TASA) * MARCO)
+        if hay <= 0:
+            return b""
+        desde = (self.total - hay) % self.tam
+        primero = min(hay, self.tam - desde)
+        return self.mem[desde:desde + primero] + self.mem[0:hay - primero]
+
+    def borrar(self):
+        self.mem.seek(0)
+        ceros = bytes(1 << 20)
+        for i in range(0, self.tam, len(ceros)):
+            self.mem[i:i + len(ceros)] = ceros[:min(len(ceros), self.tam - i)]
+        self.total = 0
+
+
+def a_24_bits(datos):
+    """De muestras de 32 bits (como las entrega pw-record en crudo) a 24: se quita el
+    octeto más bajo, que está por debajo de lo que oye cualquier entrada."""
+    cuantas = len(datos) // 4
+    salida = bytearray(cuantas * MUESTRA)
+    salida[0::3], salida[1::3], salida[2::3] = datos[1::4], datos[2::4], datos[3::4]
+    return salida
+
+
+def recortar(datos):
+    """Quita el silencio del principio y del final. Devuelve (datos, segundos quitados),
+    o (b"", …) si todo fue silencio."""
+    import numpy as np
+    bloque = TASA // 10 * MARCO                      # 100 ms
+    cuantos = max(1, len(datos) // bloque)
+    umbral = 10 ** (SILENCIO_DB / 20)
+    suena = np.zeros(cuantos, bool)
+    for i in range(0, cuantos, 100):                 # de diez en diez segundos
+        trozo = np.frombuffer(datos, np.uint8, offset=i * bloque,
+                              count=min(len(datos) - i * bloque, min(100, cuantos - i) * bloque))
+        trozo = trozo[:len(trozo) // MUESTRA * MUESTRA].reshape(-1, MUESTRA)
+        valores = trozo[:, 0].astype(np.int32) | (trozo[:, 1].astype(np.int32) << 8) \
+            | (trozo[:, 2].view(np.int8).astype(np.int32) << 16)
+        reales = valores.astype(np.float32) / 8388608.0
+        por_bloque = bloque // MUESTRA
+        for j in range(0, math.ceil(len(reales) / por_bloque)):
+            parte = reales[j * por_bloque:(j + 1) * por_bloque]
+            # El promedio se resta: una entrada con corriente continua no es sonido.
+            suena[i + j] = float(np.sqrt(np.mean((parte - parte.mean()) ** 2))) > umbral
+    lugares = np.flatnonzero(suena)
+    if len(lugares) == 0:
+        return b"", len(datos) / POR_SEGUNDO
+    margen = int(MARGEN * 10)
+    desde = max(0, int(lugares[0]) - margen) * bloque
+    hasta = (int(lugares[-1]) + 1 + margen) * bloque
+    if hasta >= cuantos * bloque:
+        hasta = len(datos)
+    return datos[desde:hasta], (len(datos) - (hasta - desde)) / POR_SEGUNDO
+
+
+def nivel(datos):
+    """El pico de un trozo en dB, mirando una de cada ocho muestras (para la lucecita)."""
+    mayor = 0
+    for i in range(0, len(datos) - MUESTRA + 1, MUESTRA * 8 + MARCO):
+        v = abs(int.from_bytes(datos[i:i + MUESTRA], "little", signed=True))
+        if v > mayor:
+            mayor = v
+    return 20 * math.log10(mayor / 8388608.0) if mayor else -120.0
+
+
+def guardar_archivo(datos, momento):
+    """Escribe el FLAC en Música/Ideas y devuelve su ruta."""
+    dentro = comun.carpeta_usuario("MUSIC", "Música", "Music") / "Ideas"
+    dentro.mkdir(parents=True, exist_ok=True)
+    base = t("Se me fue", "Got away")
+    mayor = 0
+    for archivo in dentro.iterdir():
+        m = re.fullmatch(r"(?:Se me fue|Got away) (\d+)", archivo.stem)
+        if m:
+            mayor = max(mayor, int(m.group(1)))
+    nombre = f"{base} {mayor + 1}"
+    final = dentro / f"{nombre}.flac"
+    temporal = dentro / f".{nombre}.flac.parcial"
+    fecha = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(momento))
+    if shutil.which("flac"):
+        orden = ["flac", "--silent", "--force", "-5", "--force-raw-format", "--endian=little", "--sign=signed",
+                 f"--channels={CANALES}", "--bps=24", f"--sample-rate={TASA}",
+                 f"--tag=TITLE={nombre}", f"--tag=DATE={fecha}", "--tag=COMMENT=Andromeda Linux",
+                 "-o", str(temporal), "-"]
+    else:
+        orden = ["ffmpeg", "-loglevel", "error", "-y", "-f", "s24le", "-ar", str(TASA), "-ac", str(CANALES),
+                 "-i", "-", "-metadata", f"title={nombre}", "-metadata", f"date={fecha}",
+                 "-c:a", "flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24", "-f", "flac", str(temporal)]
+    try:
+        hecho = subprocess.run(orden, input=datos, capture_output=True)
+        if hecho.returncode != 0 or not temporal.exists():
+            raise OSError(hecho.stderr.decode(errors="replace").strip()[-200:] or "flac")
+        # Sin pisar nada: si otro guardó con ese nombre mientras tanto, se busca otro.
+        while final.exists():
+            mayor += 1
+            nombre = f"{base} {mayor + 1}"
+            final = dentro / f"{nombre}.flac"
+        temporal.rename(final)
+    finally:
+        temporal.unlink(missing_ok=True)
+    return final
+
+
+# ── El que escucha ───────────────────────────────────────────────────────────
+class Servicio:
+    def __init__(self):
+        self.ajustes = ajustes()
+        segundos = float(os.environ.get("ANDROMEDA_SEMEFUE_SEGUNDOS") or self.ajustes["minutos"] * 60)
+        self.anillo = Anillo(segundos)
+        self.capacidad = segundos
+        self.candado = threading.Lock()
+        self.desde = time.time()
+        self.ultimo = 0.0            # cuándo llegó audio por última vez
+        self.db = -120.0
+        self.pico = -120.0
+        self.grabador = None
+        self.resto = b""             # un marco que llegó a medias
+        self.seguir = True
+
+    def abrir(self):
+        orden = ["pw-record", "--raw", "--rate", str(TASA), "--channels", str(CANALES), "--format", "s32",
+                 "--latency", "50ms", "-P",
+                 json.dumps({"node.name": MARCA, "media.name": t("Se me fue", "Got away"),
+                             "application.name": "Andromeda", "application.icon-name": "media-record"})]
+        if self.ajustes["entrada"]:
+            orden += ["--target", self.ajustes["entrada"]]
+        self.grabador = subprocess.Popen([*orden, "-"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                         stderr=subprocess.DEVNULL)
+        os.set_blocking(self.grabador.stdout.fileno(), False)
+        self.resto = b""
+
+    def cerrar(self):
+        if self.grabador and self.grabador.poll() is None:
+            self.grabador.terminate()
+            try:
+                self.grabador.wait(2)
+            except subprocess.TimeoutExpired:
+                self.grabador.kill()
+        self.grabador = None
+
+    def estado(self):
+        return {"activo": True, "segundos": round(self.anillo.segundos, 1), "capacidad": self.capacidad,
+                "entra": time.time() - self.ultimo < 2, "nivel": round(self.db, 1), "desde": self.desde}
+
+    def publicar(self):
+        comun.escribir_json(comun.carpeta_sesion() / "semefue.json", self.estado())
+
+    def guardar(self, pedido):
+        segundos = pedido.get("segundos")
+        with self.candado:
+            datos = self.anillo.sacar(float(segundos) if segundos else None)
+        momento = time.time()
+        if len(datos) < POR_SEGUNDO // 2:
+            return {"error": "vacio"}
+        quitado = 0.0
+        if not pedido.get("todo"):
+            datos, quitado = recortar(datos)
+            if not datos:
+                return {"error": "silencio"}
+        try:
+            ruta = guardar_archivo(datos, momento)
+        except OSError as e:
+            return {"error": "disco", "detalle": str(e)}
+        return {"ruta": str(ruta), "nombre": ruta.stem, "segundos": round(len(datos) / POR_SEGUNDO, 1),
+                "recortado": round(quitado, 1)}
+
+    def atender(self, conexion):
+        """Una petición por conexión: una línea de JSON, y otra de respuesta."""
+        with conexion:
+            conexion.settimeout(5)
+            try:
+                pedido = json.loads(conexion.makefile("r", encoding="utf-8").readline(65536) or "{}")
+                if pedido.get("orden") == "guardar":
+                    respuesta = self.guardar(pedido)
+                else:
+                    respuesta = self.estado()
+                conexion.settimeout(60)
+                conexion.sendall((json.dumps(respuesta, ensure_ascii=False) + "\n").encode())
+            except (OSError, ValueError, TypeError):
+                pass
+
+    def servir(self):
+        ruta = ruta_enchufe()
+        ruta.unlink(missing_ok=True)
+        puerta = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        puerta.bind(str(ruta))
+        os.chmod(ruta, 0o600)
+        puerta.listen(8)
+        for senal in (signal.SIGTERM, signal.SIGINT):
+            signal.signal(senal, lambda *_: setattr(self, "seguir", False))
+        publicado = reintento = 0.0
+        try:
+            self.abrir()
+            while self.seguir:
+                oyentes = [puerta]
+                if self.grabador:
+                    oyentes.append(self.grabador.stdout)
+                listos, _, _ = select.select(oyentes, [], [], 0.25)
+                if puerta in listos:
+                    conexion, _ = puerta.accept()
+                    threading.Thread(target=self.atender, args=(conexion,), daemon=True).start()
+                if self.grabador and self.grabador.stdout in listos:
+                    datos = os.read(self.grabador.stdout.fileno(), 1 << 18)
+                    if datos:
+                        datos = self.resto + datos
+                        enteros = len(datos) // (CANALES * 4) * (CANALES * 4)
+                        self.resto, datos = datos[enteros:], a_24_bits(datos[:enteros])
+                        with self.candado:
+                            self.anillo.meter(datos)
+                        self.ultimo = time.time()
+                        self.pico = max(self.pico, nivel(datos))
+                    else:                        # PipeWire se reinició: se vuelve a intentar
+                        self.cerrar()
+                        reintento = time.time() + 1
+                if not self.grabador and time.time() > reintento:
+                    reintento = time.time() + 3
+                    self.abrir()
+                if time.time() - publicado >= 0.5:
+                    self.db, self.pico = self.pico if time.time() - self.ultimo < 2 else -120.0, -120.0
+                    self.publicar()
+                    publicado = time.time()
+        finally:
+            self.cerrar()
+            self.anillo.borrar()
+            ruta.unlink(missing_ok=True)
+            (comun.carpeta_sesion() / "semefue.json").unlink(missing_ok=True)
+
+
+# ── El comando ───────────────────────────────────────────────────────────────
+def hablar(pedido, espera=60):
+    """Le pide algo al que escucha. None si está apagado."""
+    enchufe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        enchufe.settimeout(espera)
+        enchufe.connect(str(ruta_enchufe()))
+        enchufe.sendall((json.dumps(pedido) + "\n").encode())
+        return json.loads(enchufe.makefile("r", encoding="utf-8").readline())
+    except (OSError, ValueError):
+        return None
+    finally:
+        enchufe.close()
+
+
+def sistema(*orden):
+    return subprocess.run(["systemctl", "--user", *orden], capture_output=True, text=True)
+
+
+def siempre():
+    return sistema("is-enabled", UNIDAD).stdout.strip() == "enabled"
+
+
+def entradas():
+    """Las entradas de audio que ve PipeWire: [(nombre, descripción)]."""
+    try:
+        nodos = json.loads(subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=10).stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
+    lista = []
+    for nodo in nodos:
+        p = (nodo.get("info") or {}).get("props") or {}
+        if str(p.get("media.class", "")).startswith(("Audio/Source", "Audio/Duplex")):
+            lista.append((p.get("node.name", ""), p.get("node.description") or p.get("node.nick") or p.get("node.name", "")))
+    return sorted(lista, key=lambda e: e[1].lower())
+
+
+def encender():
+    actual = hablar({"orden": "estado"}, 3)
+    if actual:
+        return actual
+    hecho = sistema("start", UNIDAD)
+    for _ in range(50):
+        actual = hablar({"orden": "estado"}, 3)
+        if actual:
+            return actual
+        time.sleep(0.1)
+    return {"activo": False, "error": "arranque", "detalle": (hecho.stderr or "").strip()[-200:]}
+
+
+def apagar():
+    sistema("stop", UNIDAD)
+    return {"activo": False}
+
+
+def reiniciar_si_va():
+    if hablar({"orden": "estado"}, 3):
+        sistema("restart", UNIDAD)
+
+
+ERRORES = {
+    "apagado": ("«Se me fue» está apagado: no había nada recordado.", "“Got away” is off: there was nothing to save."),
+    "vacio": ("Todavía no hay nada recordado.", "Nothing remembered yet."),
+    "silencio": ("Solo hubo silencio. ¿Está conectada y con volumen la entrada?",
+                 "There was only silence. Is the input plugged in and turned up?"),
+    "disco": ("No se pudo guardar en Música/Ideas.", "Could not save to Music/Ideas."),
+    "arranque": ("No se pudo encender.", "Could not turn it on."),
+}
+
+
+def texto_error(respuesta):
+    es, en = ERRORES.get(respuesta.get("error"), ("No se pudo.", "It did not work."))
+    detalle = respuesta.get("detalle")
+    return t(es, en) + (f" ({detalle})" if detalle else "")
+
+
+def con_acciones(resumen, cuerpo, acciones, espera=20):
+    """Notificación con botones. Devuelve la clave del botón que se tocó, o nada."""
+    orden = ["notify-send", "--app-name=Andromeda", "--icon=media-record"]
+    for clave, texto in acciones:
+        orden.append(f"--action={clave}={texto}")
+    try:
+        return subprocess.run([*orden, "--", resumen, cuerpo], capture_output=True, text=True,
+                              timeout=espera).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def cmd_guardar(argumentos, banderas):
+    pedido = {"orden": "guardar", "todo": "--todo" in banderas}
+    if argumentos:
+        try:
+            pedido["segundos"] = max(1.0, float(argumentos[0].replace(",", ".")) * 60)
+        except ValueError:
+            comun.salir("Los minutos van en número: andromeda semefue guardar 2",
+                        "Minutes must be a number: andromeda semefue guardar 2")
+    respuesta = hablar(pedido) or {"activo": False, "error": "apagado"}
+    if "--json" in banderas:
+        print(json.dumps(respuesta, ensure_ascii=False))
+        return
+    if "--aviso" in banderas:
+        if "ruta" in respuesta:
+            tocado = con_acciones(respuesta["nombre"], t(f"Guardado: {comun.minutos(respuesta['segundos'])} en Música/Ideas.",
+                                                         f"Saved: {comun.minutos(respuesta['segundos'])} in Music/Ideas."),
+                                  [("oir", t("Escuchar", "Listen")), ("carpeta", t("Abrir carpeta", "Open folder"))])
+            if tocado:
+                destino = respuesta["ruta"] if tocado == "oir" else str(Path(respuesta["ruta"]).parent)
+                subprocess.Popen(["xdg-open", destino], start_new_session=True)
+        elif respuesta.get("error") == "apagado":
+            tocado = con_acciones(t("«Se me fue» está apagado", "“Got away” is off"),
+                                  t("Enciéndelo para que la próxima no se te vaya.", "Turn it on so the next one does not get away."),
+                                  [("on", t("Encender", "Turn on"))])
+            if tocado == "on":
+                encender()
+        else:
+            comun.avisar(t("Se me fue", "Got away"), texto_error(respuesta), "media-record")
+        return
+    if "ruta" not in respuesta:
+        comun.salir(texto_error(respuesta), texto_error(respuesta))
+    print(f"{Color.verde}✓{Color.fin} {respuesta['nombre']}  {comun.minutos(respuesta['segundos'])}")
+    print(f"  {Color.tenue}{respuesta['ruta']}{Color.fin}")
+
+
+def cmd_estado(banderas):
+    actual = hablar({"orden": "estado"}, 3) or {"activo": False}
+    if "--json" in banderas:
+        actual["minutos"] = ajustes()["minutos"]
+        print(json.dumps(actual, ensure_ascii=False))
+        return
+    comun.titulo(t("Se me fue", "Got away"), t("lo último que tocaste, aunque no grabaras",
+                                               "the last thing you played, even if you were not recording"))
+    print()
+    if actual["activo"]:
+        fila(t("Estado", "Status"), f"{Color.verde}{t('encendido', 'on')}{Color.fin}")
+        fila(t("Recuerda", "Remembers"), t(f"{comun.minutos(actual['segundos'])} de {comun.minutos(actual['capacidad'])}",
+                                           f"{comun.minutos(actual['segundos'])} of {comun.minutos(actual['capacidad'])}"))
+        if actual["entra"]:
+            fila(t("Entrada", "Input"), t(f"{actual['nivel']:.0f} dB", f"{actual['nivel']:.0f} dB"))
+        else:
+            fila(t("Entrada", "Input"), f"{Color.amarillo}{t('no llega audio: ¿hay una entrada conectada?', 'no audio coming in: is an input plugged in?')}{Color.fin}")
+    else:
+        fila(t("Estado", "Status"), t("apagado", "off"))
+        fila(t("Al encender", "When on"), t(f"recuerda los últimos {ajustes()['minutos']} minutos",
+                                            f"remembers the last {ajustes()['minutos']} minutes"))
+    elegida = ajustes()["entrada"]
+    if elegida:
+        fila(t("Escucha de", "Listens to"), dict(entradas()).get(elegida, elegida))
+    if siempre():
+        fila(t("Al entrar", "At login"), t("se enciende solo", "turns on by itself"))
+    print(f"\n  {Color.tenue}{t('Guardar: andromeda semefue guardar · o Meta+Mayús+G', 'Save: andromeda semefue guardar · or Meta+Shift+G')}{Color.fin}\n")
+
+
+def cmd_entrada(argumentos):
+    lista = entradas()
+    actual = ajustes()
+    if not argumentos:
+        marca = lambda si: f"{Color.cian}●{Color.fin}" if si else " "  # noqa: E731
+        print(f" {marca(not actual['entrada'])} 0  {t('La del sistema', 'The system default')}")
+        for n, (nombre, texto) in enumerate(lista, 1):
+            print(f" {marca(nombre == actual['entrada'])} {n}  {texto}")
+        print(f"{Color.tenue}{t('Elige una: andromeda semefue entrada 1', 'Pick one: andromeda semefue entrada 1')}{Color.fin}")
+        return
+    if not argumentos[0].isdigit() or int(argumentos[0]) > len(lista):
+        comun.salir("No hay una entrada con ese número.", "There is no input with that number.")
+    n = int(argumentos[0])
+    datos = comun.leer_json(ruta_config(), {}) or {}
+    datos["entrada"] = lista[n - 1][0] if n else ""
+    comun.escribir_json(ruta_config(), datos)
+    reiniciar_si_va()
+    print(t("Listo: escucha de ", "Done: it listens to ") + (lista[n - 1][1] if n else t("la entrada del sistema", "the system input")))
+
+
+def cmd_minutos(argumentos):
+    if not argumentos or not argumentos[0].isdigit() or not 1 <= int(argumentos[0]) <= TOPE_MINUTOS:
+        comun.salir(f"Dime cuántos minutos, de 1 a {TOPE_MINUTOS}.", f"Tell me how many minutes, from 1 to {TOPE_MINUTOS}.")
+    cuantos = int(argumentos[0])
+    datos = comun.leer_json(ruta_config(), {}) or {}
+    datos["minutos"] = cuantos
+    comun.escribir_json(ruta_config(), datos)
+    reiniciar_si_va()
+    memoria = comun.tamano(cuantos * 60 * POR_SEGUNDO)
+    print(t(f"Listo: recuerda los últimos {cuantos} minutos ({memoria} de memoria).",
+            f"Done: it remembers the last {cuantos} minutes ({memoria} of memory)."))
+
+
+def cmd_siempre(argumentos):
+    valor = (argumentos or [""])[0]
+    if valor in ("on", "si", "sí", "yes"):
+        sistema("enable", UNIDAD)
+        encender()
+        print(t("Listo: se enciende solo al iniciar sesión.", "Done: it turns on by itself at login."))
+    elif valor in ("off", "no"):
+        sistema("disable", UNIDAD)
+        print(t("Listo: solo se enciende cuando tú lo pidas.", "Done: it only turns on when you ask."))
+    else:
+        comun.salir("Usa: andromeda semefue siempre on|off", "Use: andromeda semefue siempre on|off")
+
+
+def main():
+    banderas = {a for a in sys.argv[1:] if a.startswith("--")}
+    argumentos = [a for a in sys.argv[1:] if not a.startswith("--")]
+    orden = argumentos.pop(0) if argumentos else "estado"
+    if orden in ("on", "encender", "off", "apagar"):
+        respuesta = encender() if orden in ("on", "encender") else apagar()
+        if "--json" in banderas:
+            print(json.dumps(respuesta, ensure_ascii=False))
+        elif respuesta.get("error"):
+            comun.salir(texto_error(respuesta), texto_error(respuesta))
+        elif respuesta["activo"]:
+            print(t(f"Encendido: recuerda los últimos {ajustes()['minutos']} minutos de lo que entra. Meta+Mayús+G los guarda.",
+                    f"On: it remembers the last {ajustes()['minutos']} minutes of what comes in. Meta+Shift+G saves them."))
+        else:
+            print(t("Apagado. Lo recordado ya se borró.", "Off. What it remembered is gone."))
+    elif orden in ("guardar", "save"):
+        cmd_guardar(argumentos, banderas)
+    elif orden in ("estado", "status"):
+        cmd_estado(banderas)
+    elif orden in ("minutos", "minutes"):
+        cmd_minutos(argumentos)
+    elif orden in ("entrada", "input"):
+        cmd_entrada(argumentos)
+    elif orden in ("siempre", "always"):
+        cmd_siempre(argumentos)
+    elif orden == "servir":
+        Servicio().servir()
+    elif orden in ("ayuda", "help"):
+        print(__doc__.split("SPDX")[0].strip())
+    else:
+        comun.salir(f"No conozco «{orden}». Mira: andromeda semefue ayuda", f"Unknown command “{orden}”. See: andromeda semefue help", 2)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,15 @@
+# Una cabina abierta: el escritorio propio de un agente (ver «andromeda cabina ayuda»).
+# Las apps corren aparte, en andromeda-cabina-NOMBRE-apps.scope, para poder congelarlas.
+[Unit]
+Description=Cabina %i
+Documentation=https://github.com/andrefgv97/andromeda-linux
+After=pipewire.service
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/andromeda-cabina servir %i
+KillMode=mixed
+TimeoutStopSec=15
+Slice=andromeda-cabinas.slice
+# Lo tuyo va primero: los agentes usan el procesador que tú no uses.
+CPUWeight=40

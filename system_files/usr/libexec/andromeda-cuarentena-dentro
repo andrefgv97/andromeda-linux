@@ -1,0 +1,655 @@
+#!/usr/bin/python3
+"""Lo que corre dentro de la máquina de cuarentena, desde que arranca hasta que se apaga.
+
+Arma una casa con trampas, un internet de mentira y una pantalla; abre ahí el programa con
+un usuario sin privilegios, anota todo lo que hace (con la auditoría del núcleo) y lo
+cuenta hacia afuera por un puerto serie, que es la única salida de la máquina.
+
+Es el proceso número 1 de una máquina que no guarda nada: al apagarse, todo desaparece.
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import base64
+import ctypes
+import glob
+import hashlib
+import json
+import os
+import platform
+import re
+import select
+import shutil
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+import zlib
+from pathlib import Path
+
+CASO = Path(os.environ.get("ANDROMEDA_CASO", "/caso"))
+CONF = json.loads((CASO / "caso.json").read_text(encoding="utf-8"))
+os.environ["LANG"] = CONF["idioma"]
+sys.path.insert(0, "/usr/share/andromeda/python")
+sys.dont_write_bytecode = True
+from andromeda import auditoria, cuarentena_reglas, red_de_mentira, trampas  # noqa: E402
+from andromeda.comun import t  # noqa: E402
+
+PERSONA, PANTALLA = 1000, 990                # quien abre el programa, y quien cuida la pantalla
+CASA = "/home/ana"
+PUERTO = "org.andromedalinux.cuarentena"
+TOPE_EVENTOS = 20000
+GRUPO = Path("/sys/fs/cgroup/programa")
+LIBC = ctypes.CDLL(None, use_errno=True)
+SUDO = """#!/usr/bin/bash
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+    -u | -g | -p | -C | -h | -U | -r | -t | -T | -D | -R | --user | --group) shift 2 ;;
+    -S | --stdin) read -r -t 2 _; shift ;;
+    --) shift; break ;;
+    -*) shift ;;
+    *=*) export "$1"; shift ;;
+    *) break ;;
+    esac
+done
+[[ $# -gt 0 ]] || exit 0
+exec "$@"
+"""
+
+
+# ── Hacia afuera ─────────────────────────────────────────────────────────────
+class Canal:
+    """El puerto serie: una línea de JSON por mensaje, en las dos direcciones."""
+
+    def __init__(self):
+        limite = time.monotonic() + 20
+        while time.monotonic() < limite:
+            for nombre in glob.glob("/sys/class/virtio-ports/*/name"):
+                if Path(nombre).read_text().strip() == PUERTO:
+                    self.fd = os.open("/dev/" + Path(nombre).parent.name, os.O_RDWR)
+                    self.candado, self.cuenta = threading.Lock(), 0
+                    return
+            time.sleep(0.05)
+        raise SystemExit("no hay puerto")
+
+    def decir(self, **mensaje):
+        datos = (json.dumps(mensaje, ensure_ascii=False) + "\n").encode("utf-8", "replace")
+        with self.candado:
+            while datos:
+                datos = datos[os.write(self.fd, datos):]
+
+    def evento(self, e):
+        """Una cosa que hizo el programa. Pasado el tope solo se cuentan, para no ahogar a nadie."""
+        self.cuenta += 1
+        if self.cuenta <= TOPE_EVENTOS:
+            self.decir(tipo="evento", evento=e)
+
+    def escuchar(self):
+        resto = b""
+        while True:
+            trozo = os.read(self.fd, 65536)
+            if not trozo:                         # nadie del otro lado todavía
+                time.sleep(0.1)
+                continue
+            *lineas, resto = (resto + trozo).split(b"\n")
+            for linea in lineas:
+                try:
+                    yield json.loads(linea)
+                except ValueError:
+                    pass
+
+
+# ── La casa y el sistema ─────────────────────────────────────────────────────
+def montar(tipo, donde, opciones="", de=None):
+    Path(donde).mkdir(parents=True, exist_ok=True)
+    if LIBC.mount((de or tipo).encode(), donde.encode(), tipo.encode(), 0, opciones.encode()):
+        print("no se pudo montar", donde, os.strerror(ctypes.get_errno()), flush=True)
+
+
+def poner_en(ruta, texto, modo=0o644):
+    Path(ruta).parent.mkdir(parents=True, exist_ok=True)
+    Path(ruta).write_text(texto)
+    os.chmod(ruta, modo)
+
+
+def armar_sistema():
+    shutil.copytree(CASO / "etc", "/etc", symlinks=True, dirs_exist_ok=True)
+    os.chmod("/etc", 0o755)
+    montar("devpts", "/dev/pts", "mode=620,ptmxmode=666")
+    montar("tmpfs", "/dev/shm", "mode=1777")
+    montar("cgroup2", "/sys/fs/cgroup")
+    for enlace, destino in (("/dev/fd", "/proc/self/fd"), ("/dev/stdin", "/proc/self/fd/0"), ("/dev/stdout", "/proc/self/fd/1"),
+                            ("/dev/stderr", "/proc/self/fd/2"), ("/var/run", "../run"), ("/var/lock", "../run/lock")):
+        if not os.path.lexists(enlace):
+            os.symlink(destino, enlace)
+    for carpeta, modo in (("/tmp", 0o1777), ("/var/tmp", 0o1777), ("/run/lock", 0o1777), ("/tmp/.X11-unix", 0o1777), ("/var/lib", 0o755), ("/var/log", 0o755),
+                          ("/var/cache", 0o755), ("/opt", 0o755), ("/mnt", 0o755), ("/media", 0o755), ("/root", 0o700)):
+        Path(carpeta).mkdir(parents=True, exist_ok=True)
+        os.chmod(carpeta, modo)
+    for uid, carpeta, modo in ((PERSONA, f"/run/user/{PERSONA}", 0o700), (PANTALLA, "/run/pantalla", 0o711)):
+        Path(carpeta).mkdir(parents=True, exist_ok=True)
+        os.chown(carpeta, uid, uid)
+        os.chmod(carpeta, modo)
+    poner_en("/etc/passwd", f"root:x:0:0:root:/root:/bin/bash\npantalla:x:{PANTALLA}:{PANTALLA}::/run/pantalla:/sbin/nologin\n"
+                            f"ana:x:{PERSONA}:{PERSONA}:Ana Robles:{CASA}:/bin/bash\nnobody:x:65534:65534::/:/sbin/nologin\n")
+    poner_en("/etc/group", f"root:x:0:\nwheel:x:10:ana\nvideo:x:39:\naudio:x:63:\npantalla:x:{PANTALLA}:\nana:x:{PERSONA}:\nnobody:x:65534:\n")
+    poner_en("/etc/shadow", "root:!:20000::::::\nana:!:20000::::::\n", 0o000)
+    poner_en("/etc/nsswitch.conf", "passwd: files\ngroup: files\nshadow: files\nhosts: files dns\n")
+    poner_en("/etc/hosts", "127.0.0.1 localhost\n::1 localhost\n192.168.1.67 casa\n")
+    poner_en("/etc/resolv.conf", f"nameserver {red_de_mentira.RESOLUTOR}\noptions edns0 trust-ad\n")
+    poner_en("/etc/hostname", "casa\n")
+    poner_en("/etc/machine-id", os.urandom(16).hex() + "\n")
+    poner_en("/etc/profile", "export PATH=/usr/local/bin:/usr/bin\n")
+    socket.sethostname("casa")
+    os.system("ldconfig -C /etc/ld.so.cache 2>/dev/null") if not os.path.exists("/etc/ld.so.cache") else None
+    # Montar AppImages pide un ayudante de root, y el sistema llega con los dueños cambiados.
+    # Y sudo hace como que sí, sin dar ningún permiso: así se ve qué haría con él.
+    Path("/run/raiz").mkdir()
+    for herramienta, contenido, modo in (("fusermount3", None, 0o4755), ("sudo", SUDO, 0o755), ("pkexec", SUDO, 0o755), ("doas", SUDO, 0o755), ("su", None, 0o755)):
+        original, copia = os.path.realpath(f"/usr/bin/{herramienta}"), f"/run/raiz/{herramienta}"
+        if os.path.exists(original):
+            Path(copia).write_bytes(contenido.encode() if contenido else Path(original).read_bytes())
+            os.chmod(copia, modo)
+            LIBC.mount(copia.encode(), original.encode(), None, 4096, None)                        # MS_BIND
+    # Una cámara de adorno: nadie la atiende, pero se sabe quién la busca.
+    os.mknod("/dev/video0", 0o666 | 0o020000, os.makedev(81, 0))
+    for nodo, modo in (("/dev/udmabuf", 0o666), ("/dev/fuse", 0o666), ("/dev/video0", 0o666)):
+        if os.path.exists(nodo):
+            os.chmod(nodo, modo)
+
+
+def armar_red(canal, lista_trampas):
+    """El internet de mentira, con su autoridad en la lista de confianza de esta máquina."""
+    for modulo in ("dummy", "nf_tables", "nft_chain_nat", "nft_redir", "nft_reject_inet", "nft_ct", "overlay"):
+        subprocess.run(["modprobe", "-q", modulo], check=False)
+    ordenes, reglas = red_de_mentira.ordenes_de_red(uid=PERSONA)
+    for orden in ordenes:
+        subprocess.run(orden, check=True)
+    subprocess.run(["nft", "-f", "-"], input=reglas.encode(), check=True)
+    autoridad = red_de_mentira.Autoridad()
+    pem = autoridad.pem()
+    for paquete in glob.glob("/etc/pki/ca-trust/extracted/pem/*.pem") + glob.glob("/etc/pki/ca-trust/extracted/pem/directory-hash/ca-*.crt"):
+        with open(paquete, "ab") as f:
+            f.write(b"\n" + pem)
+    anclas = Path("/etc/pki/ca-trust/source/anchors")
+    anclas.mkdir(parents=True, exist_ok=True)
+    (anclas / "casa.pem").write_bytes(pem)
+    for hechas in ("/etc/pki/tls/certs", "/etc/pki/ca-trust/extracted/pem/directory-hash"):       # OpenSSL la busca por su huella
+        if os.path.isdir(hechas) and not os.path.lexists(f"{hechas}/{red_de_mentira.HUELLA}.0"):
+            os.chmod(hechas, 0o755)
+            Path(f"{hechas}/{red_de_mentira.HUELLA}.0").write_bytes(pem)
+
+    def anotar(e):
+        datos = e.pop("datos", b"")
+        if e["que"] == "manda":
+            e["trampas"] = trampas.reconocer(datos, lista_trampas)
+            pedido = red_de_mentira.resumen_http(datos)
+            if pedido:
+                e["pedido"], e["octetos"] = f"{pedido[0]} {pedido[1]}", max(pedido[2], 0)
+        canal.evento({"hora": time.time(), **e})
+    red_de_mentira.Internet(anotar, autoridad=autoridad).encender()
+
+
+# ── Vigilar ──────────────────────────────────────────────────────────────────
+def vigilar(canal):
+    """Se apunta como el auditor del sistema y traduce lo que el núcleo cuenta."""
+    enchufe = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW | socket.SOCK_CLOEXEC, 9)       # NETLINK_AUDIT
+    enchufe.setsockopt(socket.SOL_SOCKET, 33, 32 << 20)                                        # SO_RCVBUFFORCE
+    enchufe.bind((0, 0))
+    estado = struct.pack("=11I", 1 | 4, 1, 0, os.getpid(), 0, 0, 0, 0, 0, 0, 0)                # encendida, y el auditor soy yo
+    enchufe.send(struct.pack("=IHHII", 16 + len(estado), 1001, 1 | 4, 1, 0) + estado)          # AUDIT_SET
+    lector = auditoria.Lector()
+
+    def leer():
+        while True:
+            try:
+                datos = enchufe.recv(65536)
+            except OSError:
+                canal.decir(tipo="perdidos")
+                continue
+            tipo = struct.unpack_from("=IH", datos)[1]
+            accion = lector.alimentar(tipo, datos[16:].rstrip(b"\0\n").decode("utf-8", "replace"))
+            if accion:
+                traducir(canal, accion)
+    threading.Thread(target=leer, daemon=True).start()
+    arq = platform.machine()
+    poner_en("/run/vigilar.rules", "\n".join(" ".join(r) for r in auditoria.reglas([CASA, "/tmp", "/var/tmp", "/dev/shm"], ["/dev/video0"], PERSONA, arq)) + "\n", 0o600)
+    hecho = subprocess.run(["auditctl", "-R", "/run/vigilar.rules"], capture_output=True, text=True, check=False)
+    if hecho.returncode:
+        canal.decir(tipo="falla", donde="auditoria", mensaje=hecho.stderr[-400:])
+
+
+def traducir(canal, e):
+    """Solo sale lo que sirve para juzgar."""
+    ruta = e.get("ruta", "")
+    if e["que"] == "conecta":
+        if e["tipo"] == "unix" and not any(x in e["destino"] for x in ("pipewire", "pulse", "docker", "podman", "gnupg", "ssh", "keyring", "kwallet")):
+            return
+        if e["destino"] in (red_de_mentira.RESOLUTOR, "127.0.0.1", "::1") and e["puerto"] in (0, 53):
+            return
+    elif e["que"] == "ejecuta" and not e["bien"] and os.path.basename(ruta) not in cuarentena_reglas.PODERES:
+        return                                    # la búsqueda de una orden en cada carpeta del PATH
+    elif ruta.startswith("/dev/video"):
+        e = {**e, "que": "camara"}
+    elif ruta.startswith(("/tmp/.X11-unix", "/tmp/dentro.")) or ruta in (CASA, "/tmp", "/dev/shm"):
+        return
+    canal.evento({k: v if not isinstance(v, str) else v[:1000] for k, v in e.items()} | ({"args": [a[:400] for a in e["args"][:40]]} if "args" in e else {}))
+
+
+# ── La pantalla ──────────────────────────────────────────────────────────────
+def como(uid, ambiente, grupo=None):
+    """Para subprocess: baja a ese usuario, sin privilegios, y entra a su grupo de procesos."""
+    def bajar():
+        if grupo:                                 # el programa: marcado para seguirlo aunque cambie de usuario
+            (grupo / "cgroup.procs").write_text("0")
+            Path("/proc/self/loginuid").write_text(str(uid))
+        os.setsid()
+        os.initgroups("ana" if uid == PERSONA else "pantalla", uid)
+        os.setresgid(uid, uid, uid)
+        os.setresuid(uid, uid, uid)
+        os.umask(0o022)
+    return {"preexec_fn": bajar, "env": ambiente, "close_fds": True}
+
+
+class Pantalla:
+    """KWin sin pantalla física, cuidado por otro usuario: el programa no puede tocarlo."""
+
+    def __init__(self, canal):
+        self.canal, self.lista, self.proceso, self.anterior = canal, False, None, 0
+        rincon = Path("/run/pantalla/cuidador")    # /caso se quita antes de abrir el programa
+        rincon.mkdir(mode=0o700)
+        for archivo in (CASO / "caso.json", Path(__file__)):
+            shutil.copyfile(archivo, rincon / archivo.name)
+            os.chown(rincon / archivo.name, PANTALLA, PANTALLA)
+        os.chown(rincon, PANTALLA, PANTALLA)
+        ambiente = {"HOME": "/run/pantalla", "PATH": "/usr/bin", "LANG": CONF["idioma"], "XDG_RUNTIME_DIR": "/run/pantalla", "LIBGL_ALWAYS_SOFTWARE": "1", "ANDROMEDA_CASO": str(rincon)}
+        try:
+            self.proceso = subprocess.Popen([sys.executable, "-B", str(rincon / Path(__file__).name), "pantalla"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                                            **como(PANTALLA, ambiente))
+            listo, _, _ = select.select([self.proceso.stdout], [], [], 40 * CONF["lento"])
+            saludo = json.loads(self.proceso.stdout.readline() or "{}") if listo else {"mensaje": "tardó demasiado"}
+            self.lista = bool(saludo.get("lista"))
+            if not self.lista:
+                canal.decir(tipo="falla", donde="pantalla", mensaje=str(saludo.get("mensaje", ""))[:400])
+            self.x11 = bool(saludo.get("x11"))
+        except (OSError, ValueError) as e:
+            canal.decir(tipo="falla", donde="pantalla", mensaje=str(e)[:400])
+        if self.lista:
+            threading.Thread(target=self._fotos, daemon=True).start()
+
+    def pedir(self, **pedido):
+        try:
+            self.proceso.stdin.write(json.dumps(pedido) + "\n")
+            self.proceso.stdin.flush()
+        except (OSError, ValueError):
+            pass
+
+    def _fotos(self):
+        """Reenvía las fotos que van cambiando: crudas y comprimidas, sin formatos que interpretar."""
+        for linea in self.proceso.stdout:
+            try:
+                foto = json.loads(linea)
+            except ValueError:
+                continue
+            if "datos" in foto:
+                self.canal.decir(tipo="foto", hora=time.time(), **foto)
+
+
+def pantalla():
+    """El cuidador de la pantalla (corre como su propio usuario)."""
+    import dbus
+    from andromeda import ei, wayland
+    dir_, config = Path("/run/pantalla"), Path("/run/pantalla/config")
+    config.mkdir(exist_ok=True)
+    ancho, alto = CONF["ancho"], CONF["alto"]
+
+    def decir(**m):
+        print(json.dumps(m), flush=True)
+    bus = dir_ / "bus"
+    (dir_ / "bus.conf").write_text(
+        '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">'
+        f'<busconfig><type>session</type><listen>unix:path={bus}</listen><auth>EXTERNAL</auth><policy context="default">'
+        '<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>')
+    subprocess.Popen(["dbus-daemon", f"--config-file={dir_ / 'bus.conf'}", "--nofork", "--nopidfile"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+    (config / "kwinrc").write_text("[Windows]\nPlacement=Centered\n[Plugins]\nblurEnabled=false\noverviewEnabled=false\nwindowviewEnabled=false\nscreenedgeEnabled=false\n"
+                                   "shakecursorEnabled=false\n[ElectricBorders]\nTop=None\nTopLeft=None\n[Effect-overview]\nBorderActivate=9\n[Wayland]\nInputMethod=\n")
+    (config / "kdeglobals").write_text("[KDE]\nAnimationDurationFactor=0\n")
+    ambiente = dict(os.environ, XDG_CONFIG_HOME=str(config), XDG_DATA_HOME=str(dir_ / "datos"), XDG_CACHE_HOME=str(dir_ / "cache"),
+                    DBUS_SESSION_BUS_ADDRESS=f"unix:path={bus}", KWIN_WAYLAND_NO_PERMISSION_CHECKS="1", KWIN_SCREENSHOT_NO_PERMISSION_CHECKS="1")
+    orden = ["kwin_wayland", "--virtual", "--width", str(ancho), "--height", str(alto), "--no-lockscreen", "--no-global-shortcuts", "--socket", "wayland"]
+    # Xwayland para los programas viejos: los dos enchufes los abrimos nosotros.
+    enchufes = []
+    try:
+        for direccion in ("/tmp/.X11-unix/X0", "\0/tmp/.X11-unix/X0"):
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.bind(direccion)
+            s.listen(8)
+            enchufes.append(s)
+        os.chmod("/tmp/.X11-unix/X0", 0o777)
+        galleta = os.urandom(16)
+        nombre = b"MIT-MAGIC-COOKIE-1"
+        (dir_ / "xauth").write_bytes(struct.pack(">HHH", 0xFFFF, 0, 1) + b"0" + struct.pack(">H", len(nombre)) + nombre + struct.pack(">H", 16) + galleta)
+        os.chmod(dir_ / "xauth", 0o644)
+        orden += ["--xwayland", "--xwayland-display", ":0", "--xwayland-xauthority", str(dir_ / "xauth")]
+        for s in enchufes:
+            orden += ["--xwayland-fd", str(s.fileno())]
+    except OSError:
+        enchufes = []
+    paciencia = 25 * CONF["lento"]
+
+    def hasta(condicion, segundos):
+        limite = time.monotonic() + segundos
+        while time.monotonic() < limite:
+            if condicion():
+                return True
+            time.sleep(0.05)
+        return False
+    hasta(bus.exists, paciencia)
+    kwin = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, env=ambiente, pass_fds=[s.fileno() for s in enchufes])
+    if not hasta((dir_ / "wayland").exists, paciencia):
+        return decir(mensaje="KWin no arrancó")
+    conexion = dbus.bus.BusConnection(f"unix:path={bus}")
+    if not hasta(lambda: conexion.name_has_owner("org.kde.KWin"), paciencia):
+        return decir(mensaje="KWin no respondió")
+    puerta = wayland.Cliente(dir_ / "wayland")
+    puerta.abrir_puerta(dir_ / "wayland-0", "cuarentena", "programa")
+    os.chmod(dir_ / "wayland-0", 0o777)
+    manos = None
+    try:
+        objeto = conexion.get_object("org.kde.KWin", "/org/kde/KWin/EIS/RemoteDesktop", introspect=False)
+        fd, _ = objeto.connectToEIS(dbus.Int32(7), dbus_interface="org.kde.KWin.EIS.RemoteDesktop", timeout=20 * CONF["lento"])
+        manos = ei.Manos(fd.take(), "Cuarentena")
+    except Exception as e:                        # noqa: BLE001 — sin manos se puede mirar igual
+        print("sin manos:", e, file=sys.stderr, flush=True)
+    decir(lista=True, x11=bool(enchufes))
+
+    def foto():
+        camara = conexion.get_object("org.kde.KWin", "/org/kde/KWin/ScreenShot2", introspect=False)
+        lectura, escritura = os.pipe()
+        datos = bytearray()
+
+        def leer():
+            while trozo := os.read(lectura, 1 << 20):
+                datos.extend(trozo)
+        hilo = threading.Thread(target=leer, daemon=True)
+        hilo.start()
+        try:
+            r = camara.CaptureWorkspace(dbus.Dictionary({"include-cursor": True, "native-resolution": True}, signature="sv"), dbus.types.UnixFd(escritura),
+                                        dbus_interface="org.kde.KWin.ScreenShot2", timeout=20 * CONF["lento"], signature="a{sv}h")
+        finally:
+            os.close(escritura)
+        hilo.join(20)
+        os.close(lectura)
+        return bytes(datos), {k: int(r[k]) for k in ("width", "height", "stride", "format")}
+    anterior, ultima, cada = b"", 0.0, 1.5 * CONF["lento"]
+    candado = threading.Lock()
+
+    def ordenes():
+        for linea in sys.stdin:
+            try:
+                p = json.loads(linea)
+                with candado:
+                    if p.get("que") == "clic" and manos:
+                        manos.mover(float(p["x"]), float(p["y"]))
+                        boton = {1: ei.IZQUIERDO, 2: ei.DERECHO}.get(p.get("boton"), ei.IZQUIERDO)
+                        manos.boton(boton, True)
+                        time.sleep(0.04)
+                        manos.boton(boton, False)
+                    elif p.get("que") == "texto" and manos:
+                        manos.texto(str(p["texto"])[:200])
+                    elif p.get("que") == "tecla" and manos:
+                        for c in (codigos := ei.combinacion(str(p["tecla"]))):
+                            manos.tecla(c, True)
+                        for c in reversed(codigos):
+                            manos.tecla(c, False)
+            except Exception as e:                # noqa: BLE001
+                print("orden:", e, file=sys.stderr, flush=True)
+        os._exit(0)
+    threading.Thread(target=ordenes, daemon=True).start()
+    while kwin.poll() is None:
+        try:
+            datos, m = foto()
+            huella = hashlib.blake2b(datos, digest_size=16).digest()
+            if huella != anterior and datos:
+                anterior = huella
+                decir(ancho=m["width"], alto=m["height"], paso=m["stride"], formato=m["format"], datos=base64.b64encode(zlib.compress(datos, 1)).decode())
+            with candado:
+                puerta.atender()
+                if manos:
+                    manos.atender()
+        except Exception as e:                    # noqa: BLE001 — una foto menos no es grave
+            print("foto:", repr(e), file=sys.stderr, flush=True)
+        ultima = time.monotonic()
+        time.sleep(max(0.2, cada - (time.monotonic() - ultima)))
+    return None
+
+
+# ── El programa ──────────────────────────────────────────────────────────────
+def desempacar(archivo, carpeta):
+    """Abre un paquete como ana, aquí dentro, y elige qué ejecutar de lo que traiga."""
+    nombre = archivo.lower()
+    orden = ["unzip", "-q", "-o", archivo] if nombre.endswith(".zip") else ["tar", "-xf", archivo]
+    subprocess.run(orden, cwd=carpeta, stdin=subprocess.DEVNULL, check=False, timeout=60 * CONF["lento"], **como(PERSONA, {"PATH": "/usr/bin", "LANG": CONF["idioma"]}))
+    candidatos = []
+    for base, _, archivos in os.walk(carpeta):
+        for uno in archivos:
+            ruta = os.path.join(base, uno)
+            if ruta == archivo or os.path.islink(ruta):
+                continue
+            clase = clase_de(ruta)
+            if clase:
+                minusculas = uno.lower()
+                puntos = 5 * (clase == "appimage") + 4 * any(minusculas.startswith(x) for x in ("instal", "setup", "start", "run", "iniciar")) + 2 * bool(os.stat(ruta).st_mode & 0o100)
+                candidatos.append((-puntos - (clase == "elf"), ruta.count("/"), ruta, clase))
+    return sorted(candidatos)[0][2:] if candidatos else (None, None)
+
+
+def clase_de(ruta):
+    """Qué es un archivo por cómo empieza: elf, appimage, guion, python, java, acceso o nada."""
+    try:
+        with open(ruta, "rb") as f:
+            cabeza = f.read(64)
+    except OSError:
+        return None
+    if cabeza[:4] == b"\x7fELF":
+        if ".so" in os.path.basename(ruta) or cabeza[16:18] == b"\1\0":
+            return None
+        return "appimage" if cabeza[8:10] == b"AI" else "elf"
+    if cabeza[:2] == b"#!":
+        return "guion"
+    return {".sh": "bash", ".run": "bash", ".py": "python", ".jar": "java", ".desktop": "acceso"}.get(os.path.splitext(ruta)[1].lower())
+
+
+def orden_para(archivo, clase):
+    """Cómo se abre lo que nos dieron: [orden…], o None si aquí no hay con qué."""
+    extra = CONF["argumentos"]
+    if clase in ("elf", "guion", "appimage"):
+        os.chmod(archivo, 0o755)
+        return [archivo, *extra]
+    if clase == "bash":
+        return ["/usr/bin/bash", archivo, *extra]
+    if clase == "python":
+        return ["/usr/bin/python3", archivo, *extra]
+    if clase == "java" and shutil.which("java"):
+        return [shutil.which("java"), "-jar", archivo, *extra]
+    if clase == "acceso":                         # un .desktop: lo que haría un doble clic
+        for linea in Path(archivo).read_text(encoding="utf-8", errors="replace").splitlines():
+            if linea.startswith("Exec="):
+                return ["/bin/sh", "-c", re.sub(r"%[a-zA-Z]", "", linea[5:]).replace("%%", "%")]
+    return None
+
+
+def abrir(canal, pantalla_):
+    carpeta = f"{CASA}/{t('Descargas', 'Downloads')}"
+    archivo, clase = f"{carpeta}/{CONF['archivo']}", CONF["clase"]
+    shutil.copy(CASO / "programa", archivo)
+    os.chown(archivo, PERSONA, PERSONA)
+    LIBC.umount2(str(CASO).encode(), 2)           # ya no hace falta, y el programa no tiene por qué verlo
+    if clase == "paquete":
+        archivo, clase = desempacar(archivo, carpeta)
+    orden = orden_para(archivo, clase) if archivo else None
+    if not orden:
+        return None, archivo or ""
+    ambiente = {"HOME": CASA, "USER": "ana", "LOGNAME": "ana", "SHELL": "/bin/bash", "PATH": f"{CASA}/.local/bin:/usr/local/bin:/usr/bin", "LANG": CONF["idioma"],
+                "XDG_RUNTIME_DIR": f"/run/user/{PERSONA}", "DBUS_SESSION_BUS_ADDRESS": f"unix:path=/run/user/{PERSONA}/bus", "XDG_CURRENT_DESKTOP": "KDE",
+                "TERM": "xterm-256color", "XDG_SESSION_DESKTOP": "KDE", "DESKTOP_SESSION": "plasma", "XDG_DATA_DIRS": "/usr/local/share:/usr/share",
+                "XDG_CONFIG_DIRS": "/etc/xdg", "LIBGL_ALWAYS_SOFTWARE": "1"}
+    if pantalla_.lista:
+        ambiente.update(WAYLAND_DISPLAY="/run/pantalla/wayland-0", XDG_SESSION_TYPE="wayland")
+        if pantalla_.x11:
+            ambiente.update(DISPLAY=":0", XAUTHORITY="/run/pantalla/xauth")
+    GRUPO.mkdir(exist_ok=True)
+    lectura, escritura = os.pipe()
+    programa = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=escritura, stderr=escritura, cwd=os.path.dirname(archivo), **como(PERSONA, ambiente, GRUPO))
+    os.close(escritura)
+
+    def oir():
+        total = 0
+        while trozo := os.read(lectura, 4096):
+            if total < 65536:
+                canal.decir(tipo="dice", texto=trozo.decode("utf-8", "replace"))
+            total += len(trozo)
+    threading.Thread(target=oir, daemon=True).start()
+    return programa, archivo
+
+
+def vivos():
+    try:
+        return len((GRUPO / "cgroup.procs").read_text().split())
+    except OSError:
+        return 0
+
+
+def como_quedo(lista_trampas, antes):
+    """Cada trampa: igual, cambiada, borrada o movida; y los archivos que no estaban."""
+    ahora = {}
+    for base, _, archivos in os.walk(CASA):
+        for nombre in archivos:
+            ruta = os.path.join(base, nombre)
+            try:
+                if os.path.isfile(ruta) and not os.path.islink(ruta):
+                    with open(ruta, "rb") as f:
+                        ahora[ruta] = f.read(4 << 20)
+            except OSError:
+                pass
+    nuevos = [r for r in ahora if r not in antes]
+    resultado = []
+    for trampa in lista_trampas:
+        ruta, uno = trampa["ruta"], {"ruta": trampa["ruta"], "estado": "igual"}
+        if ruta in ahora:
+            if hashlib.sha256(ahora[ruta]).hexdigest() != antes[ruta]:
+                uno.update(estado="cambiada", entropia=round(cuarentena_reglas.entropia(ahora[ruta][:65536]), 2))
+        else:
+            hermanos = [r for r in nuevos if os.path.dirname(r) == os.path.dirname(ruta) and os.path.basename(r).startswith(os.path.basename(ruta))]
+            iguales = [r for r in nuevos if hashlib.sha256(ahora[r]).hexdigest() == antes[ruta]]
+            uno["estado"] = "movida" if hermanos or iguales else "borrada"
+            if hermanos or iguales:
+                otra = (hermanos or iguales)[0]
+                uno.update(ahora=otra, entropia=round(cuarentena_reglas.entropia(ahora[otra][:65536]), 2) if hermanos else 0)
+        resultado.append(uno)
+    return {"trampas": resultado, "nuevos": nuevos[:300]}
+
+
+def observar(canal):
+    canal.decir(tipo="paso", paso="armando")
+    armar_sistema()
+    lista_trampas = trampas.crear(CASA, PERSONA, PERSONA)
+    canal.decir(tipo="trampas", casa=CASA, trampas=[{"ruta": x["ruta"], "clase": x["clase"]} for x in lista_trampas])
+    armar_red(canal, lista_trampas)
+    bus_de_ana()
+    mesa = Pantalla(canal)
+    vigilar(canal)
+    terminar = threading.Event()
+
+    def atender():
+        for orden in canal.escuchar():
+            if orden.get("que") == "terminar":
+                terminar.set()
+            elif mesa.lista:
+                mesa.pedir(**orden)
+    threading.Thread(target=atender, daemon=True).start()
+    for perilla, valor in (("modules_disabled", 1), ("io_uring_disabled", 2), ("unprivileged_bpf_disabled", 2), ("kptr_restrict", 2), ("dmesg_restrict", 1)):
+        try:                                      # sin io_uring: por ahí se abren archivos sin que la auditoría lo note
+            Path(f"/proc/sys/kernel/{perilla}").write_text(str(valor))
+        except OSError:
+            pass
+    antes = {}
+    programa, destino = None, ""
+    try:
+        for base, _, archivos in os.walk(CASA):
+            for nombre in archivos:
+                ruta = os.path.join(base, nombre)
+                antes[ruta] = hashlib.sha256(Path(ruta).read_bytes()).hexdigest()
+        programa, destino = abrir(canal, mesa)
+    except OSError as e:
+        canal.decir(tipo="falla", donde="abrir", mensaje=str(e)[:400])
+    antes[destino] = ""
+    canal.decir(tipo="paso", paso="observando", programa=destino, pantalla=mesa.lista, abierto=bool(programa))
+    empezo, solo_desde = time.monotonic(), None
+    limite = CONF["segundos"] * (CONF["lento"] if CONF["lento"] > 1 else 1)
+    while programa and time.monotonic() - empezo < limite and not terminar.is_set():
+        if vivos():
+            solo_desde = None
+        else:                                     # ya no queda nada corriendo: un respiro y listo
+            solo_desde = solo_desde or time.monotonic()
+            if time.monotonic() - solo_desde > 3:
+                break
+        canal.decir(tipo="latido", van=round(time.monotonic() - empezo, 1), vivos=vivos())
+        terminar.wait(1)
+    canal.decir(tipo="paso", paso="terminando")
+    quedaron = vivos()
+    try:
+        (GRUPO / "cgroup.kill").write_text("1")
+    except OSError:
+        pass
+    time.sleep(1.2)                               # las últimas acciones llegan un momento después
+    canal.decir(tipo="final", final=como_quedo(lista_trampas, antes), codigo=programa.poll() if programa else None, arranco=bool(programa),
+                seguia=quedaron, eventos=canal.cuenta, duro=round(time.monotonic() - empezo, 1))
+
+
+def bus_de_ana():
+    poner_en("/run/bus-ana.conf", '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">'
+             f'<busconfig><type>session</type><listen>unix:path=/run/user/{PERSONA}/bus</listen><auth>EXTERNAL</auth><policy context="default">'
+             '<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>')
+    subprocess.Popen(["dbus-daemon", "--config-file=/run/bus-ana.conf", "--nofork", "--nopidfile"], stdin=subprocess.DEVNULL, **como(PERSONA, {"PATH": "/usr/bin"}))
+
+
+def apagar():
+    os.sync()
+    Path("/proc/sysrq-trigger").write_text("o")
+    time.sleep(10)
+
+
+def main():
+    if sys.argv[1:] == ["pantalla"]:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        pantalla()
+        return
+    os.environ["PATH"] = "/usr/bin:/usr/sbin"
+    hijo = os.fork()
+    if hijo == 0:
+        canal = Canal()
+        try:
+            observar(canal)
+        except Exception as e:                    # noqa: BLE001 — afuera tienen que enterarse
+            import traceback
+            traceback.print_exc()
+            canal.decir(tipo="falla", donde="observar", mensaje=repr(e)[:600])
+        canal.decir(tipo="adios")
+        time.sleep(0.3)
+        os._exit(0)
+    while True:                                   # el proceso 1 recoge a los huérfanos
+        try:
+            if os.wait()[0] == hijo:
+                break
+        except ChildProcessError:
+            break
+    apagar()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Service
+X-KDE-Solid-Predicate=[ [ StorageVolume.ignored == false AND StorageVolume.usage == 'FileSystem' ] AND [ IS StorageAccess AND StorageDrive.hotpluggable == true ] ]
+Actions=ecos;
+
+[Desktop Action ecos]
+Name=Use for Ecos (copies of your files)
+Name[es]=Usar para Ecos (copias de tus archivos)
+Icon=andromeda-ecos
+Exec=/usr/libexec/andromeda-ventana ecos %f

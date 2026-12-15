@@ -42,3 +42,17 @@ if [[ -z "${ROOT}" ]]; then
         dnf5 install -y "${faltan[@]}"
     fi
 fi
+
+# «Se me fue» guarda en FLAC; Ecos hace sus copias con restic y las abre con FUSE; las
+# Cabinas usan bubblewrap, pasta y un bus privado; la Cuarentena, QEMU (solo el motor, sin
+# ventanas ni servicios), la auditoría del núcleo y nftables. Bazzite ya trae casi todo.
+if [[ -z "${ROOT}" ]]; then
+    faltan=()
+    for paquete in flac restic fuse3 bubblewrap passt dbus-daemon libei kpipewire audit iproute nftables \
+        python3-dbus python3-gobject-base python3-pillow python3-cryptography "qemu-system-$(uname -m | sed 's/x86_64/x86/')-core"; do
+        rpm -q "${paquete}" >/dev/null 2>&1 || faltan+=("${paquete}")
+    done
+    if ((${#faltan[@]} > 0)); then
+        dnf5 install -y --setopt=install_weak_deps=False "${faltan[@]}"
+    fi
+fi

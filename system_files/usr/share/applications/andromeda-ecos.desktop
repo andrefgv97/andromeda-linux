@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Ecos
+GenericName=Backups
+GenericName[es]=Copias de seguridad
+Comment=Your home folder through time, on an external disk
+Comment[es]=Tu carpeta personal en el tiempo, en un disco externo
+Keywords=backup;restore;history;versions;time machine;
+Keywords[es]=respaldo;copia;restaurar;recuperar;versiones;historial;
+Exec=/usr/libexec/andromeda-ventana ecos
+Icon=andromeda-ecos
+Categories=System;Utility;Archiving;
+StartupNotify=true
+StartupWMClass=org.andromeda.ecos

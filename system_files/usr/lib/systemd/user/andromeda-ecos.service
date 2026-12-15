@@ -1,0 +1,15 @@
+# Ecos: con el disco siempre conectado, una copia por hora; sin él, un recordatorio si
+# pasan muchos días. Lo arranca andromeda-ecos.timer, que enciende «andromeda ecos preparar».
+[Unit]
+Description=Ecos: copia de la carpeta personal al disco externo
+Documentation=https://github.com/andrefgv97/andromeda-linux
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/andromeda-ecos automatico
+Nice=15
+IOSchedulingClass=idle
+CPUWeight=20
+IOWeight=20
+SuccessExitStatus=1
+TimeoutStopSec=30

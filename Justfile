@@ -104,8 +104,13 @@ iso $variant=image_name $channel=default_tag:
 # Revisa los scripts con shellcheck
 [group('Utility')]
 lint:
-    shellcheck -x -P build_files build_files/*.sh system_files/usr/bin/andromeda
+    shellcheck -x -P build_files build_files/*.sh system_files/usr/bin/andromeda system_files/usr/libexec/andromeda-ventana
     shellcheck iso/*.sh iso/test/*.sh
+
+# Corre las pruebas de los programas propios (necesita restic, flac y los paquetes de Python que usan)
+[group('Utility')]
+pruebas *cuales:
+    cd pruebas && python3 -B -m unittest {{ if cuales == "" { "discover -p 'test_*.py'" } else { cuales } }}
 
 # Vuelve a generar el emblema provisional (SVG y PNG)
 [group('Utility')]

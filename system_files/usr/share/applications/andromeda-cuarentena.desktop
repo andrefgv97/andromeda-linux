@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Quarantine
+Name[es]=Cuarentena
+GenericName=Try doubtful programs
+GenericName[es]=Prueba programas dudosos
+Comment=Open a doubtful program in a disposable machine and see what it does
+Comment[es]=Abre un programa dudoso en una máquina desechable y mira qué hace
+Keywords=malware;virus;sandbox;security;suspicious;
+Keywords[es]=malware;virus;seguridad;sospechoso;aislar;
+Exec=/usr/libexec/andromeda-ventana cuarentena %f
+Icon=andromeda-cuarentena
+Categories=System;Security;
+StartupNotify=true
+StartupWMClass=org.andromeda.cuarentena
