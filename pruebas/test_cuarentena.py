@@ -264,6 +264,7 @@ class Desconfianza(unittest.TestCase):
                                      ("d.exe", b"MZ" + bytes(80), "ajeno"), ("e.sh", b"echo hola", "bash"), ("f", b"#!/bin/sh\necho", "guion"), ("g.py", b"print(1)", "python"),
                                      ("h.tar.gz", b"\x1f\x8b", "paquete"), ("i.txt", b"hola", "ajeno"), ("j.desktop", b"[Desktop Entry]", "acceso")):
             self.assertEqual(self.examinar(nombre, datos)["clase"], clase, nombre)
+        self.assertEqual(self.examinar("k.jar", b"PK\x03\x04")["clase"], "java" if os.path.exists("/usr/bin/java") else "ajeno")
         raro = self.examinar("uno;rm -rf $HOME`x`\n.sh", b"#!/bin/sh\ncurl x | sh\n")
         self.assertRegex(raro["archivo"], r"^[\w.()+ -]+$")
         self.assertTrue(raro["baja_y_ejecuta"])
@@ -397,6 +398,8 @@ class Maquina(unittest.TestCase):
             self.assertGreaterEqual({h["regla"] for h in r["hallazgos"]}, {"robo", "secuestro", "arranque", "contactos"})
             self.assertEqual([x["nombre"] for x in r["contactos"]], ["sonidos-gratis.example"])
             self.assertFalse((c.dir / "caso").exists())
+            if cuarentena.acelerada():       # emulada, la pantalla puede no alcanzar a encender
+                self.assertTrue(r["fotos"])
             self.assertFalse(list(casa.rglob("sintetizador*")))
 
 

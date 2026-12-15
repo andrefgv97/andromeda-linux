@@ -128,6 +128,8 @@ def examinar(ruta):
         clase = {".sh": "bash", ".run": "bash", ".py": "python", ".jar": "java", ".desktop": "acceso"}.get(ruta.suffix.lower(), "")
         if not clase:
             clase, otro = "ajeno", t("No parece un programa.", "It does not look like a program.")
+        elif clase == "java" and not shutil.which("java", path="/usr/bin"):    # adentro solo se ve /usr
+            clase, otro = "ajeno", t("Es un programa de Java, y el sistema no trae Java para abrirlo.", "It is a Java program, and the system has no Java to open it.")
     llano = texto.decode("latin-1") if b"\0" in texto[:4096] else texto.decode("utf-8", "replace")
     es_texto = clase in ("guion", "bash", "python", "acceso")
     return {"clase": clase, "archivo": nombre, "sha256": resumen.hexdigest(), "tamano": octetos, "motivo": otro,

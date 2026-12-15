@@ -11,9 +11,12 @@ if [[ -n "${ROOT}" ]]; then
     exit 0
 fi
 
-copia="$(mktemp -d)"
-cp -r "${CTX}/pruebas/." "${copia}/"
-cd "${copia}"
-HOME="$(mktemp -d)" LANG=es_MX.UTF-8 ANDROMEDA_RAIZ=/ timeout 900 python3 -B -W ignore::ResourceWarning -m unittest discover -p 'test_*.py' -v
+# Todo lo que las pruebas escriben (carpeta personal y de sesión) queda aquí y se borra al final.
+temporal="$(mktemp -d)"
+mkdir -m 700 "${temporal}/casa" "${temporal}/sesion"
+cp -r "${CTX}/pruebas" "${temporal}/pruebas"
+cd "${temporal}/pruebas"
+HOME="${temporal}/casa" XDG_RUNTIME_DIR="${temporal}/sesion" LANG=es_MX.UTF-8 ANDROMEDA_RAIZ=/ \
+    timeout 900 python3 -B -W ignore::ResourceWarning -m unittest discover -p 'test_*.py' -v
 cd /
-rm -rf "${copia}"
+rm -rf "${temporal}"

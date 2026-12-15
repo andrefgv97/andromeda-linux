@@ -239,7 +239,7 @@ Encendida, recuerda los últimos minutos de la entrada de audio en la memoria; c
 Copias cifradas en un disco externo: lo conectas y guarda solo lo que cambió, sin formatear el disco ni tocar lo demás que tenga. En la ventana, cada surco de un disco de vinilo es una copia: gíralo hacia atrás para ver tus carpetas como estaban, **escuchar una mezcla de antes y la de ahora** y traer de vuelta lo que quieras junto al archivo actual, sin pisarlo. Espera si estás grabando, jugando o con poca batería, y cada mes hace un simulacro de recuperación. El motor es [restic](https://restic.net): con tu clave de recuperación, las copias se abren en cualquier computadora aunque no tengas Andromeda. También `andromeda ecos ayuda`.
 
 ### Cabinas — un escritorio, un ratón y un teclado para cada agente de IA
-Varios agentes y tú pueden trabajar a la vez: cada uno en su cabina, un escritorio aparte (KWin sin pantalla) que no mueve tu cursor ni tus ventanas y que **solo ve las carpetas que le compartas**. Desde la sala de control los miras en vivo, los pausas, tomas el control cuando quieras y deshaces lo que hicieron en tus archivos. Mientras grabas audio se congelan solos. Hablan MCP, así que sirven con Claude Code y cualquier otro agente que use servidores MCP: `andromeda cabina conectar NOMBRE` da la orden exacta. Para verlo sin IA: `andromeda cabina demo`.
+Varios agentes y tú pueden trabajar a la vez: cada uno en su cabina, un escritorio aparte (KWin sin pantalla) que no mueve tu cursor ni tus ventanas y que **solo ve las carpetas que le compartas**. Desde la sala de control los miras en vivo, les abres apps, los pausas, tomas el control cuando quieras y deshaces lo que hicieron en tus archivos (lo que cambies tú después de cerrarla no se toca). Sirven las apps del sistema y las de Flatpak, y empiezan de cero: el navegador de una cabina no tiene tus sesiones ni tu historial. Mientras grabas audio se congelan solos. Hablan MCP, así que sirven con Claude Code y cualquier otro agente que use servidores MCP: `andromeda cabina conectar NOMBRE` da la orden exacta. Para verlo sin IA: `andromeda cabina demo`.
 
 La cabina separa el escritorio, los archivos y los procesos, y su internet no llega a lo que escucha tu propio equipo. No es una máquina virtual: comparte el núcleo y la tarjeta gráfica. Para abrir algo en lo que no confías está la Cuarentena.
 
@@ -248,7 +248,7 @@ Suéltalo en la cápsula (o clic derecho en Dolphin → *Abrir en cuarentena*, o
 
 - El veredicto lo dan reglas fijas: *Peligroso*, *Sospechoso* o *No vimos nada raro*. **Nunca dice «seguro»**: hay programas que notan que los observan o que esperan días.
 - Si tienes un modelo de IA encendido en tu equipo (Ollama, RamaLama), puede explicarte el expediente en palabras sencillas. Solo redacta: no decide, no tiene herramientas y nada sale del equipo.
-- Prueba programas de Linux: ejecutables, AppImage, guiones, `.jar`, accesos `.desktop` y paquetes `.zip` o `.tar`. Todavía no abre `.exe`, `.rpm`, `.deb` ni Flatpak.
+- Prueba programas de Linux: ejecutables, AppImage, guiones, accesos `.desktop`, paquetes `.zip` o `.tar` y `.jar` si instalaste Java. Todavía no abre `.exe`, `.rpm`, `.deb` ni Flatpak.
 - Usa KVM si el equipo lo ofrece (cualquier PC reciente); dentro de otra máquina virtual también funciona, pero tarda un par de minutos.
 - Para ver cómo funciona con un ladrón de mentira: `andromeda cuarentena demo`.
 
