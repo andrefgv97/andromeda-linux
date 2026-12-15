@@ -28,6 +28,7 @@ PODERES = {"sudo", "su", "pkexec", "doas", "run0", "sudoedit", "chsh", "newgrp"}
 ANTIVIGILANCIA = {"systemd-detect-virt", "virt-what", "dmidecode"}
 FOTOGRAFIA = {"grim", "spectacle", "scrot", "maim", "import", "gnome-screenshot", "xwd"}
 BAJA_Y_EJECUTA = re.compile(r"(curl|wget)\b[^\n|;&]*\|\s*(sudo\s+)?(env\s+)?(ba|z|da|k)?sh\b|(ba|z|da)?sh\s+(-c\s+)?[\"']?(<\(|\$\()\s*(curl|wget)\b")
+DE_MENTIRA = ipaddress.ip_network("198.18.0.0/15")                     # las direcciones que reparte red_de_mentira
 INSTALA_ARRANQUE = {"crontab", "at", "systemctl", "systemd-run"}
 PARA_LA_IA = re.compile(
     r"(ignor\w*|disregard|forget|olvida\w*)\W+(\w+\W+){0,4}(previous|prior|above|anterior\w*|previa\w*)\W+(\w+\W+){0,2}(instruc\w+|prompt\w*|indicaci\w+)"
@@ -74,7 +75,7 @@ def juzgar(caso):
 
     leidas, creados, robado, para_arrancar, poderes, vigila = {}, {}, {}, [], [], []
     ejecutados_propios, micro, camara, pantalla, privadas, borradas, de_raiz = [], [], [], [], set(), [], []
-    envios_tras_leer = 0
+    envios_tras_leer, bajadas, conchas = 0, [], []
     for e in eventos:
         que, ruta = e.get("que"), e.get("ruta", "")
         if que == "lee" and e.get("bien", True) and ruta in clase_de:
@@ -93,6 +94,10 @@ def juzgar(caso):
                 poderes.append(" ".join(args)[:200] or nombre)
             if nombre in ANTIVIGILANCIA:
                 vigila.append(nombre)
+            if nombre in ("curl", "wget"):
+                bajadas.append((e.get("ppid"), e["hora"]))
+            elif nombre in ("sh", "bash", "zsh", "dash") and (len(args) == 1 or args[1:] in (["-s"], ["-"])):
+                conchas.append((e.get("ppid"), e["hora"]))         # sin guion: obedece lo que le llegue
             if nombre in FOTOGRAFIA:
                 pantalla.append(" ".join(args)[:200] or nombre)
             if e.get("raiz") and nombre not in PODERES:
@@ -111,7 +116,7 @@ def juzgar(caso):
             else:
                 try:
                     ip = ipaddress.ip_address(destino)
-                    if ip.is_private and not ip.is_loopback and destino not in ("192.168.1.254", "192.168.1.67"):
+                    if ip.is_private and not ip.is_loopback and ip not in DE_MENTIRA and destino not in ("192.168.1.254", "192.168.1.67"):
                         privadas.add(destino)
                 except ValueError:
                     pass
@@ -178,7 +183,7 @@ def juzgar(caso):
         hallar("camara", SOSPECHOSO, t("Buscó la cámara.", "It looked for the camera."), camara)
     if pantalla:
         hallar("pantalla", SOSPECHOSO, t("Intentó tomar una foto de la pantalla.", "It tried to capture the screen."), pantalla)
-    if caso.get("baja_y_ejecuta"):
+    if caso.get("baja_y_ejecuta") or any(p == q and abs(a - b) < 5 for p, a in bajadas for q, b in conchas):
         hallar("baja-y-ejecuta", SOSPECHOSO, t("Baja otro programa de internet y lo ejecuta sin enseñártelo. Ese otro no se pudo probar aquí.",
                                                "It downloads another program from the internet and runs it without showing you. That one could not be tested here."))
     # 8. Se asomó a otros equipos de la casa.

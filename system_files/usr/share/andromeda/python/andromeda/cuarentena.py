@@ -79,6 +79,14 @@ def informe(nombre):
     return dato
 
 
+def barrer():
+    """Quita lo que haya dejado una prueba interrumpida de golpe, con la copia del programa adentro."""
+    for vieja in sesion().glob("*"):
+        pid = (comun.leer_json(vieja / "estado.json") or {}).get("pid")
+        if not pid or not os.path.isdir(f"/proc/{pid}"):
+            shutil.rmtree(vieja, ignore_errors=True)
+
+
 def borrar(nombre):
     shutil.rmtree(carpeta(_existe(nombre)), ignore_errors=True)
 
@@ -267,11 +275,11 @@ def _copia_tranquila(origen, destino, **opciones):
 class Cuarentena:
     """Una prueba completa: prepara, arranca, escucha, juzga y deja el reporte."""
 
-    def __init__(self, archivo, argumentos=(), segundos=45, contar=None):
+    def __init__(self, archivo, argumentos=(), segundos=45, contar=None, nombre=""):
         self.origen, self.argumentos = Path(archivo), [str(a) for a in argumentos]
         self.segundos = max(5, min(600, int(segundos)))
         self.contar = contar or (lambda clase, dato: None)
-        self.id = time.strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(2)
+        self.id = _existe(nombre) if nombre else time.strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(2)
         self.dir = sesion(self.id)
         self.kvm = acelerada()
         self.lento = 1 if self.kvm else 4
@@ -502,6 +510,7 @@ class Cuarentena:
             raise Fallo(f"A este sistema le falta: {', '.join(faltan)}.", f"This system is missing: {', '.join(faltan)}.")
         puerta, sigue = None, False
         try:
+            barrer()
             self.dir.mkdir(parents=True, mode=0o700)
             puerta = self._puerta()
             self._publicar()
@@ -629,6 +638,9 @@ def frase_de_evento(e, caso):
     if e["que"] == "manda":
         if e.get("ilegible"):
             return t(f"Mandó algo cifrado a {e['a']}", f"Sent something encrypted to {e['a']}")
+        if not e.get("octetos"):
+            pedido = e.get("pedido", "").partition(" ")[2][:80]
+            return t(f"Le pidió {pedido} a {e['a']}", f"Asked {e['a']} for {pedido}") if pedido else ""
         return t(f"Mandó {tamano(e.get('octetos', 0))} a {e['a']}", f"Sent {tamano(e.get('octetos', 0))} to {e['a']}")
     if e["que"] == "camara":
         return t("Buscó la cámara", "Looked for the camera")

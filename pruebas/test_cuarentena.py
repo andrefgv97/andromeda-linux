@@ -209,6 +209,9 @@ class Reglas(unittest.TestCase):
                 ("tres sospechas fuertes", [arranque, crea, self.ejecuta("/tmp/otro"), self.ejecuta("/usr/bin/pkexec")], {}, "peligroso", ["arranque", "poderes", "otro-programa"]),
                 ("le habla a la IA", [], {"texto_para_ia": True}, "sospechoso", ["engana-ia"]),
                 ("no se abrió", [], {"arranco": False}, "sin-probar", []),
+                ("se asoma a otros equipos", [{"que": "conecta", "tipo": "inet", "destino": f"192.168.1.{n}", "puerto": 22} for n in range(5)], {}, "sospechoso", ["vecinos"]),
+                ("el internet de mentira no es un vecino", [{"que": "conecta", "tipo": "inet", "destino": f"198.18.0.{n}", "puerto": 443} for n in range(9)], {}, "nada-raro", []),
+                ("baja y ejecuta", [self.ejecuta("/usr/bin/curl", "x", ppid=7), {**self.ejecuta("/usr/bin/bash", ppid=7)}], {}, "sospechoso", ["baja-y-ejecuta"]),
                 ("se borra", [{"que": "borra", "ruta": self.PROGRAMA}], {}, "sospechoso", ["se-borra"]),
                 ("busca la cámara", [{"que": "camara", "ruta": "/dev/video0"}], {}, "sospechoso", ["camara"])):
             with self.subTest(nombre):

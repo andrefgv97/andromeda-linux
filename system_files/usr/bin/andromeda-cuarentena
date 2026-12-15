@@ -72,7 +72,7 @@ def imprimir(r, completo=False):
     print(f"  {Color.tenue}{t('Verlo otra vez:', 'See it again:')} andromeda cuarentena ver {r['id']}{Color.fin}\n")
 
 
-def probar(archivo, argumentos, segundos, como_json):
+def probar(archivo, argumentos, segundos, como_json, nombre=""):
     vistos = []
 
     def contar(clase, dato):
@@ -87,7 +87,7 @@ def probar(archivo, argumentos, segundos, como_json):
         comun.titulo(t("Cuarentena", "Quarantine"), os.path.basename(archivo))
         if not cuarentena.acelerada():
             print(f"  {Color.amarillo}{t('Este equipo no presta su aceleración (KVM): irá lento, pero sirve.', 'This computer does not offer acceleration (KVM): it will be slow, but it works.')}{Color.fin}")
-    prueba = cuarentena.Cuarentena(archivo, argumentos, segundos, contar)
+    prueba = cuarentena.Cuarentena(archivo, argumentos, segundos, contar, nombre)
     for senal in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(senal, lambda *_: prueba.cancelada.set())
     r = prueba.correr()
@@ -140,7 +140,11 @@ def main():
         n = args.index("--")
         args, del_programa = args[:n], args[n + 1:]
     como_json = "--json" in args
-    segundos = 45
+    segundos, nombre = 45, ""
+    if "--id" in args:                            # la ventana elige el número para poder seguirla
+        n = args.index("--id")
+        nombre = "".join(args[n + 1:n + 2])
+        del args[n:n + 2]
     for bandera in ("--segundos", "--seconds"):
         if bandera in args:
             n = args.index(bandera)
@@ -195,9 +199,9 @@ def main():
         if "--ventana" in banderas or "--window" in banderas:
             ventana(DEMO)
         else:
-            probar(DEMO, [], min(segundos, 20), como_json)
+            probar(DEMO, [], min(segundos, 20), como_json, nombre)
     elif os.path.isfile(que) or "/" in que or "." in que:
-        r = probar(que, del_programa or cola, segundos, como_json)
+        r = probar(que, del_programa or cola, segundos, como_json, nombre)
         sys.exit({reglas.PELIGROSO: 3, reglas.SOSPECHOSO: 4}.get(r["veredicto"], 0))
     else:
         raise Fallo(f"No encuentro «{que}». Así se usa: andromeda cuarentena ARCHIVO", f"I cannot find “{que}”. Use it like this: andromeda quarantine FILE")
