@@ -129,6 +129,31 @@ class DePuntaAPunta(unittest.TestCase):
         ecos.traer(repo, ayer[1], otra / "Música" / "segunda.flac")
         self.assertEqual((otra / "Música" / "segunda.flac").read_bytes(), b"segunda toma, mas larga")
 
+    @unittest.skipUnless(os.access("/dev/fuse", os.R_OK | os.W_OK), "sin /dev/fuse")
+    def test_asomarse_a_una_fecha(self):
+        conf, _ = ecos.preparar(self.disco)
+        repo = ecos.repositorio(conf)
+        musica = self.cancion.parent
+        self.escribir(musica / "se va.txt", b"letra", "2026-10-03 12:00")
+        self.escribir(musica / "se queda.txt", b"igual", "2026-10-03 12:00")
+        (musica / "Demos").mkdir()
+        ecos.copiar()
+        vieja = ecos.copias(repo, conf)[0]["id"]
+        self.escribir(self.cancion, b"segunda toma, mejor", "2026-10-09 12:00")
+        (musica / "se va.txt").unlink()
+        self.escribir(musica / "recien.txt", b"nueva", "2026-10-09 12:00")
+        ecos.copiar()
+        self.assertEqual(len(ecos.copias(repo, conf)), 2)           # la lista guardada se entera de la copia nueva
+        entonces = ecos.asomarse(repo, conf, musica, vieja)
+        self.assertEqual([(e["nombre"], e["estado"]) for e in entonces["entradas"]],
+                         [("Demos", "igual"), (self.cancion.name, "cambio"), ("recien.txt", "nuevo"), ("se queda.txt", "igual"), ("se va.txt", "falta")])
+        self.assertEqual((Path(entonces["dentro"]) / "se va.txt").read_bytes(), b"letra")
+        self.assertEqual((Path(entonces["dentro"]) / self.cancion.name).read_bytes(), b"primera toma")
+        self.assertNotIn(".cache", [e["nombre"] for e in ecos.asomarse(repo, conf, self.casa, vieja)["entradas"]])
+        self.assertEqual({e["estado"] for e in ecos.asomarse(None, conf, musica)["entradas"]}, {"igual"})
+        with self.assertRaises(ecos.Fallo):
+            ecos.asomarse(repo, conf, musica, "ffffffffffff")
+
     def test_espera_mientras_grabas(self):
         conf, _ = ecos.preparar(self.disco)
         (self.casa / "grande.bin").write_bytes(os.urandom(60_000_000))

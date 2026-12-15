@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Your home folder through time: spin the record back and bring back what you lost",
+        "Description[es]": "Tu carpeta personal en el tiempo: gira el disco hacia atrás y trae de vuelta lo que perdiste",
+        "Icon": "andromeda-ecos",
+        "Id": "org.andromeda.ecos",
+        "License": "GPL-2.0-or-later",
+        "Name": "Ecos",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "NoDisplay": true,
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

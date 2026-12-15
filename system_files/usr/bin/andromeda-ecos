@@ -279,6 +279,15 @@ def momento(texto):
 
 def copias(repo, conf):
     """Las copias de este equipo, de la más nueva a la más vieja."""
+    # Preguntarle a restic tarda un segundo: la lista se guarda mientras no cambie la carpeta de copias.
+    guardada = comun.carpeta_sesion() / "ecos-copias.json"
+    try:
+        huella = f"{repo}:{os.stat(Path(repo) / 'snapshots').st_mtime_ns}:{conf.get('equipo')}"
+    except OSError:
+        huella = ""
+    antes = comun.leer_json(guardada) or {}
+    if huella and antes.get("huella") == huella:
+        return antes["copias"]
     crudo = json.loads(restic(repo, "snapshots", "--json", "--no-lock", "--tag", ETIQUETA) or "[]") or []
     lista = []
     for c in crudo:
@@ -288,8 +297,10 @@ def copias(repo, conf):
                       "tamano": resumen.get("total_bytes_processed", 0),
                       "nuevo": resumen.get("data_added_packed", resumen.get("data_added", 0))})
     equipo = conf.get("equipo")
-    propias = [c for c in lista if not equipo or c["equipo"] == equipo]
-    return sorted(propias, key=lambda c: c["cuando"], reverse=True)
+    propias = sorted((c for c in lista if not equipo or c["equipo"] == equipo), key=lambda c: c["cuando"], reverse=True)
+    if huella:
+        comun.escribir_json(guardada, {"huella": huella, "copias": propias})
+    return propias
 
 
 # ── Esperar a que no estorbe ─────────────────────────────────────────────────
@@ -603,6 +614,48 @@ def montar_copias(repo, espera=40):
             return punto
         time.sleep(0.2)
     raise Fallo("No se pudieron abrir las copias como carpetas.", "Could not open the copies as folders.")
+
+
+def contenido(carpeta, ocultos):
+    """{nombre: (tipo, tamaño, fecha)} de una carpeta; vacío si no se puede leer."""
+    salida = {}
+    try:
+        with os.scandir(carpeta) as entradas:
+            for e in entradas:
+                if ocultos or not e.name.startswith("."):
+                    try:
+                        d = e.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    salida[e.name] = ("carpeta" if stat.S_ISDIR(d.st_mode) else "archivo", d.st_size, d.st_mtime)
+    except OSError:
+        pass
+    return salida
+
+
+def asomarse(repo, conf, ruta, eco="", ocultos=False):
+    """Una carpeta como estaba en una copia, comparada con la de hoy. Sin copia, la de hoy."""
+    ruta, hoy, salida = Path(ruta), contenido(ruta, ocultos), {"ruta": str(ruta), "id": "", "dentro": str(ruta), "entradas": []}
+    if eco:
+        copia = next((c for c in copias(repo, conf) if c["id"].startswith(eco[:12])), None)
+        if not copia:
+            raise Fallo("Esa copia ya no está en el disco.", "That copy is no longer on the disk.", "nada")
+        dentro = montar_copias(repo) / ".ids" / copia["id"][:8] / en_la_copia(ruta, copia).lstrip("/")
+        entonces = contenido(dentro, ocultos)
+        salida.update(id=copia["id"], cuando=copia["cuando"], dentro=str(dentro), estaba=dentro.is_dir())
+    else:
+        entonces = hoy
+    for nombre in entonces.keys() | hoy.keys():
+        antes, ahora = entonces.get(nombre), hoy.get(nombre)
+        tipo, octetos, cambio = antes or ahora
+        if antes and ahora:
+            distinto = tipo != ahora[0] or tipo == "archivo" and (octetos != ahora[1] or abs(cambio - ahora[2]) > 1)
+            como = "cambio" if distinto else "igual"
+        else:
+            como = "falta" if antes else "nuevo"
+        salida["entradas"].append({"nombre": nombre, "tipo": tipo, "tamano": octetos, "cambio": cambio, "estado": como})
+    salida["entradas"].sort(key=lambda e: (e["tipo"] != "carpeta", e["nombre"].casefold(), e["nombre"]))
+    return salida
 
 
 def desmontar_copias():
@@ -927,6 +980,15 @@ def cmd_estado():
     print(f"\n  {Color.tenue}{t('Copiar ahora: andromeda ecos copiar · Volver en el tiempo: andromeda ecos fechas', 'Copy now: andromeda ecos copy · Go back in time: andromeda ecos dates')}{Color.fin}\n")
 
 
+def escribir_hoja(clave, conf):
+    """La hoja para imprimir, en la carpeta de la sesión: se borra sola al salir."""
+    hoja = comun.carpeta_sesion() / "ecos-clave.html"
+    fd = os.open(hoja, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(hoja_de_clave(clave, conf))
+    return hoja
+
+
 def mostrar_clave(clave, conf):
     print(f"\n  {Color.negrita}{t('Tu clave de recuperación', 'Your recovery key')}{Color.fin}\n\n"
           f"      {Color.cian}{Color.negrita}{clave}{Color.fin}\n")
@@ -934,11 +996,7 @@ def mostrar_clave(clave, conf):
                    "Write it down or print it, and keep it away from the disk. If you lose this computer"))
     print("  " + t("y la clave, nadie puede abrir tus copias, ni nosotros.", "and the key, nobody can open your copies, not even us."))
     if comun.preguntar("\n  ¿Abro una hoja para imprimirla?", "\n  Open a page to print it?"):
-        hoja = comun.carpeta_sesion() / "ecos-clave.html"
-        fd = os.open(hoja, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(hoja_de_clave(clave, conf))
-        subprocess.Popen(["xdg-open", str(hoja)], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen(["xdg-open", str(escribir_hoja(clave, conf))], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         print("  " + t("La hoja se borra sola al cerrar sesión.", "The page is deleted when you log out."))
 
 
@@ -981,9 +1039,13 @@ def cmd_preparar(argumentos, banderas):
         raise Fallo(f"Ecos ya usa el disco «{config()['nombre']}». Para cambiarlo: andromeda ecos preparar --otro",
                     f"Ecos already uses the “{config()['nombre']}” disk. To change it: andromeda ecos prepare --other")
     destino = argumentos[0] if argumentos else elegir_disco()
+    if destino.startswith("uuid:"):              # la ventana elige el disco por su número: quizá no está montado
+        destino = montar(destino[5:])
+        if not destino:
+            raise Fallo("No se pudo abrir ese disco.", "That disk could not be opened.", "lectura")
     conf, clave = preparar(destino)
     if "--json" in banderas:
-        print(json.dumps({"listo": True, "nombre": conf["nombre"], "clave": clave}, ensure_ascii=False))
+        print(json.dumps({"listo": True, "nombre": conf["nombre"], "clave": clave, "hoja": str(escribir_hoja(clave, conf))}, ensure_ascii=False))
         return
     print(f"\n{Color.verde}✓{Color.fin} " + t(f"Listo: tus ecos van a «{conf['nombre']}», en la carpeta «{CARPETA}».",
                                              f"Done: your echoes go to “{conf['nombre']}”, in the “{CARPETA}” folder."))
@@ -1174,6 +1236,11 @@ def main():
                 subprocess.Popen(["xdg-open", str(punto / t("fechas", "dates"))], start_new_session=True,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 print(t("Tus copias, como carpetas: ", "Your copies, as folders: ") + str(punto / t("fechas", "dates")))
+        elif orden == "asomarse":                # para la ventana: una carpeta en una copia, comparada con hoy
+            conf = config()
+            eco = argumentos[1] if len(argumentos) > 1 else ""
+            repo = exige_repositorio(conf) if eco else None
+            print(json.dumps(asomarse(repo, conf, ruta_absoluta(argumentos[0] if argumentos else casa_real()), eco, "--ocultos" in banderas), ensure_ascii=False))
         elif orden == "cerrar":
             desmontar_copias()
         elif orden == "revisar":
@@ -1196,7 +1263,7 @@ def main():
             conf = config()
             clave = agregar_clave(exige_repositorio(conf), conf)
             if "--json" in banderas:
-                print(json.dumps({"listo": True, "clave": clave}))
+                print(json.dumps({"listo": True, "clave": clave, "hoja": str(escribir_hoja(clave, conf))}))
             else:
                 mostrar_clave(clave, conf)
         elif orden == "abrir":
