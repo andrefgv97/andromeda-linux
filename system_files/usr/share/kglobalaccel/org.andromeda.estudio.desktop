@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Studio Mode: on or off
+Name[es]=Modo Estudio: encender o apagar
+Comment=Low latency, silent notifications and full speed while you record
+Comment[es]=Baja latencia, avisos callados y todo el equipo para grabar
+Exec=/usr/bin/andromeda-estudio alternar --aviso
+Icon=andromeda-estudio
+NoDisplay=true
+StartupNotify=false
+X-KDE-GlobalAccel-CommandShortcut=false
+X-KDE-Shortcuts=Meta+Shift+E

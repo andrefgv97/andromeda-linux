@@ -9,6 +9,7 @@
 #                                       (también: bazzite, back-to-bazzite)
 #   andromeda phantom [on|off|probar]   Modo Phantom: todo por la red Tor (ver
 #                                       andromeda-phantom)
+#   andromeda estudio [on|off|probar]   Modo Estudio: el equipo se dedica a grabar
 #   andromeda semefue [on|off|guardar]  guarda lo último que tocaste, aunque no grabaras
 #   andromeda ecos [...]                copias en un disco externo, para volver en el tiempo
 #   andromeda cabina [...]              un escritorio y un ratón para cada agente de IA
@@ -296,6 +297,8 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
   andromeda canal [testing|stable]    cambia de canal (también: channel)
   andromeda base [-y]                 vuelve a la base: Bazzite, o Fedora Kinoite en ARM
   andromeda phantom [on|off|probar]   Modo Phantom: todo sale por la red Tor
+  andromeda estudio [on|off|probar]   Modo Estudio: baja latencia, sin avisos y todo
+                                      el equipo para grabar
   andromeda semefue [on|off|guardar]  guarda lo último que tocaste, aunque no
                                       estuvieras grabando
   andromeda ecos [copiar|fechas|…]    tu carpeta personal, en el tiempo: copias en un
@@ -322,6 +325,8 @@ ${B}andromeda${N} — Andromeda Linux image info, updates and channels
   andromeda channel [testing|stable]  switch channel (also: canal)
   andromeda base [-y]                 go back to the base: Bazzite, or Fedora Kinoite on ARM
   andromeda phantom [on|off|test]     Phantom Mode: everything goes through Tor
+  andromeda studio [on|off|test]      Studio Mode: low latency, no notifications and
+                                      the whole computer for recording
   andromeda missed [on|off|save]      keep the last thing you played, even if you
                                       were not recording
   andromeda ecos [copy|dates|…]       your home folder through time: copies on an
@@ -350,6 +355,7 @@ actualizar | update | upgrade) cmd_update ;;
 canal | channel) cmd_channel "${1:-}" ;;
 base | back-to-base | bazzite | back-to-bazzite | volver) cmd_base "${1:-}" ;;
 phantom | fantasma) exec "${ANDROMEDA_PHANTOM:-/usr/bin/andromeda-phantom}" "$@" ;;
+estudio | studio) exec /usr/bin/andromeda-estudio "$@" ;;
 semefue | se-me-fue | missed) exec /usr/bin/andromeda-semefue "$@" ;;
 ecos | eco | echoes) exec /usr/bin/andromeda-ecos "$@" ;;
 cabina | cabinas | booth | booths) exec /usr/bin/andromeda-cabina "$@" ;;

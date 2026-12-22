@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "Multimedia",
+        "Description": "One button and the computer is all about recording: low latency, full speed and no interruptions",
+        "Description[es]": "Un botón y el equipo se dedica a grabar: baja latencia, a toda velocidad y sin interrupciones",
+        "Icon": "andromeda-estudio",
+        "Id": "org.andromeda.estudio",
+        "License": "GPL-2.0-or-later",
+        "Name": "Studio Mode",
+        "Name[es]": "Modo Estudio",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

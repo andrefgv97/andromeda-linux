@@ -1,0 +1,9 @@
+# Andromeda Linux — arranque con baja latencia para grabar.
+#   preempt=full   el núcleo suelta lo que esté haciendo en cuanto el audio lo necesita
+#   threadirqs     las interrupciones de los aparatos (red, disco, video) hacen fila y no se
+#                  le atraviesan al audio
+# bootc los aplica al instalar y al actualizar; en la ISO los pone iso/andromeda.ks.in.
+# Solo en PC: la variante ARM es para máquinas virtuales, donde el audio depende del reloj
+# de la otra computadora y esto solo sería trabajo de más.
+kargs = ["preempt=full", "threadirqs"]
+match-architectures = ["x86_64"]
