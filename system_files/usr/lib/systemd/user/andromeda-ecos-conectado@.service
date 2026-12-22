@@ -1,0 +1,16 @@
+# Ecos: copia en cuanto se conecta el disco. La pide la regla de udev
+# 99-andromeda-ecos.rules con el identificador de cada disco USB; si no es el de Ecos,
+# termina sin hacer nada.
+[Unit]
+Description=Ecos: se conectó el disco %i
+Documentation=https://github.com/andrefgv97/andromeda-linux
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/andromeda-ecos conectado %i
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+CPUWeight=40
+SuccessExitStatus=1
+TimeoutStopSec=30

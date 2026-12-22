@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Save what just got away
+Name[es]=Se me fue: guardar lo último que toqué
+Comment=Saves the last minutes of the audio input to Music/Ideas
+Comment[es]=Guarda en Música/Ideas los últimos minutos de la entrada de audio
+Exec=/usr/bin/andromeda-semefue guardar --aviso
+Icon=media-record
+NoDisplay=true
+StartupNotify=false
+X-KDE-GlobalAccel-CommandShortcut=false
+X-KDE-Shortcuts=Meta+Shift+G

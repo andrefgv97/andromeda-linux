@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Íconos de Ecos, Cabinas, Cuarentena y «Se me fue».
+
+Como el emblema y los demás: solo degradados, elipses y trazos (sin filtros ni clipPath),
+para que el renderizador SVG de Qt los dibuje igual que un navegador.
+
+Uso:  python3 assets/ventanas/generar-iconos.py
+"""
+
+import math
+import random
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+OUT = REPO / "system_files/usr/share/icons/hicolor/scalable/apps"
+
+DEFS = """<radialGradient id="fondo" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#2A1F63"/><stop offset="0.55" stop-color="#1B1440"/><stop offset="1" stop-color="#0B0B1E"/></radialGradient>
+    <linearGradient id="linea" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="0.55" stop-color="#8B5CF6"/><stop offset="1" stop-color="#F472B6"/></linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3B3560"/><stop offset="0.22" stop-color="#A9A3C9"/><stop offset="0.4" stop-color="#FDF4FF"/><stop offset="0.6" stop-color="#A9A3C9"/><stop offset="1" stop-color="#3B3560"/></linearGradient>
+    <linearGradient id="metalv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A9A3C9"/><stop offset="0.25" stop-color="#FDF4FF"/><stop offset="0.6" stop-color="#8A83B0"/><stop offset="1" stop-color="#2B2650"/></linearGradient>
+    <radialGradient id="cian"><stop offset="0" stop-color="#E8FCFF"/><stop offset="0.35" stop-color="#22D3EE"/><stop offset="1" stop-color="#22D3EE" stop-opacity="0"/></radialGradient>
+    <radialGradient id="rosa"><stop offset="0" stop-color="#FFF0F8"/><stop offset="0.35" stop-color="#F472B6"/><stop offset="1" stop-color="#F472B6" stop-opacity="0"/></radialGradient>"""
+
+
+def n(x):
+    return f"{x:.2f}".rstrip("0").rstrip(".")
+
+
+def estrellas(semilla, cuantas, libre):
+    azar, salida = random.Random(semilla), []
+    while len(salida) < cuantas:
+        r, a = 226 * math.sqrt(azar.random()), azar.uniform(0, 2 * math.pi)
+        x, y = 256 + r * math.cos(a), 256 + r * math.sin(a)
+        if libre(x, y):
+            salida.append(f'<circle cx="{n(x)}" cy="{n(y)}" r="{azar.choice([0.9, 1.1, 1.4, 1.9])}" fill="{azar.choice(["#FDF4FF", "#FDF4FF", "#22D3EE", "#F472B6"])}" opacity="{n(azar.uniform(0.35, 0.95))}"/>')
+    return "".join(salida)
+
+
+def icono(nombre, dentro, defs="", libre=lambda x, y: True, semilla=1):
+    (OUT / f"{nombre}.svg").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    {DEFS}
+    {defs}
+  </defs>
+  <circle cx="256" cy="256" r="244" fill="url(#fondo)"/>
+  <circle cx="256" cy="256" r="241" fill="none" stroke="url(#linea)" stroke-width="6" opacity="0.8"/>
+  {estrellas(semilla, 46, libre)}
+  {dentro}
+</svg>
+""", encoding="utf-8")
+    print(f"{nombre}.svg")
+
+
+def ecos():
+    """El disco de las fechas: cada aro es una copia, y el brazo está sobre una de ellas."""
+    aros = "".join(f'<circle cx="236" cy="272" r="{r}" fill="none" stroke="{c}" stroke-width="{g}" opacity="{o}"/>' for r, c, g, o in
+                   ((168, "#8B5CF6", 5, 0.95), (146, "#8B5CF6", 3, 0.55), (126, "#22D3EE", 7, 1), (106, "#8B5CF6", 3, 0.5), (90, "#F472B6", 3, 0.5)))
+    surcos = "".join(f'<circle cx="236" cy="272" r="{r}" fill="none" stroke="#FDF4FF" stroke-width="1" opacity="0.07"/>' for r in range(74, 178, 5))
+    icono("andromeda-ecos", f"""<circle cx="236" cy="272" r="180" fill="url(#vinilo)"/>{surcos}
+  <path d="M236 272 L112 142 A180 180 0 0 1 168 105 Z" fill="#FDF4FF" opacity="0.10"/><path d="M236 272 L360 402 A180 180 0 0 1 304 439 Z" fill="#FDF4FF" opacity="0.06"/>
+  {aros}<circle cx="236" cy="272" r="62" fill="url(#etiqueta)"/><circle cx="236" cy="272" r="55" fill="none" stroke="#22D3EE" stroke-width="2" opacity="0.7"/>
+  <ellipse cx="236" cy="272" rx="40" ry="15" fill="none" stroke="#FDF4FF" stroke-width="4" opacity="0.85" transform="rotate(-24 236 272)"/><circle cx="236" cy="272" r="9" fill="#0B0B1E"/>
+  <path d="M404 112 L404 250 Q404 300 346 330" fill="none" stroke="#14102E" stroke-width="24" stroke-linecap="round"/><path d="M404 112 L404 250 Q404 300 346 330" fill="none" stroke="#A9A3C9" stroke-width="16" stroke-linecap="round"/>
+  <path d="M400 112 L400 248 Q400 296 345 325" fill="none" stroke="#FDF4FF" stroke-width="5" stroke-linecap="round"/><circle cx="404" cy="118" r="36" fill="url(#perno)"/><circle cx="404" cy="118" r="13" fill="#2B2650"/>
+  <circle cx="338" cy="336" r="30" fill="url(#cian)"/>""",
+          """<radialGradient id="vinilo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#1B1640"/><stop offset="0.9" stop-color="#100C28"/><stop offset="0.97" stop-color="#5A4F95"/><stop offset="1" stop-color="#1B1640"/></radialGradient>
+    <radialGradient id="etiqueta" cx="40%" cy="35%" r="80%"><stop offset="0" stop-color="#8B5CF6"/><stop offset="1" stop-color="#3B1F8F"/></radialGradient>
+    <radialGradient id="perno" cx="36%" cy="30%" r="80%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.5" stop-color="#9A93C2"/><stop offset="1" stop-color="#2A254E"/></radialGradient>""",
+          lambda x, y: math.hypot(x - 236, y - 272) > 186, 4)
+
+
+def cabinas():
+    """La ventana de la cabina, con los cursores de tres agentes trabajando a la vez."""
+    def cursor(x, y, color, tamano):
+        return (f'<g transform="translate({x} {y}) scale({tamano})"><path d="M0 0 L0 62 L15 48 L25 72 L37 67 L27 44 L48 43 Z" fill="#0B0B1E" opacity="0.45" transform="translate(5 7)"/>'
+                f'<path d="M0 0 L0 62 L15 48 L25 72 L37 67 L27 44 L48 43 Z" fill="{color}" stroke="#FDF4FF" stroke-width="4" stroke-linejoin="round"/></g>')
+    icono("andromeda-cabinas", f"""<rect x="92" y="126" width="328" height="248" rx="20" fill="#05040F" opacity="0.5" transform="translate(6 12)"/><rect x="92" y="126" width="328" height="248" rx="20" fill="url(#nogal)"/>
+  <path d="M112 128 H400 Q418 130 418 148" fill="none" stroke="#F2C4A8" stroke-width="4" opacity="0.55" stroke-linecap="round"/><rect x="118" y="152" width="276" height="196" rx="8" fill="none" stroke="#C9A57E" stroke-width="5"/>
+  <rect x="122" y="156" width="268" height="188" rx="5" fill="url(#sala)"/><path d="M122 250 L218 156 H270 L122 300 Z" fill="#FDF4FF" opacity="0.09"/><path d="M122 322 L294 156 H312 L122 339 Z" fill="#FDF4FF" opacity="0.06"/>
+  {cursor(168, 186, "#8B5CF6", 1.15)}{cursor(262, 232, "#22D3EE", 1)}{cursor(326, 178, "#F472B6", 0.86)}
+  <rect x="196" y="84" width="120" height="34" rx="9" fill="url(#metalv)"/><rect x="202" y="90" width="108" height="22" rx="5" fill="#F472B6"/><rect x="202" y="90" width="108" height="9" rx="4" fill="#FFF0F8" opacity="0.55"/><circle cx="256" cy="101" r="74" fill="url(#rosa)" opacity="0.22"/>
+  <rect x="112" y="392" width="288" height="26" rx="8" fill="url(#metalv)" opacity="0.9"/><circle cx="160" cy="405" r="7" fill="#22D3EE"/><circle cx="192" cy="405" r="7" fill="#8B5CF6"/><circle cx="224" cy="405" r="7" fill="#F472B6"/><path d="M262 405 H378" stroke="#1B1440" stroke-width="5" stroke-linecap="round"/><circle cx="330" cy="405" r="9" fill="#FDF4FF"/>""",
+          """<linearGradient id="nogal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A4604A"/><stop offset="0.2" stop-color="#7A4034"/><stop offset="1" stop-color="#3F1F22"/></linearGradient>
+    <linearGradient id="sala" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15103A"/><stop offset="1" stop-color="#31246F"/></linearGradient>""",
+          lambda x, y: not (84 < x < 428 and 80 < y < 424), 9)
+
+
+def cuarentena():
+    """La cápsula de contención, con algo con púas flotando adentro."""
+    puas = "".join(f'<path d="M256 262 L{n(256 + 66 * math.cos(a))} {n(262 + 66 * math.sin(a))}" stroke="#F472B6" stroke-width="9" stroke-linecap="round"/><circle cx="{n(256 + 68 * math.cos(a))}" cy="{n(262 + 68 * math.sin(a))}" r="9" fill="#FDF4FF"/>'
+                   for a in (math.pi * 2 * k / 9 + 0.2 for k in range(9)))
+    icono("andromeda-cuarentena", f"""<ellipse cx="256" cy="436" rx="132" ry="16" fill="#05040F" opacity="0.6"/><path d="M152 132 V392 A104 22 0 0 0 360 392 V132 Z" fill="url(#vidrio)"/><circle cx="256" cy="262" r="112" fill="url(#rosa)" opacity="0.35"/>
+  {puas}<circle cx="256" cy="262" r="42" fill="url(#bicho)"/><circle cx="242" cy="246" r="11" fill="#FFFFFF" opacity="0.75"/>
+  <path d="M152 140 V392" stroke="#FDF4FF" stroke-width="4" opacity="0.5"/><path d="M360 140 V392" stroke="#22D3EE" stroke-width="4" opacity="0.5"/><path d="M178 170 Q172 270 178 356" fill="none" stroke="#FDF4FF" stroke-width="11" stroke-linecap="round" opacity="0.5"/><path d="M336 180 Q340 220 336 262" fill="none" stroke="#FDF4FF" stroke-width="6" stroke-linecap="round" opacity="0.3"/>
+  <path d="M140 108 V140 A116 24 0 0 0 372 140 V108 Z" fill="url(#metal)"/><ellipse cx="256" cy="108" rx="116" ry="24" fill="url(#metalv)"/><ellipse cx="256" cy="108" rx="78" ry="14" fill="#19143A"/>
+  <path d="M140 386 V418 A116 24 0 0 0 372 418 V386 A116 24 0 0 1 140 386 Z" fill="url(#metal)"/><path d="M140 386 A116 24 0 0 0 372 386" fill="none" stroke="#FFFFFF" stroke-width="3" opacity="0.6"/>""",
+          """<linearGradient id="vidrio" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1B1645" stop-opacity="0.9"/><stop offset="0.5" stop-color="#43308F" stop-opacity="0.75"/><stop offset="1" stop-color="#123050" stop-opacity="0.9"/></linearGradient>
+    <radialGradient id="bicho" cx="38%" cy="32%" r="80%"><stop offset="0" stop-color="#FFC2E2"/><stop offset="0.45" stop-color="#F472B6"/><stop offset="1" stop-color="#7C1D5C"/></radialGradient>""",
+          lambda x, y: not (130 < x < 382 and 80 < y < 452), 12)
+
+
+if __name__ == "__main__":
+    ecos()
+    cabinas()
+    cuarentena()

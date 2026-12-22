@@ -1,0 +1,1304 @@
+#!/usr/bin/python3
+"""Ecos: copias de tu carpeta personal en un disco externo, para volver en el tiempo.
+
+Cada vez que conectas el disco, Ecos guarda solo lo que cambió. Las copias van cifradas
+en una carpeta propia («Andromeda Ecos»), sin formatear el disco ni tocar lo demás que
+tenga. Si conectas ese disco en otra computadora, la clave de recuperación las abre.
+
+    andromeda ecos                        cómo van tus copias
+    andromeda ecos preparar [CARPETA]     elige el disco y da la clave de recuperación
+    andromeda ecos copiar                 copia ahora
+    andromeda ecos fechas [ARCHIVO]       las copias que hay, o las versiones de un archivo
+    andromeda ecos recuperar ARCHIVO [N]  trae la versión N (de la lista de fechas) junto al actual
+    andromeda ecos explorar               abre las copias como carpetas, por fecha
+    andromeda ecos revisar                comprueba que las copias se pueden recuperar
+    andromeda ecos expulsar               deja el disco listo para desconectarlo
+    andromeda ecos clave                  hace otra clave de recuperación (la anterior deja de servir)
+    andromeda ecos abrir [CARPETA]        usa copias hechas en otra computadora, con su clave
+    andromeda ecos recuperar-todo [N]     trae de vuelta la carpeta personal, sin pisar lo más nuevo
+    andromeda ecos dejar                  deja de usar el disco (no borra las copias)
+
+El motor es restic (https://restic.net): sin Andromeda, las copias se abren con él.
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import fcntl
+import hashlib
+import html
+import json
+import os
+import random
+import re
+import secrets
+import select
+import shutil
+import signal
+import socket
+import stat
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import comun, ocupado  # noqa: E402
+from andromeda.comun import Color, fila, salir, t  # noqa: E402
+
+CARPETA = "Andromeda Ecos"
+EXCLUIR = Path(os.environ.get("ANDROMEDA_ECOS_EXCLUIR", "/usr/share/andromeda/ecos/excluir.txt"))
+ETIQUETA = "ecos"
+TEMPORIZADOR = "andromeda-ecos.timer"
+# Cuánto se guarda: todas las de los últimos dos días, una por día del último mes, una por
+# semana de dos años y una por mes para siempre (o hasta que falte espacio).
+GUARDAR = ["--keep-within", "2d", "--keep-daily", "30", "--keep-weekly", "104", "--keep-monthly", "unlimited"]
+CADA = 55 * 60                   # con el disco siempre conectado, una copia por hora
+LIMPIAR_CADA = 7 * 86400
+REVISAR_CADA = 30 * 86400
+RECORDAR = 10 * 86400            # días sin copia antes de recordarlo
+MIRAR_CADA = 4                   # segundos entre vistazos a si conviene hacer una pausa
+ESPERA_MAXIMA = 2 * 3600         # grabando o jugando, la copia espera; nunca más que esto
+
+
+class Fallo(Exception):
+    """Algo que se le puede contar a la persona, en los dos idiomas."""
+
+    def __init__(self, es, en, clave="otro"):
+        super().__init__(t(es, en))
+        self.clave = clave
+
+
+def casa_real():
+    """La carpeta personal sin enlaces: en Fedora Atomic, /home apunta a /var/home."""
+    return os.path.realpath(comun.casa())
+
+
+# ── Lo que Ecos sabe ─────────────────────────────────────────────────────────
+def ruta_config():
+    return comun.carpeta_config() / "ecos.json"
+
+
+def ruta_llave():
+    return comun.carpeta_config() / "ecos.llave"
+
+
+def ruta_estado():
+    return comun.carpeta_estado() / "ecos.json"
+
+
+def ruta_avance():
+    return comun.carpeta_sesion() / "ecos.json"
+
+
+def config():
+    datos = comun.leer_json(ruta_config())
+    return datos if isinstance(datos, dict) and datos.get("carpeta") and ruta_llave().is_file() else None
+
+
+def estado():
+    datos = comun.leer_json(ruta_estado(), {})
+    return datos if isinstance(datos, dict) else {}
+
+
+def anotar(**cambios):
+    datos = estado()
+    datos.update(cambios)
+    comun.escribir_json(ruta_estado(), datos)
+
+
+def avance(fase, **datos):
+    """Lo que está pasando ahora, para la ventana y para «andromeda ecos»."""
+    if fase:
+        comun.escribir_json(ruta_avance(), {"fase": fase, "pid": os.getpid(), "cuando": time.time(), **datos})
+    else:
+        ruta_avance().unlink(missing_ok=True)
+
+
+def avance_actual():
+    datos = comun.leer_json(ruta_avance())
+    if not isinstance(datos, dict):
+        return None
+    try:
+        os.kill(int(datos.get("pid", 0)), 0)
+    except (OSError, ValueError):
+        return None
+    return datos
+
+
+# ── Clave de recuperación ────────────────────────────────────────────────────
+# Base 32 de Crockford: sin I, L, O ni U, para que no se confundan al copiarla a mano.
+LETRAS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+
+def clave_nueva():
+    """Treinta letras (150 bits) en seis grupos: 7K3QX-…"""
+    letras = "".join(secrets.choice(LETRAS) for _ in range(30))
+    return "-".join(letras[i:i + 5] for i in range(0, 30, 5))
+
+
+def clave_limpia(texto):
+    """La clave como se guardó, aunque la escriban en minúsculas, sin guiones o con O por 0."""
+    limpio = re.sub(r"[\s\-–—_.]+", "", texto).upper()
+    limpio = limpio.translate(str.maketrans("OIL", "011"))
+    if len(limpio) == 30 and all(c in LETRAS for c in limpio):
+        return "-".join(limpio[i:i + 5] for i in range(0, 30, 5))
+    return texto.strip()
+
+
+# ── Discos ───────────────────────────────────────────────────────────────────
+def discos():
+    """Las particiones de discos externos: dónde están, cuánto les cabe y si se puede escribir."""
+    try:
+        arbol = json.loads(subprocess.run(
+            ["lsblk", "--json", "--bytes", "--output",
+             "NAME,PATH,UUID,LABEL,FSTYPE,SIZE,MOUNTPOINTS,HOTPLUG,RM,TRAN,RO,TYPE,MODEL,VENDOR"],
+            capture_output=True, text=True, timeout=15).stdout)["blockdevices"]
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+        return []
+    salida = []
+
+    def recorrer(nodo, padre):
+        puntos = [p for p in nodo.get("mountpoints") or [] if p]
+        # Lo conectado por USB y, en general, lo que se montó desde el escritorio.
+        externo = bool(nodo.get("hotplug") or nodo.get("rm") or nodo.get("tran") == "usb" or padre.get("externo")
+                       or any(p.startswith(("/run/media/", "/media/", "/mnt/")) for p in puntos))
+        propio = {"externo": externo, "modelo": (nodo.get("model") or padre.get("modelo") or "").strip()}
+        sistema = (nodo.get("fstype") or "")
+        if externo and nodo.get("uuid") and sistema not in ("", "swap", "crypto_LUKS", "LVM2_member", "iso9660", "squashfs"):
+            if not any(p in ("/", "/boot", "/boot/efi", "/var", "/var/home", "/home", "/sysroot") for p in puntos):
+                punto = puntos[0] if puntos else ""
+                libre = None
+                if punto:
+                    try:
+                        v = os.statvfs(punto)
+                        libre = v.f_bavail * v.f_frsize
+                    except OSError:
+                        pass
+                salida.append({"uuid": nodo["uuid"], "ruta": nodo["path"], "nombre": nodo.get("label") or propio["modelo"] or nodo["name"],
+                               "sistema": sistema, "tamano": int(nodo.get("size") or 0), "libre": libre, "punto": punto,
+                               "escribible": bool(punto) and not nodo.get("ro") and os.access(punto, os.W_OK)})
+        for hijo in nodo.get("children") or []:
+            recorrer(hijo, propio)
+
+    for nodo in arbol:
+        recorrer(nodo, {})
+    return salida
+
+
+def punto_de(uuid):
+    """Dónde está montado el disco con ese identificador; vacío si no está."""
+    hecho = subprocess.run(["findmnt", "--json", "--output", "TARGET", "--source", f"UUID={uuid}"],
+                           capture_output=True, text=True)
+    try:
+        return json.loads(hecho.stdout)["filesystems"][0]["target"]
+    except (ValueError, KeyError, IndexError):
+        return ""
+
+
+def montar(uuid):
+    punto = punto_de(uuid)
+    dispositivo = f"/dev/disk/by-uuid/{uuid}"
+    if punto or not os.path.exists(dispositivo) or not shutil.which("udisksctl"):
+        return punto
+    subprocess.run(["udisksctl", "mount", "--no-user-interaction", "--block-device", dispositivo],
+                   capture_output=True, timeout=60)
+    return punto_de(uuid)
+
+
+def repositorio(conf, puede_montar=True):
+    """La carpeta de las copias, o None si el disco no está conectado."""
+    if conf.get("uuid"):
+        punto = montar(conf["uuid"]) if puede_montar else punto_de(conf["uuid"])
+        if not punto:
+            return None
+        ruta = Path(punto) / conf["carpeta"]
+    else:
+        ruta = Path(conf["carpeta"])
+    return ruta if (ruta / "config").is_file() else None
+
+
+def exige_repositorio(conf):
+    if not conf:
+        raise Fallo("Ecos todavía no tiene un disco. Conecta uno y corre: andromeda ecos preparar",
+                    "Ecos has no disk yet. Connect one and run: andromeda ecos prepare", "sin-disco")
+    repo = repositorio(conf)
+    if not repo:
+        raise Fallo(f"Conecta el disco «{conf.get('nombre') or '?'}» para ver tus ecos.",
+                    f"Connect the “{conf.get('nombre') or '?'}” disk to see your echoes.", "desconectado")
+    return repo
+
+
+# ── restic ───────────────────────────────────────────────────────────────────
+def entorno(repo, llave=None):
+    ambiente = dict(os.environ, RESTIC_REPOSITORY=str(repo), RESTIC_PASSWORD_FILE=str(llave or ruta_llave()),
+                    RESTIC_PROGRESS_FPS="2", HOME=casa_real())
+    for sobra in ("RESTIC_PASSWORD", "RESTIC_PASSWORD_COMMAND", "RESTIC_REPOSITORY_FILE"):
+        ambiente.pop(sobra, None)
+    return ambiente
+
+
+def explicar(salida, codigo):
+    """De un error de restic a algo que se entienda."""
+    texto = (salida or "").strip()
+    bajo = texto.lower()
+    if codigo == 12 or "wrong password" in bajo:
+        return Fallo("Esa clave no abre las copias.", "That key does not open the copies.", "clave")
+    if codigo == 11 or "already locked" in bajo:
+        return Fallo("Otra copia está usando el disco. Inténtalo en unos minutos.",
+                     "Another copy is using the disk. Try again in a few minutes.", "ocupado")
+    if "no space left" in bajo:
+        return Fallo("El disco de Ecos está lleno.", "The Ecos disk is full.", "lleno")
+    if "input/output error" in bajo or "no such device" in bajo or "transport endpoint" in bajo or codigo == 10:
+        return Fallo("El disco se desconectó o falló antes de terminar. Las copias anteriores siguen ahí.",
+                     "The disk was disconnected or failed before finishing. Earlier copies are still there.", "disco")
+    if "read-only file system" in bajo or "permission denied" in bajo:
+        return Fallo("No se puede escribir en ese disco.", "That disk cannot be written to.", "lectura")
+    linea = next((x for x in reversed(texto.splitlines()) if x.strip()), "")
+    return Fallo(f"Ecos no pudo terminar. {linea[:200]}", f"Ecos could not finish. {linea[:200]}")
+
+
+def restic(repo, *orden, llave=None, entrada=None, espera=None):
+    """Corre restic y devuelve su salida; si falla, una explicación."""
+    if not shutil.which("restic"):
+        raise Fallo("Falta restic, el motor de Ecos.", "restic, the Ecos engine, is missing.")
+    hecho = subprocess.run(["restic", *orden], env=entorno(repo, llave), input=entrada,
+                           capture_output=True, text=True, errors="replace", timeout=espera)
+    if hecho.returncode != 0:
+        raise explicar(hecho.stderr or hecho.stdout, hecho.returncode)
+    return hecho.stdout
+
+
+def momento(texto):
+    """De la hora de restic (con nanosegundos) a segundos."""
+    limpio = re.sub(r"(\.\d{6})\d+", r"\1", texto).replace("Z", "+00:00")
+    return datetime.fromisoformat(limpio).timestamp()
+
+
+def copias(repo, conf):
+    """Las copias de este equipo, de la más nueva a la más vieja."""
+    # Preguntarle a restic tarda un segundo: la lista se guarda mientras no cambie la carpeta de copias.
+    guardada = comun.carpeta_sesion() / "ecos-copias.json"
+    try:
+        huella = f"{repo}:{os.stat(Path(repo) / 'snapshots').st_mtime_ns}:{conf.get('equipo')}"
+    except OSError:
+        huella = ""
+    antes = comun.leer_json(guardada) or {}
+    if huella and antes.get("huella") == huella:
+        return antes["copias"]
+    crudo = json.loads(restic(repo, "snapshots", "--json", "--no-lock", "--tag", ETIQUETA) or "[]") or []
+    lista = []
+    for c in crudo:
+        resumen = c.get("summary") or {}
+        lista.append({"id": c["id"][:12], "cuando": momento(c["time"]), "rutas": c.get("paths") or [],
+                      "equipo": c.get("hostname", ""), "archivos": resumen.get("total_files_processed", 0),
+                      "tamano": resumen.get("total_bytes_processed", 0),
+                      "nuevo": resumen.get("data_added_packed", resumen.get("data_added", 0))})
+    equipo = conf.get("equipo")
+    propias = sorted((c for c in lista if not equipo or c["equipo"] == equipo), key=lambda c: c["cuando"], reverse=True)
+    if huella:
+        comun.escribir_json(guardada, {"huella": huella, "copias": propias})
+    return propias
+
+
+# ── Esperar a que no estorbe ─────────────────────────────────────────────────
+def estorba():
+    """Por qué conviene esperar: «grabando», «jugando», «bateria» o nada."""
+    if os.environ.get("ANDROMEDA_ECOS_ESTORBA") is not None:          # para las pruebas
+        return Path(os.environ["ANDROMEDA_ECOS_ESTORBA"]).read_text().strip() \
+            if Path(os.environ["ANDROMEDA_ECOS_ESTORBA"]).exists() else ""
+    return "grabando" if ocupado.grabando() else "jugando" if ocupado.jugando() else "bateria" if ocupado.con_poca_bateria() else ""
+
+
+MOTIVOS = {"grabando": ("mientras grabas", "while you record"), "jugando": ("mientras juegas", "while you play"),
+           "bateria": ("hasta conectar la corriente", "until you plug in")}
+
+
+# ── Copiar ───────────────────────────────────────────────────────────────────
+class Candado:
+    """Una sola copia a la vez."""
+
+    def __enter__(self):
+        self.archivo = open(comun.carpeta_sesion() / "ecos.lock", "w")
+        try:
+            fcntl.flock(self.archivo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.archivo.close()
+            raise Fallo("Ya hay una copia en marcha.", "A copy is already running.", "ocupado") from None
+        return self
+
+    def __exit__(self, *_):
+        self.archivo.close()
+
+
+def inventario():
+    """Una nota con lo que no se copia pero se puede volver a instalar."""
+    destino = comun.carpeta_datos() / "ecos"
+    destino.mkdir(parents=True, exist_ok=True)
+    if shutil.which("flatpak"):
+        hecho = subprocess.run(["flatpak", "list", "--app", "--columns=application,origin,name"],
+                               capture_output=True, text=True)
+        if hecho.returncode == 0:
+            poner(destino / "apps-flatpak.txt", hecho.stdout)
+    info = Path("/usr/share/andromeda/image-info.json")
+    if info.is_file():
+        poner(destino / "andromeda.json", info.read_text(encoding="utf-8"))
+
+
+def poner(ruta, texto):
+    """Escribe solo si cambió: así una copia sin novedades queda igual a la anterior."""
+    if not ruta.is_file() or ruta.read_text(encoding="utf-8") != texto:
+        ruta.write_text(texto, encoding="utf-8")
+
+
+def excluidos():
+    """Los archivos con patrones de lo que no se copia: los de Andromeda y los tuyos."""
+    propios = comun.carpeta_config() / "ecos-excluir.txt"
+    return [str(r) for r in (EXCLUIR, propios) if r.is_file()]
+
+
+def una_copia(repo, conf, automatica, al_avanzar=None):
+    """Corre «restic backup», con pausas si estorba. Devuelve el resumen."""
+    orden = ["restic", "backup", "--json", "--one-file-system", "--exclude-caches", "--tag", ETIQUETA,
+             "--host", conf["equipo"], "--group-by", "host,tags", "--skip-if-unchanged", casa_real()]
+    for archivo in excluidos():
+        orden += ["--exclude-file", archivo]
+    errores = comun.carpeta_sesion() / "ecos.errores"
+    with open(errores, "w+", encoding="utf-8", errors="replace") as ruido:
+        proceso = subprocess.Popen(orden, env=entorno(repo), stdout=subprocess.PIPE, stderr=ruido, start_new_session=True)
+        os.setpriority(os.PRIO_PROCESS, proceso.pid, 10)
+        salida = proceso.stdout.fileno()
+        resumen, pausado, pausas, revisado, ultimo, pendiente = None, "", 0.0, time.time(), {}, b""
+        try:
+            while True:
+                if select.select([salida], [], [], 0.5)[0]:
+                    trozo = os.read(salida, 1 << 16)
+                    if not trozo:
+                        break
+                    *lineas, pendiente = (pendiente + trozo).split(b"\n")
+                    for linea in lineas:
+                        try:
+                            dato = json.loads(linea)
+                        except ValueError:
+                            continue
+                        if dato.get("message_type") == "summary":
+                            resumen = dato
+                        elif dato.get("message_type") == "status" and not pausado:
+                            ultimo = {"porcentaje": round(100 * dato.get("percent_done", 0), 1),
+                                      "faltan": dato.get("seconds_remaining"),
+                                      "archivos": dato.get("files_done", 0), "octetos": dato.get("bytes_done", 0)}
+                            avance("copiando", **ultimo)
+                            if al_avanzar:
+                                al_avanzar(ultimo)
+                if automatica and time.time() - revisado > MIRAR_CADA:
+                    motivo = estorba() if pausas < ESPERA_MAXIMA else ""
+                    if pausado:
+                        pausas += time.time() - revisado
+                    if motivo and not pausado:
+                        os.killpg(proceso.pid, signal.SIGSTOP)
+                    elif pausado and not motivo:
+                        os.killpg(proceso.pid, signal.SIGCONT)
+                    if motivo != pausado:
+                        avance("pausa" if motivo else "copiando", motivo=motivo, **ultimo)
+                    pausado, revisado = motivo, time.time()
+        except BaseException:
+            os.killpg(proceso.pid, signal.SIGCONT)
+            os.killpg(proceso.pid, signal.SIGINT)        # restic quita su candado con SIGINT
+            try:
+                proceso.wait(20)
+            except subprocess.TimeoutExpired:
+                os.killpg(proceso.pid, signal.SIGKILL)
+            raise
+        finally:
+            proceso.stdout.close()
+        proceso.wait()
+        ruido.seek(0)
+        dijo = ruido.read()
+    # 3: se hizo la copia, pero algún archivo no se pudo leer.
+    if proceso.returncode not in (0, 3) or not resumen:
+        raise explicar(dijo, proceso.returncode)
+    resumen["sin_leer"] = len(re.findall(r'"message_type":"error"', dijo)) if proceso.returncode == 3 else 0
+    resumen["pausa"] = pausas
+    return resumen
+
+
+def copiar(automatica=False, al_avanzar=None):
+    """Hace una copia y, cuando toca, limpia y revisa. Devuelve lo que pasó."""
+    conf = config()
+    repo = exige_repositorio(conf)
+    with Candado():
+        try:
+            avance("preparando")
+            inventario()
+            # Quita los candados que haya dejado una copia interrumpida (solo los abandonados).
+            subprocess.run(["restic", "unlock", "--quiet"], env=entorno(repo), capture_output=True)
+            try:
+                resumen = una_copia(repo, conf, automatica, al_avanzar)
+            except Fallo as f:
+                if f.clave == "lleno":
+                    hacer_lugar(repo, conf)
+                    resumen = una_copia(repo, conf, automatica, al_avanzar)
+                elif f.clave == "otro" and automatica:
+                    resumen = una_copia(repo, conf, automatica, al_avanzar)    # tras una pausa larga
+                else:
+                    raise
+            ahora = time.time()
+            ultima = {"cuando": ahora, "id": (resumen.get("snapshot_id") or "")[:12],
+                      "archivos": resumen.get("total_files_processed", 0), "tamano": resumen.get("total_bytes_processed", 0),
+                      "nuevo": resumen.get("data_added_packed", resumen.get("data_added", 0)),
+                      "cambiados": resumen.get("files_new", 0) + resumen.get("files_changed", 0),
+                      "sin_leer": resumen.get("sin_leer", 0), "pausa": round(resumen.get("pausa", 0), 1), "segundos": round(resumen.get("total_duration", 0), 1)}
+            anotar(ultima=ultima, recordado=0, error="")
+            avance("ordenando")
+            limpieza = ahora - estado().get("limpieza", 0) > LIMPIAR_CADA
+            restic(repo, "forget", "--quiet", "--tag", ETIQUETA, "--host", conf["equipo"], "--group-by", "host,tags", *GUARDAR)
+            if limpieza:
+                restic(repo, "prune", "--quiet", "--max-unused", "10%", "--max-repack-size", "4G")
+                anotar(limpieza=ahora)
+            espacio = shutil.disk_usage(repo)
+            anotar(libre=espacio.free, total=espacio.total)
+            return ultima
+        except Fallo as f:
+            if f.clave not in ("ocupado",):
+                anotar(error=str(f), error_cuando=time.time())
+            raise
+        finally:
+            avance(None)
+
+
+def hacer_lugar(repo, conf):
+    """Con el disco lleno: olvida la mitad más vieja de las copias (nunca las del último mes)."""
+    avance("haciendo-lugar")
+    viejas = [c for c in copias(repo, conf) if time.time() - c["cuando"] > 30 * 86400]
+    if not viejas:
+        raise Fallo("El disco de Ecos está lleno y no hay copias viejas que quitar. Usa un disco más grande.",
+                    "The Ecos disk is full and there are no old copies to remove. Use a bigger disk.", "lleno")
+    quitar = [c["id"] for c in viejas[-max(1, len(viejas) // 2):]]
+    restic(repo, "forget", "--quiet", *quitar)
+    restic(repo, "prune", "--quiet", "--max-unused", "unlimited")
+
+
+# ── Versiones y recuperación ─────────────────────────────────────────────────
+def ruta_absoluta(texto):
+    """La ruta que escribió la persona, exista o no, sin resolver su último tramo."""
+    ruta = Path(os.path.expanduser(texto))
+    if not ruta.is_absolute():
+        ruta = Path.cwd() / ruta
+    return Path(os.path.normpath(os.path.join(os.path.realpath(ruta.parent), ruta.name)))
+
+
+def en_la_copia(ruta, copia):
+    """La ruta de un archivo dentro de una copia (la carpeta personal pudo llamarse distinto)."""
+    origen = (copia["rutas"] or [casa_real()])[0]
+    casa = casa_real()
+    texto = str(ruta)
+    if texto == casa or texto.startswith(casa + "/"):
+        return origen + texto[len(casa):]
+    return texto
+
+
+def versiones(repo, conf, ruta):
+    """Las versiones distintas de un archivo o carpeta, de la más nueva a la más vieja."""
+    lista = copias(repo, conf)
+    if not lista:
+        return []
+    por_id = {c["id"]: c for c in lista}
+    buscadas = sorted({en_la_copia(ruta, c) for c in lista})
+    halladas = {}
+    for buscada in buscadas:
+        # Los caracteres con significado para restic se escapan: «canción [final].flac».
+        patron = re.sub(r"([\\*?\[\]])", r"\\\1", buscada)
+        for grupo in json.loads(restic(repo, "find", "--json", "--no-lock", "--tag", ETIQUETA, patron) or "[]") or []:
+            copia = por_id.get(str(grupo.get("snapshot", ""))[:12])
+            for m in grupo.get("matches") or []:
+                if copia and m.get("path") == buscada:
+                    halladas[copia["id"]] = {"id": copia["id"], "copia": copia["cuando"], "ruta": buscada,
+                                             "tipo": m.get("type", "file"), "tamano": m.get("size", 0),
+                                             "cambio": momento(m["mtime"]) if m.get("mtime") else copia["cuando"]}
+    salida, vistas = [], set()
+    for v in sorted(halladas.values(), key=lambda v: v["copia"]):
+        huella = (v["tamano"], v["cambio"]) if v["tipo"] == "file" else (v["copia"],)
+        if huella not in vistas:                     # la misma versión sale en muchas copias
+            vistas.add(huella)
+            salida.append(v)
+    return sorted(salida, key=lambda v: v["copia"], reverse=True)
+
+
+def nombre_de_eco(ruta, cuando):
+    """«canción (eco 14 dic 2026, 18.30).flac», junto al original y sin pisar nada."""
+    sello = comun.fecha(cuando, separador=".")
+    for n in range(1, 100):
+        otra = "" if n == 1 else f" {n}"
+        destino = ruta.with_name(f"{ruta.stem} ({t('eco', 'echo')} {sello}){otra}{ruta.suffix}")
+        if not destino.exists():
+            return destino
+    raise Fallo("Ya hay demasiados ecos de ese archivo en la carpeta.", "There are too many echoes of that file in the folder.")
+
+
+def traer(repo, version, destino):
+    """Recupera un archivo o carpeta de una copia en la ruta exacta que se pide."""
+    origen = version["ruta"]
+    padre, nombre = os.path.split(origen)
+    temporal = Path(subprocess.run(["mktemp", "-d", str(destino.parent / ".eco-XXXXXX")], capture_output=True,
+                                   text=True, check=True).stdout.strip())
+    try:
+        patron = "/" + re.sub(r"([\\*?\[\]])", r"\\\1", nombre)
+        restic(repo, "restore", "--no-lock", f"{version['id']}:{padre}", "--target", str(temporal), "--include", patron,
+               "--exclude-xattr", "security.*")
+        hallado = temporal / nombre
+        if not hallado.exists() and not hallado.is_symlink():
+            raise Fallo("Ese archivo no está en esa copia.", "That file is not in that copy.")
+        os.rename(hallado, destino)
+    finally:
+        shutil.rmtree(temporal, ignore_errors=True)
+    return destino
+
+
+def revisar(repo, conf, cuantos=8):
+    """Un simulacro: recupera archivos al azar de la última copia y los compara con los de hoy."""
+    restic(repo, "check", "--quiet", "--read-data-subset=2%")
+    lista = copias(repo, conf)
+    if not lista:
+        return {"probados": 0, "iguales": 0}
+    ultima = lista[0]
+    origen = ultima["rutas"][0]
+    casa = casa_real()
+    candidatos = []
+    for linea in restic(repo, "ls", "--json", "--no-lock", ultima["id"]).splitlines():
+        try:
+            d = json.loads(linea)
+        except ValueError:
+            continue
+        if d.get("type") == "file" and 0 < d.get("size", 0) < 50_000_000 and d.get("path", "").startswith(origen + "/"):
+            hoy = Path(casa + d["path"][len(origen):])
+            try:
+                s = hoy.lstat()
+            except OSError:
+                continue
+            # Solo los que no han cambiado desde la copia.
+            if stat.S_ISREG(s.st_mode) and s.st_size == d["size"] and abs(s.st_mtime - momento(d["mtime"])) < 0.001:
+                candidatos.append((d["path"], hoy))
+    muestra = random.sample(candidatos, min(cuantos, len(candidatos)))
+    iguales = 0
+    for ruta, hoy in muestra:
+        hecho = subprocess.run(["restic", "dump", "--no-lock", ultima["id"], ruta], env=entorno(repo), capture_output=True)
+        try:
+            iguales += hecho.returncode == 0 and hashlib.sha256(hecho.stdout).digest() == hashlib.sha256(hoy.read_bytes()).digest()
+        except OSError:
+            muestra = [m for m in muestra if m[1] != hoy]
+    return {"probados": len(muestra), "iguales": iguales}
+
+
+# ── Explorar (las copias como carpetas) ──────────────────────────────────────
+def punto_explorar():
+    return comun.carpeta_sesion() / "ecos"
+
+
+def explorando():
+    return os.path.ismount(punto_explorar())
+
+
+def montar_copias(repo, espera=40):
+    punto = punto_explorar()
+    if explorando():
+        return punto
+    punto.mkdir(mode=0o700, exist_ok=True)
+    subprocess.Popen(["restic", "mount", "--no-lock", "--tag", ETIQUETA, "--time-template", "2006-01-02 15.04.05",
+                      "--path-template", t("fechas", "dates") + "/%T", "--path-template", ".ids/%i", str(punto)],
+                     env=entorno(repo), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    for _ in range(espera * 5):
+        if explorando():
+            return punto
+        time.sleep(0.2)
+    raise Fallo("No se pudieron abrir las copias como carpetas.", "Could not open the copies as folders.")
+
+
+def contenido(carpeta, ocultos):
+    """{nombre: (tipo, tamaño, fecha)} de una carpeta; vacío si no se puede leer."""
+    salida = {}
+    try:
+        with os.scandir(carpeta) as entradas:
+            for e in entradas:
+                if ocultos or not e.name.startswith("."):
+                    try:
+                        d = e.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    salida[e.name] = ("carpeta" if stat.S_ISDIR(d.st_mode) else "archivo", d.st_size, d.st_mtime)
+    except OSError:
+        pass
+    return salida
+
+
+def asomarse(repo, conf, ruta, eco="", ocultos=False):
+    """Una carpeta como estaba en una copia, comparada con la de hoy. Sin copia, la de hoy."""
+    ruta, hoy, salida = Path(ruta), contenido(ruta, ocultos), {"ruta": str(ruta), "id": "", "dentro": str(ruta), "entradas": []}
+    if eco:
+        copia = next((c for c in copias(repo, conf) if c["id"].startswith(eco[:12])), None)
+        if not copia:
+            raise Fallo("Esa copia ya no está en el disco.", "That copy is no longer on the disk.", "nada")
+        dentro = montar_copias(repo) / ".ids" / copia["id"][:8] / en_la_copia(ruta, copia).lstrip("/")
+        entonces = contenido(dentro, ocultos)
+        salida.update(id=copia["id"], cuando=copia["cuando"], dentro=str(dentro), estaba=dentro.is_dir())
+    else:
+        entonces = hoy
+    for nombre in entonces.keys() | hoy.keys():
+        antes, ahora = entonces.get(nombre), hoy.get(nombre)
+        tipo, octetos, cambio = antes or ahora
+        if antes and ahora:
+            distinto = tipo != ahora[0] or tipo == "archivo" and (octetos != ahora[1] or abs(cambio - ahora[2]) > 1)
+            como = "cambio" if distinto else "igual"
+        else:
+            como = "falta" if antes else "nuevo"
+        salida["entradas"].append({"nombre": nombre, "tipo": tipo, "tamano": octetos, "cambio": cambio, "estado": como})
+    salida["entradas"].sort(key=lambda e: (e["tipo"] != "carpeta", e["nombre"].casefold(), e["nombre"]))
+    return salida
+
+
+def desmontar_copias():
+    if explorando():
+        for orden in (["fusermount3", "-u"], ["fusermount3", "-u", "-z"]):
+            subprocess.run([*orden, str(punto_explorar())], capture_output=True)
+            if not explorando():
+                return
+
+
+# ── Preparar ─────────────────────────────────────────────────────────────────
+def equipo_actual():
+    return socket.gethostname().split(".")[0] or "andromeda"
+
+
+def hoja_de_clave(clave, conf):
+    """Una página para imprimir, con la clave y cómo usarla sin Andromeda."""
+    e = html.escape
+    datos = [(t("Equipo", "Computer"), conf["equipo"]), (t("Disco", "Disk"), conf.get("nombre") or "—"),
+             (t("Carpeta en el disco", "Folder on the disk"), conf["carpeta"]), (t("Hecha el", "Made on"), comun.fecha(time.time()))]
+    filas = "".join(f"<tr><th>{e(k)}</th><td>{e(v)}</td></tr>" for k, v in datos)
+    pasos = t(
+        "<li>En Andromeda Linux: conecta el disco y corre <code>andromeda ecos abrir</code>. Pide esta clave.</li>"
+        "<li>En cualquier otra computadora: instala restic (restic.net), conecta el disco y corre "
+        "<code>restic -r \"…/{c}\" restore latest --target recuperado</code>. La contraseña es esta clave, con sus guiones.</li>",
+        "<li>On Andromeda Linux: connect the disk and run <code>andromeda ecos open</code>. It asks for this key.</li>"
+        "<li>On any other computer: install restic (restic.net), connect the disk and run "
+        "<code>restic -r \"…/{c}\" restore latest --target restored</code>. The password is this key, dashes included.</li>"
+    ).replace("{c}", e(conf["carpeta"]))
+    return f"""<!DOCTYPE html>
+<html lang="{t('es', 'en')}"><head><meta charset="utf-8"><title>{t('Clave de recuperación de Ecos', 'Ecos recovery key')}</title>
+<style>
+body {{ font: 12pt/1.5 Tomorrow, sans-serif; max-width: 17cm; margin: 2cm auto; color: #15132b; }}
+h1 {{ font: 700 18pt Syncopate, Tomorrow, sans-serif; letter-spacing: .04em; }}
+.clave {{ font: 600 17pt/1.6 "Noto Sans Mono", monospace; border: 2px solid #15132b; border-radius: 8px; padding: .5cm; text-align: center; }}
+table {{ border-collapse: collapse; margin: .6cm 0; }} th {{ text-align: left; padding-right: 1cm; font-weight: 600; }}
+code {{ font-family: "Noto Sans Mono", monospace; font-size: 10.5pt; }} li {{ margin: .3cm 0; }}
+</style></head><body>
+<h1>{t('Clave de recuperación de Ecos', 'Ecos recovery key')}</h1>
+<p>{t('Imprime esta hoja y guárdala lejos del disco. Con ella, cualquiera que tenga el disco puede abrir tus copias; sin ella y sin tu computadora, nadie puede.',
+      'Print this page and keep it away from the disk. With it, anyone who has the disk can open your copies; without it and without your computer, nobody can.')}</p>
+<p class="clave">{e(clave)}</p>
+<table>{filas}</table>
+<h2>{t('Cómo recuperar', 'How to recover')}</h2>
+<ol>{pasos}</ol>
+</body></html>
+"""
+
+
+def agregar_clave(repo, conf):
+    """Crea una clave de recuperación y quita la anterior. Devuelve la nueva."""
+    nueva = clave_nueva()
+    temporal = comun.carpeta_sesion() / f"ecos.clave.{os.getpid()}"
+    antes = {k["id"] for k in json.loads(restic(repo, "key", "list", "--json", "--no-lock"))}
+    try:
+        fd = os.open(temporal, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(nueva)
+        restic(repo, "key", "add", "--new-password-file", str(temporal), "--user", "recuperacion", "--host", conf["equipo"])
+        # Se prueba antes de darla por buena: una clave que no abre es peor que ninguna.
+        restic(repo, "cat", "config", "--no-lock", llave=temporal)
+    finally:
+        temporal.unlink(missing_ok=True)
+    ahora = {k["id"] for k in json.loads(restic(repo, "key", "list", "--json", "--no-lock"))}
+    vieja = conf.get("clave_id")
+    if vieja and vieja in ahora:
+        restic(repo, "key", "remove", vieja)
+    conf["clave_id"] = next(iter(ahora - antes), "")
+    comun.escribir_json(ruta_config(), conf)
+    return nueva
+
+
+def guardar_llave(texto):
+    ruta_llave().parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(ruta_llave(), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(texto)
+    os.chmod(ruta_llave(), 0o600)
+
+
+def disco_de_carpeta(carpeta):
+    """El disco externo al que pertenece una carpeta, si es de uno."""
+    real = os.path.realpath(carpeta)
+    mejores = [d for d in discos() if d["punto"] and (real == d["punto"] or real.startswith(d["punto"].rstrip("/") + "/"))]
+    return max(mejores, key=lambda d: len(d["punto"]), default=None)
+
+
+def preparar(destino):
+    """Crea las copias en un disco (o carpeta) y enciende las copias automáticas."""
+    destino = Path(os.path.realpath(destino))
+    if not destino.is_dir():
+        raise Fallo(f"No encuentro esa carpeta: {destino}", f"I cannot find that folder: {destino}")
+    casa = casa_real()
+    if str(destino) == casa or str(destino).startswith(casa + "/"):
+        raise Fallo("Esa carpeta está en el mismo disco que tus archivos: si falla, se pierden los dos. Elige un disco externo.",
+                    "That folder is on the same disk as your files: if it fails, you lose both. Pick an external disk.")
+    if not os.access(destino, os.W_OK):
+        raise Fallo("No se puede escribir en ese disco. Si viene de una Mac o de Windows, quizá esté protegido.",
+                    "That disk cannot be written to. If it comes from a Mac or Windows, it may be protected.", "lectura")
+    disco = disco_de_carpeta(destino)
+    nombre = re.sub(r"[^\w.-]+", "-", f"{equipo_actual()}-{os.environ.get('USER') or 'usuario'}")
+    relativa = Path(CARPETA) / nombre
+    n = 2
+    while (destino / relativa).exists() and any((destino / relativa).iterdir()):
+        relativa = Path(CARPETA) / f"{nombre}-{n}"        # nunca sobre unas copias que ya estén
+        n += 1
+    repo = destino / relativa
+    repo.mkdir(parents=True, exist_ok=True)
+    guardar_llave(secrets.token_urlsafe(32))
+    restic(repo, "init", "--repository-version", "2")
+    if disco:
+        conf = {"uuid": disco["uuid"], "carpeta": str(Path(os.path.relpath(destino, disco["punto"])) / relativa), "nombre": disco["nombre"]}
+    else:
+        conf = {"uuid": "", "carpeta": str(repo), "nombre": destino.name or str(destino)}
+    conf.update(version=1, equipo=equipo_actual(), creado=time.time())
+    leeme = repo.parent / t("LÉEME.txt", "README.txt")
+    if not leeme.exists():
+        leeme.write_text(t(
+            "Aquí viven tus ecos: copias cifradas de tu carpeta personal, hechas por Andromeda Linux.\n"
+            "No muevas ni borres nada de esta carpeta. El resto del disco es tuyo.\n\n"
+            "Para recuperarlas: «andromeda ecos abrir» en Andromeda Linux, o restic (https://restic.net)\n"
+            "en cualquier computadora. En los dos casos hace falta tu clave de recuperación.\n",
+            "Your echoes live here: encrypted copies of your home folder, made by Andromeda Linux.\n"
+            "Do not move or delete anything in this folder. The rest of the disk is yours.\n\n"
+            "To recover them: “andromeda ecos open” on Andromeda Linux, or restic (https://restic.net)\n"
+            "on any computer. Either way you need your recovery key.\n"), encoding="utf-8")
+    comun.escribir_json(ruta_config(), conf)
+    ruta_estado().unlink(missing_ok=True)
+    clave = agregar_clave(repo, conf)
+    automatico(True)
+    return conf, clave
+
+
+def automatico(encender):
+    subprocess.run(["systemctl", "--user", "enable" if encender else "disable", "--now", TEMPORIZADOR], capture_output=True)
+
+
+def carpetas_de_copias():
+    """Las copias que hay en los discos conectados: [(carpeta, disco)]."""
+    halladas = []
+    for d in discos():
+        if d["punto"]:
+            halladas += [(c.parent, d) for c in sorted((Path(d["punto"]) / CARPETA).glob("*/config"))]
+    return halladas
+
+
+def abrir(carpeta, clave):
+    """Adopta unas copias hechas en otra computadora (o antes de reinstalar)."""
+    repo = Path(os.path.realpath(carpeta))
+    if not (repo / "config").is_file():
+        raise Fallo("En esa carpeta no hay copias de Ecos.", "There are no Ecos copies in that folder.")
+    temporal = comun.carpeta_sesion() / f"ecos.clave.{os.getpid()}"
+    fd = os.open(temporal, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(clave_limpia(clave))
+    try:
+        crudo = json.loads(restic(repo, "snapshots", "--json", "--no-lock", "--tag", ETIQUETA, llave=temporal) or "[]") or []
+        propia = secrets.token_urlsafe(32)
+        nueva = comun.carpeta_sesion() / f"ecos.nueva.{os.getpid()}"
+        try:
+            fd = os.open(nueva, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(propia)
+            restic(repo, "key", "add", "--new-password-file", str(nueva), "--host", equipo_actual(), llave=temporal)
+        finally:
+            nueva.unlink(missing_ok=True)
+    finally:
+        temporal.unlink(missing_ok=True)
+    guardar_llave(propia)
+    disco = disco_de_carpeta(repo)
+    equipos = [c.get("hostname", "") for c in sorted(crudo, key=lambda c: c["time"])]
+    conf = {"uuid": disco["uuid"] if disco else "", "carpeta": os.path.relpath(repo, disco["punto"]) if disco else str(repo),
+            "nombre": disco["nombre"] if disco else repo.name, "version": 1, "equipo": equipos[-1] if equipos else equipo_actual(),
+            "creado": time.time()}
+    comun.escribir_json(ruta_config(), conf)
+    ruta_estado().unlink(missing_ok=True)
+    return conf, len(crudo)
+
+
+# ── Automático ───────────────────────────────────────────────────────────────
+def novedades(copia):
+    return comun.cuantos(copia["cambiados"], t("archivo nuevo o cambiado", "new or changed file"), t("archivos nuevos o cambiados", "new or changed files"))
+
+
+def aviso_listo(ultima, conf):
+    """«Copia lista», con el botón para quitar el disco."""
+    cuerpo = t(f"{novedades(ultima)} ({comun.tamano(ultima['nuevo'])}). Ya puedes quitar el disco.",
+               f"{novedades(ultima)} ({comun.tamano(ultima['nuevo'])}). You can remove the disk now.")
+    if not conf.get("uuid"):
+        comun.avisar(t("Tus ecos están al día", "Your echoes are up to date"), cuerpo, "andromeda-ecos", "Ecos")
+        return
+    try:
+        hecho = subprocess.run(["notify-send", "--app-name=Ecos", "--icon=andromeda-ecos",
+                                f"--action=expulsar={t('Expulsar el disco', 'Eject the disk')}", "--",
+                                t("Tus ecos están al día", "Your echoes are up to date"), cuerpo],
+                               capture_output=True, text=True, timeout=120)
+        if hecho.stdout.strip() == "expulsar":
+            expulsar()
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def cmd_automatico(uuid=None):
+    """Lo llaman el temporizador y, con el identificador del disco, la regla que nota que se conectó."""
+    conf = config()
+    if not conf or (uuid and conf.get("uuid") != uuid):
+        return
+    repo = repositorio(conf)
+    ultima = (estado().get("ultima") or {}).get("cuando", 0)
+    if not repo:
+        faltan = time.time() - (ultima or conf.get("creado", time.time()))
+        if not uuid and faltan > RECORDAR and time.time() - estado().get("recordado", 0) > 3 * 86400:
+            comun.avisar(t("Sudo extraña tus ecos", "Sudo misses your echoes"),
+                         t(f"Tu última copia fue {comun.hace(ultima)}. Conecta el disco «{conf['nombre']}» un ratito." if ultima
+                           else f"Todavía no hay copias. Conecta el disco «{conf['nombre']}».",
+                           f"Your last copy was {comun.hace(ultima)}. Connect the “{conf['nombre']}” disk for a moment." if ultima
+                           else f"There are no copies yet. Connect the “{conf['nombre']}” disk."),
+                         "andromeda-ecos", "Ecos")
+            anotar(recordado=time.time())
+        return
+    if not uuid and (time.time() - ultima < CADA or (not ultima and time.time() - conf.get("creado", 0) < 600)):
+        return                                        # al día, o recién preparado: la primera la pide la persona
+    # Antes de empezar, espera a que termine lo que no hay que interrumpir.
+    esperado = 0
+    while esperado < ESPERA_MAXIMA and (motivo := estorba()):
+        avance("pausa", motivo=motivo)
+        time.sleep(15)
+        esperado += 15
+    avance(None)
+    try:
+        hecha = copiar(automatica=True)
+    except Fallo as f:
+        if f.clave != "ocupado":
+            comun.avisar(t("Ecos no pudo terminar la copia", "Ecos could not finish the copy"), str(f), "andromeda-ecos", "Ecos")
+        return
+    if time.time() - estado().get("revision", 0) > REVISAR_CADA:
+        try:
+            r = revisar(repo, conf)
+            anotar(revision=time.time(), revision_bien=r["probados"] == r["iguales"])
+            if r["probados"] != r["iguales"]:
+                comun.avisar(t("Revisa tu disco de Ecos", "Check your Ecos disk"),
+                             t("Algunas copias no se pudieron recuperar iguales. Corre «andromeda ecos revisar».",
+                               "Some copies could not be recovered intact. Run “andromeda ecos check”."), "andromeda-ecos", "Ecos", True)
+        except Fallo:
+            pass
+    if uuid:
+        aviso_listo(hecha, conf)
+
+
+def expulsar():
+    conf = config()
+    if not conf or not conf.get("uuid") or not punto_de(conf["uuid"]):
+        raise Fallo("El disco de Ecos no está conectado.", "The Ecos disk is not connected.", "desconectado")
+    if avance_actual():
+        raise Fallo("Hay una copia en marcha. Espera a que termine.", "A copy is running. Wait for it to finish.", "ocupado")
+    desmontar_copias()
+    dispositivo = os.path.realpath(f"/dev/disk/by-uuid/{conf['uuid']}")
+    hecho = subprocess.run(["udisksctl", "unmount", "--no-user-interaction", "-b", dispositivo], capture_output=True, text=True)
+    if punto_de(conf["uuid"]):
+        raise Fallo("Algo sigue usando el disco. Cierra sus archivos y vuelve a intentarlo.",
+                    f"Something is still using the disk. Close its files and try again. {hecho.stderr.strip()[-120:]}", "ocupado")
+    subprocess.run(["udisksctl", "power-off", "--no-user-interaction", "-b", dispositivo], capture_output=True)
+    comun.avisar(t("Ya puedes desconectar el disco", "You can disconnect the disk now"), conf["nombre"], "andromeda-ecos", "Ecos")
+
+
+# ── El comando ───────────────────────────────────────────────────────────────
+def resumen_json():
+    """Todo lo que necesita la ventana de Ecos, en una línea."""
+    conf = config()
+    salida = {"configurado": bool(conf), "ahora": time.time(), "avance": avance_actual(), "estado": estado(),
+              "casa": casa_real(), "discos": []}
+    if conf:
+        repo = repositorio(conf, puede_montar=False)
+        salida.update(conectado=bool(repo), nombre=conf.get("nombre", ""), equipo=conf.get("equipo", ""),
+                      expulsable=bool(conf.get("uuid")))
+        if repo:
+            espacio = shutil.disk_usage(repo)
+            salida.update(libre=espacio.free, total=espacio.total)
+    else:
+        salida["discos"] = [d for d in discos()]
+        salida["otras"] = [{"ruta": str(c), "nombre": c.name, "disco": d["nombre"]} for c, d in carpetas_de_copias()]
+    return salida
+
+
+def cmd_estado():
+    conf = config()
+    comun.titulo("Ecos", t("tu carpeta personal, en el tiempo", "your home folder, through time"))
+    print()
+    if not conf:
+        print("  " + t("Todavía no hay un disco elegido.", "No disk chosen yet."))
+        hay = [d for d in discos() if d["escribible"]]
+        if hay:
+            print("  " + t("Conectados ahora: ", "Connected now: ") + ", ".join(f"«{d['nombre']}»" for d in hay))
+            print(f"\n  {Color.tenue}{t('Para empezar: andromeda ecos preparar', 'To start: andromeda ecos prepare')}{Color.fin}\n")
+        else:
+            print(f"\n  {Color.tenue}{t('Conecta un disco externo y corre: andromeda ecos preparar', 'Connect an external disk and run: andromeda ecos prepare')}{Color.fin}\n")
+        return
+    e = estado()
+    repo = repositorio(conf, puede_montar=False)
+    fila(t("Disco", "Disk"), f"{conf.get('nombre')}  " + (f"{Color.verde}{t('conectado', 'connected')}{Color.fin}" if repo
+                                                        else f"{Color.tenue}{t('desconectado', 'not connected')}{Color.fin}"))
+    if repo:
+        espacio = shutil.disk_usage(repo)
+        fila(t("Libre", "Free"), t(f"{comun.tamano(espacio.free)} de {comun.tamano(espacio.total)}",
+                                   f"{comun.tamano(espacio.free)} of {comun.tamano(espacio.total)}"))
+    ultima = e.get("ultima")
+    if ultima:
+        fila(t("Última copia", "Last copy"), f"{comun.fecha(ultima['cuando'])}  {Color.tenue}{comun.hace(ultima['cuando'])}{Color.fin}")
+        fila(t("Guarda", "Holds"), t(f"{ultima['archivos']:,} archivos, {comun.tamano(ultima['tamano'])}",
+                                     f"{ultima['archivos']:,} files, {comun.tamano(ultima['tamano'])}"))
+    else:
+        fila(t("Última copia", "Last copy"), t("ninguna todavía", "none yet"))
+    actual = avance_actual()
+    if actual:
+        if actual["fase"] == "pausa":
+            es, en = MOTIVOS.get(actual.get("motivo"), ("un momento", "for a moment"))
+            fila(t("Ahora", "Now"), t(f"en pausa {es}", f"paused {en}"))
+        else:
+            fila(t("Ahora", "Now"), t("copiando", "copying") + (f" {actual['porcentaje']:.0f} %" if actual.get("porcentaje") is not None else "…"))
+    if e.get("error"):
+        fila(t("Aviso", "Notice"), f"{Color.amarillo}{e['error']}{Color.fin}")
+    print(f"\n  {Color.tenue}{t('Copiar ahora: andromeda ecos copiar · Volver en el tiempo: andromeda ecos fechas', 'Copy now: andromeda ecos copy · Go back in time: andromeda ecos dates')}{Color.fin}\n")
+
+
+def escribir_hoja(clave, conf):
+    """La hoja para imprimir, en la carpeta de la sesión: se borra sola al salir."""
+    hoja = comun.carpeta_sesion() / "ecos-clave.html"
+    fd = os.open(hoja, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(hoja_de_clave(clave, conf))
+    return hoja
+
+
+def mostrar_clave(clave, conf):
+    print(f"\n  {Color.negrita}{t('Tu clave de recuperación', 'Your recovery key')}{Color.fin}\n\n"
+          f"      {Color.cian}{Color.negrita}{clave}{Color.fin}\n")
+    print("  " + t("Anótala en papel o imprímela, y guárdala lejos del disco. Si pierdes esta computadora",
+                   "Write it down or print it, and keep it away from the disk. If you lose this computer"))
+    print("  " + t("y la clave, nadie puede abrir tus copias, ni nosotros.", "and the key, nobody can open your copies, not even us."))
+    if comun.preguntar("\n  ¿Abro una hoja para imprimirla?", "\n  Open a page to print it?"):
+        subprocess.Popen(["xdg-open", str(escribir_hoja(clave, conf))], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print("  " + t("La hoja se borra sola al cerrar sesión.", "The page is deleted when you log out."))
+
+
+def elegir_disco():
+    hay = [d for d in discos() if d["punto"] or d["uuid"]]
+    for d in hay:
+        if not d["punto"]:
+            d["punto"] = montar(d["uuid"])
+            d["escribible"] = bool(d["punto"]) and os.access(d["punto"], os.W_OK)
+            if d["punto"]:
+                d["libre"] = shutil.disk_usage(d["punto"]).free
+    hay = [d for d in hay if d["escribible"]]
+    if not hay:
+        raise Fallo("No veo ningún disco externo en el que se pueda escribir. Conecta uno y vuelve a intentarlo.",
+                    "I see no external disk I can write to. Connect one and try again.", "sin-disco")
+    print()
+    for n, d in enumerate(hay, 1):
+        print(f"  {Color.cian}{n}{Color.fin}  {d['nombre']}  {Color.tenue}{d['sistema']}, " +
+              t(f"{comun.tamano(d['libre'])} libres de {comun.tamano(d['tamano'])}", f"{comun.tamano(d['libre'])} free of {comun.tamano(d['tamano'])}") + Color.fin)
+    if len(hay) == 1:
+        if not comun.preguntar(f"\n  ¿Usar «{hay[0]['nombre']}» para Ecos?", f"\n  Use “{hay[0]['nombre']}” for Ecos?"):
+            raise Fallo("Cancelado.", "Cancelled.")
+        return hay[0]["punto"]
+    elegido = input("\n  " + t("¿Cuál? ", "Which one? ")).strip()
+    if not elegido.isdigit() or not 1 <= int(elegido) <= len(hay):
+        raise Fallo("Cancelado.", "Cancelled.")
+    return hay[int(elegido) - 1]["punto"]
+
+
+def barra(dato):
+    ancho = 28
+    lleno = int(ancho * dato["porcentaje"] / 100)
+    falta = f" · {comun.minutos(dato['faltan'])}" if dato.get("faltan") else ""
+    print(f"\r  {Color.violeta}{'━' * lleno}{Color.fin}{Color.tenue}{'━' * (ancho - lleno)}{Color.fin} {dato['porcentaje']:.0f} %"
+          f"{Color.tenue}{falta}{Color.fin}   ", end="", flush=True)
+
+
+def cmd_preparar(argumentos, banderas):
+    if config() and "--otro" not in banderas:
+        raise Fallo(f"Ecos ya usa el disco «{config()['nombre']}». Para cambiarlo: andromeda ecos preparar --otro",
+                    f"Ecos already uses the “{config()['nombre']}” disk. To change it: andromeda ecos prepare --other")
+    destino = argumentos[0] if argumentos else elegir_disco()
+    if destino.startswith("uuid:"):              # la ventana elige el disco por su número: quizá no está montado
+        destino = montar(destino[5:])
+        if not destino:
+            raise Fallo("No se pudo abrir ese disco.", "That disk could not be opened.", "lectura")
+    conf, clave = preparar(destino)
+    if "--json" in banderas:
+        print(json.dumps({"listo": True, "nombre": conf["nombre"], "clave": clave, "hoja": str(escribir_hoja(clave, conf))}, ensure_ascii=False))
+        return
+    print(f"\n{Color.verde}✓{Color.fin} " + t(f"Listo: tus ecos van a «{conf['nombre']}», en la carpeta «{CARPETA}».",
+                                             f"Done: your echoes go to “{conf['nombre']}”, in the “{CARPETA}” folder."))
+    mostrar_clave(clave, conf)
+    if comun.preguntar("\n  ¿Hago la primera copia ahora? (la primera tarda; las demás, casi nada)",
+                       "\n  Make the first copy now? (the first one takes a while; the rest, almost nothing)"):
+        cmd_copiar(set())
+
+
+def seguir_la_que_va(al_avanzar):
+    """Ya había una copia en marcha (la automática): se muestra su avance hasta que acabe."""
+    antes = (estado().get("ultima") or {}).get("cuando")
+    while actual := avance_actual():
+        if al_avanzar and actual.get("porcentaje") is not None:
+            al_avanzar(actual)
+        time.sleep(0.5)
+    ultima = estado().get("ultima")
+    if not ultima or ultima["cuando"] == antes:
+        raise Fallo(estado().get("error") or t("La copia no terminó.", "The copy did not finish."),
+                    estado().get("error") or t("La copia no terminó.", "The copy did not finish."))
+    return ultima
+
+
+def cmd_copiar(banderas):
+    terminal = sys.stdout.isatty() and "--json" not in banderas
+    mostrar = barra if terminal else None
+    try:
+        hecha = copiar(al_avanzar=mostrar)
+    except Fallo as f:
+        if f.clave != "ocupado" or not avance_actual():
+            raise
+        hecha = seguir_la_que_va(mostrar)
+    if "--json" in banderas:
+        print(json.dumps({"listo": True, **hecha}, ensure_ascii=False))
+        return
+    if terminal:
+        print("\r" + " " * 60, end="\r")
+    print(f"{Color.verde}✓{Color.fin} " + t(f"Copia lista: {novedades(hecha)}, {comun.tamano(hecha['nuevo'])}.", f"Copy ready: {novedades(hecha)}, {comun.tamano(hecha['nuevo'])}."))
+    if hecha["sin_leer"]:
+        print(f"  {Color.amarillo}{t('Algunos archivos estaban en uso y no se pudieron leer.', 'Some files were in use and could not be read.')}{Color.fin}")
+
+
+def cmd_fechas(argumentos, banderas):
+    conf = config()
+    repo = exige_repositorio(conf)
+    if argumentos:
+        ruta = ruta_absoluta(argumentos[0])
+        lista = versiones(repo, conf, ruta)
+        if "--json" in banderas:
+            print(json.dumps({"ruta": str(ruta), "versiones": lista}, ensure_ascii=False))
+            return
+        if not lista:
+            raise Fallo(f"No hay ecos de «{ruta.name}».", f"There are no echoes of “{ruta.name}”.", "nada")
+        comun.titulo(ruta.name, comun.cuantos(len(lista), t("versión", "version"), t("versiones", "versions")))
+        print()
+        for n, v in enumerate(lista, 1):
+            detalle = comun.tamano(v["tamano"]) if v["tipo"] == "file" else t("carpeta", "folder")
+            print(f"  {Color.cian}{n:>3}{Color.fin}  {comun.fecha(v['cambio'] if v['tipo'] == 'file' else v['copia']):<22}  {Color.tenue}{detalle}{Color.fin}")
+        print(f"\n  {Color.tenue}{t(f'Traer una: andromeda ecos recuperar «{argumentos[0]}» 2', f'Bring one back: andromeda ecos recover “{argumentos[0]}” 2')}{Color.fin}\n")
+        return
+    lista = copias(repo, conf)
+    if "--json" in banderas:
+        print(json.dumps({"copias": lista}, ensure_ascii=False))
+        return
+    comun.titulo("Ecos", comun.cuantos(len(lista), t("copia", "copy"), t("copias", "copies")))
+    print()
+    for n, c in enumerate(lista[:40], 1):
+        print(f"  {Color.cian}{n:>3}{Color.fin}  {comun.fecha(c['cuando']):<22}  {Color.tenue}+{comun.tamano(c['nuevo'])}{Color.fin}")
+    if len(lista) > 40:
+        print(f"  {Color.tenue}… {len(lista) - 40} " + t("más viejas", "older") + Color.fin)
+    print()
+
+
+def cmd_recuperar(argumentos, banderas):
+    if not argumentos:
+        raise Fallo("Dime qué archivo: andromeda ecos recuperar ~/Música/canción.flac",
+                    "Tell me which file: andromeda ecos recover ~/Music/song.flac")
+    conf = config()
+    repo = exige_repositorio(conf)
+    ruta = ruta_absoluta(argumentos[0])
+    lista = versiones(repo, conf, ruta)
+    if not lista:
+        raise Fallo(f"No hay ecos de «{ruta.name}».", f"There are no echoes of “{ruta.name}”.", "nada")
+    elegida = argumentos[1] if len(argumentos) > 1 else "1"
+    if elegida.isdigit() and 1 <= int(elegida) <= len(lista):
+        version = lista[int(elegida) - 1]
+    else:
+        version = next((v for v in lista if v["id"].startswith(elegida)), None)
+        if not version and re.fullmatch(r"[0-9a-f]{8,64}", elegida):        # de cualquier copia, no solo de las que cambiaron
+            copia = next((c for c in copias(repo, conf) if c["id"].startswith(elegida[:12])), None)
+            version = copia and {"id": copia["id"], "ruta": en_la_copia(ruta, copia), "copia": copia["cuando"], "cambio": copia["cuando"], "tipo": "dir"}
+        if not version:
+            raise Fallo("No hay una versión con ese número.", "There is no version with that number.", "nada")
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    existe = ruta.exists() or ruta.is_symlink()
+    destino = nombre_de_eco(ruta, version["cambio"] if version["tipo"] == "file" else version["copia"]) if existe else ruta
+    traer(repo, version, destino)
+    if "--json" in banderas:
+        print(json.dumps({"listo": True, "ruta": str(destino)}, ensure_ascii=False))
+        return
+    print(f"{Color.verde}✓{Color.fin} {destino.name}\n  {Color.tenue}{destino.parent}{Color.fin}")
+
+
+def cmd_recuperar_todo(argumentos):
+    conf = config()
+    repo = exige_repositorio(conf)
+    lista = copias(repo, conf)
+    if not lista:
+        raise Fallo("Todavía no hay copias.", "There are no copies yet.", "nada")
+    n = int(argumentos[0]) if argumentos and argumentos[0].isdigit() else 1
+    if not 1 <= n <= len(lista):
+        raise Fallo("No hay una copia con ese número.", "There is no copy with that number.", "nada")
+    copia = lista[n - 1]
+    print(t(f"Esto trae tu carpeta personal como estaba el {comun.fecha(copia['cuando'])}.",
+            f"This brings back your home folder as it was on {comun.fecha(copia['cuando'])}."))
+    print(t("No borra nada, y si un archivo de hoy es más nuevo, se queda el de hoy.",
+            "It deletes nothing, and if today's file is newer, today's stays."))
+    if not comun.preguntar("¿Continuar?", "Continue?"):
+        raise Fallo("Cancelado.", "Cancelled.")
+    proceso = subprocess.run(["restic", "restore", f"{copia['id']}:{copia['rutas'][0]}", "--no-lock",
+                              "--target", casa_real(), "--overwrite", "if-newer", "--exclude-xattr", "security.*"], env=entorno(repo))
+    if proceso.returncode not in (0, 1):
+        raise explicar("", proceso.returncode)
+    print(f"{Color.verde}✓{Color.fin} " + t("Listo. Cierra sesión y vuelve a entrar para ver tus ajustes.", "Done. Log out and back in to see your settings."))
+    apps = comun.carpeta_datos() / "ecos" / "apps-flatpak.txt"
+    if apps.is_file():
+        print(f"  {Color.tenue}" + t(f"Tus apps de Flatpak están en la lista {apps}.", f"Your Flatpak apps are listed in {apps}.") + Color.fin)
+
+
+def cmd_abrir(argumentos, banderas):
+    if argumentos:
+        carpeta = Path(argumentos[0])
+        if not (carpeta / "config").is_file():
+            halladas = sorted(carpeta.glob("*/config")) or sorted((carpeta / CARPETA).glob("*/config"))
+            carpeta = halladas[0].parent if halladas else carpeta
+    else:
+        halladas = carpetas_de_copias()
+        if not halladas:
+            raise Fallo("No encuentro copias de Ecos en los discos conectados.", "I find no Ecos copies on the connected disks.", "nada")
+        for n, (c, d) in enumerate(halladas, 1):
+            print(f"  {Color.cian}{n}{Color.fin}  {c.name}  {Color.tenue}«{d['nombre']}»{Color.fin}")
+        cual = input(t("¿Cuál? ", "Which one? ")).strip() if len(halladas) > 1 else "1"
+        if not cual.isdigit() or not 1 <= int(cual) <= len(halladas):
+            raise Fallo("Cancelado.", "Cancelled.")
+        carpeta = halladas[int(cual) - 1][0]
+    clave = sys.stdin.readline() if "--json" in banderas or not sys.stdin.isatty() else input(t("Clave de recuperación: ", "Recovery key: "))
+    conf, cuantas = abrir(carpeta, clave)
+    if "--json" in banderas:
+        if "--seguir" in banderas:
+            automatico(True)
+        print(json.dumps({"listo": True, "nombre": conf["nombre"], "copias": cuantas}, ensure_ascii=False))
+        return
+    print(f"{Color.verde}✓{Color.fin} " + t(f"Abierto: {cuantas} copias de «{conf['equipo']}».", f"Open: {cuantas} copies of “{conf['equipo']}”."))
+    print(f"  {Color.tenue}" + t("Ver: andromeda ecos fechas · Traer todo: andromeda ecos recuperar-todo",
+                                 "See: andromeda ecos dates · Bring everything back: andromeda ecos recover-all") + Color.fin)
+    if comun.preguntar("¿Seguir haciendo copias de esta computadora en ese disco?", "Keep making copies of this computer on that disk?"):
+        automatico(True)
+
+
+SINONIMOS = {"status": "estado", "prepare": "preparar", "setup": "preparar", "copy": "copiar", "dates": "fechas", "recover": "recuperar",
+             "restore": "recuperar", "recover-all": "recuperar-todo", "browse": "explorar", "check": "revisar", "eject": "expulsar",
+             "key": "clave", "open": "abrir", "leave": "dejar", "help": "ayuda", "usar": "preparar", "use": "preparar"}
+
+
+def main():
+    banderas = {"--otro" if a == "--other" else a for a in sys.argv[1:] if a.startswith("--")}
+    argumentos = [a for a in sys.argv[1:] if not a.startswith("--")]
+    orden = argumentos.pop(0) if argumentos else "estado"
+    orden = SINONIMOS.get(orden, orden)
+    if os.getuid() == 0 and orden != "ayuda":
+        salir("Ecos se usa con tu cuenta, sin sudo.", "Use Ecos with your own account, without sudo.")
+    try:
+        if orden == "estado":
+            print(json.dumps(resumen_json(), ensure_ascii=False)) if "--json" in banderas else cmd_estado()
+        elif orden == "preparar":
+            cmd_preparar(argumentos, banderas)
+        elif orden == "copiar":
+            cmd_copiar(banderas)
+        elif orden == "fechas":
+            cmd_fechas(argumentos, banderas)
+        elif orden == "recuperar":
+            cmd_recuperar(argumentos, banderas)
+        elif orden == "recuperar-todo":
+            cmd_recuperar_todo(argumentos)
+        elif orden == "explorar":
+            punto = montar_copias(exige_repositorio(config()))
+            if "--json" in banderas:
+                print(json.dumps({"listo": True, "punto": str(punto), "ids": str(punto / ".ids")}, ensure_ascii=False))
+            else:
+                subprocess.Popen(["xdg-open", str(punto / t("fechas", "dates"))], start_new_session=True,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                print(t("Tus copias, como carpetas: ", "Your copies, as folders: ") + str(punto / t("fechas", "dates")))
+        elif orden == "asomarse":                # para la ventana: una carpeta en una copia, comparada con hoy
+            conf = config()
+            eco = argumentos[1] if len(argumentos) > 1 else ""
+            repo = exige_repositorio(conf) if eco else None
+            print(json.dumps(asomarse(repo, conf, ruta_absoluta(argumentos[0] if argumentos else casa_real()), eco, "--ocultos" in banderas), ensure_ascii=False))
+        elif orden == "cerrar":
+            desmontar_copias()
+        elif orden == "revisar":
+            conf = config()
+            repo = exige_repositorio(conf)
+            r = revisar(repo, conf)
+            anotar(revision=time.time(), revision_bien=r["probados"] == r["iguales"])
+            if "--json" in banderas:
+                print(json.dumps({"listo": True, **r}))
+            elif r["probados"] == r["iguales"]:
+                print(f"{Color.verde}✓{Color.fin} " + t(f"Todo bien: {r['iguales']} archivos al azar se recuperaron idénticos.",
+                                                       f"All good: {r['iguales']} random files came back identical."))
+            else:
+                raise Fallo(f"Cuidado: solo {r['iguales']} de {r['probados']} archivos se recuperaron iguales. El disco puede estar fallando.",
+                            f"Careful: only {r['iguales']} of {r['probados']} files came back intact. The disk may be failing.")
+        elif orden == "expulsar":
+            expulsar()
+            print(t("Listo: ya puedes desconectarlo.", "Done: you can disconnect it now."))
+        elif orden == "clave":
+            conf = config()
+            clave = agregar_clave(exige_repositorio(conf), conf)
+            if "--json" in banderas:
+                print(json.dumps({"listo": True, "clave": clave, "hoja": str(escribir_hoja(clave, conf))}))
+            else:
+                mostrar_clave(clave, conf)
+        elif orden == "abrir":
+            cmd_abrir(argumentos, banderas)
+        elif orden == "dejar":
+            if not config():
+                raise Fallo("Ecos no está usando ningún disco.", "Ecos is not using any disk.")
+            if "--json" in banderas or comun.preguntar("¿Dejar de usar el disco? Las copias se quedan ahí y se abren con tu clave de recuperación.",
+                                                       "Stop using the disk? The copies stay there and open with your recovery key."):
+                automatico(False)
+                desmontar_copias()
+                for ruta in (ruta_config(), ruta_llave(), ruta_estado()):
+                    ruta.unlink(missing_ok=True)
+                print(json.dumps({"listo": True}) if "--json" in banderas else t("Listo.", "Done."))
+        elif orden == "automatico":
+            cmd_automatico()
+        elif orden == "conectado":
+            cmd_automatico(argumentos[0] if argumentos else "")
+        elif orden == "ayuda":
+            print(__doc__.split("SPDX")[0].strip())
+        else:
+            salir(f"No conozco «{orden}». Mira: andromeda ecos ayuda", f"Unknown command “{orden}”. See: andromeda ecos help", 2)
+    except Fallo as f:
+        if "--json" in banderas:
+            print(json.dumps({"error": f.clave, "mensaje": str(f)}, ensure_ascii=False))
+            sys.exit(1)
+        if sys.stdout.isatty():
+            print("\r", end="")
+        salir(str(f), str(f))
+    except KeyboardInterrupt:
+        print("\n" + t("Cancelado.", "Cancelled."))
+        sys.exit(130)
+
+
+if __name__ == "__main__":
+    main()

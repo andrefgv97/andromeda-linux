@@ -64,7 +64,7 @@ for (var i = 0; i < escritorios.length; ++i) {
     var derecha = pantalla.width - ancho - orilla;
     // [tipo, alto, versión en que llegó]
     var columnas = [
-        [orilla, [["org.andromeda.sonando", 198, 1], ["org.andromeda.afinador", 258, 2], ["org.andromeda.ideas", 206, 2]]],
+        [orilla, [["org.andromeda.sonando", 198, 1], ["org.andromeda.afinador", 258, 2], ["org.andromeda.ideas", 248, 2]]],
         [derecha, [["org.andromeda.metronomo", 262, 1], ["org.andromeda.sistema", 182, 1], ["org.andromeda.cielo", 214, 2]]]
     ];
     for (var c = 0; c < columnas.length; ++c) {

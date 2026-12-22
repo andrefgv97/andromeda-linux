@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Prueba la Cuarentena de verdad: enciende la máquina desechable con el núcleo de la imagen y
+# deja que el ladrón de mentira haga lo suyo. Corre en un contenedor de la imagen, como una
+# persona cualquiera. Con /dev/kvm tarda segundos; sin él (ARM), unos minutos.
+#
+#   podman run --rm --privileged --device /dev/kvm -v ./pruebas:/pruebas:ro IMAGEN bash /pruebas/maquina.sh
+set -euo pipefail
+
+persona=prueba
+id "${persona}" >/dev/null 2>&1 || useradd --create-home --home-dir "/var/lib/${persona}" "${persona}"
+copia="$(mktemp -d)"
+cp -r "$(dirname "$0")/." "${copia}/"
+chmod -R a+rX "${copia}"
+cd "${copia}"
+if [[ -w /dev/kvm ]]; then echo "Con KVM"; else echo "Sin KVM: emulada"; fi
+time setpriv --reuid "${persona}" --regid "${persona}" --init-groups env -i PATH=/usr/bin:/usr/sbin HOME="/var/lib/${persona}" USER="${persona}" \
+    LANG=es_MX.UTF-8 ANDROMEDA_RAIZ=/ ANDROMEDA_PRUEBA_MAQUINA=1 ANDROMEDA_CUARENTENA_CONSOLA="/tmp/consola-${persona}.txt" \
+    python3 -B -W ignore::ResourceWarning -m unittest -v test_cuarentena.Maquina || {
+    codigo=$?
+    tail -c 6000 "/tmp/consola-${persona}.txt" || true
+    exit "${codigo}"
+}

@@ -1,0 +1,8 @@
+# Ecos: avisa a la sesión de cada usuario cuando se conecta un disco USB con un sistema
+# de archivos. El servicio compara su identificador con el del disco de Ecos.
+ACTION=="remove", GOTO="andromeda_ecos_fin"
+SUBSYSTEM!="block", GOTO="andromeda_ecos_fin"
+ENV{ID_FS_USAGE}!="filesystem", GOTO="andromeda_ecos_fin"
+ENV{ID_FS_UUID}!="?*", GOTO="andromeda_ecos_fin"
+SUBSYSTEMS=="usb", TAG+="systemd", ENV{SYSTEMD_USER_WANTS}+="andromeda-ecos-conectado@$env{ID_FS_UUID_ENC}.service"
+LABEL="andromeda_ecos_fin"

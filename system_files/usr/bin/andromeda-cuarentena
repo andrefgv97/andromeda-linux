@@ -1,0 +1,218 @@
+#!/usr/bin/python3
+"""Cuarentena: abre un programa dudoso en una máquina desechable y te cuenta qué hizo.
+
+La máquina tiene una casa con trampas (contraseñas, fotos y canciones inventadas) y un
+internet de mentira. El programa cree que está en un equipo de verdad; nada de lo que haga
+toca el tuyo, y al terminar todo se borra menos el reporte.
+
+    andromeda cuarentena ARCHIVO              lo prueba y te dice qué pasó
+        --segundos N                          cuánto tiempo mirarlo (45)
+        -- ARGUMENTOS…                        lo que le quieras pasar al programa
+    andromeda cuarentena ventana [ARCHIVO]    lo mismo, en una ventana, y puedes darle clic
+    andromeda cuarentena reportes             los reportes guardados
+    andromeda cuarentena ver [ID]             un reporte (sin ID, el último)
+    andromeda cuarentena explicar [ID]        que te lo explique una IA que corra en tu equipo
+        --texto                               solo el texto, para pegarlo en la IA que tú quieras
+    andromeda cuarentena borrar ID            borra un reporte
+    andromeda cuarentena demo                 un ladrón de mentira, para ver cómo funciona
+
+Nunca dice «seguro»: hay programas que notan que los observan o que esperan días.
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import comun, cuarentena, cuarentena_ia  # noqa: E402
+from andromeda import cuarentena_reglas as reglas  # noqa: E402
+from andromeda.comun import Color, salir, t  # noqa: E402
+from andromeda.cuarentena import Fallo  # noqa: E402
+
+DEMO = "/usr/share/andromeda/cuarentena/sintetizador-gratis.py"
+TINTA = {reglas.PELIGROSO: Color.rojo, reglas.SOSPECHOSO: Color.amarillo, reglas.NADA_RARO: Color.cian, reglas.SIN_PROBAR: Color.tenue, "dato": Color.tenue}
+PASOS = {"preparando": ("Preparando la máquina…", "Preparing the machine…"), "armando": ("Poniendo las trampas…", "Setting the traps…"),
+         "observando": ("Abierto. Mirando qué hace…", "Open. Watching what it does…"), "terminando": ("Contando los daños…", "Counting the damage…")}
+
+
+def imprimir(r, completo=False):
+    """Un reporte en la terminal."""
+    tinta = TINTA[r["veredicto"]]
+    print(f"\n  {tinta}{Color.negrita}● {r['frase']}{Color.fin}  {Color.tenue}{r['archivo']} · {comun.tamano(r['tamano'])} · {comun.fecha(r['cuando'])}{Color.fin}\n")
+    for h in r["hallazgos"]:
+        marca = "!" if h["nivel"] == reglas.PELIGROSO else "?" if h["nivel"] == reglas.SOSPECHOSO else "·"
+        print(f"  {TINTA[h['nivel']]}{marca}{Color.fin} {h['texto']}")
+        for p in h["pruebas"][:None if completo else 4]:
+            print(f"      {Color.tenue}{p}{Color.fin}")
+        if not completo and len(h["pruebas"]) > 4:
+            print(f"      {Color.tenue}… {len(h['pruebas']) - 4} {t('más', 'more')}{Color.fin}")
+    if not r["hallazgos"]:
+        print("  " + t("No tocó las trampas ni buscó internet.", "It did not touch the traps or look for the internet."))
+    print(f"\n  {r['consejo']}")
+    if completo and r["linea"]:
+        print(f"\n  {Color.violeta}{t('Paso a paso', 'Step by step')}{Color.fin}")
+        inicio = r["linea"][0]["hora"]
+        for x in r["linea"]:
+            print(f"  {Color.tenue}{comun.minutos(x['hora'] - inicio):>5}{Color.fin}  {x['texto']}")
+    if not r["pantalla"] and r["veredicto"] != reglas.SIN_PROBAR:
+        print(f"  {Color.tenue}{t('No hubo pantalla: si el programa tiene ventanas, no pudo abrirlas.', 'There was no screen: if the program has windows, it could not open them.')}{Color.fin}")
+    if r.get("explicacion"):
+        print(f"\n  {Color.violeta}{t('Lo que explica la IA', 'What the AI explains')}{Color.fin} {Color.tenue}({r['explicacion']['modelo']}, {t('en tu equipo; puede equivocarse', 'on your computer; it can be wrong')}){Color.fin}")
+        print("  " + r["explicacion"]["texto"].replace("\n", "\n  "))
+    if r["fotos"]:
+        print(f"\n  {Color.tenue}{t('Fotos de su pantalla:', 'Pictures of its screen:')} {os.path.dirname(r['fotos'][0]['archivo'])}{Color.fin}")
+    print(f"  {Color.tenue}{t('Verlo otra vez:', 'See it again:')} andromeda cuarentena ver {r['id']}{Color.fin}\n")
+
+
+def probar(archivo, argumentos, segundos, como_json, nombre=""):
+    vistos = []
+
+    def contar(clase, dato):
+        if como_json:
+            return
+        if clase == "paso" and dato in PASOS:
+            print(f"  {Color.violeta}✦{Color.fin} {t(*PASOS[dato])}", flush=True)
+        elif clase == "evento" and len(vistos) < 60:
+            vistos.append(dato)
+            print(f"      {Color.tenue}{dato['texto']}{Color.fin}", flush=True)
+    if not como_json:
+        comun.titulo(t("Cuarentena", "Quarantine"), os.path.basename(archivo))
+        if not cuarentena.acelerada():
+            print(f"  {Color.amarillo}{t('Este equipo no presta su aceleración (KVM): irá lento, pero sirve.', 'This computer does not offer acceleration (KVM): it will be slow, but it works.')}{Color.fin}")
+    prueba = cuarentena.Cuarentena(archivo, argumentos, segundos, contar, nombre)
+    for senal in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(senal, lambda *_: prueba.cancelada.set())
+    r = prueba.correr()
+    if como_json:
+        print(json.dumps(r, ensure_ascii=False))
+    else:
+        imprimir(r)
+    return r
+
+
+def uno(nombre):
+    if nombre:
+        return cuarentena.informe(nombre)
+    todos = cuarentena.informes()
+    if not todos:
+        raise Fallo("Todavía no hay reportes.", "There are no reports yet.")
+    return todos[0]
+
+
+def ordenar(nombre, orden):
+    """La ventana le manda un clic, una tecla o «terminar» a la prueba que está corriendo."""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.settimeout(3)
+        s.connect(str(cuarentena.sesion(cuarentena._existe(nombre)) / "ordenes"))
+        s.sendall((json.dumps(orden) + "\n").encode())
+
+
+def ventana(archivo=""):
+    subprocess.Popen(["/usr/libexec/andromeda-ventana", "cuarentena", os.path.abspath(archivo) if archivo else ""], start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def estado():
+    """Para la ventana: qué hay corriendo y qué reportes hay."""
+    corriendo = None
+    for ruta in sorted(cuarentena.sesion().glob("*/estado.json"), reverse=True):
+        dato = comun.leer_json(ruta)
+        if dato and not dato.get("fin") and os.path.isdir(f"/proc/{dato.get('pid')}"):
+            corriendo = dato
+            break
+    ligeros = [{k: r.get(k) for k in ("id", "cuando", "archivo", "veredicto", "frase", "tamano")} | {"alertas": sum(h["nivel"] != "dato" for h in r["hallazgos"]),
+                                                                                                   "fecha": comun.fecha(r["cuando"])} for r in cuarentena.informes()[:60]]
+    return {"corriendo": corriendo, "informes": ligeros, "faltan": cuarentena.faltantes(), "kvm": cuarentena.acelerada()}
+
+
+def main():
+    args = sys.argv[1:]
+    del_programa = []
+    if "--" in args:
+        n = args.index("--")
+        args, del_programa = args[:n], args[n + 1:]
+    como_json = "--json" in args
+    segundos, nombre = 45, ""
+    if "--id" in args:                            # la ventana elige el número para poder seguirla
+        n = args.index("--id")
+        nombre = "".join(args[n + 1:n + 2])
+        del args[n:n + 2]
+    for bandera in ("--segundos", "--seconds"):
+        if bandera in args:
+            n = args.index(bandera)
+            try:
+                segundos = int(args[n + 1])
+            except (IndexError, ValueError):
+                salir("Los segundos van así: --segundos 60", "The seconds go like this: --seconds 60", 2)
+            del args[n:n + 2]
+    banderas, resto = [a for a in args if a.startswith("--")], [a for a in args if not a.startswith("--")]
+    que, *cola = resto or ["reportes"]
+    if "--help" in banderas or que in ("ayuda", "help") and not os.path.exists(que):
+        print(__doc__.split("\n\nSPDX")[0])
+        return
+    if que in ("reportes", "informes", "reports") and not os.path.isfile(que):
+        if como_json:
+            print(json.dumps(estado(), ensure_ascii=False))
+            return
+        comun.titulo(t("Cuarentena", "Quarantine"), t("prueba programas dudosos sin arriesgar tu equipo", "try doubtful programs without risking your computer"))
+        print()
+        lista = cuarentena.informes()
+        for r in lista[:20]:
+            print(f"  {TINTA[r['veredicto']]}●{Color.fin} {r['archivo'][:34]:<34} {r['frase']:<20} {Color.tenue}{comun.fecha(r['cuando'])} · {r['id']}{Color.fin}")
+        if not lista:
+            print("  " + t("Todavía no has probado nada.", "You have not tried anything yet."))
+        print(f"\n  {Color.tenue}{t('Probar un programa: andromeda cuarentena ARCHIVO · Ver cómo funciona: andromeda cuarentena demo', 'Try a program: andromeda quarantine FILE · See how it works: andromeda quarantine demo')}{Color.fin}\n")
+    elif que in ("ver", "view") and not os.path.isfile(que):
+        r = uno(cola[0] if cola else "")
+        print(json.dumps(r, ensure_ascii=False)) if como_json else imprimir(r, completo=True)
+    elif que in ("explicar", "explain") and not os.path.isfile(que):
+        r = uno(cola[0] if cola else "")
+        if "--texto" in banderas or "--text" in banderas:
+            print(cuarentena_ia.pregunta(r))
+            return
+        try:
+            r["explicacion"] = cuarentena_ia.explicar(r)
+        except cuarentena_ia.SinModelo:
+            raise Fallo("No hay un modelo de IA encendido en este equipo. Enciende uno con Ollama o RamaLama, o pega en la IA que uses lo que da: andromeda cuarentena explicar --texto",
+                        "There is no AI model running on this computer. Start one with Ollama or RamaLama, or paste into any AI what this prints: andromeda quarantine explain --text") from None
+        comun.escribir_json(cuarentena.carpeta(r["id"]) / "informe.json", r)
+        print(json.dumps(r["explicacion"], ensure_ascii=False)) if como_json else print("\n  " + r["explicacion"]["texto"].replace("\n", "\n  ") + f"\n\n  {Color.tenue}{r['explicacion']['modelo']} · "
+              + t("corrió en tu equipo y puede equivocarse; el veredicto lo dieron las reglas", "it ran on your computer and can be wrong; the rules gave the verdict") + f"{Color.fin}\n")
+    elif que in ("borrar", "delete") and not os.path.isfile(que):
+        if not cola:
+            raise Fallo("¿Cuál reporte? Míralos con: andromeda cuarentena reportes", "Which report? See them with: andromeda quarantine reports")
+        for nombre in cola:
+            cuarentena.borrar(nombre)
+    elif que in ("ventana", "window") and not os.path.isfile(que):
+        ventana(cola[0] if cola else "")
+    elif que == "orden" and len(cola) == 2:
+        ordenar(cola[0], json.loads(cola[1]))
+    elif que == "demo" and not os.path.isfile(que):
+        if "--ventana" in banderas or "--window" in banderas:
+            ventana(DEMO)
+        else:
+            probar(DEMO, [], min(segundos, 20), como_json, nombre)
+    elif os.path.isfile(que) or "/" in que or "." in que:
+        r = probar(que, del_programa or cola, segundos, como_json, nombre)
+        sys.exit({reglas.PELIGROSO: 3, reglas.SOSPECHOSO: 4}.get(r["veredicto"], 0))
+    else:
+        raise Fallo(f"No encuentro «{que}». Así se usa: andromeda cuarentena ARCHIVO", f"I cannot find “{que}”. Use it like this: andromeda quarantine FILE")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Fallo as e:
+        if "--json" in sys.argv:
+            print(json.dumps({"error": str(e)}, ensure_ascii=False))
+            sys.exit(1)
+        salir(str(e), str(e))
+    except (BrokenPipeError, KeyboardInterrupt):
+        sys.exit(1)

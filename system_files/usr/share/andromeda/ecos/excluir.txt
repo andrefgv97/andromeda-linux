@@ -1,0 +1,48 @@
+# Lo que Ecos no copia: se vuelve a crear solo o se vuelve a descargar.
+# Un patrón por línea; $HOME es tu carpeta personal. Para añadir los tuyos, escríbelos
+# en ~/.config/andromeda/ecos-excluir.txt
+
+# Cachés, papelera y archivos a medio escribir
+$HOME/.cache
+$HOME/.var/app/*/cache
+$HOME/.local/share/Trash
+$HOME/.local/share/baloo
+$HOME/.config/**/Cache
+$HOME/.config/**/Code Cache
+$HOME/.config/**/GPUCache
+$HOME/.var/app/*/config/**/Cache
+$HOME/.var/app/*/config/**/Code Cache
+$HOME/.mozilla/firefox/*/storage/default/*/cache
+*.parcial
+*.part
+*.crdownload
+
+# Juegos: Steam, Heroic y Lutris los bajan otra vez. Las partidas sí se copian.
+$HOME/.steam
+$HOME/.local/share/Steam/steamapps/common
+$HOME/.local/share/Steam/steamapps/downloading
+$HOME/.local/share/Steam/steamapps/shadercache
+$HOME/.local/share/Steam/steamapps/temp
+$HOME/.local/share/Steam/steamapps/workshop
+$HOME/.local/share/Steam/steamapps/compatdata/*/pfx/drive_c/windows
+$HOME/.local/share/Steam/ubuntu12_32
+$HOME/.local/share/Steam/ubuntu12_64
+$HOME/.local/share/Steam/package
+$HOME/.local/share/lutris/runners
+$HOME/.local/share/lutris/runtime
+$HOME/.var/app/com.heroicgameslauncher.hgl/config/heroic/tools
+$HOME/Games/Heroic
+
+# Programas instalados (la lista de apps sí va: .local/share/andromeda/ecos)
+$HOME/.local/share/flatpak
+$HOME/.local/share/containers
+$HOME/.local/share/waydroid
+$HOME/.local/share/andromeda-phantom
+$HOME/.linuxbrew
+
+# Cabinas y cuarentena: son desechables
+$HOME/.local/share/andromeda/cabinas
+$HOME/.local/share/andromeda/cuarentena
+
+# Estas copias, vistas como carpetas, y las instantáneas del propio disco
+$HOME/.snapshots
