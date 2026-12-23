@@ -163,8 +163,7 @@ done
 grep -q 'Attribution-NonCommercial 4.0 International' "${ROOT}/usr/share/licenses/andromeda-sudo/CC-BY-NC-4.0.txt"
 
 if [[ -z "${ROOT}" ]]; then
-    # Despegue: el ayudante responde aun sin sesión de Plasma, y plasmawindowed está.
-    command -v plasmawindowed >/dev/null
+    # Despegue: el ayudante responde aun sin sesión de Plasma.
     [[ "$(/usr/libexec/andromeda-despegue estado | jq -r '.version')" =~ ^[0-9]+$ ]]
     [[ "$(/usr/libexec/andromeda-despegue apps | jq '.apps | length')" -eq 10 ]]
     # El afinador reconoce un La de 440 Hz (y numpy está para buscarlo).
@@ -198,6 +197,16 @@ for programa in /usr/bin/andromeda-semefue /usr/bin/andromeda-ecos /usr/bin/andr
 done
 [[ -x "${ROOT}/usr/libexec/andromeda-ventana" ]]
 bash -n "${ROOT}/usr/libexec/andromeda-ventana"
+# Cada ventana tiene su programa (paso 76), y su acceso del menú dice cuál es: por ahí la
+# reconoce el dock.
+for ventana in despegue ecos cabinas cuarentena estudio; do
+    cmp -s "${ROOT}/usr/bin/plasmawindowed" "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}"
+    [[ -x "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}" ]]
+    acceso="${ROOT}/usr/share/applications/andromeda-${ventana}.desktop"
+    grep -qx "StartupWMClass=andromeda-${ventana}" "${acceso}"
+    grep -qE "^Exec=/usr/libexec/andromeda-ventana ${ventana}( %f)?$" "${acceso}"
+    grep -qx 'SingleMainWindow=true' "${acceso}"
+done
 [[ -s "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.ideas/contents/ui/SeMeFue.qml" ]]
 declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Cursor Letrero Etiqueta Tecla Nueva Cambios" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid")
 declare -A dibujos=([ecos]="disco disco-luz brazo" [cabinas]="espuma marco vidrio consola tornillo letrero letrero-vidrio tecla tecla-luz boton-rojo"

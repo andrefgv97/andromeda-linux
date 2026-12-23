@@ -1,7 +1,7 @@
 /*
     Despegue: la bienvenida de Andromeda.
 
-    Se abre en su propia ventana (plasmawindowed) la primera vez que entra cada cuenta,
+    Se abre en su propia ventana (andromeda-ventana despegue) la primera vez que entra cada cuenta,
     desde el menú y, con cada versión nueva, para contar las novedades. Arranca con una
     intro (el disco-galaxia, un sonido y Sudo, el pingüino espacial) y sigue en cinco
     estaciones, unidas como una constelación: conoce Andromeda, tu look, tus apps, tu
@@ -40,7 +40,7 @@ PlasmoidItem {
     // Plasma apagadas (Configuración del sistema → Velocidad de animación).
     readonly property bool calma: sinAceleracion || Kirigami.Units.longDuration < 1
     property bool despidiendo: false
-    // La ventana de plasmawindowed, para cerrarla sin tocar otras de ese mismo proceso.
+    // La ventana, para cerrarla.
     property var ventanaQt: null
 
     function cerrar() {
@@ -266,6 +266,11 @@ PlasmoidItem {
                     w.height = 700;
                 }
             }
+        }
+
+        Llamada {
+            nombre: "despegue"
+            ventana: raiz.ventanaQt
         }
 
         Keys.onRightPressed: raiz.siguiente()

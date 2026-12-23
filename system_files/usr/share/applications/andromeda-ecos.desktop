@@ -11,4 +11,5 @@ Exec=/usr/libexec/andromeda-ventana ecos
 Icon=andromeda-ecos
 Categories=System;Utility;Archiving;
 StartupNotify=true
-StartupWMClass=org.andromeda.ecos
+StartupWMClass=andromeda-ecos
+SingleMainWindow=true

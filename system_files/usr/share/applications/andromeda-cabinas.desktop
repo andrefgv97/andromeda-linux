@@ -12,4 +12,5 @@ Exec=/usr/libexec/andromeda-ventana cabinas
 Icon=andromeda-cabinas
 Categories=System;Utility;
 StartupNotify=true
-StartupWMClass=org.andromeda.cabinas
+StartupWMClass=andromeda-cabinas
+SingleMainWindow=true
