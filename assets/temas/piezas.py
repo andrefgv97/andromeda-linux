@@ -269,10 +269,11 @@ class Hoja:
             raise ValueError(f"{nombre}: una esquina de radio {max(q)} no cabe en su pieza ({c.orilla} en {margen})")
         return c if nuevas == tuple(q) else Capa(c.orilla, nuevas, c.pintura, c.ancla, c.grueso)
 
-    def mosaico(self, nombre, im, lado, calidad=82):
+    def mosaico(self, nombre, im, ancho, alto=None, calidad=82):
         """El centro de un marco cuando es una textura que se repite."""
-        x, y = self.lugar(lado, lado)
-        self.pieza(nombre, x, y, lado, lado, self.imagen(im, x, y, lado, lado, calidad))
+        alto = alto or ancho
+        x, y = self.lugar(ancho, alto)
+        self.pieza(nombre, x, y, ancho, alto, self.imagen(im, x, y, ancho, alto, calidad))
 
     def rebana(self, nombre, im, margen, escala=1, sep="-", centro=None):
         """Un marco que ya viene dibujado como imagen RGBA: lo corta en sus piezas."""

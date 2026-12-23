@@ -120,7 +120,7 @@ Item {
             visible: boton.texto !== ""
             text: boton.texto
             color: Estilo.vestido && !boton.liso ? (boton.destacado ? Estilo.este.sobrePrincipal || "#FFFFFF" : Estilo.este.sobreTecla || Estilo.texto) : Estilo.texto
-            style: Estilo.este.relieve && !boton.liso ? Text.Sunken : Text.Normal
+            style: boton.liso ? Text.Normal : Estilo.grabado(rotulo.color)
             styleColor: Estilo.este.relieve || "transparent"
             font.family: Estilo.letra
             font.pixelSize: boton.letra

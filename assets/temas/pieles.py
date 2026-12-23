@@ -49,6 +49,7 @@ class Piel(Tema):
     raya = (NEGRO, 0.46)                # la línea que separa…
     luz = 0.13                          # …y el filo de luz que lleva debajo
     hondo = 0.30                        # qué tan oscuro es el fondo de un hueco
+    sombra_, fuerza = NEGRO, 1.0        # de qué color y con cuánta fuerza caen las sombras (en un material claro, menos)
     radio = 6                           # teclas y campos
     radio_lista = 5
     radio_tarjeta = 12
@@ -58,6 +59,10 @@ class Piel(Tema):
     sombra_dock = ((11, 0.44, 7), (3, 0.30, 2))
     alto_dock = 66
     signo_color, signo_opacidad = "#1a0c05", 0.78
+
+    def s(self, cuanto):
+        """Una sombra de esa opacidad, con la fuerza del tema."""
+        return self.sombra_, round(min(1, max(0, cuanto * self.fuerza)), 4)
 
     # ── Las que cambian con cada tema ───────────────────────────────────────
     def tecla(self, tono, r=None, sube=2, labio=None, apretado=False, aclara=0.0):
@@ -69,19 +74,19 @@ class Piel(Tema):
             # Se hunde: baja, se oscurece y le cae sombra desde arriba.
             a, b = mezcla(b, NEGRO, 0.28), mezcla(a, NEGRO, 0.18)
             q, p = (r - 1, r - 1, r, r), (r - 2, r - 2, r - 1, r - 1)
-            return [Capa((0, sube, 0, 0), q, (self.filo, self.luz)), Capa((0, sube, 0, 1), q, (NEGRO, 0.72)), Capa((1, sube + 1, 1, 2), p, [(0, a), (1, b)]),
-                    Capa((1, sube + 1, 1, 2), p, [(0, NEGRO, 0.42), (f"{sube + 6}px", NEGRO, 0.0)]),
+            return [Capa((0, sube, 0, 0), q, (self.filo, self.luz)), Capa((0, sube, 0, 1), q, self.s(0.72)), Capa((1, sube + 1, 1, 2), p, [(0, a), (1, b)]),
+                    Capa((1, sube + 1, 1, 2), p, [(0, *self.s(0.42)), (f"{sube + 6}px", *self.s(0.0))]),
                     Capa((1, sube + 1, 1, 2), p, [(0.5, BLANCO, 0.0), (0.51, BLANCO, 0.07), (1, BLANCO, 0.02)])]
-        return [Capa((0, 1, 0, 0), r, labio), Capa((0, 0, 0, sube), r, (NEGRO, 0.78)), Capa((1, 1, 1, sube + 1), r - 1, [(0, a), (1, b)]),
-                Capa((1, 1, 1, sube + 1), r - 1, [(f"-{sube + 5}px", NEGRO, 0.0), (f"-{sube + 1}px", NEGRO, 0.26)]),
+        return [Capa((0, 1, 0, 0), r, labio), Capa((0, 0, 0, sube), r, self.s(0.78)), Capa((1, 1, 1, sube + 1), r - 1, [(0, a), (1, b)]),
+                Capa((1, 1, 1, sube + 1), r - 1, [(f"-{sube + 5}px", *self.s(0.0)), (f"-{sube + 1}px", *self.s(0.26))]),
                 Capa((1, 1, 1, sube + 1), r - 1, [("1px", BLANCO, 0.56), ("2px", BLANCO, 0.40), (0.47, BLANCO, 0.13), (0.49, BLANCO, 0.0), (1, BLANCO, 0.0)])]
 
     def hueco(self, r=5, fondo=None, foco=None):
         """Un hueco en el material: sombra adentro, arriba, y un filo de luz abajo."""
         fondo = fondo or (NEGRO, self.hondo)
-        borde = foco or (NEGRO, 0.66)
+        borde = foco or self.s(0.66)
         capas = [Capa((0, 1, 0, 0), r, (self.filo, 0.15)), Capa((0, 0, 0, 1), r, borde), Capa((1, 1, 1, 2), r - 1, fondo),
-                 Capa((1, 1, 1, 2), r - 1, [("1px", NEGRO, 0.50), ("3px", NEGRO, 0.20), ("7px", NEGRO, 0.0)])]
+                 Capa((1, 1, 1, 2), r - 1, [("1px", *self.s(0.50)), ("3px", *self.s(0.20)), ("7px", *self.s(0.0))])]
         if foco:
             capas.insert(3, Capa((1, 1, 1, 2), r - 1, (self.acento[0], 0.55)))
             capas.insert(4, Capa((2, 2, 2, 3), r - 2, fondo))
@@ -147,7 +152,7 @@ class Piel(Tema):
     def orilla(self, r, arriba=0.34):
         """El canto de una tarjeta: línea de afuera, luz arriba y sombra abajo."""
         return [Capa(0, r, self.borde, grueso=1), Capa(1, r - 1, [("1px", self.filo, arriba), ("2px", self.filo, arriba * 0.4), ("9px", self.filo, 0.0)], "arriba"),
-                Capa(1, r - 1, [("-8px", NEGRO, 0.0), ("-1px", NEGRO, 0.32)], "abajo")]
+                Capa(1, r - 1, [("-8px", *self.s(0.0)), ("-1px", *self.s(0.32))], "abajo")]
 
     def hilo(self, orilla, radio, lados=None):
         """La costura de una tarjeta, si el tema lleva."""
@@ -177,9 +182,9 @@ class Piel(Tema):
             h.marco("lineedit-normal", self.hueco(5, c["vista"]), 40, 32, (7, 6, 7, 6), centro="")
             h.marco("lineedit-focused", self.hueco(5, c["vista"], self.acento[0]), 40, 32, (7, 6, 7, 6), centro="")
         elif que == "marco":
-            h.marco("common-normal", [Capa((0, 1, 0, 0), 4, (filo, self.luz)), Capa((0, 0, 0, 1), 4, (NEGRO, 0.55)), Capa((1, 1, 1, 2), 3, c["vista"]), Capa((1, 1, 1, 2), 3, [("1px", NEGRO, 0.42), ("4px", NEGRO, 0.0)])], 40, 40, 5, centro="")
+            h.marco("common-normal", [Capa((0, 1, 0, 0), 4, (filo, self.luz)), Capa((0, 0, 0, 1), 4, self.s(0.55)), Capa((1, 1, 1, 2), 3, c["vista"]), Capa((1, 1, 1, 2), 3, [("1px", *self.s(0.42)), ("4px", *self.s(0.0))])], 40, 40, 5, centro="")
         elif que == "grupo":
-            h.marco("group-normal", [Capa((0, 1, 0, 0), 5, (filo, self.luz * 0.8)), Capa((0, 0, 0, 1), 5, (NEGRO, 0.42)), Capa((1, 1, 1, 2), 4, (c["ventana2"], 0.9)), Capa((1, 1, 1, 2), 4, [("1px", NEGRO, 0.30), ("4px", NEGRO, 0.0)])], 40, 40, 6, centro="")
+            h.marco("group-normal", [Capa((0, 1, 0, 0), 5, (filo, self.luz * 0.8)), Capa((0, 0, 0, 1), 5, self.s(0.42)), Capa((1, 1, 1, 2), 4, (c["ventana2"], 0.9)), Capa((1, 1, 1, 2), 4, [("1px", *self.s(0.30)), ("4px", *self.s(0.0))])], 40, 40, 6, centro="")
         elif que in ("casilla", "punto"):
             self.casillas(h, que)
         elif que == "foco":
@@ -188,8 +193,8 @@ class Piel(Tema):
             self.pestanas(h)
         elif que == "encabezado":
             for e, op in (("normal", 0.0), ("focused", 0.09), ("pressed", -0.18), ("toggled", 0.05)):
-                h.marco(f"header-{e}", [Capa(0, 0, c["cabeza2"]), Capa(0, 0, [("0px", filo, 0.16), ("1px", filo, 0.10), (0.5, filo, 0.02), (1, NEGRO, 0.14)]),
-                                        Capa(0, 0, (self.velo[0], op) if op > 0 else (NEGRO, -op)), Capa(0, 0, [("-2px", NEGRO, 0.0), ("-1.9px", *self.raya), ("-1px", *self.raya), ("-0.9px", filo, self.luz)])], 30, 28, (1, 1, 1, 2), centro="")
+                h.marco(f"header-{e}", [Capa(0, 0, c["cabeza2"]), Capa(0, 0, [("0px", filo, 0.16), ("1px", filo, 0.10), (0.5, filo, 0.02), (1, *self.s(0.14))]),
+                                        Capa(0, 0, (self.velo[0], op) if op > 0 else (NEGRO, -op)), Capa(0, 0, [("-2px", *self.s(0.0)), ("-1.9px", *self.raya), ("-1px", *self.raya), ("-0.9px", filo, self.luz)])], 30, 28, (1, 1, 1, 2), centro="")
             h.suelta("header-separator", 1, 26, f'<rect width="1" height="26" fill="{self.raya[0]}" fill-opacity="{self.raya[1]}"/>')
         elif que == "barra":
             h.marco("toolbar-normal", [Capa(0, 0, [("-2px", self.raya[0], 0.0), ("-1.95px", *self.raya), ("-1px", *self.raya), ("-0.95px", filo, self.luz), (1, filo, self.luz)])], 40, 40, (0, 0, 0, 2), centro="")
@@ -202,13 +207,13 @@ class Piel(Tema):
                 h.suelta(f"grip-{e}", 11, 11, "".join(f'<rect x="3" y="{y}" width="5" height="1" fill="{NEGRO}" fill-opacity=".45"/><rect x="3" y="{y + 1}" width="5" height="1" fill="{BLANCO}" fill-opacity=".22"/>' for y in (2, 5, 8)))
         elif que == "deslizador":
             x = lambda *p: {"dir": "x", "p": list(p)}
-            h.marco("slider-normal", [Capa(0, 3, (NEGRO, 0.62)), Capa(1, 2, x((0, mezcla(c["ventana"], NEGRO, 0.62)), (1, mezcla(c["ventana"], NEGRO, 0.22))))], 6, 40, 3, centro="")
+            h.marco("slider-normal", [Capa(0, 3, self.s(0.62)), Capa(1, 2, x((0, mezcla(c["ventana"], NEGRO, 0.62)), (1, mezcla(c["ventana"], NEGRO, 0.22))))], 6, 40, 3, centro="")
             h.marco("slider-toggled", [Capa(0, 3, mezcla(self.acento[1], NEGRO, 0.45)), Capa(1, 2, x((0, self.acento[0]), (1, self.acento[1]))), Capa((1, 1, 3, 1), (1.5, 0, 0, 1.5), (BLANCO, 0.30))], 6, 40, 3, centro="")
             h.suelta("slider-tick-normal", 5, 1, f'<rect width="5" height="1" fill="{self.marca}" fill-opacity=".45"/>')
             for e in ("normal", "focused", "pressed", "disabled"):
                 h.suelta(f"slidercursor-{e}", 20, 20, self.pomo(20, e))
         elif que == "avance":
-            h.marco("progress-normal", self.hueco(5, (NEGRO, 0.34)), 40, 14, 6, centro="")
+            h.marco("progress-normal", self.hueco(5, self.s(0.34)), 40, 14, 6, centro="")
             for e, tono in (("normal", self.acento), ("focused", self.acento), ("disabled", self.neutro)):
                 h.marco(f"progress-pattern-{e}", self.lleno(tono), 40, 14, 6, centro="")
         elif que == "lista":
@@ -245,12 +250,12 @@ class Piel(Tema):
     # ── Piezas sueltas ──────────────────────────────────────────────────────
     def surco(self):
         """Por donde corre la barra de desplazamiento (13 de ancho)."""
-        return [Capa((2, 0, 2, 0), 4, (NEGRO, 0.20)), Capa((2, 0, 2, 0), 4, {"dir": "x", "p": [("2px", NEGRO, 0.30), ("5px", NEGRO, 0.0)]})]
+        return [Capa((2, 0, 2, 0), 4, self.s(0.20)), Capa((2, 0, 2, 0), 4, {"dir": "x", "p": [("2px", *self.s(0.30)), ("5px", *self.s(0.0))]})]
 
     def rodillo(self, claro=0.0, orilla=2):
         a, b = (mezcla(t, BLANCO if claro >= 0 else NEGRO, abs(claro)) for t in (mezcla(self.neutro[0], self.filo, 0.22), mezcla(self.neutro[1], self.filo, 0.12)))
         o = orilla
-        return [Capa((o, 0, o, 0), 4, (NEGRO, 0.72)), Capa((o + 1, 1, o + 1, 1), 3, {"dir": "x", "p": [(0.2, a), (0.8, b)]}),
+        return [Capa((o, 0, o, 0), 4, self.s(0.72)), Capa((o + 1, 1, o + 1, 1), 3, {"dir": "x", "p": [(0.2, a), (0.8, b)]}),
                 Capa((o + 1, 1, o + 1, 1), 3, {"dir": "x", "p": [(f"{o + 1}px", BLANCO, 0.40), (f"{o + 4}px", BLANCO, 0.14), (f"{o + 4.3}px", BLANCO, 0.0)]})]
 
     def lleno(self, tono):
@@ -294,7 +299,7 @@ class Piel(Tema):
                 capas = [Capa((0, 1, 0, 0), r, (k, 0.85)), Capa((1, 2, 1, 0), r1, alta), Capa((1, 2, 1, 0), r1, [("2px", self.filo, 0.42), ("3px", self.filo, 0.17), (1, self.filo, 0.02)])]
             else:
                 capas = [Capa((0, 2, 0, 1), r, (k, 0.72)), Capa((1, 3, 1, 1), r1, {"normal": baja, "focused": mezcla(baja, alta, 0.55), "pressed": mezcla(baja, NEGRO, 0.25)}[e]),
-                         Capa((1, 3, 1, 1), r1, [("3px", self.filo, 0.20), ("4px", self.filo, 0.07), (0.7, NEGRO, 0.0), (1, NEGRO, 0.28)]), Capa(0, 0, [("-1.02px", k, 0.0), ("-1px", k, 0.72)])]
+                         Capa((1, 3, 1, 1), r1, [("3px", self.filo, 0.20), ("4px", self.filo, 0.07), (0.7, *self.s(0.0)), (1, *self.s(0.28))]), Capa(0, 0, [("-1.02px", k, 0.0), ("-1px", k, 0.72)])]
             h.marco(f"tab-{e}", capas, 50, 34, (8, 9, 8, 5), centro="")
         h.marco("tab-focus", self.aro((4, 4, 2, 2), (3, 5, 3, 3)), 50, 34, (8, 9, 8, 5), centro="")
         h.marco("tabframe-normal", [Capa((0, 1, 0, 0), (0, 4, 4, 4), (self.filo, 0.12)), Capa((0, 0, 0, 1), (0, 4, 4, 4), (k, 0.72)), Capa((1, 1, 1, 2), (0, 3, 3, 3), self.panel),
@@ -382,7 +387,7 @@ class Piel(Tema):
     def barra_arriba(self, h):
         """La barra pegada al borde de arriba: solo lleva canto abajo."""
         k = mezcla(self.borde, NEGRO, 0.4)
-        self.tarjeta(h, "north", 0, 10, self.c["cabeza"], self.hilo(4, 4, ("bottom",)), orilla=[Capa(0, 0, [("-6px", NEGRO, 0.0), ("-1.05px", NEGRO, 0.30), ("-1px", k, 0.95)])])
+        self.tarjeta(h, "north", 0, 10, self.c["cabeza"], self.hilo(4, 4, ("bottom",)), orilla=[Capa(0, 0, [("-6px", *self.s(0.0)), ("-1.05px", *self.s(0.30)), ("-1px", k, 0.95)])])
 
     def punto_abierta(self, ancho, fuerza, sube):
         """La luz bajo una app abierta."""
@@ -441,8 +446,8 @@ class Piel(Tema):
                 h.marco("selected", self.elegido(r=6), 30, 30, 6)
                 h.marco("selected+hover", self.elegido(tuple(mezcla(x, BLANCO, 0.10) for x in self.acento), 6), 30, 30, 6)
             else:
-                h.marco("pressed", self.hueco(4, (NEGRO, 0.24)), 30, 30, 6)
-                h.marco("section", [Capa(0, 5, (NEGRO, 0.16))], 30, 30, 6)
+                h.marco("pressed", self.hueco(4, self.s(0.24)), 30, 30, 6)
+                h.marco("section", [Capa(0, 5, self.s(0.16))], 30, 30, 6)
                 for p in ("normal", "pressed", "section"):
                     h.margenes(p, 6, 5, 6, 5)
                 h.suelta("separator", 20, 2, f'<rect width="20" height="1" fill="{self.raya[0]}" fill-opacity="{self.raya[1]}"/><rect y="1" width="20" height="1" fill="{filo}" fill-opacity="{self.luz}"/>')
@@ -461,7 +466,7 @@ class Piel(Tema):
             h.marco("focus", self.aro(self.radio, (0, 0, 0, 2)), 48, 34, m)
             h.marco("shadow", [], 48, 34, m)
             h.marco("toolbutton-hover", velo(6), 40, 30, 8)
-            h.marco("toolbutton-pressed", self.hueco(5, (NEGRO, 0.30)), 40, 30, 8)
+            h.marco("toolbutton-pressed", self.hueco(5, self.s(0.30)), 40, 30, 8)
             h.marco("toolbutton-focus", self.aro(6), 40, 30, 8)
             for p in ("toolbutton-hover", "toolbutton-pressed", "toolbutton-focus"):
                 h.margenes(p, 6, 5, 6, 5)
@@ -481,13 +486,13 @@ class Piel(Tema):
         elif que == "menubar":
             h.marco("normal", [], 30, 24, 6)
             h.marco("hover", velo(5), 30, 24, 6)
-            h.marco("pressed", self.hueco(4, (NEGRO, 0.32)), 30, 24, 6)
+            h.marco("pressed", self.hueco(4, self.s(0.32)), 30, 24, 6)
             for p in ("normal", "hover", "pressed"):
                 h.margenes(p, 8, 2, 8, 2)
         elif que == "interruptor":
             self.interruptor(h)
         elif que == "corredera":
-            h.marco("groove", [Capa((0, 1, 0, 0), 4, (filo, self.luz + .05)), Capa((0, 0, 0, 1), 4, (NEGRO, 0.70)), Capa((1, 1, 1, 2), 3, mezcla(c["ventana"], NEGRO, 0.55)), Capa((1, 1, 1, 2), 3, [("1px", NEGRO, 0.5), ("4px", NEGRO, 0.0)])], 30, 17, (4, 4, 4, 5))
+            h.marco("groove", [Capa((0, 1, 0, 0), 4, (filo, self.luz + .05)), Capa((0, 0, 0, 1), 4, self.s(0.70)), Capa((1, 1, 1, 2), 3, mezcla(c["ventana"], NEGRO, 0.55)), Capa((1, 1, 1, 2), 3, [("1px", *self.s(0.5)), ("4px", *self.s(0.0))])], 30, 17, (4, 4, 4, 5))
             a, b = self.acento
             h.marco("groove-highlight", [Capa((0, 0, 0, 1), 4, mezcla(b, NEGRO, 0.5)), Capa((1, 1, 1, 2), 3, [(0, mezcla(a, BLANCO, 0.12)), (1, b)]), Capa((1, 1, 1, 2), 3, [("1px", BLANCO, 0.42), ("4px", BLANCO, 0.18), ("4.2px", BLANCO, 0.0)])], 30, 17, (4, 4, 4, 5))
             for eje in ("horizontal", "vertical"):
@@ -501,11 +506,11 @@ class Piel(Tema):
             # La misma pieza sirve acostada: por eso el degradado va de arriba a abajo y es suave.
             for p, claro in (("slider", 0.0), ("mouseover-slider", 0.16)):
                 a, b = (mezcla(mezcla(t, filo, 0.18), BLANCO, claro) for t in self.neutro)
-                h.marco(p, [Capa(0, 4, (NEGRO, 0.66)), Capa(1, 3, mezcla(a, b, 0.42)), Capa(1, 3, [("1px", BLANCO, 0.34), ("2px", BLANCO, 0.0)]), Capa(1, 3, {"dir": "x", "p": [("1px", BLANCO, 0.30), ("4px", BLANCO, 0.08), ("4.2px", BLANCO, 0.0)]})], 30, 30, 4)
+                h.marco(p, [Capa(0, 4, self.s(0.66)), Capa(1, 3, mezcla(a, b, 0.42)), Capa(1, 3, [("1px", BLANCO, 0.34), ("2px", BLANCO, 0.0)]), Capa(1, 3, {"dir": "x", "p": [("1px", BLANCO, 0.30), ("4px", BLANCO, 0.08), ("4.2px", BLANCO, 0.0)]})], 30, 30, 4)
                 for lado in ("left", "right", "top", "bottom"):
                     h.pista(f"{p}-hint-{lado}-inset", 3, 3)
             for eje in ("vertical", "horizontal"):
-                h.marco(f"background-{eje}", [Capa(3, 4, (NEGRO, 0.16))], 30, 30, 7)
+                h.marco(f"background-{eje}", [Capa(3, 4, self.s(0.16))], 30, 30, 7)
             h.pista("hint-scrollbar-size", 14, 14)
             h.pista("hint-stretch-borders")
         elif que == "marcas":
@@ -521,7 +526,7 @@ class Piel(Tema):
             h.pista("hint-size", 18, 18)
         elif que in ("medidor", "medidor_v"):
             v = que == "medidor_v"
-            h.marco("bar-inactive", self.hueco(4, (NEGRO, 0.34)), *((18, 40) if v else (40, 18)), 5)
+            h.marco("bar-inactive", self.hueco(4, self.s(0.34)), *((18, 40) if v else (40, 18)), 5)
             a, b = self.acento
             h.marco("bar-active", [Capa((1, 1, 1, 2), 4, [(0, mezcla(a, BLANCO, 0.10)), (1, b)]), Capa((1, 1, 1, 2), 4, {"dir": "x", "p": [("1px", BLANCO, 0.42), ("5px", BLANCO, 0.18), ("5.2px", BLANCO, 0.0)]} if v else [("1px", BLANCO, 0.42), ("5px", BLANCO, 0.18), ("5.2px", BLANCO, 0.0)])], *((18, 40) if v else (40, 18)), 5)
             h.pista("hint-bar-size", 11, 11)
@@ -529,13 +534,13 @@ class Piel(Tema):
         elif que == "lengueta":
             self.lengueta(h)
         elif que == "escritorios":
-            h.marco("normal", self.hueco(3, (NEGRO, 0.30)), 24, 20, 4)
-            h.marco("hover", self.hueco(3, (NEGRO, 0.12)), 24, 20, 4)
+            h.marco("normal", self.hueco(3, self.s(0.30)), 24, 20, 4)
+            h.marco("hover", self.hueco(3, self.s(0.12)), 24, 20, 4)
             h.marco("active", self.elegido(r=4), 24, 20, 4)
         elif que == "marcos_p":
-            h.marco("sunken", self.hueco(5, (NEGRO, 0.18)), 40, 40, 7)
-            h.marco("plain", [Capa(0, 5, (NEGRO, 0.12))], 40, 40, 7)
-            h.marco("raised", [Capa((0, 1, 0, 0), 6, (NEGRO, 0.40)), Capa((0, 0, 0, 1), 6, self.borde), Capa((1, 1, 1, 2), 5, mezcla(c["cabeza2"], filo, 0.08)), Capa((1, 1, 1, 2), 5, [("1px", filo, 0.32), ("2px", filo, 0.10), ("8px", filo, 0.0)])], 40, 40, 7)
+            h.marco("sunken", self.hueco(5, self.s(0.18)), 40, 40, 7)
+            h.marco("plain", [Capa(0, 5, self.s(0.12))], 40, 40, 7)
+            h.marco("raised", [Capa((0, 1, 0, 0), 6, self.s(0.40)), Capa((0, 0, 0, 1), 6, self.borde), Capa((1, 1, 1, 2), 5, mezcla(c["cabeza2"], filo, 0.08)), Capa((1, 1, 1, 2), 5, [("1px", filo, 0.32), ("2px", filo, 0.10), ("8px", filo, 0.0)])], 40, 40, 7)
             for p in ("sunken", "plain", "raised"):
                 h.margenes(p, 6, 6, 6, 6)
         elif que == "linea":
@@ -558,9 +563,9 @@ class Piel(Tema):
 
     def interruptor(self, h):
         """Un interruptor: canal hundido y una perilla que corre."""
-        riel = lambda tono, borde: [Capa((0, 1, 0, 0), 10, (self.filo, self.luz + .05)), Capa((0, 0, 0, 1), 10, borde), Capa((1, 1, 1, 2), 9, tono), Capa((1, 1, 1, 2), 9, [("1px", NEGRO, 0.46), ("8px", NEGRO, 0.0)])]
+        riel = lambda tono, borde: [Capa((0, 1, 0, 0), 10, (self.filo, self.luz + .05)), Capa((0, 0, 0, 1), 10, borde), Capa((1, 1, 1, 2), 9, tono), Capa((1, 1, 1, 2), 9, [("1px", *self.s(0.46)), ("8px", *self.s(0.0))])]
         a, b = self.acento
-        h.marco("inactive", riel(mezcla(self.c["ventana"], NEGRO, 0.45), (NEGRO, 0.7)), 44, 30, 11)
+        h.marco("inactive", riel(mezcla(self.c["ventana"], NEGRO, 0.45), self.s(0.7)), 44, 30, 11)
         h.marco("active", riel([(0, b), (1, a)], mezcla(b, NEGRO, 0.5)), 44, 30, 11)
         for n, e in (("handle", "normal"), ("handle-hover", "focused"), ("handle-pressed", "pressed")):
             h.suelta(n, 22, 22, self.pomo(22, e))
@@ -574,11 +579,11 @@ class Piel(Tema):
         a = self.acento[0]
         for p, m in (("north", (4, 2, 4, 4)), ("south", (4, 4, 4, 2))):
             abajo = p == "north"
-            capas = [Capa((1, 1, 1, 1), 4, (NEGRO, 0.15)), Capa((6, 26, 6, 1) if abajo else (6, 1, 6, 26), 1.5, [(0, mezcla(a, BLANCO, 0.20)), (1, a)])]
+            capas = [Capa((1, 1, 1, 1), 4, self.s(0.15)), Capa((6, 26, 6, 1) if abajo else (6, 1, 6, 26), 1.5, [(0, mezcla(a, BLANCO, 0.20)), (1, a)])]
             h.marco(f"{p}-active-tab", capas, 40, 30, (8, 6, 8, 5) if abajo else (8, 5, 8, 6))
             h.margenes(f"{p}-active-tab", *m)
         for p in ("west", "east"):
-            capas = [Capa(1, 4, (NEGRO, 0.15)), Capa((26, 6, 1, 6) if p == "west" else (1, 6, 26, 6), 1.5, a)]
+            capas = [Capa(1, 4, self.s(0.15)), Capa((26, 6, 1, 6) if p == "west" else (1, 6, 26, 6), 1.5, a)]
             h.marco(f"{p}-active-tab", capas, 30, 40, (6, 8, 5, 8) if p == "west" else (5, 8, 6, 8))
             h.margenes(f"{p}-active-tab", 4, 4, 4, 4)
         h.pista("hint-stretch-borders")

@@ -1,0 +1,40 @@
+{
+  "id": "metal",
+  "corto": {
+    "es": "metal",
+    "en": "metal"
+  },
+  "nombre": {
+    "es": "Metal y tela",
+    "en": "Metal & Fabric"
+  },
+  "descripcion": {
+    "es": "Aluminio cepillado, tela de bocina y teclas ámbar",
+    "en": "Brushed aluminium, speaker cloth and amber keys"
+  },
+  "global": "org.andromeda.metal.desktop",
+  "colores": "AndromedaMetal",
+  "estilo": "andromeda-metal",
+  "kvantum": "AndromedaMetal",
+  "iconos": "Andromeda-Metal",
+  "marco": {
+    "library": "org.kde.kwin.aurorae.v2",
+    "theme": "__aurorae__svg__AndromedaMetal",
+    "BorderSize": "Large"
+  },
+  "sonidos": "andromeda-metal",
+  "terminal": "AndromedaMetal",
+  "letras": {
+    "texto": "Hanken Grotesk",
+    "titulos": "Bricolage Grotesque",
+    "ventana": "Hanken Grotesk"
+  },
+  "fondo": {
+    "plugin": "org.andromeda.mesa",
+    "ajustes": {
+      "Material": "metal"
+    },
+    "fijo": "AndromedaMetal"
+  },
+  "dock": 66
+}

@@ -43,6 +43,13 @@ QtObject {
             "titulos": "Alfa Slab One", "letra": "Noto Sans", "etiqueta": "Martian Mono", "etiquetaPuntos": 10, "mayusculas": true, "relieve": "#B4000000",
             "numero": "#EDD9AE", "placa": { "texto": "#2A1A10", "relieve": "#90FFF3D6" },
             "imagenes": ["metronomo", "vinilo", "etiqueta", "grabar", "cielo", "esfera"]
+        },
+        "metal": {
+            "texto": "#1B1E22", "suave": 0.76, "tenue": 0.62, "principal": "#C75E06", "bien": "#1E7A3C", "alerta": "#C22F16", "noche": "#0E1114",
+            "hueco": "#1C14181D", "filo": "#4014181D", "aguja": "#1B1E22", "pendulo": "#D9DDE1", "pesa": "#F5861C", "eje": ["#F7F9FA", "#8F969F"], "dial": "#14181D",
+            "titulos": "Bricolage Grotesque", "pesoTitulos": 800, "letra": "Hanken Grotesk", "etiqueta": "Hanken Grotesk", "etiquetaPuntos": 11, "mayusculas": true, "relieve": "#C8FFFFFF",
+            "numero": "#1B1E22", "placa": { "texto": "#F2EFE8", "relieve": "#D0000000" }, "sobrePrincipal": "#1F1002",
+            "imagenes": ["metronomo", "vinilo", "etiqueta", "grabar", "cielo", "esfera"]
         }
     })
 
@@ -75,6 +82,12 @@ QtObject {
     function velo(cuanto) {
         const c = Qt.color(este.texto);
         return Qt.rgba(c.r, c.g, c.b, cuanto);
+    }
+
+    // Las letras van grabadas en el material: el filo de luz siempre queda abajo. En lo oscuro se
+    // logra con una sombra arriba de la letra; en lo claro, con un reflejo debajo.
+    function grabado(tinta) {
+        return !este.relieve ? Text.Normal : Qt.color(tinta).hslLightness > 0.5 ? Text.Sunken : Text.Raised;
     }
 
     // Un color con esa opacidad.

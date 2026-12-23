@@ -459,7 +459,64 @@ class Lino(Carpetas):
             c.restore()
 
 
-TEMAS = {"lino": Lino}
+class Metal(Carpetas):
+    """Un estuche de tela grafito con filo de aluminio, como los de los aparatos de gira."""
+    id, nombre, color = "metal", "Metal", "#59616a"
+    metal = ("#ffffff", "#c3c9cf", "#23272c")
+    hereda = "breeze,breeze-dark,hicolor"
+
+    def __init__(self):
+        super().__init__()
+        self.lona = m.tela(300, 5, 9, 1.0)
+
+    def material(self, color):
+        return m.tinte(m.rgb(color), self.lona, .85), 3.0
+
+    def color_de(self, color):
+        return m_mezcla(color, "#59616a", .12)
+
+    def filo(self, h, traza, g):
+        """El perfil de aluminio que protege la orilla."""
+        traza(h)
+        h.traza(h.color("#1b1f24", .95), g + 1.1)
+        traza(h)
+        h.traza(h.lineal(0, 9, 0, 56, (0, "#ffffff"), (.35, "#c9ced4"), (.6, "#8f969f"), (.8, "#dfe3e6"), (1, "#9aa1a9")), g)
+
+    def atras(self, h, color, chico):
+        self.forma_atras(h)
+        h.llena(self.tela(h, m_mezcla(color, NEGRO, .34), 4, 9), True)
+        h.llena(h.lineal(0, 10, 0, 24, (0, BLANCO, .10), (1, NEGRO, .40)))
+        h.c.save()
+        h.c.rectangle(0, 0, 64, 30)
+        h.c.clip()
+        self.filo(h, self.forma_atras, 1.7 if not chico else 1.9)
+        h.c.restore()
+
+    def frente(self, h, color, chico):
+        self.forma_frente(h)
+        h.llena(self.tela(h, color, 3, 20), True)
+        h.llena(h.lineal(0, 20, 0, 55, (0, BLANCO, .14), (.4, BLANCO, .02), (1, NEGRO, .26)))
+        self.filo(h, lambda t: self.forma_frente(t, 1.1), 2.0 if not chico else 2.3)
+        if chico:
+            return
+        for x in (8.2, 55.8):                    # un remache en cada esquina
+            for y in (25.2, 50.4):
+                h.circulo(x, y, 1.15)
+                h.llena(h.radial(x, y, 1.3, (0, "#ffffff"), (.6, "#aab0b7"), (1, "#3a4047"), fx=x - .4, fy=y - .4))
+
+    def sola(self, h, chico):
+        """Una etiqueta naranja, de las que se escriben con plumón."""
+        w, al = (20, 7.4) if not chico else (24, 9)
+        h.caja(32 - w / 2, 34.6, w, al, 1.4)
+        h.llena(h.color("#1b1f24", .55))
+        h.caja(32 - w / 2, 34, w, al, 1.4)
+        h.llena(h.lineal(0, 34, 0, 34 + al, (0, "#ffb35c"), (1, "#ee7a14")))
+        if not chico:
+            for y, q in ((36.6, 13), (38.9, 9)):
+                h.linea(32 - q / 2, y, 32 + q / 2, y, h.color("#4a1f00", .55), .8)
+
+
+TEMAS = {"lino": Lino, "metal": Metal}
 
 if __name__ == "__main__":
     TEMAS[sys.argv[1]]().todo(sys.argv[2])

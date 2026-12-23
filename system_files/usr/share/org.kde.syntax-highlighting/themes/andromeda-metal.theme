@@ -1,0 +1,179 @@
+{
+ "_comments": [
+  "Lo escribe assets/temas/tema.py."
+ ],
+ "metadata": {
+  "copyright": [
+   "SPDX-FileCopyrightText: 2026 Andromeda Linux"
+  ],
+  "license": "SPDX-License-Identifier: Apache-2.0",
+  "name": "Andromeda Metal y tela",
+  "revision": 1
+ },
+ "text-styles": {
+  "Normal": {
+   "text-color": "#1b1e22",
+   "selected-text-color": "#1f1002"
+  },
+  "Keyword": {
+   "text-color": "#92440a",
+   "selected-text-color": "#1f1002",
+   "bold": true
+  },
+  "Function": {
+   "text-color": "#452b1a",
+   "selected-text-color": "#1f1002"
+  },
+  "Variable": {
+   "text-color": "#114269",
+   "selected-text-color": "#1f1002"
+  },
+  "ControlFlow": {
+   "text-color": "#92440a",
+   "selected-text-color": "#1f1002",
+   "bold": true
+  },
+  "Operator": {
+   "text-color": "#424447",
+   "selected-text-color": "#1f1002"
+  },
+  "BuiltIn": {
+   "text-color": "#643a9c",
+   "selected-text-color": "#1f1002"
+  },
+  "Extension": {
+   "text-color": "#0b5a99",
+   "selected-text-color": "#1f1002",
+   "bold": true
+  },
+  "Preprocessor": {
+   "text-color": "#643a9c",
+   "selected-text-color": "#1f1002"
+  },
+  "Attribute": {
+   "text-color": "#0b5a99",
+   "selected-text-color": "#1f1002"
+  },
+  "Char": {
+   "text-color": "#23652a",
+   "selected-text-color": "#1f1002"
+  },
+  "SpecialChar": {
+   "text-color": "#643a9c",
+   "selected-text-color": "#1f1002"
+  },
+  "String": {
+   "text-color": "#23652a",
+   "selected-text-color": "#1f1002"
+  },
+  "VerbatimString": {
+   "text-color": "#23652a",
+   "selected-text-color": "#1f1002"
+  },
+  "SpecialString": {
+   "text-color": "#3a5652",
+   "selected-text-color": "#1f1002"
+  },
+  "Import": {
+   "text-color": "#92440a",
+   "selected-text-color": "#1f1002"
+  },
+  "DataType": {
+   "text-color": "#0b5a99",
+   "selected-text-color": "#1f1002"
+  },
+  "DecVal": {
+   "text-color": "#7d5200",
+   "selected-text-color": "#1f1002"
+  },
+  "BaseN": {
+   "text-color": "#7d5200",
+   "selected-text-color": "#1f1002"
+  },
+  "Float": {
+   "text-color": "#7d5200",
+   "selected-text-color": "#1f1002"
+  },
+  "Constant": {
+   "text-color": "#7d5200",
+   "selected-text-color": "#1f1002",
+   "bold": true
+  },
+  "Comment": {
+   "text-color": "#757778",
+   "selected-text-color": "#1f1002",
+   "italic": true
+  },
+  "Documentation": {
+   "text-color": "#5c7261",
+   "selected-text-color": "#1f1002",
+   "italic": true
+  },
+  "Annotation": {
+   "text-color": "#515356",
+   "selected-text-color": "#1f1002"
+  },
+  "CommentVar": {
+   "text-color": "#4b6b85",
+   "selected-text-color": "#1f1002"
+  },
+  "RegionMarker": {
+   "text-color": "#0b5a99",
+   "selected-text-color": "#1f1002",
+   "background-color": "#c8d6e0"
+  },
+  "Information": {
+   "text-color": "#7d5200",
+   "selected-text-color": "#1f1002"
+  },
+  "Warning": {
+   "text-color": "#a8231a",
+   "selected-text-color": "#1f1002"
+  },
+  "Alert": {
+   "text-color": "#a8231a",
+   "selected-text-color": "#1f1002",
+   "background-color": "#e1c4c0",
+   "bold": true
+  },
+  "Error": {
+   "text-color": "#a8231a",
+   "selected-text-color": "#1f1002",
+   "underline": true
+  },
+  "Others": {
+   "text-color": "#23652a",
+   "selected-text-color": "#1f1002"
+  }
+ },
+ "editor-colors": {
+  "BackgroundColor": "#f1f1ef",
+  "CodeFolding": "#f6d6b4",
+  "BracketMatching": "#d1b6a1",
+  "CurrentLine": "#e4e4e3",
+  "IconBorder": "#e5e7e6",
+  "IndentationLine": "#cfcfce",
+  "LineNumbers": "#8a8c8d",
+  "CurrentLineNumber": "#1b1e22",
+  "MarkBookmark": "#0b5a99",
+  "MarkBreakpointActive": "#a8231a",
+  "MarkBreakpointReached": "#7d5200",
+  "MarkBreakpointDisabled": "#643a9c",
+  "MarkExecution": "#757778",
+  "MarkWarning": "#7d5200",
+  "MarkError": "#a8231a",
+  "ModifiedLines": "#7d5200",
+  "ReplaceHighlight": "#9ab69c",
+  "SavedLines": "#23652a",
+  "SearchHighlight": "#bda983",
+  "TextSelection": "#ffa347",
+  "Separator": "#cacbca",
+  "SpellChecking": "#a8231a",
+  "TabMarker": "#c2c3c2",
+  "TemplateBackground": "#e6e6e5",
+  "TemplatePlaceholder": "#b8cbda",
+  "TemplateFocusedPlaceholder": "#95b5cd",
+  "TemplateReadOnlyPlaceholder": "#dfbeba",
+  "WordWrapMarker": "#d7d8d6"
+ }
+}

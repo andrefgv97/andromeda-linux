@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Los fondos de escritorio de los temas: el material de la mesa, en mosaico, y la luz de su lámpara.
 
-  python3 fondos.py CARPETA_DEL_WALLPAPER CARPETA_DE_FONDOS_FIJOS
+  python3 fondos.py TEMA CARPETA_DEL_WALLPAPER CARPETA_DE_FONDOS_FIJOS
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -47,7 +48,18 @@ def luz(n=256):
     return a
 
 
-MESAS = {"lino": (lino, dict(minimo=.82, alcance=.32, caida=1.4))}
+def grafito(n=1000):
+    """Tela de bocina: hilo grueso color grafito, con uno que otro hilo más claro."""
+    difusa, especular = m.tela(n, 5, 9, 1.15)
+    y, x = np.mgrid[0:n, 0:n]
+    azar = np.random.default_rng(14)
+    vivo = np.maximum(np.where(azar.random(n // 5) > .93, .10, 0)[x // 5], np.where(azar.random(n // 5) > .95, .10, 0)[y // 5]).astype(np.float32)
+    difusa = difusa + vivo + .10 * (m.ruido(n, 260, 17, 3) - .5)
+    return m.tinte(m.rgb("#3b4047"), (difusa, especular * .6), 1.05)
+
+
+MESAS = {"lino": (lino, dict(minimo=.82, alcance=.32, caida=1.4)), "metal": (grafito, dict(minimo=.66, alcance=.50, caida=1.25))}
+NOMBRES = {"lino": ("Lino oscuro", "Dark linen"), "metal": ("Tela de bocina", "Speaker cloth")}
 
 
 def fijo(nombre, an, al):
@@ -79,7 +91,9 @@ if __name__ == "__main__":
     guarda(vivo / f"{nombre}.jpg", hace(), 91)
     cv2.imwrite(str(vivo / f"{nombre}-lampara.png"), lampara(**foco))
     d = quieto / f"Andromeda{nombre.capitalize()}" / "contents"
-    guarda(d / "images/3840x2160.jpg", fijo(nombre, 3840, 2160), 84)
+    guarda(d / "images/3840x2160.jpg", fijo(nombre, 3840, 2160), 84 if nombre == "lino" else 72)
     for w, h in ((2560, 1440), (1920, 1080)):
-        guarda(d / f"images/{w}x{h}.jpg", fijo(nombre, w, h), 88)
+        guarda(d / f"images/{w}x{h}.jpg", fijo(nombre, w, h), 88 if nombre == "lino" else 78)
     guarda(d / "screenshot.jpg", cv2.resize(fijo(nombre, 1280, 720), (640, 360), interpolation=cv2.INTER_AREA), 88)
+    es, en = NOMBRES[nombre]
+    (d.parent / "metadata.json").write_text(json.dumps({"KPlugin": {"Authors": [{"Name": "Andromeda Linux"}], "Id": f"Andromeda{nombre.capitalize()}", "License": "CC-BY-SA-4.0", "Name": en, "Name[es]": es}}, ensure_ascii=False, indent=4) + "\n")

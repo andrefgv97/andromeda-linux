@@ -26,7 +26,8 @@ Kirigami.FormLayout {
         textRole: "text"
         valueRole: "value"
         model: [
-            { "value": "lino", "text": root.es ? "Lino oscuro" : "Dark linen" }
+            { "value": "lino", "text": root.es ? "Lino oscuro" : "Dark linen" },
+            { "value": "metal", "text": root.es ? "Tela de bocina" : "Speaker cloth" }
         ]
         currentIndex: Math.max(0, indexOfValue(root.cfg_Material))
         onActivated: root.cfg_Material = currentValue

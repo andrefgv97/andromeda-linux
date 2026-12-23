@@ -9,7 +9,8 @@ import QtQuick
 
 Text {
     color: Estilo.numero
-    style: Estilo.este.relieve ? Text.Sunken : Text.Normal
+    style: Estilo.grabado(color)
     styleColor: Estilo.este.relieve || "transparent"
     font.family: Estilo.letraTitulos
+    font.weight: Estilo.este.pesoTitulos || Font.Normal
 }

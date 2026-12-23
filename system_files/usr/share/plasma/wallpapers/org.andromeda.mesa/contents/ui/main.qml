@@ -18,7 +18,8 @@ WallpaperItem {
     id: mesa
 
     readonly property var mesas: ({
-        "lino": { "color": "#2C2E33", "luz": "#FFE2B4", "dia": 0.03, "noche": 0.085 }
+        "lino": { "color": "#2C2E33", "dia": 0.03, "noche": 0.085 },
+        "metal": { "color": "#33373D", "dia": 0.02, "noche": 0.075 }
     })
     readonly property string material: mesas[configuration.Material] ? configuration.Material : "lino"
     readonly property var esta: mesas[material]

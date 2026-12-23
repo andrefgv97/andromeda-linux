@@ -65,7 +65,7 @@ Column {
         textFormat: Text.StyledText
         text: medidor.nombre + " <b>" + medidor.lectura + "</b>"
         color: medidor.enPlaca && Estilo.este.placa ? Estilo.este.placa.texto : Estilo.texto
-        style: !Estilo.este.relieve ? Text.Normal : medidor.enPlaca && Estilo.este.placa ? Text.Raised : Text.Sunken
+        style: Estilo.grabado(color)
         styleColor: medidor.enPlaca && Estilo.este.placa ? Estilo.este.placa.relieve : Estilo.este.relieve || "transparent"
         font.family: Estilo.letra
         font.pixelSize: 12

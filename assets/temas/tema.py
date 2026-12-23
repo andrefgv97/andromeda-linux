@@ -116,6 +116,10 @@ class Tema:
         r.parent.mkdir(parents=True, exist_ok=True)
         r.write_text(texto, encoding="utf-8")
 
+    def sobre(self, que, fondo):
+        """El color con nombre que se lee sobre ese fondo: en los claros, su versión oscura («mal_osc»)."""
+        return self.c[que + "_osc"] if luminancia(self.c[fondo]) > 0.3 and que + "_osc" in self.c else self.c[que]
+
     # ── Colores de las apps ─────────────────────────────────────────────────
     def colores(self):
         c = self.c
@@ -170,7 +174,7 @@ class Tema:
                    "mid.light.color": mezcla(c["ventana"], "#ffffff", 0.12), "dark.color": mezcla(c["ventana"], "#000000", 0.55), "mid.color": mezcla(c["ventana"], "#000000", 0.22), "shadow.color": "#000000",
                    "highlight.color": c["seleccion"], "inactive.highlight.color": c["seleccion2"], "tooltip.base.color": c["globo"], "text.color": c["texto"], "window.text.color": c["texto"],
                    "button.text.color": c["sobre_boton"], "disabled.text.color": mezcla(c["texto"], c["ventana"], 0.52), "tooltip.text.color": c["sobre_globo"], "highlight.text.color": c["sobre_seleccion"],
-                   "link.color": c["enlace"], "link.visited.color": c["visitado"], "progress.indicator.text.color": c["sobre_seleccion"]}
+                   "link.color": self.sobre("enlace", "vista"), "link.visited.color": self.sobre("visitado", "vista"), "progress.indicator.text.color": c["sobre_seleccion"]}
         letra = lambda color: {f"text.{k}.color": color for k in ("normal", "focus", "press", "toggle")}
         base = {
             "Hacks": {"transparent_ktitle_label": True, "transparent_menutitle": True, "transparent_dolphin_view": True, "respect_darkness": True, "kcapacitybar_as_progressbar": True,
@@ -360,7 +364,7 @@ class Tema:
 
     def editor(self):
         """Un tema de resaltado con el mismo fondo que las listas: Kate lo elige solo al ver que coincide."""
-        c = self.c
+        c = self.c | {k: self.sobre(k, "vista") for k in ("activo", "enlace", "visitado", "mal", "ojo", "bien")}
         suave = lambda q, p=0.42: mezcla(q, c["vista"], p)
         k = dict(palabra=c["activo"], funcion=mezcla(c["texto"], c["activo"], 0.35), tipo=c["enlace"], cadena=c["bien"], numero=c["ojo"], comentario=suave(c["texto"]), mal=c["mal"], raro=c["visitado"], signo=suave(c["texto"], 0.18)) | self.codigo_
         q = lambda color, **mas: {"text-color": color, "selected-text-color": c["sobre_seleccion"]} | {a.replace("_", "-"): v for a, v in mas.items()}

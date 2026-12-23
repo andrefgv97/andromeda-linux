@@ -1,0 +1,32 @@
+[kdeglobals][KDE]
+widgetStyle=kvantum
+
+[kdeglobals][General]
+ColorScheme=AndromedaMetal
+font=Hanken Grotesk,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Hanken Grotesk,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Hanken Grotesk,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Hanken Grotesk,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[kdeglobals][WM]
+activeFont=Hanken Grotesk,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1
+
+[kdeglobals][Icons]
+Theme=Andromeda-Metal
+
+[plasmarc][Theme]
+name=andromeda-metal
+
+[Wallpaper]
+Image=AndromedaMetal
+
+[kcminputrc][Mouse]
+cursorTheme=breeze_cursors
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.kwin.aurorae.v2
+theme=__aurorae__svg__AndromedaMetal
+BorderSize=Large
+
+[ksplashrc][KSplash]
+Theme=org.andromeda.cosmico.desktop

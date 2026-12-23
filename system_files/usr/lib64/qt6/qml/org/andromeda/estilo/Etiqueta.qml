@@ -13,7 +13,7 @@ Text {
     readonly property var placa: enPlaca ? Estilo.este.placa : null
 
     color: placa ? placa.texto : Estilo.textoSuave
-    style: Estilo.este.relieve ? (placa ? Text.Raised : Text.Sunken) : Text.Normal
+    style: Estilo.grabado(color)
     styleColor: placa ? placa.relieve : Estilo.este.relieve || "transparent"
     font.family: Estilo.este.etiqueta
     font.pixelSize: Estilo.este.etiquetaPuntos

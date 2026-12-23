@@ -7,7 +7,7 @@
 
   <group name="General">
     <entry name="Material" type="String">
-      <label>What the desk is made of: lino</label>
+      <label>What the desk is made of: lino, metal</label>
       <default>lino</default>
     </entry>
     <entry name="Sigue" type="Bool">

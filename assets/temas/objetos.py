@@ -406,6 +406,22 @@ class Lino(Objetos):
     """Caoba, latón y laca roja."""
 
 
+class Metal(Objetos):
+    """Anodizado negro, aluminio y plástico naranja."""
+    metal = ("#f7f9fa", "#9aa1a9", "#30353b")
+    placa = ("#f6f6f2", "#d6d9d8")
+    tinta = tinta_caratula = "#14181d"
+    disco = ("#101113", "#2b2e33")
+    etiqueta = ("#ff9a3c", "#e0640c", "#2a1200")
+    grabar_ = ("#ffb8a4", "#ea3d22", "#7d1206")
+    noche = ("#0a0e13", "#1b2632")
+    caratula = ("#f8f6ee", "#e4e1d4")
+    rojo = "#e0480f"
+
+    def caja_metronomo(self):
+        return m.tinte(m.rgb("#34393f"), m.cepillado(512, 6, 150), .75)
+
+
 class Cosmico(Objetos):
     """Laca violeta con polvo de estrellas, cromo y vidrio."""
     metal = ("#d8d2f5", "#6e65a4", "#221c46")
@@ -427,7 +443,7 @@ class Cosmico(Objetos):
         return np.clip(c + polvo[..., None] * np.array([.55, .52, .75], np.float32), 0, 1)
 
 
-TEMAS = {"lino": Lino, "cosmico": Cosmico}
+TEMAS = {"lino": Lino, "metal": Metal, "cosmico": Cosmico}
 
 if __name__ == "__main__":
     TEMAS[sys.argv[1]]().todo(sys.argv[2])
