@@ -197,9 +197,12 @@ PlasmoidItem {
                     Layout.fillHeight: true
                     spacing: 6
 
-                    // El botón: una gota rosa que late; grabando, muestra el cuadro de parar.
+                    // El botón: una gota que late al acercarse y mientras graba, cuando muestra el cuadro
+                    // de parar. En reposo no se mueve nada: un latido sin fin tendría a la tarjeta de video
+                    // redibujando el escritorio todo el día.
                     Item {
                         id: boton
+                        readonly property bool late: raiz.grabando || area.containsMouse || activeFocus
                         Layout.preferredWidth: 80
                         Layout.preferredHeight: 80
                         Layout.alignment: Qt.AlignHCenter
@@ -214,19 +217,19 @@ PlasmoidItem {
                             color: "transparent"
                             border.width: 3
                             border.color: Estilo.rosa
-                            opacity: 0
+                            visible: boton.late
 
                             SequentialAnimation on scale {
                                 loops: Animation.Infinite
-                                running: true
-                                NumberAnimation { from: 1; to: 1.3; duration: raiz.grabando ? 1000 : 2000; easing.type: Easing.OutCubic }
-                                PauseAnimation { duration: raiz.grabando ? 0 : 600 }
+                                running: boton.late
+                                NumberAnimation { from: 1; to: 1.3; duration: raiz.grabando ? 1000 : 1600; easing.type: Easing.OutCubic }
+                                PauseAnimation { duration: raiz.grabando ? 0 : 400 }
                             }
                             SequentialAnimation on opacity {
                                 loops: Animation.Infinite
-                                running: true
-                                NumberAnimation { from: raiz.grabando ? 0.8 : 0.5; to: 0; duration: raiz.grabando ? 1000 : 2000; easing.type: Easing.OutCubic }
-                                PauseAnimation { duration: raiz.grabando ? 0 : 600 }
+                                running: boton.late
+                                NumberAnimation { from: raiz.grabando ? 0.8 : 0.5; to: 0; duration: raiz.grabando ? 1000 : 1600; easing.type: Easing.OutCubic }
+                                PauseAnimation { duration: raiz.grabando ? 0 : 400 }
                             }
                         }
 

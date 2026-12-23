@@ -140,7 +140,7 @@ class Tema:
             self.pieza_apps(h, que)
         general = {"author": "Andromeda Linux", "comment": self.descripcion["en"], "x11drag": "menubar_and_primary_toolbar", "alt_mnemonic": True, "left_tabs": True, "attach_active_tab": True,
                    "joined_inactive_tabs": False, "scroll_arrows": False, "scroll_width": 13, "scroll_min_extent": 48, "scrollable_menu": True, "composite": True, "menu_shadow_depth": 9, "tooltip_shadow_depth": 6,
-                   "translucent_windows": False, "blurring": False, "popup_blurring": False, "splitter_width": 7, "slider_width": 6, "slider_handle_width": 20, "slider_handle_length": 20,
+                   "translucent_windows": False, "blurring": False, "popup_blurring": False, "splitter_width": 2, "slider_width": 6, "slider_handle_width": 20, "slider_handle_length": 20,
                    "tickless_slider_handle_size": 20, "check_size": 18, "progressbar_thickness": 14, "spread_progressbar": True, "textless_progressbar": False, "menubar_mouse_tracking": True, "toolbar_item_spacing": 2,
                    "inline_spin_indicators": True, "combo_as_lineedit": True, "combo_menu": True, "spread_menuitems": False, "fill_rubberband": False, "animate_states": True, "groupbox_top_label": True,
                    "menu_separator_height": 9, "layout_spacing": 6, "layout_margin": 9, "small_icon_size": 16, "large_icon_size": 32, "button_icon_size": 16, "toolbar_icon_size": 22, "submenu_overlap": 4,

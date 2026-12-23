@@ -43,11 +43,13 @@ Column {
             transformOrigin: Item.Bottom
             rotation: -45 + 90 * Math.max(0, Math.min(100, medidor.valor)) / 100
 
+            // Se pasa un poco y regresa, como una aguja de verdad, y a medio segundo descansa: mientras
+            // algo se mueve se redibuja el escritorio completo, y eso se paga en pila.
             Behavior on rotation {
-                SpringAnimation {
-                    spring: 2.4
-                    damping: 0.3
-                    epsilon: 0.05
+                NumberAnimation {
+                    duration: 480
+                    easing.type: Easing.OutBack
+                    easing.overshoot: 1.4
                 }
             }
         }

@@ -218,8 +218,10 @@ class Piel(Tema):
                 h.marco(f"itemview-{e}", self.elegido(tono), 30, 30, 5, centro="")
         elif que == "separador":
             for e, op in (("normal", 0.30), ("focused", 0.50), ("pressed", 0.60)):
-                h.suelta(f"splitter-{e}", 7, 40, f'<rect x="3" width="1" height="40" fill="{NEGRO}" fill-opacity="{op}"/><rect x="4" width="1" height="40" fill="{filo}" fill-opacity="{self.luz}"/>')
-                h.suelta(f"splitter-grip-{e}", 7, 26, "".join(f'<circle cx="3.5" cy="{y}" r="1.5" fill="{NEGRO}" fill-opacity=".55"/><circle cx="3.5" cy="{y + .7}" r="1" fill="{self.marca}" fill-opacity=".35"/>' for y in (7, 13, 19)))
+                # Dos puntos: el doblez y su filo. Más ancho no cabe el texto de la barra de estado de Archivos,
+                # que reserva su lugar según el divisor; Qt deja agarrarlo desde cinco puntos.
+                h.suelta(f"splitter-{e}", 2, 40, f'<rect width="1" height="40" fill="{NEGRO}" fill-opacity="{op}"/><rect x="1" width="1" height="40" fill="{filo}" fill-opacity="{self.luz}"/>')
+                h.suelta(f"splitter-grip-{e}", 2, 26, "".join(f'<rect y="{y}" width="2" height="2" rx=".6" fill="{self.marca}" fill-opacity=".5"/>' for y in (6, 12, 18)))
         elif que == "menu":
             self.menu(h)
         elif que == "globo":
