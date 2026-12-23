@@ -140,12 +140,13 @@ class Tema:
                 "ForegroundNormal": rgb255(texto[b]), "ForegroundPositive": rgb255(de("bien")), "ForegroundVisited": rgb255(texto[b] if b == "Selection" else de("visitado"))}
         s["General"] = {"ColorScheme": self.Nombre, "Name": self.nombre["en"], "Name[es]": self.nombre["es"], "TitlebarIsAccentColored": False, "shadeSortColumn": True}
         s["KDE"] = {"contrast": 4, "frameContrast": 0.2}
-        s["WM"] = {"activeBackground": rgb255(c["cabeza"]), "activeBlend": rgb255(c["texto"]), "activeForeground": rgb255(c["titulo"]),
-                   "inactiveBackground": rgb255(c["cabeza2"]), "inactiveBlend": rgb255(c["texto2"]), "inactiveForeground": rgb255(c["texto2"])}
+        marco, marco2 = c.get("marco", c["cabeza"]), c.get("marco2", c["cabeza2"])
+        s["WM"] = {"activeBackground": rgb255(marco), "activeBlend": rgb255(c["texto"]), "activeForeground": rgb255(c["titulo"]),
+                   "inactiveBackground": rgb255(marco2), "inactiveBlend": rgb255(c["texto2"]), "inactiveForeground": rgb255(mezcla(c["titulo"], marco2, 0.42) if "marco" in c else c["texto2"])}
         self.esquema = ini(s)
         self.escribe(f"color-schemes/{self.Nombre}.colors", self.esquema)
         for a, b, minimo in (("texto", "ventana", 7), ("texto", "vista", 7), ("texto2", "ventana", 4.5), ("sobre_seleccion", "seleccion", 4.5), ("sobre_boton", "boton", 4.5),
-                             ("sobre_globo", "globo", 7), ("titulo", "cabeza", 4.5)):
+                             ("sobre_globo", "globo", 7), ("titulo", "marco" if "marco" in c else "cabeza", 4.5), ("texto", "cabeza", 4.5)):
             if contraste(c[a], c[b]) < minimo:
                 print(f"  ojo: {self.id}: {a} sobre {b} solo tiene {contraste(c[a], c[b]):.2f} de contraste (quiero {minimo})")
 
@@ -176,6 +177,7 @@ class Tema:
                    "button.text.color": c["sobre_boton"], "disabled.text.color": mezcla(c["texto"], c["ventana"], 0.52), "tooltip.text.color": c["sobre_globo"], "highlight.text.color": c["sobre_seleccion"],
                    "link.color": self.sobre("enlace", "vista"), "link.visited.color": self.sobre("visitado", "vista"), "progress.indicator.text.color": c["sobre_seleccion"]}
         letra = lambda color: {f"text.{k}.color": color for k in ("normal", "focus", "press", "toggle")}
+        barra = c["texto"] if "marco" in c else c["titulo"]          # lo escrito en las barras de herramientas
         base = {
             "Hacks": {"transparent_ktitle_label": True, "transparent_menutitle": True, "transparent_dolphin_view": True, "respect_darkness": True, "kcapacitybar_as_progressbar": True,
                       "force_size_grip": False, "tint_on_mouseover": 0, "no_selection_tint": True, "disabled_icon_opacity": 55, "iconless_pushbutton": False, "transparent_arrow_button": True,
@@ -185,7 +187,7 @@ class Tema:
                                    "text.shadow": False, "min_width": "+0.3font", "min_height": "+0.1font", "focusFrame": True} | letra(c["sobre_boton"]),
             "PanelButtonTool": {"inherits": "PanelButtonCommand", "frame.element": "tbutton", "interior.element": "tbutton", "frame.top": 6, "frame.bottom": 6, "frame.left": 6, "frame.right": 6,
                                 "text.margin.left": 3, "text.margin.right": 3, "text.margin.top": 0, "text.margin.bottom": 0, "min_width": "+0", "min_height": "+0"},
-            "ToolbarButton": {"frame": True, "frame.element": "tbutton", "interior.element": "tbutton", "indicator.element": "arrow"} | letra(c["titulo"]),
+            "ToolbarButton": {"frame": True, "frame.element": "tbutton", "interior.element": "tbutton", "indicator.element": "arrow"} | letra(barra),
             "Dock": {"frame": False, "interior": False} | letra(c["texto"]),
             "DockTitle": {"inherits": "Dock", "text.bold": True, "text.margin.top": 3, "text.margin.bottom": 3, "text.margin.left": 6, "text.margin.right": 3},
             "IndicatorSpinBox": {"inherits": "LineEdit", "indicator.element": "arrow", "indicator.size": 10},
@@ -209,7 +211,7 @@ class Tema:
                               "frame.right": 1, "text.margin": True, "text.margin.top": 4, "text.margin.bottom": 4, "text.margin.left": 6, "text.margin.right": 6} | letra(c["texto"]),
             "SizeGrip": {"indicator.element": "sizegrip"},
             "Toolbar": {"frame": True, "interior": True, "frame.element": "toolbar", "interior.element": "toolbar", "indicator.element": "toolbar", "indicator.size": 5, "frame.top": 0, "frame.bottom": 2, "frame.left": 0,
-                        "frame.right": 0} | letra(c["titulo"]),
+                        "frame.right": 0} | letra(barra),
             "Scrollbar": {"indicator.element": "arrow", "indicator.size": 9},
             "ScrollbarGroove": {"frame": True, "interior": True, "frame.element": "groove", "interior.element": "groove", "frame.top": 6, "frame.bottom": 6, "frame.left": 6, "frame.right": 6},
             "ScrollbarSlider": {"frame": True, "interior": True, "frame.element": "scrollbarslider", "interior.element": "scrollbarslider", "frame.top": 6, "frame.bottom": 6, "frame.left": 6, "frame.right": 6,
@@ -226,11 +228,11 @@ class Tema:
             "MenuItem": {"frame": True, "interior": True, "frame.element": "menuitem", "interior.element": "menuitem", "indicator.element": "menuitem", "indicator.size": 11, "frame.top": 5, "frame.bottom": 5, "frame.left": 5,
                          "frame.right": 5, "text.margin": True, "text.margin.top": 1, "text.margin.bottom": 1, "text.margin.left": 4, "text.margin.right": 4, "text.iconspacing": 8, "min_height": "2font",
                          "text.normal.color": c["texto"], "text.focus.color": c["sobre_seleccion"], "text.press.color": c["sobre_seleccion"], "text.toggle.color": c["sobre_seleccion"]},
-            "MenuBar": {"frame": False, "interior": False, "text.margin": True, "text.margin.top": 3, "text.margin.bottom": 3} | letra(c["titulo"]),
+            "MenuBar": {"frame": False, "interior": False, "text.margin": True, "text.margin.top": 3, "text.margin.bottom": 3} | letra(barra),
             "MenuBarItem": {"frame": True, "interior": True, "frame.element": "tbutton", "interior.element": "tbutton", "frame.top": 6, "frame.bottom": 6, "frame.left": 6, "frame.right": 6, "text.margin": True,
-                            "text.margin.top": 0, "text.margin.bottom": 0, "text.margin.left": 3, "text.margin.right": 3} | letra(c["titulo"]),
+                            "text.margin.top": 0, "text.margin.bottom": 0, "text.margin.left": 3, "text.margin.right": 3} | letra(barra),
             "TitleBar": {"frame": False, "interior": True, "interior.element": "titlebar", "indicator.element": "mdi", "indicator.size": 14, "text.margin": True, "text.margin.top": 4, "text.margin.bottom": 4, "text.margin.left": 6,
-                         "text.margin.right": 6, "text.bold": True} | letra(c["titulo"]),
+                         "text.margin.right": 6, "text.bold": True} | letra(barra),
             "ComboBox": {"inherits": "PanelButtonCommand", "frame.element": "combo", "interior.element": "combo", "text.margin.left": 3, "text.margin.right": 3, "indicator.element": "combo-down"},
             "GroupBox": {"frame": True, "interior": True, "frame.element": "group", "interior.element": "group", "frame.top": 6, "frame.bottom": 6, "frame.left": 6, "frame.right": 6, "text.bold": True, "text.margin": False} | letra(c["texto"]),
             "ToolTip": {"frame": True, "interior": True, "frame.element": "tooltip", "interior.element": "tooltip", "frame.top": 6, "frame.bottom": 6, "frame.left": 6, "frame.right": 6} | letra(c["sobre_globo"]),
@@ -270,7 +272,7 @@ class Tema:
         arriba = (k["titulo"] - k["boton"]) / 2
         maxi = (k["titulo_max"] - k["boton"]) / 2
         self.escribe(f"{d}/{self.Nombre}rc", ini({
-            "General": {"ActiveTextColor": rgb255(c["titulo"]), "InactiveTextColor": rgb255(mezcla(c["titulo"], c["cabeza2"], 0.42)), "TitleAlignment": "Center", "TitleVerticalAlignment": "Center",
+            "General": {"ActiveTextColor": rgb255(c["titulo"]), "InactiveTextColor": rgb255(mezcla(c["titulo"], c.get("marco2", c["cabeza2"]), 0.42)), "TitleAlignment": "Center", "TitleVerticalAlignment": "Center",
                         "ButtonGroupHover": True, "Animation": 0, "DecorationPosition": 0},
             "Layout": {"BorderLeft": k["lados"], "BorderRight": k["lados"], "BorderBottom": k["abajo"], "TitleHeight": k["boton"], "TitleEdgeTop": int(arriba + 0.5), "TitleEdgeBottom": int(arriba),
                        "TitleEdgeLeft": k["orilla"], "TitleEdgeRight": k["orilla"], "TitleEdgeTopMaximized": int(maxi + 0.5), "TitleEdgeBottomMaximized": int(maxi), "TitleEdgeLeftMaximized": k["orilla"],
@@ -349,7 +351,7 @@ class Tema:
         for i in range(8):
             s |= {f"Color{i}": tono(k["colores"][i]), f"Color{i}Intense": tono(k["colores"][i + 8]), f"Color{i}Faint": tono(mezcla(k["colores"][i], k["fondo"], 0.35))}
         self.escribe(f"konsole/Andromeda{self.clave}.colorscheme", ini(s))
-        self.escribe(f"konsole/{nombre}.profile", ini({"Appearance": {"ColorScheme": f"Andromeda{self.clave}", "TabColor": "invalid"}, "General": {"Name": f"Andromeda {self.clave}", "Parent": "FALLBACK/", "TerminalMargin": k.get("margen", 10)},
+        self.escribe(f"konsole/{nombre}.profile", ini({"Appearance": {"ColorScheme": f"Andromeda{self.clave}", "TabColor": "invalid"} | ({"Font": f"{k['letra'][0]},{k['letra'][1]},-1,5,400,0,0,0,0,0,0,0,0,0,0,1"} if "letra" in k else {}), "General": {"Name": f"Andromeda {self.clave}", "Parent": "FALLBACK/", "TerminalMargin": k.get("margen", 10)},
                                                        "Scrolling": {"HighlightScrolledLines": False}, "Terminal Features": {"BlinkingCursorEnabled": True}, "Cursor Options": {"CursorShape": k.get("cursor", 0)}}))
         for i, c in enumerate(k["colores"]):
             if i % 8 and contraste(c, k["fondo"]) < 4.5:

@@ -27,7 +27,13 @@ reloj.currentConfigGroup = ["Appearance"];
 reloj.writeConfig("showDate", true);
 reloj.writeConfig("dateDisplayFormat", "BesideTime");
 reloj.writeConfig("dateFormat", "custom");
-reloj.writeConfig("customDateFormat", "ddd d MMM");
+// El espacio que no se corta separa el punto de la hora: uno normal, al final, no se dibujaría.
+reloj.writeConfig("customDateFormat", "ddd d MMM '·\u00a0'");
+// Un respiro para que la hora no toque la orilla de la pantalla.
+const respiro = barra.addWidget("org.kde.plasma.panelspacer");
+respiro.currentConfigGroup = ["General"];
+respiro.writeConfig("expanding", false);
+respiro.writeConfig("length", 6);
 
 const dock = new Panel;
 dock.location = "bottom";

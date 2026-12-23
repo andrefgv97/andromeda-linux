@@ -12,7 +12,9 @@ import sys
 from pathlib import Path
 
 import cairocffi as cairo
+import cv2
 import materiales as m
+import numpy as np
 from objetos import BLANCO, NEGRO, Lienzo, m_mezcla
 
 TAMANOS = (32, 48, 64, 96, 128, 256)
@@ -367,11 +369,108 @@ class Carpetas:
         a, b, _ = self.metal
         return h.lineal(0, -10, 0, 10, (0, a), (.5, b), (.52, m_mezcla(b, NEGRO, .10)), (1, m_mezcla(a, b, .5)))
 
+    # ── La papelera ─────────────────────────────────────────────────────────
+    # Un cesto visto un poco desde arriba: la boca y el fondo son dos elipses.
+    BOCA, FONDO = (32, 17.5, 19.4, 5.0), (32, 55.4, 13.8, 3.4)
+
+    @staticmethod
+    def elipse(h, x, y, rx, ry, de=0, a=360, nuevo=True, alreves=False):
+        c = h.c
+        if nuevo:
+            c.new_path()
+        c.save()
+        c.translate(x, y)
+        c.scale(1, ry / rx)
+        (c.arc_negative if alreves else c.arc)(0, 0, rx, math.radians(de), math.radians(a))
+        c.restore()
+
+    def forma_cesto(self, h, q=0.0):
+        """El frente del cesto: baja por un lado, da la vuelta por el fondo y sube por el otro."""
+        (x, y, rx, ry), (x2, y2, rx2, ry2) = self.BOCA, self.FONDO
+        self.elipse(h, x, y, rx - q, ry, 180, 0, alreves=True)      # el labio de enfrente
+        self.elipse(h, x2, y2 - q, rx2 - q, ry2, 0, 180, nuevo=False)
+        h.c.close_path()
+
+    def bola_de_papel(self, h, x, y, r, semilla, claro="#fffdf6", oscuro="#a79a7e"):
+        """Una hoja hecha bola: muchas caritas planas, cada una torcida a su manera, y sus dobleces."""
+        azar = np.random.default_rng(semilla)
+        n = max(round(2.3 * r * h.e), 8)
+        yy, xx = (np.mgrid[0:n, 0:n].astype(np.float32) + .5) / n * 2.3 - 1.15
+        k = 26                                       # las caras: la zona de cada punto suelto (Voronói)
+        px, py = azar.uniform(-1, 1, (2, k)) * .98
+        d = np.sort(np.stack([(xx - px[i]) ** 2 + (yy - py[i]) ** 2 for i in range(k)]), 0)
+        cual = np.argmin(np.stack([(xx - px[i]) ** 2 + (yy - py[i]) ** 2 for i in range(k)]), 0)
+        doblez = np.sqrt(d[1]) - np.sqrt(d[0])       # cerca de cero, justo en el borde entre dos caras
+        tuerce = azar.uniform(-.55, .55, (2, k))
+        nx, ny = (px * .72 + tuerce[0])[cual], (py * .72 + tuerce[1])[cual]
+        luz = .60 - .36 * nx - .52 * ny
+        luz = luz + .16 * np.exp(-(doblez / .035) ** 2) * np.sign(azar.uniform(-1, .6, k))[cual]
+        a = np.arctan2(yy, xx)
+        f1, f2, f3 = azar.uniform(0, 6.28, 3)
+        orilla = 1 + .045 * np.sign(np.sin(5 * a + f1)) * np.abs(np.sin(5 * a + f1)) ** .5 + .05 * np.sin(3 * a + f2) + .02 * np.sin(11 * a + f3)
+        q = np.hypot(xx, yy)
+        luz = np.clip(luz - .30 * np.clip(q - .62, 0, 1) - .12 * yy, 0, 1)[..., None]
+        c = m.rgb(oscuro) * (1 - luz) + m.rgb(claro) * luz
+        filo = np.clip((q / orilla - .955) * r * h.e * .9, 0, 1)[..., None]
+        c = c * (1 - .55 * filo) + m.rgb("#4a3a22") * .55 * filo
+        h.pega(np.dstack([np.clip(c, 0, 1), np.clip((orilla - q) * r * h.e + .5, 0, 1)]), x - 1.15 * r, y - 1.15 * r, 2.3 * r, 2.3 * r)
+
+    def basura(self, h):
+        """Lo que se asoma cuando no está vacía."""
+        for q in ((23.4, 14.6, 7.2, 4), (41.2, 14.2, 7.6, 9), (32.4, 10.4, 8.0, 15)):
+            self.bola_de_papel(h, *q)
+
+    def interior(self, h):
+        """El hueco oscuro de la boca."""
+        self.elipse(h, *self.BOCA)
+        h.llena(h.lineal(0, self.BOCA[1] - 5, 0, self.BOCA[1] + 5, (0, m_mezcla(self.color, NEGRO, .82)), (1, m_mezcla(self.color, NEGRO, .55))))
+
+    def cesto(self, h, chico):
+        """El cuerpo del cesto, con el material de las carpetas."""
+        a, d = self.material(self.color)
+        self.forma_cesto(h)
+        h.llena(h.textura(a, 12, 14, d * 1.5), True)     # más fino que en las carpetas
+        self.volumen(h)
+        for y, r, ry in ((self.BOCA[1], self.BOCA[2], self.BOCA[3]), (self.FONDO[1] - 3.4, self.FONDO[2] + .5, self.FONDO[3])):
+            self.aro(h, y, r, ry, 2.2 if not chico else 2.8)
+
+    def volumen(self, h):
+        """La luz de un cilindro: clara a la izquierda, oscura en las orillas."""
+        h.llena(h.lineal(12, 0, 52, 0, (0, NEGRO, .42), (.10, NEGRO, .10), (.28, BLANCO, .24), (.45, BLANCO, .03), (.75, NEGRO, .16), (1, NEGRO, .52)))
+
+    def aro(self, h, y, r, ry, g):
+        """Un aro de metal al frente del cesto."""
+        a, b, o = self.metal
+        for dy, p, q in ((.55, h.color(o, .9), g + .7), (0, h.lineal(32 - r, 0, 32 + r, 0, (0, m_mezcla(b, NEGRO, .35)), (.26, a), (.5, b), (.8, m_mezcla(b, NEGRO, .30)), (1, m_mezcla(b, NEGRO, .55))), g)):
+            self.elipse(h, 32, y + dy, r, ry, 180, 0, alreves=True)
+            h.c.set_line_width(q)
+            h.c.set_line_cap(cairo.LINE_CAP_ROUND)
+            h.c.set_source(p)
+            h.c.stroke()
+
+    def papelera(self, tam, llena):
+        h = Lienzo(64, 64, tam / 64)
+        chico = tam < 48
+
+        def silueta(t):
+            self.forma_cesto(t)
+            t.llena(NEGRO)
+        h.sombra(silueta, 1.5, .5, 0, 1.7)
+        self.interior(h)
+        a, b, o = self.metal                         # la parte de atrás del aro
+        self.elipse(h, *self.BOCA, 180, 360)
+        h.traza(h.color(o, .9), 2.2 if not chico else 2.8, True)
+        h.traza(h.color(m_mezcla(b, NEGRO, .18)), 1.5 if not chico else 2.0)
+        if llena:
+            self.basura(h)
+        self.cesto(h, chico)
+        return h
+
     def todo(self, carpeta):
         d = Path(carpeta) / f"Andromeda-{self.nombre}"
         for t in TAMANOS:
             (d / "places" / str(t)).mkdir(parents=True, exist_ok=True)
-            hojas = {}
+            hojas = {"user-trash": self.papelera(t, False), "user-trash-full": self.papelera(t, True)}
             for n, (dibujo, _) in CARPETAS.items():
                 hojas[n] = self.dibuja(t, dibujo)
             for n, color in COLORES.items():
@@ -406,12 +505,13 @@ class Carpetas:
 
 
 def guarda(ruta, h):
-    """PNG con paleta de 256 colores (y su transparencia): pesa un tercio y no se nota."""
+    """PNG con paleta de 256 colores (y su transparencia): pesa la mitad y no se nota."""
+    import imagequant
     from PIL import Image
     a = m.ocho(h.arreglo())
     im = Image.fromarray(a, "RGBA")
     if max(im.size) > 32:
-        im = im.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG)
+        im = imagequant.quantize_pil_image(im, dithering_level=1.0, max_colors=256, min_quality=0, max_quality=100)
     im.save(ruta, compress_level=9)
 
 
@@ -504,6 +604,34 @@ class Metal(Carpetas):
                 h.circulo(x, y, 1.15)
                 h.llena(h.radial(x, y, 1.3, (0, "#ffffff"), (.6, "#aab0b7"), (1, "#3a4047"), fx=x - .4, fy=y - .4))
 
+    def interior(self, h):
+        self.elipse(h, *self.BOCA)
+        h.llena(h.lineal(0, 12, 0, 23, (0, "#0c0f12"), (1, "#3a4047")))
+
+    def cesto(self, h, chico):
+        """Lámina perforada, como la rejilla de una bocina."""
+        self.forma_cesto(h)
+        h.llena(h.color("#23282e"))
+        self.forma_cesto(h)
+        h.dentro()
+        filas = 11 if not chico else 7
+        for i in range(filas):
+            u = (i + .9) / filas
+            y0, rx = self.BOCA[1] + 3 + (self.FONDO[1] - self.BOCA[1] - 1.5) * u, self.BOCA[2] + (self.FONDO[2] - self.BOCA[2]) * u
+            for k in range(-7, 8):
+                a = (k + (.5 if i % 2 else 0)) * (.205 if not chico else .30)
+                if abs(a) > 1.45:
+                    continue
+                w = 1.25 * math.cos(a) * rx / 17 * (1 if not chico else 1.4)
+                self.elipse(h, 32 + rx * math.sin(a), y0 + 3.6 * math.cos(a) - 3, max(w, .2), max(1.25 * (1 if not chico else 1.4), .2))
+                h.llena(h.color("#090b0d"))
+        h.fuera()
+        # Los agujeros quedan oscuros; la lámina, aluminio.
+        self.forma_cesto(h)
+        self.volumen(h)
+        self.aro(h, self.BOCA[1], self.BOCA[2], self.BOCA[3], 2.4 if not chico else 3)
+        self.aro(h, self.FONDO[1] - 2.8, self.FONDO[2] + .4, self.FONDO[3], 2.4 if not chico else 3)
+
     def sola(self, h, chico):
         """Una etiqueta naranja, de las que se escriben con plumón."""
         w, al = (20, 7.4) if not chico else (24, 9)
@@ -516,7 +644,177 @@ class Metal(Carpetas):
                 h.linea(32 - q / 2, y, 32 + q / 2, y, h.color("#4a1f00", .55), .8)
 
 
-TEMAS = {"lino": Lino, "metal": Metal}
+class Papel(Carpetas):
+    """Una carpeta de cartulina manila con sus hojas adentro y el dibujo puesto con sello de goma."""
+    id, nombre, color = "papel", "Papel", "#dfb877"
+    metal = ("#2c55b8", "#1f47a8", "#16306f")    # la tinta del sello
+    hereda = "breeze,breeze-dark,hicolor"
+    CUELLO = "#b3261c"
+
+    def __init__(self):
+        super().__init__()
+        d, _ = m.papel(384, 4, .55)
+        motas = np.clip(m.ruido(384, 2.2, 41) - .84, 0, 1) * 1.8 + np.clip(m.ruido(384, 9, 42, celda_y=1.5) - .86, 0, 1) * 1.2
+        self.carton = d * (1 - .20 * motas) + .05 * (m.ruido(384, 1.5, 43) - .5)
+
+    def material(self, color):
+        return m.tinte(m.rgb(color), (self.carton, 0), 1.1), 3.0
+
+    def color_de(self, color):
+        return m_mezcla(color, "#efd9ab", .34)
+
+    def forma_atras(self, h):
+        """La tapa de atrás, con su ceja recortada."""
+        c = h.c
+        c.new_path()
+        for i, p in enumerate(((5, 50), (5, 11.5), (6.4, 9.6), (22.5, 9.6), (24.4, 11), (27, 15), (57.4, 15), (59, 16.6), (59, 50))):
+            (c.move_to if i == 0 else c.line_to)(*p)
+        c.close_path()
+
+    def forma_frente(self, h, q=0):
+        h.caja(3.5 + q, 21 + q, 57 - 2 * q, 34 - 2 * q, max(2.2 - q, .4))
+
+    def atras(self, h, color, chico):
+        self.forma_atras(h)
+        h.llena(self.tela(h, m_mezcla(color, "#7a4e1c", .24), 4, 9), True)
+        h.llena(h.lineal(0, 9.6, 0, 26, (0, BLANCO, .30), (.12, BLANCO, .06), (1, "#4a2c0c", .36)), True)
+        h.traza(h.color(m_mezcla(color, "#3a220a", .66), .9), .7 if not chico else 1)
+        if not chico:                                # la etiqueta de la ceja
+            h.caja(8.4, 11.2, 12.6, 3.4, .5)
+            h.llena(h.color("#fffdf4"))
+            h.linea(9.3, 12.1, 20.1, 12.1, h.color(self.CUELLO, .95), .9)
+            h.linea(9.9, 13.6, 17, 13.6, h.color("#5f4c39", .65), .5)
+        for x, y, w, giro, c in ((7.6, 17.4, 48, -.7, "#eadfc6"), (8.4, 18.2, 47.6, .5, "#fffcf2")):   # las hojas
+            h.c.save()
+            h.c.translate(32, 30)
+            h.c.rotate(math.radians(giro))
+            h.c.translate(-32, -30)
+            h.c.rectangle(x, y, w, 20)
+            h.llena(h.color(c), True)
+            h.traza(h.color("#8c714c", .65), .5)
+            h.c.restore()
+
+    def frente(self, h, color, chico):
+        self.forma_frente(h)
+        h.llena(self.tela(h, color, 3, 20), True)
+        h.llena(h.lineal(0, 21, 0, 55, (0, BLANCO, .20), (.35, BLANCO, .04), (1, "#4a2c0c", .20)), True)
+        h.traza(h.color(m_mezcla(color, "#3a220a", .66), .95), .7 if not chico else 1.1)
+        h.linea(5, 22, 59, 22, h.color("#fff6df", .75), .7 if not chico else 1.1)
+        if not chico:                                # los dobleces del lomo
+            for y in (50.4, 52.6):
+                h.linea(4.4, y, 59.6, y, h.color("#5a3810", .30), .6)
+                h.linea(4.4, y + .6, 59.6, y + .6, h.color("#fff6df", .45), .5)
+
+    LATON = ("#fbe7ae", "#c99a3f", "#5a3c12")
+
+    def interior(self, h):
+        """Un cesto de alambre de latón: se ve lo de atrás."""
+        self.alambres(h, 180, 360, 1.0, .55)
+
+    def alambres(self, h, de, a, g, oscuro=0.0):
+        (x, y, rx, ry), (x2, y2, rx2, ry2) = self.BOCA, self.FONDO
+        claro, medio, orilla = (m_mezcla(c, "#2a1808", oscuro) for c in self.LATON)
+        lados = 11
+        laton = h.lineal(12, 0, 52, 0, (0, m_mezcla(medio, NEGRO, .35)), (.28, claro), (.55, medio), (1, m_mezcla(medio, NEGRO, .45)))
+        for p, q_ in ((h.color(orilla), g + .9), (laton, g)):
+            for k in range(lados + 1):
+                q = math.radians(de + (a - de) * k / lados)
+                h.linea(x + rx * math.cos(q), y + ry * math.sin(q), x2 + rx2 * math.cos(q), y2 + ry2 * math.sin(q), p, q_)
+            for u in (.33, .66):
+                self.elipse(h, x, y + (y2 - y) * u, rx + (rx2 - rx) * u, ry + (ry2 - ry) * u, de, a)
+                h.traza(p, q_)
+
+    def basura(self, h):
+        """Letras que no quedaron: el cesto es de alambre y se ven todas."""
+        for q in ((26, 47.6, 7.4, 21), (38, 47.2, 7.6, 22), (31, 38, 8, 23), (24.4, 29, 7.6, 24), (39.8, 30, 8.2, 25), (32, 21.6, 8.2, 26), (23.6, 15.4, 7, 4), (41.4, 14.8, 7.6, 9), (32.6, 10.6, 8.2, 15)):
+            self.bola_de_papel(h, *q)
+
+    def cesto(self, h, chico):
+        g = 1.05 if not chico else 1.5
+        self.elipse(h, *self.FONDO)
+        h.traza(h.color(self.LATON[2]), 2.3, True)
+        h.traza(h.color(self.LATON[1]), 1.3)
+        self.alambres(h, 0, 180, g)
+        self.labio(h, 0, 180)
+
+    def labio(self, h, de, a):
+        c, medio, orilla = self.LATON
+        for g, p in ((3.0, h.color(orilla)), (1.9, h.lineal(12, 0, 52, 0, (0, m_mezcla(medio, NEGRO, .3)), (.28, c), (.55, medio), (1, m_mezcla(medio, NEGRO, .4))))):
+            self.elipse(h, *self.BOCA, de, a)
+            h.traza(p, g)
+
+    def papelera(self, tam, llena):
+        """Sin sombra de cuerpo entero: por entre los alambres pasa la luz."""
+        h = Lienzo(64, 64, tam / 64)
+        chico = tam < 48
+        h.sombra(lambda t: (self.elipse(t, self.FONDO[0], self.FONDO[1] + 1.4, self.FONDO[2] + 1.6, self.FONDO[3]), t.llena(NEGRO)), 1.4, .5)
+        self.interior(h)
+        self.labio(h, 180, 360)
+        if llena:
+            self.basura(h)
+        self.cesto(h, chico)
+        return h
+
+    def herraje(self, h, dibujo, chico):
+        """El dibujo, en tinta: no cubre parejo, como todo sello de goma."""
+        k = 1.10 if not chico else 1.30
+        t = Lienzo(64, 64, h.e)
+        t.c.translate(32, 36.4 if not chico else 38)
+        t.c.rotate(math.radians(-5 if h.e >= .9 else 0))
+        t.c.scale(k, k)
+        t.c.set_source(t.color(self.metal[1]))
+        dibujo(t.c)
+        a = t.arreglo()
+        if not chico:
+            n = a.shape[0]
+            grano = cv2.resize(m.ruido(256, 3.2, 77, 2), (n, n), interpolation=cv2.INTER_AREA if n < 256 else cv2.INTER_LINEAR)
+            a[..., 3] *= np.clip(.60 + .95 * grano, .55, .95)
+        h.pega(a)
+
+    def sola(self, h, chico):
+        """El cierre de hilo rojo, de botón a botón."""
+        if chico:
+            h.caja(22, 34, 20, 8, .8)
+            h.llena(h.color("#fffdf4"))
+            h.linea(24.5, 36.4, 39.5, 36.4, h.color(self.CUELLO), 1.4)
+            return
+        x, y0, y1, r, c = 32, 29.6, 44.2, 4.4, h.c
+        for y in (y0, y1):
+            h.circulo(x + .2, y + .9, r + .1)
+            h.llena(h.color("#3a220a", .45))
+            h.circulo(x, y, r)
+            h.llena(h.radial(x, y, r, (0, "#d8493a"), (.7, "#b3261c"), (1, "#8a170f"), fx=x - 1.2, fy=y - 1.4))
+            h.circulo(x, y, r - .9)
+            h.traza(h.color("#6d0e07", .45), .5)
+
+        def hilo(pintura, g, dy=0):
+            """El hilo encerado: cruza de un botón al otro, da la vuelta y cuelga la punta."""
+            c.save()
+            c.translate(0, dy)
+            c.new_path()
+            c.move_to(x - 2.1, y0 + .2)
+            c.curve_to(x - 2.1, y0 + 5.6, x + 2.1, y1 - 5.6, x + 2.1, y1 - .2)
+            c.move_to(x + 2.1, y0 + .2)
+            c.curve_to(x + 2.1, y0 + 5.6, x - 2.1, y1 - 5.6, x - 2.1, y1 - .2)
+            c.new_sub_path()
+            c.arc(x, y0, 2.1, math.pi, 2 * math.pi)
+            c.new_sub_path()
+            c.arc(x, y1 - .1, 2.1, 0, math.pi)
+            c.curve_to(x - 1.9, y1 + 3.2, x + 2.6, y1 + 2.4, x + 5.4, y1 + 5.6)
+            c.set_line_width(g)
+            c.set_line_cap(cairo.LINE_CAP_ROUND)
+            c.set_source(pintura)
+            c.stroke()
+            c.restore()
+        hilo(h.color("#3a1206", .55), 1.15, .55)
+        hilo(h.color("#c9a871"), 1.05)
+        hilo(h.color("#fff6df"), .6, -.1)
+        for y in (y0, y1):
+            h.circulo(x, y, 1.05)
+            h.llena(h.radial(x, y, 1.1, (0, "#fff3c8"), (.6, "#d0a044"), (1, "#6e4c12"), fx=x - .4, fy=y - .4))
+
+
+TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel}
 
 if __name__ == "__main__":
     TEMAS[sys.argv[1]]().todo(sys.argv[2])

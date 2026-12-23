@@ -36,12 +36,14 @@ class Color:
     """Los colores del comando andromeda; vacíos si la salida no es una terminal."""
 
     _si = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+    # En una terminal clara (Konsole lo dice en COLORFGBG: «letra;fondo»), los mismos colores en tinta.
+    _clara = os.environ.get("COLORFGBG", "").endswith(";15")
     negrita = "\033[1m" if _si else ""
     tenue = "\033[2m" if _si else ""
     fin = "\033[0m" if _si else ""
-    violeta = "\033[38;2;139;92;246m" if _si else ""
-    cian = "\033[38;2;34;211;238m" if _si else ""
-    rosa = "\033[38;2;244;114;182m" if _si else ""
+    violeta = ("\033[38;2;90;53;200m" if _clara else "\033[38;2;139;92;246m") if _si else ""
+    cian = ("\033[38;2;11;107;124m" if _clara else "\033[38;2;34;211;238m") if _si else ""
+    rosa = ("\033[38;2;168;42;114m" if _clara else "\033[38;2;244;114;182m") if _si else ""
     verde = "\033[32m" if _si else ""
     amarillo = "\033[33m" if _si else ""
     rojo = "\033[31m" if _si else ""

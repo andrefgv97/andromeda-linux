@@ -1,0 +1,40 @@
+{
+  "id": "papel",
+  "corto": {
+    "es": "papel",
+    "en": "paper"
+  },
+  "nombre": {
+    "es": "Cuero y papel",
+    "en": "Leather & Paper"
+  },
+  "descripcion": {
+    "es": "Hojas de cuaderno, tinta y lacre sobre madera",
+    "en": "Notebook pages, ink and sealing wax on wood"
+  },
+  "global": "org.andromeda.papel.desktop",
+  "colores": "AndromedaPapel",
+  "estilo": "andromeda-papel",
+  "kvantum": "AndromedaPapel",
+  "iconos": "Andromeda-Papel",
+  "marco": {
+    "library": "org.kde.kwin.aurorae.v2",
+    "theme": "__aurorae__svg__AndromedaPapel",
+    "BorderSize": "Large"
+  },
+  "sonidos": "andromeda-papel",
+  "terminal": "AndromedaPapel",
+  "letras": {
+    "texto": "Newsreader",
+    "titulos": "Young Serif",
+    "ventana": "Young Serif"
+  },
+  "fondo": {
+    "plugin": "org.andromeda.mesa",
+    "ajustes": {
+      "Material": "papel"
+    },
+    "fijo": "AndromedaPapel"
+  },
+  "dock": 68
+}

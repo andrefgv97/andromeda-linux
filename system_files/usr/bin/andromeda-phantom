@@ -31,6 +31,8 @@ if [[ "${lang}" == es* ]]; then ES=1; else ES=0; fi
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
     B=$'\033[1m' D=$'\033[2m' N=$'\033[0m'
     VIOLET=$'\033[38;2;139;92;246m' CYAN=$'\033[38;2;34;211;238m'
+    # En una terminal clara (Konsole lo dice en COLORFGBG), los mismos colores en tinta.
+    [[ "${COLORFGBG:-}" == *';15' ]] && VIOLET=$'\033[38;2;90;53;200m' CYAN=$'\033[38;2;11;107;124m'
     GREEN=$'\033[32m' YELLOW=$'\033[33m' RED=$'\033[31m'
 else
     B='' D='' N='' VIOLET='' CYAN='' GREEN='' YELLOW='' RED=''

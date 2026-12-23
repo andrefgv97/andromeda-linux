@@ -50,6 +50,13 @@ QtObject {
             "titulos": "Bricolage Grotesque", "pesoTitulos": 800, "letra": "Hanken Grotesk", "etiqueta": "Hanken Grotesk", "etiquetaPuntos": 11, "mayusculas": true, "relieve": "#C8FFFFFF",
             "numero": "#1B1E22", "placa": { "texto": "#F2EFE8", "relieve": "#D0000000" }, "sobrePrincipal": "#1F1002",
             "imagenes": ["metronomo", "vinilo", "etiqueta", "grabar", "cielo", "esfera"]
+        },
+        "papel": {
+            "texto": "#2A1D12", "suave": 0.80, "tenue": 0.66, "principal": "#1F47A8", "bien": "#2F6627", "alerta": "#A81F16", "noche": "#0F1F45",
+            "hueco": "#1A6B4D2A", "filo": "#526B4D2A", "aguja": "#2A1D12", "pendulo": "#D8DAD8", "pesa": "#D9AC52", "eje": ["#F6E2AC", "#8A6426"], "dial": "#2A1D12",
+            "titulos": "Young Serif", "letra": "Newsreader", "etiqueta": "Newsreader", "etiquetaPuntos": 12, "mayusculas": false, "relieve": "",
+            "numero": "#2A1D12", "placa": { "texto": "#F3DDA6", "relieve": "#C0000000" }, "sobrePrincipal": "#FFFDF4",
+            "imagenes": ["metronomo", "vinilo", "etiqueta", "grabar", "cielo", "esfera"]
         }
     })
 

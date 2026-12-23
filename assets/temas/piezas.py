@@ -244,11 +244,13 @@ class Hoja:
                 a = (i + 0.5) * real - k.puntada * real / paso / 2
                 puntos.append([en(a + k.puntada * real / paso * j / 6) for j in range(7)])
         puntos = [[(px + x0, py + y0) for px, py in p] for p in puntos]
-        linea = lambda p, dx=0, dy=0: "M" + "L".join(f"{n(round(a + dx, 2))} {n(round(b + dy, 2))}" for a, b in p)
+        # La sombra de una puntada pegada a la orilla no se pasa a la pieza de al lado.
+        cabe = lambda a, b, g_=k.grueso / 2: (min(max(a, x0 + x + g_), x0 + x + w - g_), min(max(b, y0 + y + g_), y0 + y + h - g_))
+        linea = lambda p, dx=0, dy=0: "M" + "L".join("{} {}".format(*(n(round(v, 2)) for v in cabe(a + dx, b + dy))) for a, b in p)
         hilo = "".join(linea(p) for p in puntos)
         sombra = "".join(linea(p, 0.3, 1.0) for p in puntos)
         luz = "".join(linea(p, -0.1, -0.42) for p in puntos)
-        hoyos = "".join(f'<circle cx="{n(round(q[0], 2))}" cy="{n(round(q[1], 2))}" r="{n(k.grueso * 0.62)}"/>' for p in puntos for q in (p[0], p[-1]))
+        hoyos = "".join('<circle cx="{}" cy="{}" r="{}"/>'.format(*(n(round(v, 2)) for v in cabe(*q, k.grueso * 0.62)), n(k.grueso * 0.62)) for p in puntos for q in (p[0], p[-1]))
         g = f'fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="{n(k.grueso)}"'
         return (f'<g fill="#0c0603" fill-opacity=".55">{hoyos}</g><path d="{sombra}" {g} stroke="#0c0603" stroke-opacity=".5"/>'
                 f'<path d="{hilo}" {g} stroke="{k.hilo}" stroke-opacity="{n(k.opacidad)}"/>'

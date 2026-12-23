@@ -7,7 +7,7 @@
 #                                      solo las muestras de Ajustes y Despegue, con la foto de
 #                                      assets/temas/vistas/<tema>.jpg (también «cosmico»)
 #
-# Necesita Python 3 con numpy, opencv, pillow y cairocffi. Cada tema es una clase (lino.py) sobre
+# Necesita Python 3 con numpy, opencv, pillow, cairocffi e imagequant. Cada tema es una clase (lino.py) sobre
 # las piezas comunes: materiales.py (cuero, latón, madera…), piezas.py (marcos que se estiran sin
 # deformarse) y pieles.py (cada botón, lista y barra). El resultado es siempre el mismo, letra por
 # letra: si no cambió el dibujo, no cambian los archivos.
@@ -27,7 +27,7 @@ for a in "$@"; do
     if [[ "${a}" == --foto ]]; then foto=1; else temas+=("${a}"); fi
 done
 if ((${#temas[@]} == 0)); then
-    temas=(lino metal)
+    temas=(lino metal papel)
 fi
 
 cd "${aqui}"

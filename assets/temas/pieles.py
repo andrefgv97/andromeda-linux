@@ -395,7 +395,8 @@ class Piel(Tema):
             if lado != "bottom" or not ancho:
                 return ""
             cx, cy = x + w / 2, y + hh - sube
-            return (f'<rect x="{cx - ancho / 2 - 2.5}" y="{cy - 3.7}" width="{ancho + 5}" height="7.4" rx="3.7" fill="{self.marca}" fill-opacity="{0.20 * fuerza}"/>'
+            q = min(3.7, sube)                       # el resplandor no se sale de su pieza
+            return (f'<rect x="{cx - ancho / 2 - 2.5}" y="{cy - q}" width="{ancho + 5}" height="{2 * q}" rx="{q}" fill="{self.marca}" fill-opacity="{0.20 * fuerza}"/>'
                     f'<rect x="{cx - ancho / 2}" y="{cy - 1.6}" width="{ancho}" height="3.2" rx="1.6" fill="{mezcla(self.marca, BLANCO, 0.4)}" fill-opacity="{fuerza}"/>')
         return pinta
 

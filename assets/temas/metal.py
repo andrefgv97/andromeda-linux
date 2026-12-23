@@ -7,10 +7,9 @@ SPDX-License-Identifier: GPL-2.0-or-later
 
 import math
 
-import cv2
 import materiales as m
 import numpy as np
-from pieles import BLANCO, NEGRO, Piel, grad, ident, mete
+from pieles import BLANCO, NEGRO, Piel, grad, ident
 from piezas import Capa
 from tema import mezcla
 
@@ -185,7 +184,7 @@ class Metal(Piel):
         a, b = ("#fff0c4", "#ff9a2e") if lleno else (("#ffffff", "#dfe2e5") if claro else ("#f4f5f6", "#d3d7db"))
         caja = lambda q, mas: (f'<circle cx="9" cy="8.8" r="{8.4 - q}" {mas}/>' if redondo else f'<rect x="{.6 + q}" y="{.4 + q}" width="{16.8 - 2 * q}" height="{16.8 - 2 * q}" rx="{max(3.4 - q, .8)}" {mas}/>')
         d = (f'<radialGradient id="{i}" cx=".5" cy=".42" r=".72"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></radialGradient>'
-             + (f'<circle cx="9" cy="9.8" r="8.4" fill="#fff" fill-opacity=".8"/>' if redondo else '<rect x=".6" y="1.4" width="16.8" height="16.8" rx="3.4" fill="#fff" fill-opacity=".8"/>')
+             + ('<circle cx="9" cy="9.8" r="8.4" fill="#fff" fill-opacity=".8"/>' if redondo else '<rect x=".6" y="1.4" width="16.8" height="16.8" rx="3.4" fill="#fff" fill-opacity=".8"/>')
              + caja(0, f'fill="{"#7a3a06" if lleno else TINTA}" fill-opacity="{1 if lleno else .62}"') + caja(1, f'fill="url(#{i})"') + caja(1.5, f'fill="none" stroke="{"#fff" if lleno else TINTA}" stroke-opacity="{.45 if lleno else .12}"'))
         return d + self.palomita(redondo, marca)
 
@@ -222,7 +221,7 @@ class Metal(Piel):
                  f'<linearGradient id="{j}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#a6acb4"/><stop offset=".45" stop-color="#eef0f2"/><stop offset=".65" stop-color="#8f969f"/><stop offset="1" stop-color="#e2e5e8"/></linearGradient>'
                  f'<circle cx="50" cy="54" r="37" fill="{TINTA}" fill-opacity=".35"/><circle cx="50" cy="50" r="37" fill="{TINTA}"/><circle cx="50" cy="50" r="36" fill="url(#{i})"/>{estrias}<circle cx="50" cy="50" r="26" fill="{TINTA}"/><circle cx="50" cy="50" r="25" fill="url(#{j})"/>')
         h.suelta("dial-notches", 100, 100, marcas)
-        h.suelta("dial-handle", 20, 20, f'<rect x="8.6" y="2" width="2.8" height="15" rx="1.4" fill="#e0720f"/>')
+        h.suelta("dial-handle", 20, 20, '<rect x="8.6" y="2" width="2.8" height="15" rx="1.4" fill="#e0720f"/>')
 
     # ── Barra, dock y módulos ───────────────────────────────────────────────
     def ficha(self, tono, r, aclara=0.0, **_):
@@ -241,7 +240,8 @@ class Metal(Piel):
             cx, cy, k = x + w / 2, y + hh - sube, max(ancho, 5)
             if fuerza < 0.5:
                 return f'<rect x="{cx - k / 2}" y="{cy - 1.5}" width="{k}" height="3" rx="1.5" fill="{TINTA}" fill-opacity=".55"/><rect x="{cx - k / 2}" y="{cy + 1.2}" width="{k}" height=".8" rx=".4" fill="#fff" fill-opacity=".7"/>'
-            return (f'<rect x="{cx - k / 2 - 3}" y="{cy - 4}" width="{k + 6}" height="8" rx="4" fill="#ff8a14" fill-opacity=".26"/><rect x="{cx - k / 2 - .6}" y="{cy - 2.1}" width="{k + 1.2}" height="4.2" rx="2.1" fill="#7a3200"/>'
+            q = min(4, sube)                         # el resplandor no se sale de su pieza
+            return (f'<rect x="{cx - k / 2 - 3}" y="{cy - q}" width="{k + 6}" height="{2 * q}" rx="{q}" fill="#ff8a14" fill-opacity=".26"/><rect x="{cx - k / 2 - .6}" y="{cy - 2.1}" width="{k + 1.2}" height="4.2" rx="2.1" fill="#7a3200"/>'
                     f'<rect x="{cx - k / 2}" y="{cy - 1.5}" width="{k}" height="3" rx="1.5" fill="#ffb648"/><rect x="{cx - k / 2 + .8}" y="{cy - 1.2}" width="{k - 1.6}" height="1.1" rx=".5" fill="#fff4d6"/>')
         return pinta
 

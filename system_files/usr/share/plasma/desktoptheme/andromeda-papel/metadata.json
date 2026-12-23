@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Theme",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "",
+        "Description": "Notebook pages, ink and sealing wax on wood",
+        "Description[es]": "Hojas de cuaderno, tinta y lacre sobre madera",
+        "Id": "andromeda-papel",
+        "License": "Apache-2.0",
+        "Name": "Leather & Paper",
+        "Name[es]": "Cuero y papel",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "5.0"
+}

@@ -422,6 +422,60 @@ class Metal(Objetos):
         return m.tinte(m.rgb("#34393f"), m.cepillado(512, 6, 150), .75)
 
 
+class Papel(Objetos):
+    """Nogal, latón, papel y lacre."""
+    tabla = ("#8f5c36", "#2f170a")
+    metal = ("#f6e2ac", "#b1853a", "#4d3510")
+    placa = ("#fbf4e0", "#e6d6b0")
+    tinta = tinta_caratula = "#2a1d12"
+    disco = ("#141110", "#2e2722")
+    etiqueta = ("#f8efd8", "#dcc596", "#8c1c12")
+    noche = ("#0f1f45", "#2b4680")          # una carta celeste, impresa en azul
+    caratula = ("#fdf8e8", "#ecdfbf")
+    rojo = "#b3261c"
+
+    def grabar(self, e):
+        """Un sello de lacre con la galaxia, recién puesto."""
+        d = 72
+        h = Lienzo(d, d, e)
+        k = d / 2
+        azar = np.random.default_rng(12)
+        fases = azar.uniform(0, 2 * math.pi, 3)
+
+        def gota(t, q, dx=0, dy=0):
+            """El contorno: redondo, con los labios que hace la cera al aplastarse."""
+            t.c.new_path()
+            for i in range(121):
+                a = 2 * math.pi * i / 120
+                r = q * (1 + .030 * math.sin(3 * a + fases[0]) + .026 * math.sin(5 * a + fases[1]) + .012 * math.sin(8 * a + fases[2]))
+                t.c.line_to(k + dx + r * math.cos(a), k + dy + r * math.sin(a))
+            t.c.close_path()
+        h.sombra(lambda t: (gota(t, k - 5), t.llena(NEGRO)), 1.9, .55, .6, 2.4)
+        # El cuerpo, con relieve de verdad: la altura de la cera y la luz que le pega.
+        n = round(d * e)
+        y, x = (np.mgrid[0:n, 0:n].astype(np.float32) + .5) / e - k
+        r, a = np.hypot(x, y), np.arctan2(y, x)
+        orilla = (k - 4.6) * (1 + .030 * np.sin(3 * a + fases[0]) + .026 * np.sin(5 * a + fases[1]) + .012 * np.sin(8 * a + fases[2]))
+        hundido = 21.4
+        alto = 4.4 * np.sqrt(np.clip(1 - np.clip((r - (orilla + hundido) / 2) / ((orilla - hundido) / 2 + 1.2), -1, 1) ** 2, 0, 1)) + .5 * (m.ruido(n, 22 * e, 9, 2) - .5)
+        sello = Lienzo(d, d, e)                 # lo que dejó el anillo: la galaxia y dos aros
+        self.espiral(sello, k, k, 14.6, sello.color(NEGRO))
+        for q, g in ((19.4, 1.3), (17.2, .6)):
+            sello.circulo(k, k, q)
+            sello.traza(sello.color(NEGRO), g)
+        alto = alto + 1.5 * cv2.GaussianBlur(sello.arreglo()[..., 3], (0, 0), .55 * e)
+        gx, gy = np.gradient(cv2.GaussianBlur(alto, (0, 0), .5 * e), axis=1) * e, np.gradient(cv2.GaussianBlur(alto, (0, 0), .5 * e), axis=0) * e
+        z = 1 / np.sqrt(gx ** 2 + gy ** 2 + 1)
+        nx, ny = -gx * z, -gy * z
+        difusa = np.clip(-.52 * nx - .62 * ny + .58 * z, 0, 1)
+        brillo = np.clip(-.40 * nx - .52 * ny + .755 * z, 0, 1) ** 26
+        c = m.rgb("#5c0e08") * (1 - difusa[..., None]) + m.rgb("#e2473a") * difusa[..., None] * 1.12 + .42 * brillo[..., None]
+        h.pega(np.dstack([np.clip(c, 0, 1), np.clip((orilla - r) * e + .5, 0, 1)]))
+        gota(h, k - 5)
+        h.traza(h.color("#3d0703", .55), .7)
+        return h
+
+
 class Cosmico(Objetos):
     """Laca violeta con polvo de estrellas, cromo y vidrio."""
     metal = ("#d8d2f5", "#6e65a4", "#221c46")
@@ -443,7 +497,7 @@ class Cosmico(Objetos):
         return np.clip(c + polvo[..., None] * np.array([.55, .52, .75], np.float32), 0, 1)
 
 
-TEMAS = {"lino": Lino, "metal": Metal, "cosmico": Cosmico}
+TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel, "cosmico": Cosmico}
 
 if __name__ == "__main__":
     TEMAS[sys.argv[1]]().todo(sys.argv[2])

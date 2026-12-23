@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Id": "AndromedaPapel",
+        "License": "CC-BY-SA-4.0",
+        "Name": "Oak desk",
+        "Name[es]": "Escritorio de roble"
+    }
+}

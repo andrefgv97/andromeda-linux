@@ -58,16 +58,31 @@ def grafito(n=1000):
     return m.tinte(m.rgb("#3b4047"), (difusa, especular * .6), 1.05)
 
 
-MESAS = {"lino": (lino, dict(minimo=.82, alcance=.32, caida=1.4)), "metal": (grafito, dict(minimo=.66, alcance=.50, caida=1.25))}
-NOMBRES = {"lino": ("Lino oscuro", "Dark linen"), "metal": ("Tela de bocina", "Speaker cloth")}
+def roble(n=1600):
+    """La cubierta de un escritorio: tres tablas de roble, cada una con su veta y su tono."""
+    alto = n // 4 * 3
+    a, tabla = np.zeros((alto, n, 3), np.float32), alto // 3
+    for k, (claro, oscuro, semilla) in enumerate((("#b07c4a", "#5c341a", 5), ("#a87242", "#54301a", 23), ("#b8844f", "#63391d", 41))):
+        veta = m.madera(n, semilla, 2.4, tabla, onda=.9, poro=1.0)
+        t = m.tabla(claro, oscuro, np.roll(veta, 517 * k, 1), .92)
+        t = t * (1 + .10 * (m.ruido(n, 420, semilla + 60, 2, tabla, tabla) - .5))[..., None]
+        y = np.arange(tabla)[:, None, None]
+        t = t * (1 - .75 * np.exp(-((y - .5) / 1.1) ** 2)) * (1 - .55 * np.exp(-((y - tabla + .5) / 1.6) ** 2)) + .10 * np.exp(-((y - 3) / 1.2) ** 2)      # la junta y su canto
+        a[k * tabla:(k + 1) * tabla] = t
+    return np.clip(a * .92, 0, 1)
+
+
+MESAS = {"lino": (lino, dict(minimo=.82, alcance=.32, caida=1.4)), "metal": (grafito, dict(minimo=.66, alcance=.50, caida=1.25)),
+         "papel": (roble, dict(minimo=.58, alcance=.60, caida=1.15))}
+NOMBRES = {"lino": ("Lino oscuro", "Dark linen"), "metal": ("Tela de bocina", "Speaker cloth"), "papel": ("Escritorio de roble", "Oak desk")}
 
 
 def fijo(nombre, an, al):
     """La mesa con su lámpara al centro, para el inicio de sesión, el bloqueo y la lista de fondos."""
     hace, foco = MESAS[nombre]
     t = hace()
-    n = t.shape[0]
-    t = np.tile(t, (al // n + 1, an // n + 1, 1))[:al, :an]
+    n, w = t.shape[:2]
+    t = np.tile(t, (al // n + 1, an // w + 1, 1))[:al, :an]
     y, x = np.mgrid[0:al, 0:an].astype(np.float32)
     ux, uy = (x - an / 2) / al, (al / 2 - y) / al
     f = (foco["minimo"] + foco["alcance"] * np.exp(-np.hypot(ux, uy) * foco["caida"])) / (foco["minimo"] + foco["alcance"])
