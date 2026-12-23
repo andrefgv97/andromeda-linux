@@ -4,6 +4,7 @@ ARG IMAGEN
 FROM ${IMAGEN}
 COPY invitado.sh /usr/libexec/andromeda-prueba
 COPY andromeda-prueba.service /usr/lib/systemd/system/andromeda-prueba.service
+COPY org.prueba.tareas /usr/share/plasma/plasmoids/org.prueba.tareas
 RUN chmod 755 /usr/libexec/andromeda-prueba && \
     useradd -m -G wheel prueba && echo prueba:prueba | chpasswd && \
     mkdir -p /etc/plasmalogin.conf.d /var/home/prueba/.local/state/andromeda && \

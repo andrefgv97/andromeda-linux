@@ -229,7 +229,7 @@ jobs:
           df -h / /mnt 2>/dev/null || true
           # Instalarla en un disco necesita root, que tiene su propio almacén de imágenes.
           podman save --format oci-archive "localhost/${IMAGE_NAME}:${CHANNEL}" | sudo podman load -q
-          sudo /usr/bin/python3 -B pruebas/arranque/probar.py "localhost/${IMAGE_NAME}:${CHANNEL}" "${TRABAJO}"
+          sudo RETRATOS_EN_EL_REGISTRO=1 /usr/bin/python3 -B pruebas/arranque/probar.py "localhost/${IMAGE_NAME}:${CHANNEL}" "${TRABAJO}"
 
       - name: Upload boot screenshots
         if: always() && steps.arranque.outcome != 'skipped'

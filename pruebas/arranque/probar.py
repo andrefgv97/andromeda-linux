@@ -1,22 +1,27 @@
 #!/usr/bin/env python3
-"""Arranca una imagen de Andromeda en una máquina virtual y revisa el Modo Estudio de verdad.
+"""Arranca una imagen de Andromeda en una máquina virtual y la revisa encendida.
 
     sudo pruebas/arranque/probar.py IMAGEN CARPETA
 
 Lo que no se puede probar al compilar porque hace falta un equipo encendido: que el arranque
 traiga la baja latencia, que el audio vaya en tiempo real, que un clic en la luz de la barra
 encienda el modo, que Plasma calle los avisos y no suspenda, que todo vuelva si el servicio se
-muere de golpe y que Guitarix y Ardour abran. La máquina tiene UEFI, una tarjeta de audio
-con entrada y salida (muda) y no tiene red.
+muere de golpe, que Guitarix y Ardour abran, que el dock reconozca las ventanas propias y que
+la terminal salude. La máquina tiene UEFI, una tarjeta de audio con entrada y salida (muda) y
+no tiene red.
 
-Deja en CARPETA los retratos (PNG), el puerto serie y resultado.json. IMAGEN tiene que estar en
+Deja en CARPETA los retratos (PNG), el puerto serie y resultado.json; con
+RETRATOS_EN_EL_REGISTRO=1 también los escribe en base64 en la salida. IMAGEN tiene que estar en
 el almacén de podman de root. Necesita KVM, qemu-system-x86, ovmf, python3-numpy y python3-pil.
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
 """
 
+import base64
+import io
 import json
+import os
 import re
 import shutil
 import socket
@@ -188,10 +193,27 @@ def juzgar(datos):
     pide(uno("guitarix_aviso") == "[]", f"Guitarix abrió con un aviso de error: {uno('guitarix_aviso')}")
     pide('"listo": true' in uno("arreglar") and "· 1 ·" in uno("arreglar") and uno("arreglar").endswith("[]"), f"no se pudo arreglar el arranque: {uno('arreglar')}")
     pide(uno("ardour").isdigit() and int(uno("ardour")) > 0, "Ardour no abrió")
+    ventanas = {v["titulo"]: v["acceso"] for v in (como_json("ventanas") or [])}
+    for titulo, clave in (("Modo Estudio", "estudio"), ("Ecos", "ecos"), ("Cabinas", "cabinas")):
+        pide(ventanas.get(titulo) == f"applications:andromeda-{clave}.desktop", f"la barra de tareas no reconoce «{titulo}»: {uno('ventanas')}")
+    pide("Andromeda Linux" in uno("saludo"), f"la terminal no saludó: {uno('saludo')}")
     avisos += [f"el registro dice: {r}" for r in datos.get("registro", [])]
     avisos += [f"servicio con fallas: {f}" for f in datos.get("falla", [])]
     pide(not uno("avc"), f"SELinux detuvo algo del audio: {uno('avc')}")
     return fallos, avisos, notas
+
+
+def al_registro(carpeta):
+    """Los retratos, en base64, para verlos desde el registro de la corrida sin bajar sus archivos."""
+    for archivo in sorted(carpeta.glob("*.png")):
+        retrato = Image.open(archivo).convert("RGB")
+        retrato.thumbnail((1600, 900))
+        jpeg = io.BytesIO()
+        retrato.save(jpeg, "JPEG", quality=78)
+        texto = base64.b64encode(jpeg.getvalue()).decode()
+        print(f"::group::Retrato {archivo.stem}\nRETRATO-INICIO {archivo.stem}")
+        print("\n".join(texto[i:i + 160] for i in range(0, len(texto), 160)))
+        print("RETRATO-FIN\n::endgroup::", flush=True)
 
 
 def main():
@@ -251,6 +273,8 @@ def main():
         print("── Final del puerto serie", flush=True)
         print("\n".join(re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", maquina.serie.read_text(errors="replace")).splitlines()[-80:]))
     (carpeta / "resultado.json").write_text(json.dumps({"fallos": fallos, "avisos": avisos, "notas": notas, "datos": datos, "reinicios": reinicios}, ensure_ascii=False, indent=1))
+    if os.environ.get("RETRATOS_EN_EL_REGISTRO"):
+        al_registro(carpeta)
     for titulo, lista in (("nota", notas), ("aviso", avisos), ("FALLO", fallos)):
         for texto in lista:
             print(f"{titulo}: {texto}")
