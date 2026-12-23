@@ -493,9 +493,15 @@ def juzgar_temas(datos):
     """Cambiar de tema y volver: que cambie todo, y que al regresar quede como estaba."""
     fallos = []
     antes, con, luego = (datos.get(f"tema_{c}", [""])[-1].split("|") for c in ("antes", "con", "luego"))
-    quiere = ["Noto Sans", "AndromedaLino", "Andromeda-Lino", "kvantum", "andromeda-lino", "andromeda-lino", "__aurorae__svg__AndromedaLino", "AndromedaLino.profile", "org.andromeda.mesa"]
-    if con[:9] != quiere:
-        fallos.append(f"con Lino y cuero no cambió todo: {[(a, b) for a, b in zip(con, quiere, strict=False) if a != b]} · {datos.get('tema_lino')}")
+    puestos = {"lino": con, **{x.split("|")[0]: x.split("|")[1:] for x in datos.get("tema_otro", [])}}
+    for ruta in sorted((Path(__file__).resolve().parents[2] / "system_files/usr/share/andromeda/temas").glob("*.json")):
+        tema = json.loads(ruta.read_text())
+        if tema["id"] == "cosmico":
+            continue
+        quiere = [tema["letras"]["texto"], tema["colores"], tema["iconos"], "kvantum", tema["sonidos"], tema["estilo"], tema["marco"]["theme"], f"{tema['terminal']}.profile", tema["fondo"]["plugin"]]
+        quedo = puestos.get(tema["id"], [])[:9]
+        if quedo != quiere:
+            fallos.append(f"con {tema['nombre']['es']} no cambió todo: {[(a, b) for a, b in zip(quedo, quiere, strict=False) if a != b] or 'no se probó'} · {datos.get('tema_lino')}")
     # En una cuenta nueva el marco de las ventanas no está anotado: manda el de fábrica, que es el mismo.
     if len(antes) > 6 and not antes[6]:
         antes[6] = "Breeze"

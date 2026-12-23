@@ -333,6 +333,12 @@ dato tema_lino "$(($(date +%s%3N) - desde)) ms: $(sed 's/\x1b\[[0-9;]*m//g' /run
 sleep 8
 dato tema_con "$(vestido)"
 foto 8i-tema-lino
+for otro in $(jq -r .id /usr/share/andromeda/temas/*.json | grep -vxE 'cosmico|lino'); do
+    como systemd-run --user --quiet --collect --wait --pipe --slice=app.slice --setenv=LANG=es_MX.UTF-8 andromeda tema "${otro}" >/run/tema.txt 2>&1
+    sleep 8
+    dato tema_otro "${otro}|$(vestido)"
+    foto "8i-tema-${otro}"
+done
 # Como lo hace Ajustes: Plasma cambia lo suyo, y lo demás se da cuenta solo.
 como systemd-run --user --quiet --collect --wait --slice=app.slice plasma-apply-lookandfeel --apply org.andromeda.cosmico.desktop >/dev/null 2>&1
 espera 30 bash -c "grep -q cosmico /var/home/${quien}/.local/state/andromeda/tema-puesto.json"
