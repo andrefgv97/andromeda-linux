@@ -17,6 +17,13 @@ WANTS="${ROOT}/etc/systemd/system/timers.target.wants"
 TIMER="rpm-ostreed-automatic.timer"
 CONF="${ROOT}/etc/rpm-ostreed.conf"
 
+# Que la versión nueva de verdad entre al reiniciar. ostree la guarda en /boot justo al apagar. En
+# los discos sin una partición /boot aparte, systemd monta ahí mismo la partición EFI
+# (systemd-gpt-auto-generator) y al apagar quita ese montaje, a veces antes de que ostree acabe:
+# el equipo volvía a encender en la versión vieja, sin avisar. Nadie usa ese montaje, así que se
+# anula. Desde /usr le gana a lo que escriben los generadores tardíos, pero no a /etc/fstab.
+ln -sfn /dev/null "${UNITS}/boot.automount"
+
 if [[ -e "${UNITS}/uupd.timer" || -x "${ROOT}/usr/bin/uupd" ]]; then
     echo "Base con uupd: las actualizaciones automáticas ya vienen de Bazzite."
     ls -l "${WANTS}" || true

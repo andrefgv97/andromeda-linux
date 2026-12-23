@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Andromeda Linux — enciende una imagen en una máquina virtual y la revisa por dentro (ver probar.py).
+#
+#     pruebas/arranque/arrancar.sh IMAGEN CARPETA [PUBLICADA]
+#
+# IMAGEN es la que se acaba de construir, en el podman de quien lo corre. Con PUBLICADA (por
+# ejemplo ghcr.io/andrefgv97/andromeda:testing) la máquina instala esa y se actualiza a IMAGEN,
+# que es como le llega a la gente; sin ella, instala IMAGEN directo.
+# Necesita podman, skopeo, curl, nc, sudo y lo que pide probar.py.
+set -euo pipefail
+
+imagen="$1"
+mkdir -p "$2"
+carpeta="$(cd "$2" && pwd)"
+publicada="${3:-}"
+aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Un registro en este mismo equipo, con las dos versiones: es todo lo que la máquina ve de la red.
+registro=127.0.0.1:5000
+destino="${publicada:-ghcr.io/andrefgv97/andromeda:testing}"
+repo="${destino#*/}"
+repo="${repo%:*}"
+podman run -d --rm --name andromeda-registro --network host -e "REGISTRY_HTTP_ADDR=${registro}" docker.io/library/registry:2 >/dev/null
+trap 'podman stop -t 2 andromeda-registro >/dev/null' EXIT
+for _ in {1..50}; do
+    curl -fs "http://${registro}/v2/" >/dev/null && break
+    sleep 0.2
+done
+
+argumentos=("${carpeta}" --destino "${destino}")
+if [[ -n "${publicada}" ]]; then
+    # Copiada tal cual: sus capas conservan su huella, y las que comparten las dos versiones no
+    # se suben ni se bajan otra vez. Así, lo que descarga la máquina es lo que descargaría un equipo.
+    echo "Copiando ${publicada}…"
+    skopeo copy -q --retry-times 3 --preserve-digests --dest-tls-verify=false "docker://${publicada}" "docker://${registro}/${repo}:vieja"
+    argumentos+=(--actualizar)
+fi
+echo "Subiendo ${imagen}…"
+podman push -q --tls-verify=false --compression-format zstd --force-compression=false "${imagen}" "docker://${registro}/${repo}:nueva"
+
+# Lo mismo que se hace al publicar: fuera las capas de la base que la nuestra ya reemplaza.
+python3 -B "${aqui}/../../build_files/relevar.py" "${registro}/${repo}:nueva" --sin-tls
+
+sudo RETRATOS_EN_EL_REGISTRO="${RETRATOS_EN_EL_REGISTRO:-}" /usr/bin/python3 -B "${aqui}/probar.py" "${argumentos[@]}"

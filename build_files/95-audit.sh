@@ -7,7 +7,7 @@
 #   - cuentas sin contraseña, otra cuenta con poderes de root o una cuenta personal
 #   - reglas de sudo sin contraseña
 #   - un servicio de acceso remoto encendido, o que se encendería al instalar
-#   - el conteo anónimo de Fedora (Count Me) encendido
+#   - el conteo anónimo de Fedora (Count Me) o las estadísticas de Homebrew encendidos
 # Además deja en el registro qué servicios quedan encendidos y qué partes del
 # sistema se conectan a internet, para revisarlo a mano.
 #
@@ -176,6 +176,14 @@ done
 shopt -u nullglob
 if ((countme_ok)); then
     good "Count Me de Fedora apagado"
+fi
+
+if [[ -e "${ROOT}/usr/share/homebrew.tar.zst" || -d "${ROOT}/home/linuxbrew" ]]; then
+    if grep -qx 'HOMEBREW_NO_ANALYTICS=1' "${ROOT}/etc/homebrew/brew.env" 2>/dev/null; then
+        good "Estadísticas de Homebrew apagadas"
+    else
+        bad "Homebrew enviaría estadísticas de uso (falta HOMEBREW_NO_ANALYTICS en /etc/homebrew/brew.env)"
+    fi
 fi
 
 # Paquetes que envían reportes o estadísticas, o que se conectan solos.

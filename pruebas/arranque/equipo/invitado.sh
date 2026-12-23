@@ -1,15 +1,25 @@
 #!/usr/bin/bash
 # Andromeda Linux — lo que hace por dentro la máquina virtual de pruebas/arranque/probar.py.
 #
-# Corre como root en cada arranque, hasta que termina. Habla con quien la enciende por el
-# puerto serie, un renglón a la vez:
+# Corre como root en cada arranque. Va por fases, apuntadas en /var/lib/andromeda-prueba/fase:
+#
+#   vieja      lo publicado, recién instalado: carga el escritorio, se actualiza y se reinicia
+#   nueva      lo que se quiere publicar: aquí van todas las revisiones
+#   regreso    de vuelta a la versión anterior, que tiene que seguir funcionando
+#
+# (Sin versión anterior de la cual actualizar, empieza y termina en «nueva».)
+# Habla con quien la enciende por el puerto serie, un renglón a la vez:
 #
 #   ANDROMEDA dato CLAVE VALOR      lo que encontró (probar.py decide si está bien)
 #   ANDROMEDA foto NOMBRE           pide un retrato de la pantalla
 #   ANDROMEDA luz                   pide un clic en la luz del Modo Estudio, en la barra
 #   ANDROMEDA tecla NOMBRE          pide un clic en una tecla del rack, que tiene que estar abierto
+#   ANDROMEDA fase NOMBRE           se reinicia para seguir con la fase NOMBRE
 #   ANDROMEDA fin                   terminó
 set -uo pipefail
+
+casa=/var/lib/andromeda-prueba
+fase="$(cat "${casa}/fase" 2>/dev/null || echo nueva)"
 
 di() { printf 'ANDROMEDA %s\n' "$*"; }
 dato() { di "dato $1 $(tr -d '\n' <<<"${2:-}")"; }
@@ -18,14 +28,29 @@ foto() {
     sleep "${2:-4}"
 }
 
+seguir_en() { # seguir_en FASE: la apunta y reinicia
+    echo "$1" >"${casa}/fase"
+    sync
+    di "fase $1"
+    sleep 2
+    systemctl reboot
+    exit 0
+}
+terminar() {
+    di fin
+    sleep 5
+    systemctl poweroff
+    exit 0
+}
+
 # Bazzite se reinicia solo la primera vez, para fijar sus argumentos de arranque.
 estado="$(timeout 600 systemctl is-system-running --wait 2>/dev/null)" || true
 if [[ ${estado} == stopping || "$(systemctl list-jobs --no-legend 2>/dev/null)" =~ (reboot|poweroff|halt|shutdown)\.target ]]; then
     di "reinicio"
     exit 0
 fi
-dato estado "${estado:-desconocido}"
-systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | while read -r unidad; do
+dato "${fase}_estado" "${estado:-desconocido}"
+[[ ${fase} == nueva ]] && systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | while read -r unidad; do
     dato falla "${unidad} $(journalctl -b -q --no-pager -u "${unidad}" -o cat 2>/dev/null | tail -n 2 | tr '\n' ' ')"
 done
 
@@ -47,6 +72,7 @@ espera() { # espera SEGUNDOS ORDEN…
     done
 }
 encendido() { [[ "$(modo | jq -r '.activo and (.esperando | length == 0)' 2>/dev/null)" == true ]]; }
+# shellcheck disable=SC2329  # la llama espera
 apagado() { [[ "$(modo | jq -r '.activo' 2>/dev/null)" == false ]]; }
 cuadro_forzado() { como pw-metadata -n settings 0 clock.force-quantum 2>/dev/null | sed -n "s/.*value:'\([0-9]*\)'.*/\1/p"; }
 
@@ -62,17 +88,60 @@ puesto() {
 
 # ── El escritorio ────────────────────────────────────────────────────────────
 espera 240 pgrep -u "${quien}" -x plasmashell >/dev/null || {
-    dato escritorio no
-    foto sin-escritorio
-    di fin
-    sleep 5
-    systemctl poweroff
-    exit 0
+    dato "${fase}_escritorio" no
+    foto "sin-escritorio-${fase}"
+    terminar
 }
-dato escritorio si
+dato "${fase}_escritorio" si
+
+# Qué versión está encendida, cuál espera al reinicio y cuál queda para volver.
+versiones() { bootc status --json 2>/dev/null | jq -c '.status | [.booted, .staged, .rollback] | map(.image.imageDigest // "")'; }
+bajado() { cat /sys/class/net/e*/statistics/rx_bytes | awk '{ total += $1 } END { print total }'; }
+
+# ── La versión publicada: actualizarla como lo haría cualquiera ──────────────
+if [[ ${fase} == vieja ]]; then
+    sleep 20
+    foto 0-antes
+    dato vieja_versiones "$(versiones)"
+    antes="$(bajado)"
+    desde="${SECONDS}"
+    LANG=es_MX.UTF-8 timeout 1500 andromeda actualizar >/run/actualizar.txt 2>&1
+    dato actualizar "codigo=$? segundos=$((SECONDS - desde)) bytes=$(($(bajado) - antes))"
+    dato actualizar_dice "$(tail -n 1 /run/actualizar.txt | sed 's/\x1b\[[0-9;]*m//g')"
+    tail -n 25 /run/actualizar.txt | while read -r renglon; do dato actualizar_registro "${renglon:0:300}"; done
+    dato vieja_despues "$(versiones)"
+    touch "${casa}/actualizada"
+    seguir_en nueva
+fi
+
+# ── De vuelta en la versión anterior ─────────────────────────────────────────
+if [[ ${fase} == regreso ]]; then
+    sleep 20
+    dato regreso_versiones "$(versiones)"
+    foto 9-regreso
+    terminar
+fi
+
 sleep 45
 pkill -u "${quien}" -i -f 'steam|yafti|plasma-welcome|org.andromeda.despegue' 2>/dev/null
 sleep 5
+
+# Si la versión anterior necesitó el puente (ver preparar_equipo en probar.py), aquí se quita: desde
+# ahora protege a /boot lo que trae la imagen.
+if [[ -L /etc/systemd/system/boot.automount ]]; then
+    rm -f /etc/systemd/system/boot.automount
+    systemctl daemon-reload
+fi
+dato automontaje "$(systemctl show -P LoadState boot.automount) $(systemctl show -P FragmentPath boot.automount)"
+
+# Cómo le fue a ostree al guardar esta versión, en el apagado anterior: ahí es donde puede fallar
+# una actualización que ya decía «Lista».
+dato cierre "$(journalctl -b -1 -q --no-pager -o cat -u ostree-finalize-staged.service 2>/dev/null | grep -vE '^(Starting|Started|Stopping|Stopped|Finished) ' | tail -n 4 | tr '\n' ' ')"
+dato montado "$(findmnt -A -n -o SOURCE,FSTYPE,OPTIONS /boot | tr -s ' ' | tr '\n' ' ')"
+
+# ── Lo de la persona sigue ahí ───────────────────────────────────────────────
+dato nueva_versiones "$(versiones)"
+dato conservado "cuenta=$(id -nG "${quien}" | tr ' ' ,) ajuste=$([[ "$(cat /etc/andromeda-prueba.conf)" == 'esto lo escribió la persona' ]] && echo si || echo no) idioma=$(sed -n 's/^LANG=//p' /etc/locale.conf)"
 
 # ── Baja latencia de fábrica ─────────────────────────────────────────────────
 dato arranque "$(cat /proc/cmdline)"
@@ -114,6 +183,15 @@ como andromeda-estudio off >/dev/null 2>&1
 sleep 3
 dato al_apagar "$(puesto)"
 
+# Al cambiar de perfil, tuned le pregunta a bootc por los argumentos de arranque. Que no tarde, y
+# que no deje una versión en espera que nadie pidió.
+desde="$(date +%s%3N)"
+tuned-adm profile throughput-performance-bazzite >/dev/null 2>&1
+dato perfil_ms "$(($(date +%s%3N) - desde))"
+tuned-adm profile balanced-bazzite >/dev/null 2>&1
+dato perfil_quejas "$(grep -hE ' (ERROR|WARNING) ' /var/log/tuned/tuned.log 2>/dev/null | cut -d' ' -f3- | sort | uniq -c | sort -rn | head -n 4 | tr '\n' ' ')"
+dato perfil_versiones "$(versiones)"
+
 # ── Los programas del estudio ────────────────────────────────────────────────
 # Con un clic en las teclas del rack, que sigue abierto desde el primer clic.
 como andromeda-estudio on >/dev/null 2>&1
@@ -145,7 +223,7 @@ foto 6-ventana
 # ── Varias ventanas propias a la vez, cada una con su ícono en el dock ───────
 # La barra de tareas cuenta lo que ve por un plasmoide de prueba (org.prueba.tareas).
 tareas() {
-    en_sesion --pipe --wait --setenv=QT_FORCE_STDERR_LOGGING=1 timeout 15 plasmawindowed org.prueba.tareas 2>&1 |
+    en_sesion --pipe --wait --setenv=QT_FORCE_STDERR_LOGGING=1 --setenv=XDG_DATA_DIRS="${casa}/share:/usr/local/share:/usr/share" timeout 15 plasmawindowed org.prueba.tareas 2>&1 |
         tee /run/tareas.log | sed -n 's/.*TAREAS //p'
 }
 en_sesion /usr/libexec/andromeda-ventana ecos
@@ -172,7 +250,15 @@ dato arreglar "${arreglo} · $(rpm-ostree kargs 2>/dev/null | tr ' ' '\n' | grep
 journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.estudio|andromeda-estudio|estudio\.json' |
     grep -vE '^(Starting|Started|Stopping|Stopped|Deactivated) |SIGKILL|status=9/KILL|Failed with result .signal' | sort | uniq -c | head -n 20 | while read -r renglon; do dato registro "${renglon}"; done
 dato avc "$(journalctl -b -q --no-pager -o cat --grep='avc:.*denied' 2>/dev/null | grep -E 'comm="(andromeda|pipewire|wireplumber|pw-|guitarix|ardour|cyclictest)|cpu_dma_latency' | head -n 3 | tr '\n' ' ')"
-di fin
-sleep 5
-systemctl disable andromeda-prueba.service >/dev/null 2>&1
-systemctl poweroff
+# Todo lo que SELinux detuvo en este arranque, junto por programa, para revisarlo a mano.
+journalctl -b -q --no-pager -o cat --grep='avc: +denied' 2>/dev/null |
+    sed -nE 's/.*denied +\{ ([^}]+) \} for +(pid=[0-9]+ )?(.*) scontext=[^:]*:[^:]*:([^: ]+)[^ ]* tcontext=[^:]*:[^:]*:([^: ]+)[^ ]* tclass=([a-z0-9_]+)( permissive=([01]))?.*/{ \1 } \4 → \5 : \6 \8 | \3/p' |
+    sed -E 's/ (ino|dev)=[^ ]+//g; s/(audit\([^)]*\)|pid=[0-9]+)//g' | sort | uniq -c | sort -rn | head -n 40 | while read -r renglon; do dato selinux "${renglon:0:330}"; done
+
+# ── Y se puede volver atrás ──────────────────────────────────────────────────
+if [[ -e ${casa}/actualizada ]]; then
+    rpm-ostree cleanup -p >/dev/null 2>&1     # lo que dejó pendiente «arreglar»
+    dato volver "$(bootc rollback 2>&1 | tail -n 1)"
+    seguir_en regreso
+fi
+terminar

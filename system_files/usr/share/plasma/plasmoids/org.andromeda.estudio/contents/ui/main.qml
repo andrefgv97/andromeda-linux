@@ -280,8 +280,10 @@ PlasmoidItem {
 
         Layout.preferredWidth: raiz.enVentana ? 888 : 840
         Layout.preferredHeight: raiz.enVentana ? 594 : 546
-        Layout.minimumWidth: raiz.enVentana ? 760 : 588
-        Layout.minimumHeight: raiz.enVentana ? 500 : 382
+        // Desde la barra, el mínimo es su tamaño natural (o lo que quepa): si la primera vez tarda en
+        // dibujarse, KWin deja la ventanita en el mínimo que declare y ya no crece.
+        Layout.minimumWidth: raiz.enVentana ? 760 : Math.min(840, Math.round(Screen.width * 0.9))
+        Layout.minimumHeight: raiz.enVentana ? 500 : Math.min(546, Math.round(Screen.height * 0.8))
 
         // En su propia ventana, el rack flota en el cielo de las demás (a 24 de la orilla).
         Loader {

@@ -16,7 +16,10 @@ COPY system_files /system_files
 COPY pruebas /pruebas
 COPY keys /keys
 
-FROM ${BASE_IMAGE}
+FROM ${BASE_IMAGE} AS base
+
+# --- Aquí se construye todo, sobre la base -----------------------------------------
+FROM base AS construida
 
 ARG BASE_IMAGE
 ARG BASE_IMAGE_NAME=""
@@ -35,5 +38,27 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=tmpfs,dst=/tmp \
     /ctx/build.sh
 
-# Revisa que la imagen siga las reglas de bootc antes de publicarla.
-RUN bootc container lint
+# Lo que Andromeda añade a la base, repartido en pedazos según qué tan seguido cambia.
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=bind,from=base,source=/,target=/base \
+    python3 -B /ctx/partir.py /base /partes
+
+# --- Y esto es lo que se publica: la base intacta y, encima, los pedazos ------------
+# Quien actualiza solo baja los pedazos que cambiaron: un ajuste nuestro es cosa de un
+# mega, y los programas (los más pesados) vuelven a bajar cuando sale una versión nueva.
+# El orden importa poco: cada pedazo es independiente de los demás.
+FROM base
+
+RUN --mount=type=bind,from=construida,source=/partes,target=/partes \
+    cd / && xargs -0r -a /partes/quitar rm -rf --
+COPY --from=construida /partes/arranque/ /
+COPY --from=construida /partes/programas/ /
+COPY --from=construida /partes/registro/ /
+COPY --from=construida /partes/arte/ /
+COPY --from=construida /partes/andromeda/ /
+
+# Revisa que los pedazos juntos sean exactamente lo que se construyó y se probó, y que la
+# imagen siga las reglas de bootc.
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=bind,from=construida,source=/,target=/construida \
+    python3 -B /ctx/partir.py --revisar /construida && bootc container lint

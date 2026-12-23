@@ -1,0 +1,12 @@
+[Unit]
+Description=Prueba de arranque de Andromeda: la cuenta y sus ajustes
+Before=display-manager.service plasma-setup.service systemd-user-sessions.service
+After=local-fs.target systemd-tmpfiles-setup.service systemd-sysusers.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /var/lib/andromeda-prueba/preparar.sh
+StandardOutput=journal+console
+
+[Install]
+WantedBy=multi-user.target

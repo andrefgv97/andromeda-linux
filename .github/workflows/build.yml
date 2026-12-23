@@ -209,9 +209,10 @@ jobs:
           fi
           podman run --rm --privileged "${dispositivos[@]}" -v ./pruebas:/pruebas:ro,z "localhost/${IMAGE_NAME}:${CHANNEL}" bash /pruebas/maquina.sh
 
-      # Solo en los pull requests y en la variante andromeda: la imagen se instala en un disco,
-      # arranca en una máquina virtual con tarjeta de audio y se revisa lo que solo se ve
-      # encendido: el arranque, el tiempo real, la luz de la barra y el Modo Estudio.
+      # Solo en los pull requests y en la variante andromeda: una máquina virtual con tarjeta de
+      # audio instala la versión publicada, se actualiza a esta y al final vuelve atrás. Ahí se
+      # revisa lo que solo se ve encendido: el arranque, el tiempo real, las ventanas y el Modo
+      # Estudio; y que actualizar funcione y baje lo que debe.
       - name: Boot the image in a virtual machine
         id: arranque
         if: github.event_name == 'pull_request' && matrix.image_name == 'andromeda' && steps.changes.outputs.skip != 'true'
@@ -225,11 +226,10 @@ jobs:
             exit 0
           fi
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-numpy python3-pil
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf netcat-openbsd python3-numpy python3-pil
           df -h / /mnt 2>/dev/null || true
-          # Instalarla en un disco necesita root, que tiene su propio almacén de imágenes.
-          podman save --format oci-archive "localhost/${IMAGE_NAME}:${CHANNEL}" | sudo podman load -q
-          sudo RETRATOS_EN_EL_REGISTRO=1 /usr/bin/python3 -B pruebas/arranque/probar.py "localhost/${IMAGE_NAME}:${CHANNEL}" "${TRABAJO}"
+          RETRATOS_EN_EL_REGISTRO=1 pruebas/arranque/arrancar.sh "localhost/${IMAGE_NAME}:${CHANNEL}" "${TRABAJO}" \
+            "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}:${CHANNEL}"
 
       - name: Upload boot screenshots
         if: always() && steps.arranque.outcome != 'skipped'
@@ -250,17 +250,23 @@ jobs:
         if: env.PUBLISH == 'true' && steps.changes.outputs.skip != 'true'
         env:
           IMAGE_VERSION: ${{ steps.base.outputs.image_version }}
+          REGISTRY_AUTH_FILE: /home/runner/.docker/config.json
         run: |
           set -euo pipefail
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}"
           for attempt in 1 2 3; do
+            # zstd, como Bazzite: pesa menos y sale idéntico cada vez. Sin --force-compression=false
+            # también se recomprimirían las capas de Bazzite, y dejarían de ser las mismas.
             if podman push --digestfile=/tmp/digest \
+              --compression-format zstd --compression-level 12 --force-compression=false \
               "localhost/${IMAGE_NAME}:${CHANNEL}" "docker://${image}:${CHANNEL}-${IMAGE_VERSION}"; then
               break
             fi
             [[ "${attempt}" == 3 ]] && exit 1
             sleep 20
           done
+          # Fuera las capas de Bazzite que la nuestra ya reemplaza: nadie las usa y todos las bajarían.
+          python3 -B build_files/relevar.py "${image}:${CHANNEL}-${IMAGE_VERSION}" --digestfile /tmp/digest
           echo "image=${image}" >>"${GITHUB_OUTPUT}"
           echo "digest=$(cat /tmp/digest)" >>"${GITHUB_OUTPUT}"
 
@@ -304,12 +310,20 @@ jobs:
           echo "Firma verificada con keys/cosign.pub"
 
       - name: Publish to the testing channel
+        id: publish
         if: env.PUBLISH == 'true' && steps.changes.outputs.skip != 'true'
         env:
           IMAGE: ${{ steps.push.outputs.image }}
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           set -euo pipefail
+          # Cuánto descarga quien ya tenía la versión anterior: las capas que no comparten.
+          skopeo inspect --raw --authfile "${HOME}/.docker/config.json" "docker://${IMAGE}@${DIGEST}" >/tmp/nueva.json
+          skopeo inspect --raw --authfile "${HOME}/.docker/config.json" "docker://${IMAGE}:${CHANNEL}" >/tmp/anterior.json 2>/dev/null ||
+            echo '{"layers": []}' >/tmp/anterior.json
+          echo "update_mb=$(jq -r --slurpfile anterior /tmp/anterior.json \
+            '($anterior[0].layers | map(.digest)) as $ya | [.layers[] | select(.digest as $capa | $ya | index($capa) | not) | .size] | (add // 0) / 1e6 | ceil' \
+            /tmp/nueva.json)" >>"${GITHUB_OUTPUT}"
           for attempt in 1 2 3; do
             if skopeo copy --preserve-digests --authfile "${HOME}/.docker/config.json" \
               "docker://${IMAGE}@${DIGEST}" "docker://${IMAGE}:${CHANNEL}"; then
@@ -333,6 +347,7 @@ jobs:
           IMAGE_VERSION: ${{ steps.base.outputs.image_version }}
           BASE_REF: ${{ steps.base.outputs.ref }}
           BASE_VERSION: ${{ steps.base.outputs.version }}
+          UPDATE_MB: ${{ steps.publish.outputs.update_mb }}
         run: |
           set -euo pipefail
           {
@@ -346,6 +361,7 @@ jobs:
             else
               echo "- Publicada: \`${IMAGE}:${CHANNEL}\` y \`${IMAGE}:${CHANNEL}-${IMAGE_VERSION}\`"
               echo "- Digest: \`${DIGEST}\`"
+              echo "- Actualizar desde la versión anterior: ${UPDATE_MB:-?} MB"
               if [[ "${HAS_SIGNING_SECRET}" == "true" ]]; then
                 echo "- Firmada: sí"
               else
