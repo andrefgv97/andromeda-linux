@@ -206,6 +206,42 @@ jobs:
           fi
           podman run --rm --privileged "${dispositivos[@]}" -v ./pruebas:/pruebas:ro,z "localhost/${IMAGE_NAME}:${CHANNEL}" bash /pruebas/maquina.sh
 
+      # Solo en los pull requests y en la variante andromeda: la imagen se instala en un disco,
+      # arranca en una máquina virtual con tarjeta de audio y se revisa lo que solo se ve
+      # encendido: el arranque, el tiempo real, la luz de la barra y el Modo Estudio.
+      - name: Boot the image in a virtual machine
+        id: arranque
+        if: github.event_name == 'pull_request' && matrix.image_name == 'andromeda' && steps.changes.outputs.skip != 'true'
+        timeout-minutes: 60
+        env:
+          TRABAJO: ${{ runner.temp }}/arranque
+        run: |
+          set -euo pipefail
+          if [[ ! -e /dev/kvm ]]; then
+            echo "::warning title=Sin arrancar::Esta máquina de GitHub no ofrece virtualización (KVM): la imagen se compiló pero no se encendió."
+            exit 0
+          fi
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf python3-numpy python3-pil
+          df -h / /mnt 2>/dev/null || true
+          # Instalarla en un disco necesita root, que tiene su propio almacén de imágenes.
+          podman save --format oci-archive "localhost/${IMAGE_NAME}:${CHANNEL}" | sudo podman load -q
+          sudo /usr/bin/python3 -B pruebas/arranque/probar.py "localhost/${IMAGE_NAME}:${CHANNEL}" "${TRABAJO}"
+
+      - name: Upload boot screenshots
+        if: always() && steps.arranque.outcome != 'skipped'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arranque-${{ env.IMAGE_NAME }}
+          path: |
+            ${{ runner.temp }}/arranque/*.png
+            ${{ runner.temp }}/arranque/resultado.json
+            ${{ runner.temp }}/arranque/serie.log
+          if-no-files-found: ignore
+          retention-days: 14
+          overwrite: true
+
       - name: Push dated tag
         id: push
         if: env.PUBLISH == 'true' && steps.changes.outputs.skip != 'true'

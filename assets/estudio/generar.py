@@ -483,6 +483,26 @@ def frente():
     guardar(np.clip(total, 0, 1), "frente")
 
 
+def vista():
+    """El rack encendido, de cerca, para la bienvenida (Despegue)."""
+    def pieza(nombre):
+        return np.asarray(Image.open(taller.PLASMOIDES / f"org.andromeda.estudio/contents/images/{nombre}.png").convert("RGBA"), np.float32) / 255
+    total = pieza("frente")
+    x, y = VENTANA[0] * E, VENTANA[1] * E
+    mx, my = MEDIDOR[0] * E, MEDIDOR[1] * E
+    encima(total, pieza("bulbos-luz"), x, y)
+    encima(total, pieza("rejilla"), x, y)
+    encima(total, pieza("medidor-luz"), mx, my)
+    ang = math.radians(-APERTURA + 2 * APERTURA * 0.34)
+    aguja = svg(MEDIDOR[2] * E, MEDIDOR[3] * E, f'<path d="M{PIVOTE[0]} {PIVOTE[1]} L{PIVOTE[0] + 256 * math.sin(ang):.1f} {PIVOTE[1] - 256 * math.cos(ang):.1f}" stroke="#1B1024" stroke-width="4"/>')
+    encima(total, aguja, mx, my)
+    encima(total, pieza("medidor-vidrio"), mx, my)
+    recorte = total[72:392, 60:1112, :3]
+    Image.fromarray((np.clip(recorte, 0, 1) * 255).astype(np.uint8)).save(
+        taller.PLASMOIDES / "org.andromeda.estudio/contents/images/vista.jpg", quality=88)
+    print("estudio/vista.jpg")
+
+
 if __name__ == "__main__":
-    for hacer in (frente, bulbos_luz, rejilla, medidor_capas, ruedas, perilla, joya, palanca, luces, boton_probar, enchufe, cinta, calcomania, tecla):
+    for hacer in (frente, bulbos_luz, rejilla, medidor_capas, ruedas, perilla, joya, palanca, luces, boton_probar, enchufe, cinta, calcomania, tecla, vista):
         hacer()

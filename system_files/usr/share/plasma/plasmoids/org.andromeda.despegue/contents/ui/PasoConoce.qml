@@ -29,10 +29,10 @@ Item {
         },
         {
             tipo: "imagen",
-            imagen: "file:///usr/share/wallpapers/AndromedaLluvia/contents/screenshot.png",
-            titulo: Estilo.t("Lluvia de código y notas", "Code and notes rain"),
-            texto: Estilo.t("Otro fondo animado: caen código y notas musicales en cian y violeta.",
-                            "Another animated wallpaper: code and music notes fall in cyan and violet.")
+            imagen: "file:///usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images/vista.jpg",
+            titulo: Estilo.t("Modo Estudio", "Studio Mode"),
+            texto: Estilo.t("La luz morada de la barra: un clic y el equipo se dedica a grabar.",
+                            "The purple light on the top bar: one click and the computer is all about recording.")
         },
         {
             tipo: "phantom",

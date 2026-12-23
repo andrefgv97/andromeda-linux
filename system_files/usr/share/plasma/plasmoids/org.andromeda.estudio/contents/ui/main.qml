@@ -272,19 +272,19 @@ PlasmoidItem {
         id: hoja
         readonly property bool calma: Kirigami.Units.longDuration < 1 || GraphicsInfo.api === GraphicsInfo.Software
 
-        Layout.preferredWidth: raiz.enVentana ? 960 : 840
-        Layout.preferredHeight: raiz.enVentana ? 660 : 546
+        Layout.preferredWidth: raiz.enVentana ? 888 : 840
+        Layout.preferredHeight: raiz.enVentana ? 594 : 546
         Layout.minimumWidth: raiz.enVentana ? 760 : 588
         Layout.minimumHeight: raiz.enVentana ? 500 : 382
 
-        // En su propia ventana, el rack flota en el cielo de las demás.
+        // En su propia ventana, el rack flota en el cielo de las demás (a 24 de la orilla).
         Loader {
             anchors.fill: parent
             active: raiz.enVentana
             sourceComponent: Escenario {
                 nombre: "estudio"
-                anchoIdeal: 960
-                altoIdeal: 660
+                anchoIdeal: 888
+                altoIdeal: 594
                 Layout.minimumWidth: 760
                 Layout.minimumHeight: 500
             }
