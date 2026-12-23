@@ -138,7 +138,7 @@ done
 grep -q '<entry name="Fugaces" type="Bool">' "${ROOT}/usr/share/plasma/wallpapers/org.andromeda.cosmos/contents/config/main.xml"
 for ayudante in metronomo ideas afinador cielo letra; do
     [[ -x "${ROOT}/usr/libexec/andromeda-${ayudante}" ]]
-    python3 -m py_compile "${ROOT}/usr/libexec/andromeda-${ayudante}"
+    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}/usr/libexec/andromeda-${ayudante}"
 done
 # Despegue, la bienvenida: su plasmoide (oculto en «Añadir widgets»), sus imágenes y
 # su sonido, el ayudante, la entrada del menú y el autoinicio; lo que usa de otros
