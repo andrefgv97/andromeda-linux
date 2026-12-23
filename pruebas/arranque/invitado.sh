@@ -144,12 +144,16 @@ foto 6-ventana
 
 # ── Varias ventanas propias a la vez, cada una con su ícono en el dock ───────
 # La barra de tareas cuenta lo que ve por un plasmoide de prueba (org.prueba.tareas).
-tareas() { como env QT_FORCE_STDERR_LOGGING=1 timeout 40 plasmawindowed org.prueba.tareas 2>&1 | sed -n 's/.*TAREAS //p'; }
+tareas() {
+    en_sesion --pipe --wait --setenv=QT_FORCE_STDERR_LOGGING=1 timeout 15 plasmawindowed org.prueba.tareas 2>&1 |
+        tee /run/tareas.log | sed -n 's/.*TAREAS //p'
+}
 en_sesion /usr/libexec/andromeda-ventana ecos
 sleep 9
 en_sesion /usr/libexec/andromeda-ventana cabinas
 sleep 12
 dato ventanas "$(tareas)"
+dato ventanas_registro "$(tail -n 5 /run/tareas.log | cut -c1-300 | tr '\n' ' ')"
 foto 7-ventanas
 pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/'
 
