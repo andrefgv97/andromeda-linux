@@ -13,6 +13,8 @@ SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
 """
 
+import contextlib
+import fcntl
 import json
 import os
 import re
@@ -150,14 +152,30 @@ def sanar():
 # ── Cambiar de tema ──────────────────────────────────────────────────────────
 def poner(tema, fondo=None):
     """Pone un tema completo. `fondo`: True cambia el fondo aunque sea una foto propia; False no lo toca."""
-    r = _corre("plasma-apply-lookandfeel", "--apply", tema["global"], espera=60)
-    if not r or r.returncode != 0:
-        return False
-    return seguir(forzar=True, fondo=fondo)
+    with _turno():
+        r = _corre("plasma-apply-lookandfeel", "--apply", tema["global"], espera=60)
+        if not r or r.returncode != 0:
+            return False
+        return _seguir(True, fondo)
 
 
-def seguir(forzar=False, fondo=None):
+def seguir():
     """Pone al día lo que Plasma no cambia por su cuenta. Si ya está al día, no hace nada."""
+    with _turno():
+        return _seguir(False, None)
+
+
+@contextlib.contextmanager
+def _turno():
+    """Un cambio a la vez: cuando poner() cambia el tema, Plasma lo anota y despierta también a seguir()."""
+    carpeta = comun.carpeta_estado()
+    carpeta.mkdir(parents=True, exist_ok=True)
+    with open(carpeta / "tema.turno", "w", encoding="utf-8") as archivo:
+        fcntl.flock(archivo, fcntl.LOCK_EX)
+        yield
+
+
+def _seguir(forzar, fondo):
     ident = puesto()
     marca = comun.carpeta_estado() / "tema-puesto.json"
     antes = comun.leer_json(marca, {})
@@ -251,7 +269,7 @@ def _terminal(tema):
         return
     for bus in (n for n in nombres if n.startswith("org.kde.konsole")):
         arbol = _corre("busctl", "--user", "--no-pager", "--list", "tree", bus)
-        for sesion in re.findall(r"^/Sessions/\d+$", arbol.stdout if arbol else "", re.M):
+        for sesion in re.findall(r"^/Sessions/\d+$", arbol.stdout if arbol else "", re.MULTILINE):
             _corre("busctl", "--user", "--no-pager", "call", bus, sesion, "org.kde.konsole.Session", "setProfile", "s", nombre_perfil(perfil))
 
 

@@ -251,6 +251,7 @@ sleep 3
 
 # ── Modo Escenario: la letra a toda la pantalla, los visuales y nadie interrumpe ─
 escenario() { como andromeda-escenario "$@" --json 2>/dev/null; }
+# shellcheck disable=SC2329  # la llama espera
 en_escena() { [[ "$(escenario estado | jq -r '.activo and (.esperando | length == 0)' 2>/dev/null)" == "$1" ]]; }
 # El silencio de los sonidos de aviso, como lo tiene PipeWire.
 callado() { como pw-metadata -n route-settings 0 'restore.stream.Output/Audio.media.role:Notification' 2>/dev/null | sed -n 's/.*"mute": *\([a-z]*\).*/\1/p'; }
@@ -315,6 +316,31 @@ sleep 9
 foto 8-terminal
 dato saludo "$(como bash -lic true 2>/dev/null | tr '\n' ' ')"
 pkill -u "${quien}" -x konsole
+
+# ── Los temas: a Lino y cuero, y de regreso sin dejar rastro ─────────────────
+ajuste() { como kreadconfig6 --file "$1" --group "$2" --key "$3"; }
+paneles() { como busctl --user --no-pager --json=short call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s 'panels().forEach(p => print(p.location + "=" + p.height + " "))' | jq -r '.data[0]' | tr -d '\n'; }
+fondo() { como busctl --user --no-pager call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell wallpaper u 0 | grep -o 'org\.andromeda\.[a-z]*' | head -n 1; }
+vestido() { printf '%s|' "$(ajuste kdeglobals General font | cut -d, -f1)" "$(ajuste kdeglobals General ColorScheme)" "$(ajuste kdeglobals Icons Theme)" "$(ajuste kdeglobals KDE widgetStyle | sed 's/-dark//')" "$(ajuste kdeglobals Sounds Theme)" \
+    "$(ajuste plasmarc Theme name)" "$(ajuste kwinrc org.kde.kdecoration2 theme)" "$(ajuste konsolerc 'Desktop Entry' DefaultProfile)" "$(fondo)" "$(paneles)"; }
+en_sesion dolphin "/var/home/${quien}"
+sleep 8
+dato tema_antes "$(vestido)"
+desde="$(date +%s%3N)"
+como andromeda tema lino >/run/tema.txt 2>&1
+dato tema_lino "$(($(date +%s%3N) - desde)) ms: $(sed 's/\x1b\[[0-9;]*m//g' /run/tema.txt | head -c 200)"
+sleep 8
+dato tema_con "$(vestido)"
+foto 8i-tema-lino
+# Como lo hace Ajustes: Plasma cambia lo suyo, y lo demás se da cuenta solo.
+como plasma-apply-lookandfeel --apply org.andromeda.cosmico.desktop >/dev/null 2>&1
+espera 30 bash -c "grep -q cosmico /var/home/${quien}/.local/state/andromeda/tema-puesto.json"
+sleep 8
+dato tema_luego "$(vestido)"
+# shellcheck disable=SC2016  # «[$d]» va así: es la marca de KConfig
+dato tema_marcas "$(grep -c '\[\$d\]' "/var/home/${quien}/.config/kdeglobals" "/var/home/${quien}/.config/kwinrc" | tr '\n' ' ')"
+foto 8j-tema-cosmico
+pkill -u "${quien}" -x dolphin
 
 # ── Agujero Negro: el filtro de nombres, con SELinux puesto ──────────────────
 # Aquí no hay internet: un nombre que se deja pasar no llega a ningún lado, y uno tragado «no existe».

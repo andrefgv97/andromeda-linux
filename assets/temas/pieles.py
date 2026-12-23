@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Las piezas de un tema, a partir de unas cuantas: la tecla, el hueco, la fila elegida, la perilla
 y la superficie. Un tema nuevo cambia esas y ya tiene botones, menús, deslizadores, barra y dock;
 lo que quiera hacer distinto lo vuelve a dibujar.
@@ -7,7 +6,7 @@ lo que quiera hacer distinto lo vuelve a dibujar.
 import itertools
 import math
 
-from piezas import Capa, Costura, cuatro
+from piezas import Capa, cuatro
 from tema import Tema, mezcla, sombra_en_piezas
 
 _cuenta = itertools.count()
@@ -152,7 +151,7 @@ class Piel(Tema):
 
     def hilo(self, orilla, radio, lados=None):
         """La costura de una tarjeta, si el tema lleva."""
-        return None
+        return
 
     # ── Apps ────────────────────────────────────────────────────────────────
     def pieza_apps(self, h, que):
@@ -572,7 +571,7 @@ class Piel(Tema):
 
     def lengueta(self, h):
         """La pestaña abierta en un menú: una muesca con su barrita de luz."""
-        a, b = self.acento
+        a = self.acento[0]
         for p, m in (("north", (4, 2, 4, 4)), ("south", (4, 4, 4, 2))):
             abajo = p == "north"
             capas = [Capa((1, 1, 1, 1), 4, (NEGRO, 0.15)), Capa((6, 26, 6, 1) if abajo else (6, 1, 6, 26), 1.5, [(0, mezcla(a, BLANCO, 0.20)), (1, a)])]

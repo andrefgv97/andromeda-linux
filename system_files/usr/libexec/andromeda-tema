@@ -19,8 +19,8 @@ import sys
 
 sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
 sys.dont_write_bytecode = True
-from andromeda import comun, temas  # noqa: E402
-from andromeda.comun import Color, t  # noqa: E402
+from andromeda import comun, temas
+from andromeda.comun import Color, t
 
 
 def main():

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Lino y cuero: un cuaderno de cuero cosido sobre lino oscuro, botones de gel y placas de latón.
 
 Viene del tema del mismo nombre de andromedaphantom.com; de ahí salen sus colores, sus botones de
@@ -6,12 +5,10 @@ gel con el brillo partido a la mitad y su costura.
 """
 
 import cv2
-import numpy as np
-
 import materiales as m
+import numpy as np
 from pieles import Piel, ident
 from piezas import Capa, Costura
-from tema import mezcla
 
 
 class Lino(Piel):

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Andromeda Linux — cómo se arma un SVG de tema: marcos de nueve piezas, costuras, sombras e imágenes.
 
 Plasma (KSvg), los marcos de ventana (Aurorae) y las apps (Kvantum) leen SVG donde cada pieza va por
@@ -132,7 +131,7 @@ class Hoja:
             paradas.append(f'<stop offset="{n(donde)}" stop-color="{color}"' + (f' stop-opacity="{n(op[0])}"' if op else "") + "/>")
         clave = (eje, n(y0), n(alto), tuple(paradas))
         linea = f'x1="0" y1="{n(y0)}" x2="0" y2="{n(y0 + alto)}"' if eje == "y" else f'x1="0" y1="0" x2="{n(alto)}" y2="0"'
-        return f'fill="' + self._def(clave, f'<linearGradient id="ID" gradientUnits="userSpaceOnUse" {linea}>{"".join(paradas)}</linearGradient>') + '"'
+        return 'fill="' + self._def(clave, f'<linearGradient id="ID" gradientUnits="userSpaceOnUse" {linea}>{"".join(paradas)}</linearGradient>') + '"'
 
     # ── El marco de nueve piezas ────────────────────────────────────────────
     def marco(self, nombre, capas, ancho=None, alto=None, margen=8, centro="center", sep="-", costura=None, mosaico=None,

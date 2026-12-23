@@ -11,9 +11,8 @@ from pathlib import Path
 
 import cairocffi as cairo
 import cv2
-import numpy as np
-
 import materiales as m
+import numpy as np
 
 BLANCO, NEGRO = "#ffffff", "#000000"
 

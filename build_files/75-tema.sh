@@ -3,7 +3,8 @@
 # (Syncopate y Tomorrow), colores, fondo animado, sonidos y las pantallas de
 # bienvenida, inicio de sesión y bloqueo. Los archivos ya los copió el paso 10; aquí
 # se dejan como valores de sistema. Las cuentas que ya existían lo reciben una vez al
-# iniciar sesión (/usr/libexec/andromeda-tema-usuario).
+# iniciar sesión (/usr/libexec/andromeda-tema-usuario). También, lo que les falta a los
+# demás temas (/usr/share/andromeda/temas), que cada quien elige cuando quiera.
 set -xeuo pipefail
 
 ROOT="${ROOT:-}"
@@ -73,6 +74,15 @@ for dir in "${destinos[@]}"; do
     kw "${dir}/ksplashrc" --group KSplash --key Theme "${LNF}"
 done
 
+# De Kvantum solo se usa el motor. Sus treinta temas llenarían de esquemas de color ajenos la lista
+# de Ajustes, y su app de configuración sale sobrando: aquí el estilo lo elige cada tema.
+find "${ROOT}/usr/share/Kvantum" "${ROOT}/usr/share/color-schemes" -maxdepth 1 \
+    \( -name 'Kv[A-Z]*' -o -name 'KvantumAlt' \) -exec rm -rf {} + 2>/dev/null || true
+if [[ -f "${ROOT}/usr/share/applications/kvantummanager.desktop" ]]; then
+    sed -i -e '/^NoDisplay=/d' -e 's/^\[Desktop Entry\]$/&\nNoDisplay=true/' \
+        "${ROOT}/usr/share/applications/kvantummanager.desktop"
+fi
+
 # Los demás temas (Lino y cuero…) traen sus propias carpetas, de su material. En chico se leen
 # mejor las de línea de Breeze: ahí van enlaces a ellas.
 for tema in "${ROOT}"/usr/share/icons/Andromeda-*; do
@@ -87,8 +97,7 @@ for tema in "${ROOT}"/usr/share/icons/Andromeda-*; do
     done
 done
 
-# Caché de letras, para que las apps encuentren Syncopate y Tomorrow desde el primer
-# arranque.
+# Caché de letras, para que las apps encuentren las de los temas desde el primer arranque.
 if command -v fc-cache >/dev/null; then
     fc-cache -f "${ROOT}/usr/share/fonts/andromeda" || true
 fi

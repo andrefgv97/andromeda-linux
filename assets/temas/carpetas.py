@@ -12,9 +12,6 @@ import sys
 from pathlib import Path
 
 import cairocffi as cairo
-import cv2
-import numpy as np
-
 import materiales as m
 from objetos import BLANCO, NEGRO, Lienzo, m_mezcla
 
@@ -357,7 +354,7 @@ class Carpetas:
     def herraje(self, h, dibujo, chico):
         """El dibujo, en metal: sombra, canto y cara."""
         k = 1.18 if not chico else 1.34
-        a, b, o = self.metal
+        o = self.metal[2]
         for dx, dy, p in ((0, 1.1, h.color(NEGRO, .55)), (0, .45, h.color(o)), (0, 0, None)):
             h.c.save()
             h.c.translate(32 + dx, 38 + dy)

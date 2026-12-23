@@ -296,7 +296,7 @@ EOF
 ${B}andromeda theme${N} — the whole look: windows, bar, fonts, wallpaper, folders and sounds
 
   andromeda theme                     the themes and which one is on
-  andromeda theme linen               applies that theme (“andromeda theme cosmic” to go back)
+  andromeda theme linen               applies that theme ('andromeda theme cosmic' to go back)
   andromeda theme linen --with-wallpaper   also replaces a wallpaper photo of your own
   andromeda theme linen --keep-wallpaper   leaves the wallpaper alone
   andromeda theme apply               the factory desktop: Andromeda Cosmic with its bar,

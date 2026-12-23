@@ -100,6 +100,29 @@ for script in /usr/libexec/andromeda-tema-usuario /usr/libexec/andromeda-acelera
     [[ -x "${ROOT}${script}" ]]
     bash -n "${ROOT}${script}"
 done
+# Los demás temas: el motor que dibuja las apps, su cambio al elegir uno en Ajustes y sus letras.
+# (Que cada tema traiga todas sus piezas lo revisa pruebas/test_temas.py, en el paso 92.)
+[[ -x "${ROOT}/usr/libexec/andromeda-tema" ]]
+[[ -L "${ROOT}/usr/lib/systemd/user/graphical-session.target.wants/andromeda-tema.path" ]]
+[[ -e "${ROOT}/usr/lib/systemd/user/graphical-session.target.wants/andromeda-tema.path" ]]
+for tema in "${ROOT}"/usr/share/icons/Andromeda-*; do
+    # En chico van las carpetas de línea de Breeze: los enlaces llegan a un archivo de verdad.
+    [[ "$(find "${tema}/places/16" "${tema}/places/22" -name '*.svg' | wc -l)" -ge 100 ]]
+    [[ -n "${ROOT}" || -z "$(find -L "${tema}" -type l)" ]]
+done
+if [[ -z "${ROOT}" ]]; then
+    [[ -s /usr/lib64/qt6/plugins/styles/libkvantum.so ]]
+    [[ -z "$(find /usr/share/Kvantum /usr/share/color-schemes -maxdepth 1 -name 'Kv*')" ]]
+    [[ "$(/usr/libexec/andromeda-tema lista --json | jq -r '[.temas[].id] | join(" ")')" == cosmico* ]]
+    XDG_RUNTIME_DIR=/tmp systemd-analyze --user verify /usr/lib/systemd/user/andromeda-tema.{path,service}
+    while IFS= read -r letra; do
+        [[ "$(fc-match -f '%{family}' "${letra}")" == *"${letra}"* ]]
+    done < <(jq -r '.letras[]' /usr/share/andromeda/temas/*.json | sort -u; echo 'Martian Mono')
+fi
+# Las letras de fábrica son las mismas que el tema cósmico pide al volver a él.
+for clave in font menuFont toolBarFont smallestReadableFont activeFont; do
+    [[ "$(grep -m1 "^${clave}=" "${ROOT}${lnf}/contents/defaults")" == "$(grep -m1 "^${clave}=" "${ROOT}/etc/xdg/kdeglobals")" ]]
+done
 # Sin aceleración gráfica (máquinas virtuales), el fondo se queda quieto de fábrica.
 grep -q '<entry name="PausarSinAceleracion" type="Bool">' "${ROOT}${fondo}/contents/config/main.xml"
 grep -q 'Aceleracion.qml' "${ROOT}${fondo}/contents/ui/main.qml"

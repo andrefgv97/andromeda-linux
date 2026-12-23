@@ -21,8 +21,7 @@ import sys
 from pathlib import Path
 
 import cv2
-
-from piezas import Capa, Hoja, cuatro, sombra
+from piezas import Hoja, cuatro, sombra
 
 ESTADOS = ("normal", "focused", "pressed", "toggled")
 
@@ -56,7 +55,7 @@ def ini(secciones):
 def sombra_en_piezas(h, orillas, margen, radio, capas):
     """Una función que pone, detrás de cada pieza de un marco, el pedazo de sombra que le toca.
     La sombra se calcula para algo grande: en medio de cada lado es pareja y se puede repetir."""
-    (l, a, r, b), (ml, mt, mr, mb), o = cuatro(orillas), cuatro(margen), int(max(cuatro(orillas)))
+    (l, a, r, b), (_, _, mr, mb), o = cuatro(orillas), cuatro(margen), int(max(cuatro(orillas)))
     lado = 2 * o + 260
     s = sombra(lado, lado, radio, o, 0, 0, capas=capas)
     s = s[int(o - a):int(o + lado + b), int(o - l):int(o + lado + r)]
@@ -326,7 +325,7 @@ class Tema:
 
     def papel_terminal(self):
         """El mosaico que va detrás del texto de la terminal, o None si es liso."""
-        return None
+        return
 
     def terminal(self):
         k = self.terminal_

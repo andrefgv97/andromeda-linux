@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Andromeda Linux — los materiales de los temas: cuero, lino, papel, madera, aluminio y tela.
 
 Cada uno es un mosaico cuadrado sin costuras, calculado aquí (nada de fotos). Se dibujan con luz:
