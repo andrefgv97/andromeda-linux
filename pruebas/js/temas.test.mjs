@@ -1,6 +1,7 @@
 // El guion que el cambio de tema le manda a Plasma (temas.py), con un escritorio de mentira.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -32,6 +33,7 @@ function correr(texto, escritorios, paneles = [], gridUnit = 16) {
     new Function("desktops", "panels", "gridUnit", texto)(() => escritorios, () => paneles, gridUnit);
 }
 
+const DE_FABRICA = JSON.parse(readFileSync(join(RAIZ, "temas/cosmico.json"), "utf8")).dock;
 const barra = (height) => ({ location: "top", floating: false, height });
 const dock = (height, floating = true) => ({ location: "bottom", floating, height });
 
@@ -69,14 +71,21 @@ test("--con-fondo cambia hasta la foto; --sin-fondo no toca ninguno", () => {
 });
 
 test("el dock toma el alto del tema, si sigue como lo dimos", () => {
-    // 54 y 62 son el alto de fábrica de cósmico con la letra en 10 y en 11 puntos.
+    // 54 es el que daban las primeras versiones del cósmico, con la letra en 10 puntos.
     for (const alto of [54, 62, 66]) {
         const d = dock(alto);
         correr(guion("lino"), [], [barra(30), d]);
         assert.equal(d.height, 66);
         correr(guion("cosmico"), [], [d]);
-        assert.equal(d.height, 54);
+        assert.equal(d.height, DE_FABRICA);
     }
+});
+
+test("una cuenta nueva nace con el dock del alto que pide el tema", () => {
+    const diseno = readFileSync(join(RAIZ, "../plasma/look-and-feel/org.andromeda.cosmico.desktop/contents/layouts/org.kde.plasma.desktop-layout.js"), "utf8");
+    const cuenta = diseno.match(/dock\.height = (.+);/)[1];
+    assert.equal(new Function("gridUnit", `return ${cuenta}`)(16), DE_FABRICA);
+    assert.equal(new Function("gridUnit", `return ${cuenta}`)(27), 2 * Math.round((DE_FABRICA * 1.5) / 2));
 });
 
 test("la barra, un dock de otro tamaño o uno pegado a la orilla no se tocan", () => {
@@ -89,5 +98,5 @@ test("con la letra del sistema más grande, el dock crece con ella", () => {
     const crecido = (alto) => 2 * Math.round((alto * 1.5) / 2);
     const d = dock(crecido(66));
     correr(guion("cosmico"), [], [d], 27);
-    assert.equal(d.height, crecido(54));
+    assert.equal(d.height, crecido(DE_FABRICA));
 });
