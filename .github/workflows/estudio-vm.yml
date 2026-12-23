@@ -40,7 +40,7 @@ jobs:
           COPY pruebas /pruebas
           COPY keys /keys
           FROM ghcr.io/andrefgv97/andromeda:testing
-          RUN --mount=type=bind,from=ctx,source=/,target=/ctx --mount=type=tmpfs,dst=/tmp CTX=/ctx bash -c 'for p in 05 10 90 92 95; do bash /ctx/$p-*.sh || { echo "falló $p"; exit 1; }; done'
+          RUN --mount=type=bind,from=ctx,source=/,target=/ctx --mount=type=tmpfs,dst=/tmp CTX=/ctx bash -c 'for p in 05 10 80 90 92 95; do bash /ctx/$p-*.sh || { echo "falló $p"; exit 1; }; done'
           X
           sudo podman build -t localhost/andromeda-estudio -f /tmp/Containerfile . 2>&1 | grep -v '^+' | tail -60
           sudo podman images

@@ -33,6 +33,7 @@ PlasmoidItem {
     property string cambiando: ""                // "", "on" u "off": la palanca ya se movió, el equipo todavía no
     property var estado: ({})
     property var avance: null                    // cómo va la prueba de sonido
+    property bool avanceAjeno: false             // la prueba la corrieron desde la terminal
     property var resultado: null                 // la última prueba
     property var puntos: []                      // la revisión del equipo
     property string aviso: ""
@@ -85,14 +86,25 @@ PlasmoidItem {
     }
 
     // Lo publica el servicio cada segundo; leer el archivo cuesta menos que correr el programa.
+    // Detrás viene cómo va la prueba de sonido, por si la corrieron desde la terminal.
     function asomarse() {
-        ordenes.correr("cat \"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/andromeda/estudio.json\" 2>/dev/null", (salida) => {
-            if (salida !== "") {
-                try {
-                    recibir(JSON.parse(salida));
-                } catch (e) {
-                    // Se leyó justo al apagarse.
+        ordenes.correr("cd \"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/andromeda\" && cat estudio.json 2>/dev/null; echo '\u001e'; cat estudio-prueba.json 2>/dev/null", (salida) => {
+            const [modo, prueba] = salida.split("\u001e").map((x) => x.trim());
+            try {
+                if (modo) {
+                    recibir(JSON.parse(modo));
                 }
+                if (prueba && (avance === null || avanceAjeno)) {
+                    avanceAjeno = true;
+                    avance = JSON.parse(prueba);
+                }
+            } catch (e) {
+                // Se leyó justo al apagarse o entre un segundo y otro.
+            }
+            if (!prueba && avanceAjeno) {
+                avanceAjeno = false;
+                avance = null;
+                leerResultado();
             }
         });
     }
@@ -102,13 +114,7 @@ PlasmoidItem {
     }
 
     function leerResultado() {
-        ordenes.correr("cat \"${XDG_STATE_HOME:-$HOME/.local/state}/andromeda/estudio-prueba.json\" 2>/dev/null", (salida) => {
-            try {
-                resultado = JSON.parse(salida);
-            } catch (e) {
-                resultado = null;
-            }
-        });
+        ordenes.leer([programa, "resultado"], (d) => { resultado = d.titulo ? d : null; });
     }
 
     function elegir(buffer) {
@@ -181,14 +187,14 @@ PlasmoidItem {
     Timer {
         interval: raiz.aLaVista ? 1000 : 6000
         repeat: true
-        running: raiz.encendido
+        running: raiz.encendido || raiz.avanceAjeno
         onTriggered: raiz.asomarse()
     }
 
     Timer {
         interval: 600
         repeat: true
-        running: raiz.avance !== null && raiz.aLaVista
+        running: raiz.avance !== null && !raiz.avanceAjeno && raiz.aLaVista
         onTriggered: ordenes.correr("cat \"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/andromeda/estudio-prueba.json\" 2>/dev/null", (salida) => {
             if (raiz.avance && salida !== "") {
                 try {

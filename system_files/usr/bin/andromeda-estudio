@@ -229,6 +229,18 @@ def cmd_probar(banderas, segundos):
     print()
 
 
+def cmd_resultado():
+    """La última prueba, para la ventana. Se vuelve a redactar: el idioma pudo cambiar desde entonces."""
+    from andromeda import estudio_prueba
+    datos = comun.leer_json(estudio.ruta_resultado())
+    if not isinstance(datos, dict) or not datos.get("escalones"):
+        print("{}")
+        return
+    datos.pop("puntos", None)
+    datos.update(estudio_prueba.conclusion({p["buffer"]: p["cortes"] for p in datos["escalones"]}, datos.get("virtual", False)))
+    print(json.dumps(datos, ensure_ascii=False))
+
+
 # ── El comando ───────────────────────────────────────────────────────────────
 def main():
     argumentos = sys.argv[1:]
@@ -280,6 +292,8 @@ def main():
         print(json.dumps(e, ensure_ascii=False) if "--json" in banderas else t(f"Listo: {texto_buffer(e)}.", f"Done: {texto_buffer(e)}."))
     elif orden in ("probar", "test"):
         cmd_probar(banderas, segundos)
+    elif orden == "resultado":
+        cmd_resultado()
     elif orden in ("revisar", "check"):
         cmd_revisar(banderas)
     elif orden in ("arreglar", "fix"):

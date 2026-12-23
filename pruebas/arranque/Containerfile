@@ -10,5 +10,5 @@ RUN chmod 755 /usr/libexec/andromeda-prueba && \
     printf '[Autologin]\nUser=prueba\nSession=plasma\n' >/etc/plasmalogin.conf.d/zz-prueba.conf && \
     echo 99 >/var/home/prueba/.local/state/andromeda/despegue && chown -R prueba:prueba /var/home/prueba/.local && \
     rm -f /etc/xdg/autostart/bazzite-announcement.desktop /var/home/prueba/.config/autostart/bazzite-portal.desktop && \
-    touch /etc/plasma-setup-done && \
+    touch /etc/plasma-setup-done && echo LANG=es_MX.UTF-8 >/etc/locale.conf && \
     systemctl mask serial-getty@ttyS0.service && systemctl enable andromeda-prueba.service

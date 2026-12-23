@@ -115,14 +115,17 @@ dato al_apagar "$(puesto)"
 
 # ── Los programas del estudio ────────────────────────────────────────────────
 como andromeda-estudio on >/dev/null 2>&1
-en_sesion guitarix
+# Por el mismo camino que las teclas del rack.
+como kstart --application guitarix >/dev/null 2>&1
 espera 60 bash -c "runuser -u ${quien} -- env XDG_RUNTIME_DIR=/run/user/${uid} pw-cli ls Node 2>/dev/null | grep -q gx_head"
 sleep 8
 dato guitarix "$(como pw-link -l 2>/dev/null | grep -c gx_head)"
+# ¿Abrió con un aviso de error? KWin dice qué ventanas hay con ese nombre.
+dato guitarix_aviso "$(como busctl --user --no-pager --json=short call org.kde.KWin /WindowsRunner org.kde.krunner1 Match s 'GUITARIX ERROR' 2>&1 | jq -c '[.data[0][]?[1]]' 2>/dev/null)"
 foto 4-guitarix
 pkill -u "${quien}" -x guitarix
 sleep 2
-en_sesion ardour9
+como kstart --application ardour9 >/dev/null 2>&1
 sleep 40
 dato ardour "$(pgrep -u "${quien}" -f ardour | wc -l)"
 foto 5-ardour
@@ -136,8 +139,8 @@ sleep 14
 foto 6-ventana
 
 journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.estudio|andromeda-estudio|estudio\.json' |
-    grep -vE '^(Starting|Started|Stopping|Stopped|Deactivated) ' | sort | uniq -c | head -n 20 | while read -r renglon; do dato registro "${renglon}"; done
-dato avc "$(journalctl -b -q --no-pager --grep='avc:.*denied' 2>/dev/null | grep -iE 'andromeda|pipewire|cpu_dma' | head -n 3 | tr '\n' ' ')"
+    grep -vE '^(Starting|Started|Stopping|Stopped|Deactivated) |SIGKILL|status=9/KILL|Failed with result .signal' | sort | uniq -c | head -n 20 | while read -r renglon; do dato registro "${renglon}"; done
+dato avc "$(journalctl -b -q --no-pager -o cat --grep='avc:.*denied' 2>/dev/null | grep -E 'comm="(andromeda|pipewire|wireplumber|pw-|guitarix|ardour|cyclictest)|cpu_dma_latency' | head -n 3 | tr '\n' ' ')"
 di fin
 sleep 5
 systemctl disable andromeda-prueba.service >/dev/null 2>&1

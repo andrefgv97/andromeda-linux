@@ -110,6 +110,17 @@ class Escalera(unittest.TestCase):
         orden, fin = self.recorre({128: 9, 256: 2, 512: 1})
         self.assertEqual((orden, fin["veredicto"], fin["aguanta"]), ([128, 256, 512], "cortes", 0))
 
+    def test_el_resultado_guardado_se_dice_en_el_idioma_de_hoy(self):
+        with CasaDePrueba():
+            comun.escribir_json(estudio.ruta_resultado(), {"escalones": [{"buffer": 128, "cortes": 0}, {"buffer": 64, "cortes": 3}], "titulo": "Listo para grabar", "puntos": []})
+            for idioma, titulo in (("es_MX.UTF-8", "Listo para grabar"), ("en_US.UTF-8", "Ready to record")):
+                dicho = subprocess.run([sys.executable, "-B", str(RAIZ / "usr/bin/andromeda-estudio"), "resultado"], capture_output=True, text=True, check=True,
+                                       env={**os.environ, "LANG": idioma, "LC_ALL": "", "LC_MESSAGES": "", "LANGUAGE": ""}).stdout
+                self.assertEqual((json.loads(dicho)["titulo"], json.loads(dicho)["aguanta"]), (titulo, 128))
+            estudio.ruta_resultado().unlink()
+            dicho = subprocess.run([sys.executable, "-B", str(RAIZ / "usr/bin/andromeda-estudio"), "resultado"], capture_output=True, text=True, check=True).stdout
+            self.assertEqual(json.loads(dicho), {})
+
     def test_en_una_maquina_virtual_no_promete_nada(self):
         fin = estudio_prueba.conclusion({1024: 0}, virtual=True)
         self.assertEqual((fin["veredicto"], fin["aguanta"]), ("virtual", 0))

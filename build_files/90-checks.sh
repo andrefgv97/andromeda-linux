@@ -296,6 +296,9 @@ if [[ -z "${ROOT}" ]]; then
     for programa in ardour9 guitarix org.rncbc.qpwgraph; do
         [[ -s "/usr/share/applications/${programa}.desktop" ]]
     done
+    # Guitarix encuentra sus sonidos de fábrica donde los archivos sí tienen fecha (paso 80).
+    [[ "$(readlink /usr/share/gx_head/factorysettings)" == /etc/gx_head/factorysettings && -s /etc/gx_head/factorysettings/dirlist.js ]]
+    [[ -s /usr/share/user-tmpfiles.d/andromeda-guitarix.conf ]]
     # Los programas de audio encuentran el JACK de PipeWire, no otro.
     jack="$(ldconfig -p | awk '/libjack\.so\.0 \(libc6,(x86-64|AArch64)\)/ && !camino { camino = $NF } END { print camino }')"
     [[ "${jack}" == */pipewire-*/jack/* ]]

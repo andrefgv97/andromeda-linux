@@ -306,7 +306,7 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | Ruta | Qué es |
 |---|---|
 | `Containerfile` | Receta de la imagen: parte de Bazzite y corre los pasos de `build_files/` |
-| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `77` Despegue, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso |
+| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `77` Despegue, `80` programas del estudio, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso |
 | `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `maquina.sh` prueba la Cuarentena completa y `arranque/` enciende la imagen en una máquina virtual y revisa el Modo Estudio; las dos corren en los pull requests |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |

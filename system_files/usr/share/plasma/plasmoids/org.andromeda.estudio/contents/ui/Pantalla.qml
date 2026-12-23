@@ -26,7 +26,7 @@ Item {
         if (r.avance) {
             const a = r.avance;
             const cortes = a.cortes === 0 ? Estilo.t("sin cortes", "no dropouts") : a.cortes === 1 ? Estilo.t("1 corte", "1 dropout") : a.cortes + Estilo.t(" cortes", " dropouts");
-            return { titulo: Estilo.t("Probando ", "Testing ") + a.buffer, texto: a.segundo < 3 ? Estilo.t("acomodándose…", "settling…") : cortes,
+            return { titulo: Estilo.t("Probando ", "Testing ") + a.buffer, texto: a.segundo < 3 ? Estilo.t("ajustando…", "settling…") : cortes,
                      color: a.cortes > 0 ? alerta : fosforo, parte: a.total ? a.segundo / a.total : 0 };
         }
         if (r.leyendo) {

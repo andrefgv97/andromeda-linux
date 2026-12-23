@@ -183,6 +183,7 @@ def juzgar(datos):
     notas.append(f"peor retraso del procesador en la prueba: {sonido.get('retraso_us')} µs")
     notas.append(f"a 128 muestras en la máquina virtual: {uno('sonido_128')}")
     pide(uno("guitarix").isdigit() and int(uno("guitarix")) > 0, "Guitarix no se conectó al audio")
+    pide(uno("guitarix_aviso") == "[]", f"Guitarix abrió con un aviso de error: {uno('guitarix_aviso')}")
     pide(uno("ardour").isdigit() and int(uno("ardour")) > 0, "Ardour no abrió")
     avisos += [f"el registro dice: {r}" for r in datos.get("registro", [])]
     avisos += [f"servicio con fallas: {f}" for f in datos.get("falla", [])]
