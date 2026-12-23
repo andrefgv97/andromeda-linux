@@ -278,9 +278,10 @@ class Cambiar(unittest.TestCase):
         self.assertEqual(ruta.read_text(), "[General]\ntheme=AndromedaLino\n\n[Applications]\nKvFlat=vlc\n")
 
     def test_si_plasma_no_puede_no_se_cambia_nada_mas(self):
-        with mock.patch.object(temas, "_corre", return_value=mock.Mock(returncode=1, stdout="")):
+        with mock.patch.object(temas, "_corre", return_value=mock.Mock(returncode=1, stdout="", stderr="qt: sin pantalla\nNo hay sesión.\n")):
             self.assertFalse(temas.poner(temas.buscar("lino")))
         self.assertEqual(self.puestos, {})
+        self.assertEqual(temas.motivo[-1], "No hay sesión.")
 
 
 class Nombres(unittest.TestCase):

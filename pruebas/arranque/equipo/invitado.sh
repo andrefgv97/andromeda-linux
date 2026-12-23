@@ -327,13 +327,14 @@ en_sesion dolphin "/var/home/${quien}"
 sleep 8
 dato tema_antes "$(vestido)"
 desde="$(date +%s%3N)"
-como andromeda tema lino >/run/tema.txt 2>&1
-dato tema_lino "$(($(date +%s%3N) - desde)) ms: $(sed 's/\x1b\[[0-9;]*m//g' /run/tema.txt | head -c 200)"
+# Desde adentro de la sesión, como quien lo escribe en su terminal.
+como systemd-run --user --quiet --collect --wait --pipe --slice=app.slice --setenv=LANG=es_MX.UTF-8 andromeda tema lino >/run/tema.txt 2>&1
+dato tema_lino "$(($(date +%s%3N) - desde)) ms: $(sed 's/\x1b\[[0-9;]*m//g' /run/tema.txt | head -c 500)"
 sleep 8
 dato tema_con "$(vestido)"
 foto 8i-tema-lino
 # Como lo hace Ajustes: Plasma cambia lo suyo, y lo demás se da cuenta solo.
-como plasma-apply-lookandfeel --apply org.andromeda.cosmico.desktop >/dev/null 2>&1
+como systemd-run --user --quiet --collect --wait --slice=app.slice plasma-apply-lookandfeel --apply org.andromeda.cosmico.desktop >/dev/null 2>&1
 espera 30 bash -c "grep -q cosmico /var/home/${quien}/.local/state/andromeda/tema-puesto.json"
 sleep 8
 dato tema_luego "$(vestido)"
@@ -351,7 +352,7 @@ dato agujero_apagado "$(nombres) $(agujero estado | jq -c .encendido)"
 andromeda-agujero on --json >/run/agujero.txt 2>&1      # quien lo enciende desde la ventana da su contraseña
 sleep 2
 dato agujero_encendido "$(nombres) $(agujero estado | jq -c '[.encendido, .nivel, (.tragadas >= 2), (.listas.cuantas > 300000)]')"
-dato agujero_servicio "$(systemctl is-active andromeda-agujero.service) $(ps -o label= -p "$(systemctl show -P MainPID andromeda-agujero.service)") $(cat /run/agujero.txt | head -c 200)"
+dato agujero_servicio "$(systemctl is-active andromeda-agujero.service) $(ps -o label= -p "$(systemctl show -P MainPID andromeda-agujero.service)") $(cat /run/agujero.txt | head -c 500)"
 # Por el camino de los programas de siempre: la biblioteca del sistema, y el DNS en 127.0.0.53.
 dato agujero_programas "$(como python3 - <<'FIN'
 import socket, struct
@@ -412,7 +413,7 @@ dato horas_apagar "$(systemctl is-enabled andromeda-ecos-horas.timer 2>/dev/null
 
 # ── Una cabina y su fader ────────────────────────────────────────────────────
 como timeout 90 andromeda-cabina nueva prueba --sin-internet >/run/cabina.txt 2>&1
-dato cabina_nueva "$(como andromeda-cabina lista --json 2>/dev/null | head -c 400) $(tail -n 2 /run/cabina.txt | head -c 200)"
+dato cabina_nueva "$(como andromeda-cabina lista --json 2>/dev/null | head -c 400) $(tail -n 2 /run/cabina.txt | head -c 500)"
 # shellcheck disable=SC2016  # lo de adentro lo expande la cabina
 como timeout 60 andromeda-cabina abrir prueba sh -c 'for i in 1 2 3 4 5 6; do (while :; do :; done) & done; wait' >/dev/null 2>&1
 gasto() { # gasto SEGUNDOS: qué parte de todo el procesador usan las apps de la cabina

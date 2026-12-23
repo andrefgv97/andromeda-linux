@@ -597,7 +597,9 @@ def juzgar(datos):
     for titulo, clave in (("Modo Estudio", "estudio"), ("Ecos", "ecos"), ("Cabinas", "cabinas")):
         pide(ventanas.get(titulo) == f"applications:andromeda-{clave}.desktop", f"la barra de tareas no reconoce «{titulo}»: {uno('ventanas')}")
     pide("Andromeda Linux" in uno("saludo"), f"la terminal no saludó: {uno('saludo')}")
-    avisos += [f"el registro dice: {r}" for r in datos.get("registro", [])]
+    for renglon in datos.get("registro", []):
+        # Un widget que no carga deja su ventana con un mensaje de error: eso no se perdona.
+        (fallos if "error when loading applet" in renglon else avisos).append(f"el registro dice: {renglon}")
     avisos += [f"servicio con fallas: {f}" for f in datos.get("falla", [])]
     pide(not uno("avc"), f"SELinux detuvo algo del audio: {uno('avc')}")
     notas += [f"SELinux: {renglon}" for renglon in datos.get("selinux", [])]

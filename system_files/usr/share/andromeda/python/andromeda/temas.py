@@ -150,11 +150,16 @@ def sanar():
 
 
 # ── Cambiar de tema ──────────────────────────────────────────────────────────
+motivo = []                     # lo que dijo Plasma si no pudo
+
+
 def poner(tema, fondo=None):
     """Pone un tema completo. `fondo`: True cambia el fondo aunque sea una foto propia; False no lo toca."""
     with _turno():
         r = _corre("plasma-apply-lookandfeel", "--apply", tema["global"], espera=60)
         if not r or r.returncode != 0:
+            dice = [x.strip() for x in (f"{r.stdout}\n{r.stderr}" if r else "").splitlines() if x.strip()]
+            motivo.append(dice[-1] if dice else f"plasma-apply-lookandfeel: {r.returncode if r else '?'}")
             return False
         return _seguir(True, fondo)
 

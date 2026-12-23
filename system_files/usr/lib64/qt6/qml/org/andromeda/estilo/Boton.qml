@@ -20,6 +20,7 @@ Item {
     property bool redondo: false
     property int letra: 13                   // el tamaño del texto; el botón crece con él
     property var color: null                 // «transparent»: sin fondo, solo su ícono
+    property var filo: null                  // la orilla, cuando dice algo (una salida que está sonando)
     property real radius: redondo ? height / 2 : 9
     readonly property bool liso: color !== null && Qt.color(color).a === 0
     signal clicked()
@@ -65,11 +66,11 @@ Item {
 
             Rectangle {
                 anchors.fill: parent
-                visible: boton.activeFocus
+                visible: boton.activeFocus || !!boton.filo
                 radius: boton.redondo ? width / 2 : 6
                 color: "transparent"
                 border.width: 2
-                border.color: Estilo.cian
+                border.color: boton.activeFocus ? Estilo.cian : boton.filo || "transparent"
             }
         }
     }
@@ -83,7 +84,7 @@ Item {
                  : boton.destacado ? Qt.rgba(0.545, 0.361, 0.965, area.pressed ? 0.95 : (area.containsMouse ? 0.85 : 0.75))
                                    : Qt.rgba(0.91, 0.90, 1, area.pressed ? 0.2 : (area.containsMouse ? 0.13 : 0.08))
             border.width: boton.activeFocus ? 2 : 1
-            border.color: boton.activeFocus ? Estilo.cian : Qt.rgba(1, 1, 1, boton.destacado ? 0.3 : 0.1)
+            border.color: boton.activeFocus ? Estilo.cian : boton.filo ? boton.filo : Qt.rgba(1, 1, 1, boton.destacado ? 0.3 : 0.1)
 
             // Brillo de gota en el botón destacado.
             Rectangle {

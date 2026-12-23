@@ -45,7 +45,8 @@ def main():
             hay = {k: ", ".join(x["corto"][k] for x in temas.lista()) for k in ("es", "en")}
             comun.salir(f"No conozco el tema «{' '.join(resto[1:])}». Hay: {hay['es']}.", f"I do not know the theme “{' '.join(resto[1:])}”. There are: {hay['en']}.", 2)
         if not temas.poner(tema, True if opciones & {"--con-fondo", "--with-wallpaper"} else False if opciones & {"--sin-fondo", "--keep-wallpaper"} else None):
-            comun.salir("Plasma no pudo poner el tema.", "Plasma could not apply the theme.")
+            dice = f": {temas.motivo[-1]}" if temas.motivo else "."
+            comun.salir(f"Plasma no pudo poner el tema{dice}", f"Plasma could not apply the theme{dice}")
         if "--json" in opciones:
             print(json.dumps({"puesto": tema["id"]}))
         else:

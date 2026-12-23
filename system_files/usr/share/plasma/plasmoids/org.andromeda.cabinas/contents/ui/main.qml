@@ -199,7 +199,7 @@ PlasmoidItem {
             onMandoChanged: if (mando) forceActiveFocus()
         }
 
-        Etiqueta {
+        Rotulo {
             visible: !!raiz.actual
             z: 2
             x: principal.x + 46
@@ -260,7 +260,7 @@ PlasmoidItem {
                         onPedirFoto: ordenes.pedir([raiz.programa, "hacer", otra.modelData, '{"hacer":"ver","sin_cursor":true}'], () => { otra.fotos += 1; })
                     }
 
-                    Etiqueta {
+                    Rotulo {
                         x: 18
                         y: parent.height - 19
                         rotation: 0.9
