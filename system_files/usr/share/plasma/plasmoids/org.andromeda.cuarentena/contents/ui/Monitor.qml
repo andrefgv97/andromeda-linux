@@ -77,7 +77,7 @@ Item {
             visible: !monitor.calma
             opacity: 0.10
             Repeater {
-                model: Math.floor(cristal.height / 3)
+                model: Math.max(0, Math.floor(cristal.height / 3))
                 Item {
                     width: cristal.width
                     height: 3

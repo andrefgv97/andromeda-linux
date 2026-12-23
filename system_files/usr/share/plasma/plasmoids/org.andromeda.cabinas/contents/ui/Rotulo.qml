@@ -1,6 +1,7 @@
 /*
     El nombre de la cabina en cinta de rotuladora: plástico de color con las letras
-    realzadas, pegado un poco chueco.
+    realzadas, pegado un poco chueco. (No se puede llamar «Etiqueta»: así se llama el rotulito de
+    las tarjetas, en org.andromeda.estilo, y entre dos iguales Qt escoge el importado.)
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
