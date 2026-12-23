@@ -1,0 +1,66 @@
+#!/usr/bin/python3
+"""Lo que hace falta un administrador para cambiar del Agujero Negro:
+
+    andromeda-agujero-interruptor on | off                enciende o apaga el filtro, y así se queda
+    andromeda-agujero-interruptor navegador on | off      pide a Firefox (Flatpak) que use uBlock Origin
+
+Lo llama «andromeda agujero» con pkexec (org.andromedalinux.agujero.policy).
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+UNIDAD = "andromeda-agujero.service"
+FIREFOX = Path(os.environ.get("ANDROMEDA_FIREFOX", "/var/lib/flatpak/extension/org.mozilla.firefox.systemconfig")) / os.uname().machine / "stable/policies/policies.json"
+UBLOCK = "uBlock0@raymondhill.net"
+# «normal_installed»: Firefox lo baja de su propia tienda y la persona lo puede quitar.
+PEDIDO = {"installation_mode": "normal_installed", "install_url": "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"}
+
+
+def navegador(encender):
+    """En las políticas de Firefox solo se toca lo nuestro: lo demás que haya se queda."""
+    try:
+        datos = json.loads(FIREFOX.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        datos = {}
+    except ValueError:
+        sys.exit(f"{FIREFOX} no se entiende: no lo toco.")
+    politicas = datos.setdefault("policies", {})
+    extensiones = politicas.setdefault("ExtensionSettings", {})
+    if encender:
+        extensiones[UBLOCK] = PEDIDO
+    else:
+        extensiones.pop(UBLOCK, None)
+        if not extensiones:
+            politicas.pop("ExtensionSettings")
+    if not politicas:
+        datos.pop("policies")
+    if not datos:
+        FIREFOX.unlink(missing_ok=True)
+        return
+    FIREFOX.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    nuevo = FIREFOX.with_name(".policies.nuevo")
+    nuevo.write_text(json.dumps(datos, indent=1) + "\n", encoding="utf-8")
+    nuevo.chmod(0o644)
+    os.replace(nuevo, FIREFOX)
+
+
+def main():
+    os.umask(0o022)
+    orden = sys.argv[1:]
+    if orden in (["on"], ["off"]):
+        return subprocess.run(["systemctl", "enable" if orden == ["on"] else "disable", "--now", UNIDAD]).returncode
+    if orden in (["navegador", "on"], ["navegador", "off"]):
+        navegador(orden[1] == "on")
+        return 0
+    sys.exit("uso: andromeda-agujero-interruptor on|off | navegador on|off")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,49 @@
+# Agujero Negro: se traga anuncios, rastreadores y estafas en todo el equipo. Es un filtro de
+# nombres: systemd-resolved le pregunta antes de buscar cada uno. Lo enciende la ventana
+# «Agujero Negro» o «andromeda agujero on»; viene apagado de fábrica.
+[Unit]
+Description=Agujero Negro: filtro de anuncios y estafas en todo el equipo
+Documentation=https://github.com/andrefgv97/andromeda-linux
+
+[Service]
+Type=notify
+ExecStart=/usr/libexec/andromeda-agujero
+Restart=on-failure
+RestartSec=2
+# Resolved busca aquí a quién preguntarle.
+RuntimeDirectory=systemd/resolve.hook andromeda-agujero
+RuntimeDirectoryPreserve=yes
+StateDirectory=andromeda-agujero
+StateDirectoryMode=0700
+ConfigurationDirectory=andromeda
+# Con este contexto, la política de SELinux deja que resolved le hable. Lo que puede hacer lo
+# limita lo que sigue: ni red, ni carpetas personales, ni permisos de administrador.
+SELinuxContext=system_u:unconfined_r:unconfined_t:s0
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+MemoryMax=192M
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target

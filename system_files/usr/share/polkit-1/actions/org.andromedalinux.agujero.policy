@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Andromeda Linux: encender o apagar el filtro cambia el internet de todas las cuentas, así que
+     pide la contraseña de un administrador. Pausarlo o permitir un sitio, no. -->
+<policyconfig>
+  <vendor>Andromeda Linux</vendor>
+  <action id="org.andromedalinux.agujero">
+    <description>Turn the Black Hole on or off</description>
+    <description xml:lang="es">Encender o apagar el Agujero Negro</description>
+    <message>Authentication is required to change the Black Hole, which works for every account</message>
+    <message xml:lang="es">Escribe tu contraseña para cambiar el Agujero Negro, que trabaja para todas las cuentas</message>
+    <icon_name>andromeda-agujero</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/andromeda-agujero-interruptor</annotate>
+  </action>
+</policyconfig>
