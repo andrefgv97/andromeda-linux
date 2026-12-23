@@ -47,6 +47,18 @@ Rectangle {
         anchors.fill: parent
         opacity: 0
 
+        // El plato, con los puntos del estroboscopio: es el de la pantalla de arranque, donde el
+        // brazo espera levantado (assets/arranque/generar.py).
+        Image {
+            x: raiz.centroX - width / 2
+            y: raiz.centroY - height / 2
+            width: raiz.lado * 1.12
+            height: width
+            source: "images/plato.png"
+            smooth: true
+            mipmap: true
+        }
+
         Image {
             x: raiz.centroX - width / 2
             y: raiz.centroY - height / 2
@@ -57,8 +69,11 @@ Rectangle {
             mipmap: true
         }
 
+        // Gira como cualquier disco, a 33⅓ y en el sentido de las manecillas. Va reflejada para que
+        // sus brazos queden atrás al girar, como en una galaxia de verdad.
         Image {
             id: galaxia
+            mirror: true
             x: raiz.centroX - width / 2
             y: raiz.centroY - height / 2
             width: raiz.lado * 0.98
@@ -69,8 +84,8 @@ Rectangle {
 
             RotationAnimator on rotation {
                 from: 0
-                to: -360
-                duration: 7000
+                to: 360
+                duration: 1800
                 loops: Animation.Infinite
                 running: raiz.visible
             }

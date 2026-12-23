@@ -1,0 +1,65 @@
+[Plymouth Theme]
+Name=Andromeda
+Description=El disco-galaxia gira a 33⅓ mientras el equipo enciende
+ModuleName=two-step
+
+[two-step]
+Font=Tomorrow 12
+TitleFont=Tomorrow 26
+ImageDir=/usr/share/plymouth/themes/andromeda
+HorizontalAlignment=.5
+VerticalAlignment=.44
+WatermarkHorizontalAlignment=.5
+WatermarkVerticalAlignment=.757
+DialogHorizontalAlignment=.5
+DialogVerticalAlignment=.42
+TitleHorizontalAlignment=.5
+TitleVerticalAlignment=.382
+Transition=none
+TransitionDuration=0.0
+BackgroundStartColor=0x0B0B1E
+BackgroundEndColor=0x151034
+ProgressBarBackgroundColor=0x2A2560
+ProgressBarForegroundColor=0xC4B5FD
+DialogClearsFirmwareBackground=true
+MessageBelowAnimation=true
+
+[boot-up]
+UseEndAnimation=false
+UseFirmwareBackground=false
+
+[shutdown]
+UseEndAnimation=false
+UseFirmwareBackground=false
+
+[reboot]
+UseEndAnimation=false
+UseFirmwareBackground=false
+
+[updates]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Actualizando · Updating
+SubTitle=No apagues el equipo · Do not turn off your computer
+
+[system-upgrade]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Actualizando el sistema · Upgrading system
+SubTitle=No apagues el equipo · Do not turn off your computer
+
+[firmware-upgrade]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Actualizando el firmware · Upgrading firmware
+SubTitle=No apagues el equipo · Do not turn off your computer
+
+[system-reset]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Restableciendo el sistema · Resetting system
+SubTitle=No apagues el equipo · Do not turn off your computer
