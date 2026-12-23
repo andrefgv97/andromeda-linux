@@ -112,7 +112,7 @@ for tema in "${ROOT}"/usr/share/icons/Andromeda-*; do
 done
 if [[ -z "${ROOT}" ]]; then
     [[ -s /usr/lib64/qt6/plugins/styles/libkvantum.so ]]
-    [[ -z "$(find /usr/share/Kvantum /usr/share/color-schemes -maxdepth 1 -name 'Kv*')" ]]
+    [[ -z "$(find /usr/share/Kvantum /usr/share/color-schemes -mindepth 1 -maxdepth 1 -name 'Kv*')" ]]
     [[ "$(/usr/libexec/andromeda-tema lista --json | jq -r '[.temas[].id] | join(" ")')" == cosmico* ]]
     XDG_RUNTIME_DIR=/tmp systemd-analyze --user verify /usr/lib/systemd/user/andromeda-tema.{path,service}
     while IFS= read -r letra; do

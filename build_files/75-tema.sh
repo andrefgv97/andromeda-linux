@@ -76,8 +76,8 @@ done
 
 # De Kvantum solo se usa el motor. Sus treinta temas llenarían de esquemas de color ajenos la lista
 # de Ajustes, y su app de configuración sale sobrando: aquí el estilo lo elige cada tema.
-find "${ROOT}/usr/share/Kvantum" "${ROOT}/usr/share/color-schemes" -maxdepth 1 \
-    \( -name 'Kv[A-Z]*' -o -name 'KvantumAlt' \) -exec rm -rf {} + 2>/dev/null || true
+find "${ROOT}/usr/share/Kvantum" "${ROOT}/usr/share/color-schemes" -mindepth 1 -maxdepth 1 -name 'Kv*' \
+    -exec rm -rf {} + 2>/dev/null || true
 if [[ -f "${ROOT}/usr/share/applications/kvantummanager.desktop" ]]; then
     sed -i -e '/^NoDisplay=/d' -e 's/^\[Desktop Entry\]$/&\nNoDisplay=true/' \
         "${ROOT}/usr/share/applications/kvantummanager.desktop"
