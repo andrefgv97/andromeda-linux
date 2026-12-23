@@ -1,6 +1,12 @@
 /*
     Estilo de los widgets de Andromeda: colores, letras e imágenes comunes.
-    Las imágenes salen de assets/widgets/generar.py.
+
+    En el escritorio los widgets se visten con el tema que esté puesto: sus tarjetas, botones e
+    interruptores salen del estilo de Plasma de ese tema, y aquí están sus colores y sus letras.
+    Las ventanas grandes (Despegue, Cabinas, Agujero Negro…) corren cada una por su cuenta y
+    conservan su propio mundo, el violeta.
+
+    Las imágenes salen de assets/widgets/generar.py y de assets/temas/objetos.py.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -9,21 +15,55 @@
 pragma Singleton
 
 import QtQuick
+import org.kde.ksvg as KSvg
 
 QtObject {
-    readonly property color texto: "#E8E6FF"
-    readonly property color textoSuave: Qt.rgba(0.91, 0.90, 1, 0.64)
-    readonly property color textoTenue: Qt.rgba(0.91, 0.90, 1, 0.45)
-    readonly property color violeta: "#8B5CF6"
-    readonly property color cian: "#22D3EE"
-    readonly property color rosa: "#F472B6"
-    readonly property color noche: "#0B0B1E"
-    readonly property color hueco: Qt.rgba(0.91, 0.90, 1, 0.07)
-    readonly property color filo: Qt.rgba(0.91, 0.90, 1, 0.12)
+    id: estilo
 
-    // Letras del tema: Syncopate para títulos y números grandes, Tomorrow para todo lo demás.
-    readonly property string letraTitulos: "Syncopate"
-    readonly property string letra: "Tomorrow"
+    // El nombre del estilo de Plasma: andromeda-lino → lino. Cambia solo al cambiar de tema.
+    readonly property string tema: {
+        const puesto = Qt.application.name === "plasmashell" ? String(KSvg.ImageSet.imageSetName).replace("andromeda-", "") : "";
+        return vestidos[puesto] !== undefined ? puesto : "cosmico";
+    }
+    readonly property bool vestido: tema !== "cosmico"
+    readonly property var este: vestido ? Object.assign({}, vestidos.cosmico, vestidos[tema]) : vestidos.cosmico
+
+    // Cada tema dice solo lo que cambia. «violeta», «cian» y «rosa» son los nombres de siempre:
+    // lo principal, lo que está bien o encendido, y lo que llama la atención.
+    readonly property var vestidos: ({
+        "cosmico": {
+            "texto": "#E8E6FF", "suave": 0.64, "tenue": 0.45, "principal": "#8B5CF6", "bien": "#22D3EE", "alerta": "#F472B6", "noche": "#0B0B1E",
+            "hueco": "#12E8E6FF", "filo": "#1FE8E6FF", "aguja": "#F4F2FF", "pendulo": "#E8E6FF", "pesa": "#22D3EE", "eje": ["#B49BFF", "#6D3FE0"], "dial": "#1A1545",
+            "titulos": "Syncopate", "letra": "Tomorrow", "etiqueta": "Tomorrow", "etiquetaPuntos": 12, "mayusculas": false, "relieve": "",
+            "numero": "#E8E6FF", "placa": null, "imagenes": []
+        },
+        "lino": {
+            "texto": "#F2EBE0", "suave": 0.72, "tenue": 0.56, "principal": "#5F92E0", "bien": "#F0CF8E", "alerta": "#F08A78", "noche": "#1D110A",
+            "hueco": "#48000000", "filo": "#3DF0D9B0", "aguja": "#F6EFE4", "pendulo": "#5A4A3C", "pesa": "#D9B266", "eje": ["#F3DFAE", "#8A6A34"], "dial": "#2A1A10",
+            "titulos": "Alfa Slab One", "letra": "Noto Sans", "etiqueta": "Martian Mono", "etiquetaPuntos": 10, "mayusculas": true, "relieve": "#B4000000",
+            "numero": "#EDD9AE", "placa": { "texto": "#2A1A10", "relieve": "#90FFF3D6" },
+            "imagenes": ["metronomo", "vinilo", "etiqueta", "grabar", "cielo", "esfera"]
+        }
+    })
+
+    readonly property color texto: este.texto
+    readonly property color textoSuave: velo(este.suave)
+    readonly property color textoTenue: velo(este.tenue)
+    readonly property color violeta: este.principal
+    readonly property color cian: este.bien
+    readonly property color rosa: este.alerta
+    readonly property color noche: este.noche
+    readonly property color hueco: este.hueco
+    readonly property color filo: este.filo
+    readonly property color aguja: este.aguja
+    readonly property color pendulo: este.pendulo
+    readonly property color pesa: este.pesa
+    readonly property color numero: este.numero
+    readonly property var eje: este.eje
+
+    // Letras: títulos y números grandes, texto, y los rotulitos de cada tarjeta.
+    readonly property string letraTitulos: este.titulos
+    readonly property string letra: este.letra
 
     readonly property bool espanol: Qt.locale().name.startsWith("es")
 
@@ -31,9 +71,21 @@ QtObject {
         return espanol ? es : en;
     }
 
+    // El color del texto, casi transparente: para líneas, huecos y lo que está bajo el puntero.
+    function velo(cuanto) {
+        const c = Qt.color(este.texto);
+        return Qt.rgba(c.r, c.g, c.b, cuanto);
+    }
+
+    // Un color con esa opacidad.
+    function conAlfa(color, cuanto) {
+        const c = Qt.color(color);
+        return Qt.rgba(c.r, c.g, c.b, cuanto);
+    }
+
     // Ruta de una imagen del estilo; con pantallas de alta densidad Qt usa la @2x.
     function imagen(nombre) {
-        return Qt.resolvedUrl(nombre + ".png");
+        return Qt.resolvedUrl((este.imagenes.indexOf(nombre) >= 0 ? tema + "/" : "") + nombre + ".png");
     }
 
     // 3:48 a partir de segundos.
