@@ -70,15 +70,19 @@ Item {
     }
 
     // plasmawindowed abre la ventana del tamaño mínimo; si cabe, se agranda al ideal.
-    // Después recuerda el tamaño que le dejes.
+    // Después recuerda el tamaño que le dejes. En un equipo ocupado, Plasma la acomoda tarde y
+    // le devuelve el mínimo: por eso se pide unas cuantas veces.
     Timer {
-        interval: 60
+        property int veces: 0
+        interval: 60 + 240 * veces
+        repeat: veces < 4
         running: true
         onTriggered: {
             const w = escenario.Window.window;
             escenario.ventanaQt = w;
-            if (w && w.width < escenario.anchoIdeal && Screen.desktopAvailableWidth >= escenario.anchoIdeal + 100
-                    && Screen.desktopAvailableHeight >= escenario.altoIdeal + 100) {
+            veces += 1;
+            if (w && w.width <= Math.max(escenario.Layout.minimumWidth, w.minimumWidth) + 1 && w.width < escenario.anchoIdeal
+                    && Screen.desktopAvailableWidth >= escenario.anchoIdeal + 100 && Screen.desktopAvailableHeight >= escenario.altoIdeal + 100) {
                 w.width = escenario.anchoIdeal;
                 w.height = escenario.altoIdeal;
             }
