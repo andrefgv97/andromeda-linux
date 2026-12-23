@@ -393,6 +393,9 @@ def juzgar(datos):
         pide({k: luego.get(k) for k in apagado} == apagado and luego.get("perfil") == antes.get("perfil"),
              f"{nombre} no volvió todo: antes «{uno('antes')}», después «{luego}»")
 
+    pide((como_json("perfil_versiones") or ["", "?"])[1] == "", f"cambiar el modo de energía dejó una versión en espera: {uno('perfil_versiones')}")
+    notas.append(f"cambiar el modo de energía tardó {uno('perfil_ms')} ms; tuned se queja de: {uno('perfil_quejas') or 'nada'}")
+
     sonido = como_json("sonido")
     pide(sonido.get("veredicto") == "virtual", f"la prueba de sonido no terminó: {uno('sonido')}")
     pide(isinstance(sonido.get("retraso_us"), int), "cyclictest no pudo medir con los permisos de una cuenta normal")

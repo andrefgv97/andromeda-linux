@@ -175,6 +175,15 @@ como andromeda-estudio off >/dev/null 2>&1
 sleep 3
 dato al_apagar "$(puesto)"
 
+# Al cambiar de perfil, tuned le pregunta a bootc por los argumentos de arranque. Que no tarde, y
+# que no deje una versión en espera que nadie pidió.
+desde="$(date +%s%3N)"
+tuned-adm profile throughput-performance-bazzite >/dev/null 2>&1
+dato perfil_ms "$(($(date +%s%3N) - desde))"
+tuned-adm profile balanced-bazzite >/dev/null 2>&1
+dato perfil_quejas "$(grep -hE ' (ERROR|WARNING) ' /var/log/tuned/tuned.log 2>/dev/null | cut -d' ' -f3- | sort | uniq -c | sort -rn | head -n 4 | tr '\n' ' ')"
+dato perfil_versiones "$(versiones)"
+
 # ── Los programas del estudio ────────────────────────────────────────────────
 # Con un clic en las teclas del rack, que sigue abierto desde el primer clic.
 como andromeda-estudio on >/dev/null 2>&1
