@@ -21,37 +21,60 @@ RAIZ = pathlib.Path(__file__).resolve().parents[2]
 POSES = RAIZ / "system_files/usr/share/plasma/plasmoids/org.andromeda.despegue/contents/images"
 DESTINO = RAIZ / "system_files/usr/share/andromeda/saludo"
 
-ANILLO = (226, 240, 255)
-IRIS = (34, 211, 238)
-HONDO = (12, 132, 190)
-PUPILA = (10, 10, 30)
+BORDE = (24, 20, 58)
+PUPILA = (14, 18, 52)
 BRILLO = (255, 255, 255)
-PICO = (52, 60, 88)
-PICO_CLARO = (112, 122, 156)
-CEJA = (30, 24, 84)
+IRIS = (62, 128, 232)
+CLARO = (150, 226, 255)
+BLANCO = (222, 218, 240)
+CEJA = (26, 38, 140)
+PICO = (66, 70, 104)
+PICO_CLARO = (138, 146, 188)
+BOCA = (168, 44, 72)
 NOCHE = (34, 31, 70)
 
-# Un ojo de 4 × 4: anillo claro, iris cian, pupila y su brillo.
-OJO = ["aiia",
-       "ibpi",
-       "ippd",
-       "adda"]
-# El superusuario frunce el ceño: la ceja tapa la mitad de arriba.
+# Un ojo de 4 × 5: el delineado, la pupila con su brillo y el iris, que se aclara abajo.
+OJO = [".nn.",
+       "nbpn",
+       "nppn",
+       "iiii",
+       ".ll."]
+# El superusuario frunce el ceño: la ceja baja hacia el pico.
 OJO_SERIO_IZQ = ["cc..",
-                 "acca",
-                 "ibpi",
-                 "appa"]
+                 "nncc",
+                 "nbpn",
+                 "ippi",
+                 ".ll."]
 OJO_SERIO_DER = ["..cc",
-                 "acca",
-                 "ibpi",
-                 "appa"]
-TINTA = {"a": ANILLO, "i": IRIS, "d": HONDO, "p": PUPILA, "b": BRILLO, "c": CEJA}
+                 "ccnn",
+                 "nbpn",
+                 "ippi",
+                 ".ll."]
+PICO_ABIERTO = [".hs.",
+                "ssss",
+                ".mm."]
+PICO_CERRADO = [".hs.",
+                "ssss",
+                ".ss."]
+# El vinilo del DJ, con su galaxia en la etiqueta.
+VINILO = ["...rrrr...",
+          ".rroootrr.",
+          ".roooootr.",
+          "roooeeooor",
+          "rooevveoor",
+          "rooevveoor",
+          "roooeeooor",
+          ".rtooooor.",
+          ".rrtooorr.",
+          "...rrrr..."]
+TINTA = {"n": BORDE, "p": PUPILA, "b": BRILLO, "i": IRIS, "l": CLARO, "c": CEJA, "h": PICO_CLARO, "s": PICO, "m": BOCA, "w": BLANCO,
+         "r": (92, 116, 214), "o": (20, 20, 40), "t": (188, 200, 246), "e": (104, 84, 214), "v": (196, 172, 255)}
 
 # pose, alto en pixeles, recorte (izq, arriba, der, abajo), ojos (izq y der) y pico
 DIBUJOS = {
-    "piloto": ("sudo-piloto-saluda", 40, (7, 0, 38, 20), ((15, 8), (21, 8)), (19, 13), "normal"),
-    "dj": ("sudo-dj", 38, (0, 0, 37, 20), ((11, 5), (17, 5)), (15, 10), "normal"),
-    "superusuario": ("sudo-superusuario", 38, (3, 0, 28, 20), ((10, 4), (17, 4)), (14, 9), "serio"),
+    "piloto": ("sudo-piloto-saluda", 40, (1, 0, 30, 20), ((10, 11), (18, 9)), (14, 14), "normal"),
+    "dj": ("sudo-dj", 38, (0, 0, 34, 20), ((15, 8), (23, 8)), (19, 12), "normal"),
+    "superusuario": ("sudo-superusuario", 38, (4, 0, 29, 20), ((10, 8), (19, 8)), (15, 12), "serio"),
 }
 
 
@@ -63,17 +86,16 @@ def reducir(nombre, alto):
     return chica
 
 
-def ojo(im, donde, dibujo):
+def dibuja(im, donde, dibujo):
     for y, renglon in enumerate(dibujo):
         for x, letra in enumerate(renglon):
             if letra in TINTA:
                 im.putpixel((donde[0] + x, donde[1] + y), TINTA[letra] + (255,))
 
 
-def pico(im, donde):
-    x, y = donde
-    for dx, dy, color in ((0, 0, PICO_CLARO), (1, 0, PICO), (2, 0, PICO), (1, 1, PICO)):
-        im.putpixel((x + dx, y + dy), color + (255,))
+def limpia(im, donde, ancho=4, alto=5):
+    """Quita el ojo chiquito y borroso: deja las plumas blancas de la cara."""
+    dibuja(im, donde, ["w" * ancho] * alto)
 
 
 def tinta(pixel):
@@ -116,13 +138,13 @@ def main():
     hechos = []
     for nombre, (pose, alto, corte, ojos, donde_pico, gesto) in DIBUJOS.items():
         im = reducir(pose, alto)
-        if gesto == "serio":
-            ojo(im, ojos[0], OJO_SERIO_IZQ)
-            ojo(im, ojos[1], OJO_SERIO_DER)
-        else:
-            ojo(im, ojos[0], OJO)
-            ojo(im, ojos[1], OJO)
-        pico(im, donde_pico)
+        for donde, mirada in zip(ojos, (OJO_SERIO_IZQ, OJO_SERIO_DER) if gesto == "serio" else (OJO, OJO)):
+            limpia(im, donde)
+            dibuja(im, donde, mirada)
+        dibuja(im, donde_pico, PICO_CERRADO if gesto == "serio" else PICO_ABIERTO)
+        if nombre == "dj":
+            im.paste((0, 0, 0, 0), (0, 3, 8, 16))
+            dibuja(im, (0, 4), VINILO)
         busto = im.crop((corte[0], corte[1], min(corte[2], im.width), corte[3]))
         (DESTINO / f"{nombre}.ansi").write_text(ansi(busto), encoding="utf-8")
         (DESTINO / f"{nombre}-entero.ansi").write_text(ansi(im), encoding="utf-8")
