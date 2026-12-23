@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 # Abre una de las ventanas de Andromeda:
 #
-#   andromeda-ventana despegue|ecos|cabinas|cuarentena|estudio [ARGUMENTO]
+#   andromeda-ventana despegue|ecos|cabinas|cuarentena|estudio|suena [ARGUMENTO]
 #
 # Cada una es un plasmoide oculto que corre en su propia ventana, con su propio programa
 # (una copia de plasmawindowed que pone el paso 76): así el dock reconoce a cada una y
@@ -11,9 +11,9 @@ set -uo pipefail
 
 ventana="${1:-}"
 case "${ventana}" in
-despegue | ecos | cabinas | cuarentena | estudio) ;;
+despegue | ecos | cabinas | cuarentena | estudio | suena) ;;
 *)
-    echo "Uso: andromeda-ventana despegue|ecos|cabinas|cuarentena|estudio [ARGUMENTO]" >&2
+    echo "Uso: andromeda-ventana despegue|ecos|cabinas|cuarentena|estudio|suena [ARGUMENTO]" >&2
     exit 2
     ;;
 esac

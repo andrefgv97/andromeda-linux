@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Íconos de Ecos, Cabinas, Cuarentena y el Modo Estudio.
+"""Íconos de Ecos, Cabinas, Cuarentena, el Modo Estudio y ¿Por qué no suena?
 
 Como el emblema y los demás: solo degradados, elipses y trazos (sin filtros ni clipPath),
 para que el renderizador SVG de Qt los dibuje igual que un navegador.
@@ -119,8 +119,28 @@ def estudio():
           lambda x, y: math.hypot(x - 256, y - 270) > 150 and not (158 < x < 354 and y > 60), 7)
 
 
+def suena():
+    """El cable hace la pregunta: un signo de interrogación con luz adentro, y la clavija a punto de entrar."""
+    signo = "M160 208 C160 132 206 92 260 92 C324 92 356 136 356 182 C356 244 262 238 262 300"
+    aros = "".join(f'<rect x="236" y="{y}" width="52" height="3" fill="#14102E" opacity="0.5"/>' for y in range(318, 346, 7))
+    icono("andromeda-suena", f"""<circle cx="262" cy="190" r="190" fill="url(#aura)"/>
+  <path d="{signo}" fill="none" stroke="#05040F" stroke-width="54" stroke-linecap="round" opacity="0.55" transform="translate(5 9)"/>
+  <path d="{signo}" fill="none" stroke="#0D0A1C" stroke-width="48" stroke-linecap="round"/><path d="{signo}" fill="none" stroke="#2F2752" stroke-width="40" stroke-linecap="round"/>
+  <path d="{signo}" fill="none" stroke="#8F80D8" stroke-width="5" stroke-linecap="round" opacity="0.5" transform="translate(-9 -9)"/>
+  <path d="{signo}" fill="none" stroke="url(#luz)" stroke-width="20" stroke-linecap="round"/><path d="{signo}" fill="none" stroke="#F6FFFF" stroke-width="7" stroke-linecap="round" opacity="0.88"/>
+  <circle cx="204" cy="108" r="26" fill="url(#cian)"/><circle cx="350" cy="152" r="22" fill="url(#rosa)"/>
+  <rect x="246" y="284" width="32" height="26" rx="6" fill="#1B1638"/><rect x="236" y="304" width="52" height="66" rx="8" fill="url(#metal)"/>{aros}<rect x="236" y="350" width="52" height="9" fill="#22D3EE" opacity="0.9"/>
+  <rect x="254" y="370" width="16" height="30" fill="url(#oro)"/><rect x="254" y="386" width="16" height="4" fill="#1B1638"/><path d="M254 392 h16 l-3 9 3 6 c-1 9 -4 13 -8 16 c-4 -3 -7 -7 -8 -16 l3 -6 z" fill="url(#oro)"/>
+  <ellipse cx="262" cy="452" rx="64" ry="22" fill="url(#cian)" opacity="0.7"/><ellipse cx="262" cy="452" rx="38" ry="13" fill="url(#metalv)"/><ellipse cx="262" cy="451" rx="20" ry="6.500" fill="#07060F"/>""",
+          """<radialGradient id="aura"><stop offset="0" stop-color="#8B5CF6" stop-opacity="0.40"/><stop offset="1" stop-color="#8B5CF6" stop-opacity="0"/></radialGradient>
+    <linearGradient id="luz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="0.5" stop-color="#7DD3FC"/><stop offset="1" stop-color="#C084FC"/></linearGradient>
+    <linearGradient id="oro" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7A531A"/><stop offset="0.3" stop-color="#FFF0BF"/><stop offset="0.55" stop-color="#D4A548"/><stop offset="1" stop-color="#6B4714"/></linearGradient>""",
+          libre=lambda x, y: math.hypot(x - 262, y - 180) > 128 and abs(x - 262) > 52, semilla=23)
+
+
 if __name__ == "__main__":
     ecos()
     cabinas()
     cuarentena()
     estudio()
+    suena()

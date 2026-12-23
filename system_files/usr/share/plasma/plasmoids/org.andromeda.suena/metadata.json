@@ -1,0 +1,22 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "Multimedia",
+        "Description": "Follow the sound from your instrument to the speakers and fix it where it stops",
+        "Description[es]": "Sigue el sonido desde tu instrumento hasta las bocinas y arréglalo donde se corta",
+        "Icon": "andromeda-suena",
+        "Id": "org.andromeda.suena",
+        "License": "GPL-2.0-or-later",
+        "Name": "Why Is There No Sound?",
+        "Name[es]": "¿Por qué no suena?",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "NoDisplay": true,
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

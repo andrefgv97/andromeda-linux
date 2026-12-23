@@ -195,6 +195,13 @@ dato guitarix "$(como pw-link -l 2>/dev/null | grep -c gx_head)"
 # ¿Abrió con un aviso de error? KWin dice qué ventanas hay con ese nombre.
 dato guitarix_aviso "$(como busctl --user --no-pager --json=short call org.kde.KWin /WindowsRunner org.kde.krunner1 Match s 'GUITARIX ERROR' 2>&1 | jq -c '[.data[0][]?[1]]' 2>/dev/null)"
 foto 4-guitarix
+
+# ── ¿Por qué no suena?, con Guitarix recién abierto ──────────────────────────
+# No queda conectado a nada: la herramienta tiene que darle la entrada y luego la salida.
+suena() { como andromeda-suena "$@" --json 2>/dev/null; }
+resumen='{elegido, corte: .corte.lugar, arreglo: .corte.arreglo[0], arreglado, espera: (.espera != ""), luces: [.estaciones[].luz], niveles: [.estaciones[].nivel], nombres: [.estaciones[].nombre]}'
+for vuelta in 1 2 3; do dato "instrumento_${vuelta}" "$(suena instrumento --arreglar | jq -c "${resumen}")"; done
+dato guitarix_cables "$(como pw-link -l 2>/dev/null | grep -A3 '^gx_head_\(amp:in_0\|fx:out_\)' | grep -o 'alsa_[a-z]*' | sort | uniq -c | tr -s ' \n' ' ')"
 pkill -u "${quien}" -x guitarix
 sleep 2
 di luz                                   # al abrir Guitarix el rack se guardó
@@ -205,6 +212,30 @@ dato ardour "$(pgrep -u "${quien}" -f ardour | wc -l)"
 foto 5-ardour
 pkill -u "${quien}" -f ardour
 sleep 3
+
+# ── ¿Por qué no suena?, con un programa tocando ──────────────────────────────
+como python3 -c 'import array, math, wave
+w = wave.open("/tmp/tono.wav", "wb"); w.setparams((1, 2, 8000, 0, "NONE", ""))
+w.writeframes(array.array("h", (int(9000 * math.sin(i * 0.3456)) for i in range(8000 * 240))).tobytes())'
+en_sesion pw-play -P '{ application.name=Reproductor media.name="Una prueba" }' /tmp/tono.wav
+sleep 3
+dato tarjeta "$(como pw-dump | jq -c '[.[] | select(.type | endswith("Device")) | select(.info.params.Route) | {nombre: .info.props["device.description"], perfil: .info.params.Profile[0].name,
+    perfiles: [.info.params.EnumProfile[] | {index, name, priority, available, classes}], rutas: [.info.params.Route[] | {direction, description, available, device}]}]')"
+dato suena_bien "$(suena | jq -c "${resumen}")"
+como wpctl set-mute @DEFAULT_AUDIO_SINK@ 1
+en_sesion /usr/libexec/andromeda-ventana suena
+sleep 14
+dato suena_corte "$(suena | jq -c "${resumen}")"
+foto 6a-suena-cortado
+dato suena_arreglo "$(suena --arreglar | jq -c "${resumen}")"
+sleep 4
+dato suena_luego "$(suena | jq -c "${resumen}") · $(como wpctl get-volume @DEFAULT_AUDIO_SINK@)"
+foto 6b-suena-encendido
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-suena'
+sleep 4
+# Al cerrar la ventana, el servicio que escuchaba se apaga solo y no deja a nadie oyendo.
+dato suena_cerrado "servicio=$(pgrep -u "${quien}" -fc 'andromeda-suena servir') oidos=$(como pw-dump | jq '[.[] | select(.info.props["node.name"]? // "" | startswith("andromeda-suena"))] | length')"
+pkill -u "${quien}" -x pw-play
 
 # El rack en su propia ventana.
 como andromeda-estudio off >/dev/null 2>&1
@@ -239,7 +270,7 @@ echo 'kargs = ["andromeda.prueba=1"]' >/run/falta.toml
 arreglo="$(ANDROMEDA_KARGS=/run/falta.toml timeout 300 andromeda-estudio arreglar --json 2>&1)"
 dato arreglar "${arreglo} · $(rpm-ostree kargs 2>/dev/null | tr ' ' '\n' | grep -c '^andromeda.prueba=1$') · $(ANDROMEDA_KARGS=/run/falta.toml andromeda-estudio revisar --json 2>/dev/null | jq -r '.puntos[0] | .texto + " [" + .arreglo + "]"')"
 
-journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.estudio|andromeda-estudio|estudio\.json' |
+journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.(estudio|suena)|andromeda-(estudio|suena)|estudio\.json|suena.*\.py' |
     grep -vE '^(Starting|Started|Stopping|Stopped|Deactivated) |SIGKILL|status=9/KILL|Failed with result .signal' | sort | uniq -c | head -n 20 | while read -r renglon; do dato registro "${renglon}"; done
 dato avc "$(journalctl -b -q --no-pager -o cat --grep='avc:.*denied' 2>/dev/null | grep -E 'comm="(andromeda|pipewire|wireplumber|pw-|guitarix|ardour|cyclictest)|cpu_dma_latency' | head -n 3 | tr '\n' ' ')"
 # Todo lo que SELinux detuvo en este arranque, junto por programa, para revisarlo a mano.

@@ -1,0 +1,146 @@
+#!/usr/bin/python3
+"""¿Por qué no suena?: sigue el sonido y dice dónde se corta.
+
+Va punto por punto, desde el programa (o tu instrumento) hasta las bocinas, y mide si ahí
+hay sonido. Donde se apaga está el problema, y casi siempre se arregla con un botón. Son
+reglas fijas: ni adivina ni le pregunta a nadie, y nada de lo que oye se guarda.
+
+También está en el menú (¿Por qué no suena?), con el mismo camino dibujado y encendido.
+
+    andromeda suena                    lo que está sonando, o lo último que sonó
+    andromeda suena instrumento        de tu interfaz o micrófono hasta las bocinas
+    andromeda suena NOMBRE             un programa: firefox, guitarix, ardour…
+    andromeda suena probar             toca tres cuerdas: izquierda, derecha y las dos
+
+Opciones: --json (el camino completo), --arreglar (hace el arreglo sin preguntar).
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import comun, suena, suena_servicio  # noqa: E402
+from andromeda.comun import Color, t  # noqa: E402
+
+AYUDA = ("ayuda", "help", "-h", "--help")
+INSTRUMENTO = ("instrumento", "instrument", "guitarra", "guitar", "microfono", "micrófono", "microphone", "entrada", "input")
+
+
+def buscar(que, opciones):
+    """La opción que se pidió por su nombre, aunque venga a medias."""
+    if que.lower() in INSTRUMENTO:
+        return next(o["id"] for o in opciones if o["tipo"] == "instrumento")
+    clave = suena.clave_de(que)
+    for o in opciones:
+        if o["id"] in (que, f"p:{clave}"):
+            return o["id"]
+    return next((o["id"] for o in opciones if clave in suena.clave_de(o["nombre"])), None)
+
+
+def escala(nivel):
+    """El nivel en ocho cuadritos: de −60 dB a 0."""
+    encendidos = 0 if nivel is None else max(0, min(8, round((nivel + 60) / 7.5)))
+    return "▮" * encendidos + "▯" * (8 - encendidos)
+
+
+def dibujar(d):
+    comun.titulo(t("¿Por qué no suena?", "Why is there no sound?"))
+    print()
+    roto = d["corte"]["lugar"] if d["corte"] else ""
+    cables = dict(zip(("0", "1", "2"), d["cables"]))
+    for i, e in enumerate(d["estaciones"]):
+        cable = cables.get(str(i - 1))
+        if i and cable:
+            cortado = cable["estado"] == "mal"
+            color = Color.rojo if cortado else Color.amarillo if cable["estado"] == "aviso" else Color.verde if cable["luz"] else Color.tenue
+            print(f"  {color}{'╳' if cortado or not cable['puesto'] else '│'}{Color.fin}")
+        color = {"mal": Color.rojo, "aviso": Color.amarillo, "bien": Color.verde if e["luz"] else Color.tenue}.get(e["estado"], Color.tenue)
+        signo = {"mal": "✗", "aviso": "!"}.get(e["estado"], "●" if e["luz"] else "○")
+        detalle = f"  {Color.tenue}{e['detalle']}{Color.fin}" if e["detalle"] else ""
+        nivel = f"  {color}{escala(e['nivel'])}{Color.fin}" if e["nivel"] is not None and e["luz"] else ""
+        print(f"  {color}{signo}{Color.fin} {Color.cian}{e['rotulo']:<11}{Color.fin} {e['nombre']}{detalle}{nivel}"
+              + (f"  {Color.rojo}{t('← aquí se corta', '← it stops here')}{Color.fin}" if roto == e["id"] and e["estado"] == "mal" else ""))
+    print()
+    if d["corte"]:
+        print(f"  {d['corte']['texto']}")
+    elif d["espera"]:
+        print(f"  {t('Toca algo.', 'Play something.')} {d['espera']}")
+    else:
+        print("  " + t(f"El sonido llega hasta {d['llega']}. Si no lo oyes, está de ahí para allá: el volumen de tus bocinas o un cable flojo.",
+                       f"The sound reaches {d['llega']}. If you cannot hear it, the problem is past that point: your speakers’ volume or a loose cable."))
+        otras = [s["nombre"] for s in d["salidas"] if not s["elegida"]]
+        if otras:
+            print(f"  {Color.tenue}{t('Otras salidas: ', 'Other outputs: ')}{', '.join(otras)}{Color.fin}")
+
+
+def main():
+    argumentos = [a for a in sys.argv[1:] if not a.startswith("--")]
+    banderas = {a for a in sys.argv[1:] if a.startswith("--")}
+    if (argumentos and argumentos[0] in AYUDA) or banderas & {"--help"} or "-h" in sys.argv[1:]:
+        print(__doc__.split("\nSPDX")[0].strip())
+        return 0
+    if argumentos == ["servir"]:
+        return suena_servicio.servir()
+
+    try:
+        import dbus
+        reproductores = suena_servicio.Reproductores(dbus.SessionBus())
+    except Exception:                                      # sin sesión gráfica también sirve
+        reproductores = None
+
+    if argumentos and argumentos[0] in ("probar", "test"):
+        prueba = suena_servicio.tocar_prueba()
+        if prueba is None:
+            comun.salir("No encuentro pw-play (PipeWire).", "I cannot find pw-play (PipeWire).")
+        elegido = f"p:{suena.clave_de(t('Prueba de sonido', 'Sound test'))}"
+        import time
+        time.sleep(0.6)
+    else:
+        prueba, elegido = None, None
+        if argumentos:
+            opciones = suena.opciones(suena_servicio.leer_grafo(), reproductores.leer() if reproductores else [])
+            elegido = buscar(" ".join(argumentos), opciones)
+            if elegido is None:
+                nombres = ", ".join(o["nombre"] for o in opciones)
+                comun.salir(f"No veo «{' '.join(argumentos)}». Ahora mismo hay: {nombres}.", f"I do not see “{' '.join(argumentos)}”. Right now there is: {nombres}.")
+
+    # Cada arreglo puede destapar el siguiente: se sigue mientras la persona diga que sí.
+    for vuelta in range(6):
+        d, grafo, _ = suena_servicio.mirar(elegido, reproductores=reproductores)
+        elegido = d["elegido"]
+        if "--json" in banderas:
+            if "--arreglar" in banderas and d["corte"] and d["corte"]["arreglo"]:
+                d["arreglado"] = bool(suena_servicio.arreglar(d["corte"]["arreglo"], grafo, reproductores))
+            print(json.dumps(d, ensure_ascii=False))
+            break
+        dibujar(d)
+        arreglo = d["corte"] and d["corte"]["arreglo"]
+        if not arreglo:
+            print()
+            break
+        boton = d["corte"]["boton"]
+        print(f"\n  {Color.negrita}{boton}{Color.fin}" if "--arreglar" in banderas else "")
+        if "--arreglar" not in banderas and not comun.preguntar(f"  ¿{boton}?", f"  {boton}?"):
+            break
+        if not suena_servicio.arreglar(arreglo, grafo, reproductores):
+            comun.salir("  No se pudo.", "  It could not be done.")
+        import time
+        time.sleep(0.8)
+        if arreglo[0] == "probar":
+            elegido = f"p:{suena.clave_de(t('Prueba de sonido', 'Sound test'))}"
+    if prueba is not None:
+        prueba.wait()
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print()
+        sys.exit(130)

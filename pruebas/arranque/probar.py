@@ -8,7 +8,8 @@ a un equipo de verdad: se instala la versión PUBLICADA, la persona se actualiza
 actualizar», se reinicia en la nueva y al final vuelve atrás. En la nueva se revisa que el arranque
 traiga la baja latencia, que el audio vaya en tiempo real, que un clic en la luz de la barra
 encienda el modo, que Plasma calle los avisos y no suspenda, que todo vuelva si el servicio se
-muere de golpe, que Guitarix y Ardour abran, que el dock reconozca las ventanas propias y que
+muere de golpe, que Guitarix y Ardour abran, que «¿Por qué no suena?» encuentre y arregle lo que
+se corta, que el dock reconozca las ventanas propias y que
 la terminal salude. La máquina tiene UEFI y una tarjeta de audio con entrada y salida (muda); de
 la red solo ve el registro con las dos versiones.
 
@@ -46,7 +47,7 @@ REPO = AQUI.parent.parent
 IMAGENES = REPO / "system_files/usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images"
 ARRANQUE = REPO / "system_files/usr/share/plymouth/themes/andromeda"
 JOYA = (748, 78)                                 # la joya, dentro del rack (840 × 546; ver Rack.qml)
-TECLAS = {"ardour": (224, 515), "guitarix": (432, 515), "conexiones": (640, 515)}
+TECLAS = {"ardour": (147, 515), "guitarix": (329, 515), "conexiones": (511, 515), "suena": (693, 515)}
 ANCHO, ALTO = 1920, 1080
 LIMITE = 45 * 60
 # Trae el mismo bootc que la imagen; la que se instala viene del registro.
@@ -403,6 +404,19 @@ def juzgar(datos):
     notas.append(f"a 128 muestras en la máquina virtual: {uno('sonido_128')}")
     pide(uno("guitarix").isdigit() and int(uno("guitarix")) > 0, "Guitarix no se conectó al audio")
     pide(uno("guitarix_aviso") == "[]", f"Guitarix abrió con un aviso de error: {uno('guitarix_aviso')}")
+    pasos = [como_json(f"instrumento_{n}") for n in (1, 2, 3)]
+    pide([p.get("arreglo") for p in pasos] == ["conectar-entrada", "conectar", None] and all(p.get("arreglado") for p in pasos[:2]) and pasos[2].get("corte") is None,
+         f"«¿Por qué no suena?» no dejó conectado a Guitarix: {pasos} · {uno('guitarix_cables')}")
+    bien, corta, arregla, luego = (como_json(c) for c in ("suena_bien", "suena_corte", "suena_arreglo", "suena_luego"))
+    if not luego:
+        with contextlib.suppress(ValueError):
+            luego = json.loads(uno("suena_luego").split(" · ")[0])
+    pide(bien.get("elegido") == "p:reproductor" and bien.get("corte") is None and bien.get("luces") == [True] * 4 and all(n is not None and n > -60 for n in bien.get("niveles") or [None]),
+         f"«¿Por qué no suena?» no vio llegar el sonido: {uno('suena_bien')}")
+    pide(corta.get("corte") == "equipo" and corta.get("arreglo") == "mudo" and corta.get("luces") == [True, True, False, False], f"no encontró el silencio del equipo: {uno('suena_corte')}")
+    pide(arregla.get("arreglado") is True and luego.get("corte") is None and "MUTED" not in uno("suena_luego"), f"no lo arregló: {uno('suena_arreglo')} → {uno('suena_luego')}")
+    pide(uno("suena_cerrado") == "servicio=0 oidos=0", f"al cerrar «¿Por qué no suena?» alguien siguió oyendo: {uno('suena_cerrado')}")
+    notas.append(f"la tarjeta de sonido, según PipeWire: {uno('tarjeta')}")
     pide('"listo": true' in uno("arreglar") and "· 1 ·" in uno("arreglar") and uno("arreglar").endswith("[]"), f"no se pudo arreglar el arranque: {uno('arreglar')}")
     pide(uno("ardour").isdigit() and int(uno("ardour")) > 0, "Ardour no abrió")
     ventanas = {v["titulo"]: v["acceso"] for v in (como_json("ventanas") or [])}

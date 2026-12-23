@@ -254,6 +254,15 @@ Un botón y el equipo se dedica a grabar. Se enciende con la luz de la barra, co
 
 Los 2.7 ms son del buffer. El retraso completo al tocar suma la entrada, la salida y la interfaz, y depende de cada una. En una máquina virtual el buffer se queda en 1024 muestras: sirve para conocerlo, no para grabar.
 
+### ¿Por qué no suena? — sigue la luz hasta donde se corta
+
+El camino del sonido, dibujado como una pedalera: del programa (o de tu guitarra) a las bocinas. El cable lleva luz mientras hay señal y se queda a oscuras justo donde se corta; pisar ese pedal, o el botón de abajo, lo arregla. Está en el menú, en el rack del Modo Estudio y en `andromeda suena`.
+
+- **Lo que encuentra:** nadie está tocando, algo en pausa, un programa o el equipo en silencio o en cero, un programa que toca pero manda silencio, un cable suelto, el sonido saliendo por otra parte (el monitor HDMI, por ejemplo), audífonos elegidos pero desconectados, una tarjeta apagada o que otro programa tomó para él solo, y el motor de sonido apagado.
+- **Con un instrumento:** escucha cada entrada de tu interfaz por separado. Si tocas en la 2 y Guitarix está oyendo la 1, lo dice y lo cambia. Guitarix recién abierto no queda conectado a nada: aquí se conecta con dos toques.
+- **Si todo está encendido y no lo oyes:** toca tres cuerdas (izquierda, derecha y las dos) en cada salida, hasta que des con la buena, y la deja puesta.
+- **Son reglas fijas,** sin inteligencia artificial ni internet. Mide con las herramientas de PipeWire, nada de lo que oye se guarda, y la entrada solo se abre si eliges seguir un instrumento. Nunca sube el volumen del equipo de cero a todo: lo deja en 40 %.
+
 ## Cuatro herramientas propias
 
 Cada una se usa desde su ventana (en el menú de apps) o con el comando `andromeda`, en español o en inglés. Ninguna viene encendida ni manda nada a internet.
@@ -320,7 +329,7 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | `andromeda.env` | Nombres de la imagen y del repositorio |
 | `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`), revisión del arranque UEFI (`comprobar-uefi.sh`), pruebas en máquina virtual (`test/`) y publicación en Releases (`publicar/`: partes, manifiesto y comprobación de la descarga) |
 | `Justfile` | `just build`, `just iso`, `just lint`, `just pruebas`, `just pruebas-js`, `just logo` |
-| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/arranque/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/`, `assets/terminal/`, `assets/ventanas/`, `assets/estudio/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de la pantalla de arranque, de los widgets, de la lluvia de código, de Despegue (Sudo, sus luces y su sonido), de Sudo en pixeles para la terminal, de las ventanas de Ecos, Cabinas y Cuarentena, del rack del Modo Estudio y de la marca del instalador (`iso/marca/`) |
+| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/arranque/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/`, `assets/terminal/`, `assets/ventanas/`, `assets/estudio/`, `assets/suena/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de la pantalla de arranque, de los widgets, de la lluvia de código, de Despegue (Sudo, sus luces y su sonido), de Sudo en pixeles para la terminal, de las ventanas de Ecos, Cabinas y Cuarentena, del rack del Modo Estudio, de la pedalera de ¿Por qué no suena? y de la marca del instalador (`iso/marca/`) |
 | `assets/sudo3d/` | Sudo en 3D: el modelo de Tripo, su esqueleto, sus animaciones y los guiones de Blender que los hacen |
 | `MASCOTA.md`, `LICENSES/`, `REUSE.toml` | Las licencias que no son Apache-2.0: la de Sudo, la mascota (CC BY-NC 4.0, con sus reglas en `MASCOTA.md`), y la GPL de los widgets; `REUSE.toml` dice qué archivos son Sudo |
 | `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub), `promote.yml` (testing → stable), `build-iso.yml` (generar y probar la ISO) y `publicar-iso.yml` (publicarla en Releases) |
