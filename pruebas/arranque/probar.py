@@ -494,7 +494,7 @@ def juzgar_temas(datos):
     fallos = []
     antes, con, luego = (datos.get(f"tema_{c}", [""])[-1].split("|") for c in ("antes", "con", "luego"))
     puestos = {"lino": con, **{x.split("|")[0]: x.split("|")[1:] for x in datos.get("tema_otro", [])}}
-    for ruta in sorted((Path(__file__).resolve().parents[2] / "system_files/usr/share/andromeda/temas").glob("*.json")):
+    for ruta in sorted((REPO / "system_files/usr/share/andromeda/temas").glob("*.json")):
         tema = json.loads(ruta.read_text())
         if tema["id"] == "cosmico":
             continue
