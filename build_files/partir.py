@@ -35,6 +35,9 @@ import sys
 # Lo que no es del sistema, o no se guarda en la imagen. Lo de /var lo dejan dnf y flatpak al
 # correr durante la construcción, y es de cada equipo: ahí lo crean ellos mismos.
 APARTE = {"proc", "sys", "dev", "run", "tmp", "sysroot", "ostree", ".dockerenv", "var/lib/dnf", "var/lib/flatpak"}
+# El historial de dnf apunta a qué hora se instaló cada cosa: con él, la capa del registro (40 MB)
+# salía distinta en cada compilación. Se queda el de la base.
+APARTE |= {f"usr/lib/sysimage/libdnf5/transaction_history.sqlite{fin}" for fin in ("", "-wal", "-shm")}
 ARRANQUE = re.compile(r"^usr/lib/modules/[^/]+/initramfs\.img$")
 REGISTRO = re.compile(r"^usr/(share/rpm|lib/sysimage)(/|$)")
 LISTAS = re.compile(r"^usr/share/andromeda/agujero(/|$)")

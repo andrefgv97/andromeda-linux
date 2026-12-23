@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Íconos de Ecos, Cabinas, Cuarentena, el Modo Estudio, ¿Por qué no suena?, el Sistema afinado y el Modo Escenario.
+"""Íconos de Ecos, Cabinas, Cuarentena, el Modo Estudio, ¿Por qué no suena?, el Sistema afinado,
+el Modo Escenario y Actualizar ahora.
 
 Como el emblema y los demás: solo degradados, elipses y trazos (sin filtros ni clipPath),
 para que el renderizador SVG de Qt los dibuje igual que un navegador.
@@ -190,6 +191,22 @@ def escenario():
           libre=lambda x, y: 200 < x < 312 and y < 150 and math.hypot(x - 256, y - 176) > 80, semilla=47)
 
 
+def actualizar():
+    """El botón de esmalte de la barra, con la flecha que da la vuelta."""
+    r, a0, a1 = 92, math.radians(24), math.radians(312)
+    x0, y0, x1, y1 = 256 + r * math.cos(a0), 256 + r * math.sin(a0), 256 + r * math.cos(a1), 256 + r * math.sin(a1)
+    tx, ty, nx, ny = -math.sin(a1), math.cos(a1), math.cos(a1), math.sin(a1)
+    punta = f"M{n(x1 + 70 * tx)} {n(y1 + 70 * ty)} L{n(x1 + 56 * nx - 10 * tx)} {n(y1 + 56 * ny - 10 * ty)} L{n(x1 - 56 * nx - 10 * tx)} {n(y1 - 56 * ny - 10 * ty)} Z"
+    vuelta = f"M{n(x0)} {n(y0)} A{r} {r} 0 1 1 {n(x1)} {n(y1)}"
+    flecha = lambda t: f'<path d="{vuelta}" fill="none" stroke="{t}" stroke-width="38" stroke-linecap="round"/><path d="{punta}" fill="{t}" stroke="{t}" stroke-width="12" stroke-linejoin="round"/>'
+    icono("andromeda-actualizar", f"""<circle cx="262" cy="268" r="200" fill="#05040F" opacity="0.5"/><circle cx="256" cy="256" r="200" fill="url(#oro)"/><circle cx="256" cy="256" r="197" fill="none" stroke="#FFF6DA" stroke-width="4" opacity="0.7"/>
+  <circle cx="256" cy="256" r="168" fill="#120A24"/><circle cx="256" cy="256" r="158" fill="url(#esmalte)"/><ellipse cx="232" cy="164" rx="98" ry="42" fill="#FFFFFF" opacity="0.26"/><path d="M112 300 A158 158 0 0 0 400 300 A170 170 0 0 1 112 300 Z" fill="#7FF6F2" opacity="0.28"/>
+  <g transform="translate(5 9)" opacity="0.6">{flecha("#032B33")}</g>{flecha("#F6FFFF")}""",
+          """<linearGradient id="oro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF0C2"/><stop offset="0.3" stop-color="#DCA748"/><stop offset="0.62" stop-color="#8F611F"/><stop offset="1" stop-color="#C9943E"/></linearGradient>
+    <radialGradient id="esmalte" cx="40%" cy="28%" r="90%"><stop offset="0" stop-color="#63E9EA"/><stop offset="0.45" stop-color="#1398A3"/><stop offset="1" stop-color="#06434E"/></radialGradient>""",
+          libre=lambda x, y: math.hypot(x - 256, y - 256) > 214, semilla=61)
+
+
 if __name__ == "__main__":
     ecos()
     cabinas()
@@ -198,3 +215,4 @@ if __name__ == "__main__":
     suena()
     afinado()
     escenario()
+    actualizar()

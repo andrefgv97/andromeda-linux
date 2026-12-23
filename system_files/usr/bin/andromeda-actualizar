@@ -1,0 +1,228 @@
+#!/usr/bin/python3
+"""Actualizar ahora: trae la versión nueva de Andromeda sin esperar a la automática.
+
+La versión nueva se prepara junto a la de hoy y entra al reiniciar. Tus archivos, ajustes y
+apps no se tocan, y la versión de hoy queda guardada en el menú de arranque por si acaso.
+
+    andromeda actualizar             trae la versión nueva y pone al día las apps
+    andromeda actualizar buscar      solo mira si hay una, qué trae y cuánto pesa
+    andromeda actualizar estado      cómo va
+    andromeda actualizar detener     la deja para después (lo bajado se queda)
+    andromeda actualizar reiniciar   reinicia; antes, las apps preguntan si guardas
+
+También con el botón de la barra o con la app «Actualizar Andromeda».
+Opción: --json
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import actualizar, comun  # noqa: E402
+from andromeda.comun import Color, fila, t  # noqa: E402
+
+FASES = {"empezando": ("Empezando…", "Starting…"), "buscando": ("Buscando la versión nueva…", "Looking for the new version…"), "bajando": ("Bajando", "Downloading"),
+         "preparando": ("Preparando la versión nueva…", "Preparing the new version…"), "esperando": ("Sin internet: vuelvo a intentar en unos segundos…", "No internet: trying again in a few seconds…")}
+
+
+def sistema(*orden):
+    return subprocess.run(["systemctl", "--no-ask-password", *orden, actualizar.UNIDAD], capture_output=True, text=True)
+
+
+def activo():
+    return sistema("is-active").stdout.strip() in ("active", "activating")
+
+
+def empezar():
+    """Enciende el servicio, si no iba ya. Contesta "" o el motivo por el que no se pudo."""
+    if activo() and actualizar.avance().get("fase") in actualizar.EN_MARCHA:
+        return ""
+    hecho = sistema("restart") if activo() else sistema("start")       # ya solo ponía al día las apps: se empieza otra vez
+    if hecho.returncode != 0:
+        dijo = hecho.stderr.lower()
+        return "permiso" if "denied" in dijo or "authentic" in dijo else "otro"
+    return ""
+
+
+def estado():
+    d = actualizar.despliegues()
+    limpio = {k: v and {c: v[c] for c in ("version", "huella", "cuando")} for k, v in d.items()}
+    if d["espera"]:
+        limpio["espera"]["novedades"] = actualizar.lo_que_trae(d["espera"].get("etiquetas") or {})
+    avance = actualizar.avance()
+    # Lo que se dijo de una versión anterior ya no cuenta si después se quitó.
+    if avance.get("fase") == "lista" and not d["espera"]:
+        avance = {}
+    if avance.get("fase") == "fallo":
+        avance = {**avance, "mensaje": actualizar.explicar(avance.get("motivo"))}
+    ojo = actualizar.advertencia()
+    return {**limpio, "avance": avance, "advertencia": ojo, "advertencia_texto": actualizar.advertir(ojo),
+            "novedades": [t(n["es"], n["en"]) for n in actualizar.novedades_locales()[:6]]}
+
+
+def decir_nueva(b):
+    peso = f"  {Color.tenue}{comun.tamano(b['baja'])}{Color.fin}" if b["baja"] else ""
+    fila(t("Versión nueva", "New version"), f"{Color.verde}{b['version'] or t('disponible', 'available')}{Color.fin}{peso}")
+    if b["cuando"]:
+        fila(t("Publicada", "Published"), comun.hace(b["cuando"]))
+    for n in b["novedades"]:
+        print(f"    {Color.violeta}·{Color.fin} {n}")
+
+
+def barra(a):
+    """Un renglón que se reescribe: fase, porcentaje, cuánto va y cuánto falta."""
+    texto = t(*FASES.get(a["fase"], ("", "")))
+    if a["fase"] == "bajando" and a.get("total"):
+        lleno = round(24 * a["porcentaje"] / 100)
+        falta = f" · {t('faltan', 'left:')} {comun.minutos(a['faltan'])}" if a.get("faltan") is not None else ""
+        texto = f"{Color.violeta}{'━' * lleno}{Color.fin}{Color.tenue}{'━' * (24 - lleno)}{Color.fin} {comun.tamano(a['bajado'])} {t('de', 'of')} {comun.tamano(a['total'])}" \
+                f"{Color.tenue} · {comun.tamano(a['velocidad'])}/s{falta}{Color.fin}"
+    print(f"\r\033[2K  {texto}", end="", flush=True)
+
+
+def seguir():
+    """Acompaña al servicio hasta que la versión queda lista (o no se puede)."""
+    terminal, dicho = sys.stdout.isatty(), ""
+    time.sleep(0.3)
+    while True:
+        a = actualizar.avance()
+        if a.get("fase") not in actualizar.EN_MARCHA:
+            break
+        if terminal:
+            barra(a)
+        elif a["fase"] != dicho:                 # en un registro, un renglón por paso
+            dicho = a["fase"]
+            print("  " + t(*FASES[dicho]) + (f" {comun.tamano(a['total'])}" if dicho == "bajando" and a.get("total") else ""), flush=True)
+        time.sleep(0.4)
+    if terminal:
+        print("\r\033[2K", end="")
+    return a
+
+
+def traer(en_json):
+    if en_json:
+        motivo = empezar()
+        print(json.dumps({"listo": not motivo, "motivo": motivo, "mensaje": actualizar.explicar(motivo) if motivo else ""}, ensure_ascii=False))
+        return 1 if motivo else 0
+    comun.titulo(t("Actualizar Andromeda", "Update Andromeda"))
+    print()
+    ahora = actualizar.despliegues()["actual"]
+    if ahora and ahora["version"]:
+        fila(t("Tienes", "You have"), ahora["version"])
+    try:
+        b = actualizar.buscar()
+        if b["hay"] and not b["lista"]:
+            decir_nueva(b)
+    except actualizar.Fallo:
+        pass                                     # el servicio lo intenta de todos modos, y con paciencia
+    if aviso := actualizar.advertir(actualizar.advertencia()):
+        print(f"\n  {Color.amarillo}{aviso}{Color.fin}")
+    print()
+    motivo = empezar()
+    if motivo:
+        comun.salir(*actualizar.MOTIVOS.get(motivo, actualizar.MOTIVOS["otro"]))
+    try:
+        a = seguir()
+    except KeyboardInterrupt:
+        print("\n  " + t("Sigue en segundo plano. Para detenerla: andromeda actualizar detener", "It continues in the background. To stop it: andromeda update stop"))
+        return 0
+    fase = a.get("fase")
+    if fase == "lista":
+        print(f"  {Color.verde}✓{Color.fin} " + t("Lista. Reinicia para usar la versión nueva: andromeda actualizar reiniciar", "Ready. Reboot to use the new version: andromeda update reboot"))
+    elif fase == "al-dia":
+        print(f"  {Color.verde}✓{Color.fin} " + t("Ya tienes la versión más reciente.", "You already have the latest version."))
+    else:
+        comun.salir(*actualizar.MOTIVOS.get(a.get("motivo"), actualizar.MOTIVOS["otro"]))
+    while a.get("apps") == "en-marcha" and activo():
+        if sys.stdout.isatty():
+            print(f"\r  {Color.tenue}{t('Poniendo al día las apps…', 'Updating the apps…')}{Color.fin}", end="", flush=True)
+        time.sleep(0.5)
+        a = actualizar.avance()
+    if sys.stdout.isatty():
+        print("\r\033[2K", end="")
+    if a.get("apps") == "fallaron":
+        print(f"  {Color.amarillo}{t('Alguna app no se pudo poner al día.', 'Some app could not be updated.')}{Color.fin}")
+    print()
+    return 0
+
+
+def reiniciar():
+    """Por Plasma, para que cada app pregunte si guarda. Sin Plasma, directo."""
+    hecho = subprocess.run(["busctl", "--user", "--no-pager", "call", "org.kde.Shutdown", "/Shutdown", "org.kde.Shutdown", "logoutAndReboot"], capture_output=True)
+    if hecho.returncode != 0:
+        return subprocess.run(["systemctl", "reboot"]).returncode
+    return 0
+
+
+SINONIMOS = {"check": "buscar", "status": "estado", "stop": "detener", "reboot": "reiniciar", "restart": "reiniciar", "now": "ya", "ahora": "ya", "help": "ayuda", "--help": "ayuda", "-h": "ayuda"}
+
+
+def main():
+    argumentos = [a for a in sys.argv[1:] if a != "--json"]
+    en_json = "--json" in sys.argv[1:]
+    orden = SINONIMOS.get(argumentos[0], argumentos[0]) if argumentos else "ya"
+    if orden == "ya":
+        return traer(en_json)
+    if orden == "buscar":
+        try:
+            b = actualizar.buscar()
+        except actualizar.Fallo as f:
+            if en_json:
+                print(json.dumps({"error": f.clave, "mensaje": actualizar.explicar(f.clave)}, ensure_ascii=False))
+                return 1
+            comun.salir(*actualizar.MOTIVOS[f.clave])
+        if en_json:
+            print(json.dumps(b, ensure_ascii=False))
+        elif not b["hay"]:
+            print(t(f"Ya tienes la versión más reciente ({b['actual']}).", f"You already have the latest version ({b['actual']})."))
+        else:
+            comun.titulo(t("Hay una versión nueva", "There is a new version"))
+            print()
+            decir_nueva(b)
+            print(f"\n  {Color.tenue}" + (t("Ya está lista: entra al reiniciar.", "It is ready: it starts on the next reboot.") if b["lista"] else t("Traerla: andromeda actualizar", "Get it: andromeda update")) + f"{Color.fin}\n")
+    elif orden == "estado":
+        e = estado()
+        if en_json:
+            print(json.dumps(e, ensure_ascii=False))
+            return 0
+        comun.titulo(t("Actualizar Andromeda", "Update Andromeda"))
+        print()
+        if e["actual"]:
+            fila(t("Tienes", "You have"), f"{e['actual']['version']}  {Color.tenue}{comun.fecha(e['actual']['cuando'], False)}{Color.fin}")
+        a = e["avance"]
+        if a.get("fase") in actualizar.EN_MARCHA:
+            fila(t("Ahora", "Now"), t(*FASES[a["fase"]]) + (f" {a['porcentaje']:.0f} %" if a["fase"] == "bajando" else ""))
+        elif e["espera"]:
+            fila(t("Al reiniciar", "On reboot"), f"{Color.verde}{e['espera']['version']}{Color.fin}")
+        elif a.get("fase") == "fallo":
+            fila(t("La última vez", "Last time"), f"{Color.amarillo}{actualizar.explicar(a.get('motivo'))}{Color.fin}")
+        if e["anterior"]:
+            fila(t("Guardada", "Kept"), f"{e['anterior']['version']}  {Color.tenue}{t('está en el menú de arranque', 'it is in the boot menu')}{Color.fin}")
+        print()
+    elif orden == "detener":
+        hecho = sistema("stop")
+        if en_json:
+            print(json.dumps({"listo": hecho.returncode == 0}))
+        return hecho.returncode
+    elif orden == "reiniciar":
+        return reiniciar()
+    elif orden == "ayuda":
+        print(__doc__.split("\nSPDX")[0].strip())
+    else:
+        comun.salir(f"No conozco «{orden}». Mira: andromeda actualizar ayuda", f"Unknown command “{orden}”. See: andromeda update help", 2)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print()
+        sys.exit(130)

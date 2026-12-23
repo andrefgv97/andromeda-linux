@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Get the new version now, without waiting for the automatic update",
+        "Description[es]": "Trae la versión nueva ahora, sin esperar a la actualización automática",
+        "Icon": "andromeda-actualizar",
+        "Id": "org.andromeda.actualizar",
+        "License": "GPL-2.0-or-later",
+        "Name": "Update Now",
+        "Name[es]": "Actualizar ahora",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

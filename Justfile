@@ -67,6 +67,8 @@ build $target_image=image_name $tag=default_tag:
         --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
         --label "org.opencontainers.image.base.name=${base_name}"
         --label "io.artifacthub.package.keywords=${image_keywords}"
+        # «Actualizar ahora» lee de aquí qué trae una versión antes de bajarla.
+        --label "org.andromedalinux.novedades=$(jq -c . system_files/usr/share/andromeda/novedades.json)"
     )
     if [[ -n "${IMAGE_VERSION:-}" ]]; then
         labels+=(--label "org.opencontainers.image.version=${IMAGE_VERSION}")

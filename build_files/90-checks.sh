@@ -115,6 +115,10 @@ for archivo in "${lluvia}/contents/config/main.xml" "${lluvia}/contents/images/f
     /usr/share/wallpapers/AndromedaLluvia/contents/screenshot.png; do
     [[ -s "${ROOT}${archivo}" ]]
 done
+# Fondo «Sudo en el mirador»: sale Sudo, así que lleva la licencia de la mascota.
+mirador=/usr/share/wallpapers/AndromedaMirador
+[[ "$(jq -r '.KPlugin | .Id + " " + .License' "${ROOT}${mirador}/metadata.json")" == 'AndromedaMirador CC-BY-NC-4.0' ]]
+[[ -s "${ROOT}${mirador}/contents/images/3840x2400.jpg" && -s "${ROOT}${mirador}/contents/screenshot.png" ]]
 [[ "$(find "${ROOT}${lluvia}/contents/images" -name 'tira-[0-9][0-9].png' -size +1k | wc -l)" -eq 24 ]]
 [[ "$(find "${ROOT}${lluvia}/contents/images" -name 'tira-[0-9][0-9]@2x.png' -size +1k | wc -l)" -eq 24 ]]
 grep -q '<entry name="PausarSinAceleracion" type="Bool">' "${ROOT}${lluvia}/contents/config/main.xml"
@@ -163,7 +167,7 @@ for archivo in main Fondo Intro Novedades Constelacion Sudo Hueco Encabezado Pal
     PasoConoce PasoLook PasoApps PasoPrivacidad PasoFinal; do
     [[ -s "${ROOT}${despegue}/contents/ui/${archivo}.qml" ]]
 done
-for imagen in sudo-piloto sudo-piloto-saluda sudo-dj sudo-superusuario llama brillo-cian brillo-violeta \
+for imagen in sudo-{piloto,piloto-saluda,dj,superusuario}{,-parpadea,-habla} llama brillo-cian brillo-violeta \
     sombra destello rotulo; do
     [[ -s "${ROOT}${despegue}/contents/images/${imagen}.png" && -s "${ROOT}${despegue}/contents/images/${imagen}@2x.png" ]]
 done
@@ -237,7 +241,7 @@ done
 bash -n "${ROOT}/usr/libexec/andromeda-ventana"
 # Cada ventana tiene su programa (paso 76), y su acceso del menú dice cuál es: por ahí la
 # reconoce el dock.
-for ventana in despegue ecos cabinas cuarentena estudio suena escenario; do
+for ventana in despegue ecos cabinas cuarentena estudio suena escenario actualizar; do
     cmp -s "${ROOT}/usr/bin/plasmawindowed" "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}"
     [[ -x "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}" ]]
     acceso="${ROOT}/usr/share/applications/andromeda-${ventana}.desktop"
@@ -428,6 +432,55 @@ if [[ -z "${ROOT}" ]]; then
     fi
 fi
 
+# Actualizar ahora: el motor, su servicio, el permiso para encenderlo sin contraseña, la ventana
+# con todas sus imágenes y lo que se cuenta de cada versión.
+for archivo in /usr/bin/andromeda-actualizar /usr/libexec/andromeda-actualizar; do
+    [[ -x "${ROOT}${archivo}" ]]
+done
+for archivo in /usr/bin/andromeda-actualizar /usr/libexec/andromeda-actualizar /usr/share/andromeda/python/andromeda/actualizar.py; do
+    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${archivo}"
+done
+[[ -s "${ROOT}/usr/lib/systemd/system/andromeda-actualizar.service" ]]
+grep -qx 'd /run/andromeda 0755 root root -' "${ROOT}/usr/lib/tmpfiles.d/andromeda.conf"
+# El permiso es de una sola unidad, y solo para quien está frente al equipo.
+regla="${ROOT}/usr/share/polkit-1/rules.d/60-andromeda-actualizar.rules"
+[[ "$(grep -c 'polkit.Result.YES' "${regla}")" -eq 1 && "$(grep -c 'polkit.addRule' "${regla}")" -eq 1 ]]
+grep -q 'action.lookup("unit") == "andromeda-actualizar.service"' "${regla}"
+grep -q 'subject.active && subject.local' "${regla}"
+jq -e 'length > 0 and all(.[]; (.id | test("^[a-z0-9-]+$")) and (.es | length > 5 and length < 160) and (.en | length > 5 and length < 160)) and ([.[].id] | unique | length) == length' \
+    "${ROOT}/usr/share/andromeda/novedades.json" >/dev/null
+correo=/usr/share/plasma/plasmoids/org.andromeda.actualizar
+[[ "$(jq -r '.KPlugin.Id' "${ROOT}${correo}/metadata.json")" == org.andromeda.actualizar ]]
+for archivo in main Correo Botonazo; do
+    [[ -s "${ROOT}${correo}/contents/ui/${archivo}.qml" ]]
+done
+while read -r imagen; do
+    if [[ ! -s "${ROOT}${correo}/contents/images/${imagen}.png" && ! -s "${ROOT}${correo}/contents/images/${imagen}.webp" ]]; then
+        echo "::error::A «Actualizar ahora» le falta la imagen ${imagen}" >&2
+        exit 1
+    fi
+done < <(grep -hoE '(imagen: "|images/)[a-z-]*[a-z]"?(\.png|\.webp)?' "${ROOT}${correo}"/contents/ui/*.qml | sed -E 's/^(imagen: "|images\/)//; s/"$//; s/\.(png|webp)$//' | grep -vE '^(foco|sello|sudo-.*)$' | sort -u
+    printf '%s\n' foco-{rojo,verde,cian,ambar} sello-{nueva,lista,al-dia}-{es,en})
+[[ -s "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.despegue/contents/images/sudo-piloto-saluda.png" ]]
+[[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-actualizar.svg" ]]
+[[ -s "${ROOT}/usr/share/fonts/andromeda/CourierPrime-Bold.ttf" && -s "${ROOT}/usr/share/licenses/andromeda-fonts/CourierPrime-OFL.txt" ]]
+grep -q 'addWidget("org.andromeda.actualizar")' "${ROOT}${lnf}/contents/layouts/org.kde.plasma.desktop-layout.js"
+# El de Bazzite no sale en el menú: ofrece pasarse a imágenes sin Andromeda.
+otro="${ROOT}/usr/share/applications/io.github.rfrench3.bazzite-updater.desktop"
+[[ ! -e "${otro}" ]] || grep -qx 'NoDisplay=true' "${otro}"
+# Lo enciende la persona o nadie: no viene encendido de fábrica.
+[[ "$(systemctl --root="${ROOT:-/}" is-enabled andromeda-actualizar.service 2>/dev/null || true)" == static ]]
+if [[ -z "${ROOT}" ]]; then
+    systemd-analyze verify /usr/lib/systemd/system/andromeda-actualizar.service 2>&1 | tee /tmp/unidad-actualizar
+    if grep -q 'andromeda-actualizar' /tmp/unidad-actualizar; then
+        exit 1
+    fi
+    rm -f /tmp/unidad-actualizar
+    [[ "$(andromeda-actualizar estado --json | jq -c '[.espera, .avance]')" == '[null,{}]' ]]
+    # bootc cuenta su avance por un canal: de ahí salen el porcentaje y la velocidad.
+    bootc upgrade --progress-fd=3 --help 3>/dev/null >/dev/null
+fi
+
 # Los seis temas de sonido traen todos sus sonidos (y los enlaces apuntan a archivos reales).
 for tema in cosmico cristal metal papel lino consola; do
     [[ -s "${ROOT}/usr/share/sounds/andromeda-${tema}/index.theme" ]]
@@ -441,6 +494,7 @@ if [[ -z "${ROOT}" ]] && command -v fc-list >/dev/null; then
     grep -qx 'Syncopate' "${familias}"
     grep -q 'Tomorrow' "${familias}"
     grep -qx 'Permanent Marker' "${familias}"
+    grep -qx 'Courier Prime' "${familias}"
     rm -f "${familias}"
 fi
 if command -v kreadconfig6 >/dev/null; then

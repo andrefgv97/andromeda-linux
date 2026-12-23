@@ -4,7 +4,7 @@
     Cambia de traje según la estación (piloto, DJ o superusuario), flota despacio sobre
     su sombra y, con la mochila cohete puesta, sus llamas titilan. Cuando volando se
     vuelve true, arranca y sale disparado hacia arriba. El globo escribe lo que dice
-    letra por letra.
+    letra por letra, y él mueve el pico mientras tanto. De vez en cuando parpadea.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -29,6 +29,8 @@ Item {
     // Las imágenes miden 260 × 320; todo lo demás se acomoda a esa escala.
     readonly property real escala: cuerpo.width / 260
     property int letras: 0
+    property bool ojosCerrados: false
+    property bool picoMovido: false
     // Qué tan largas salen las llamas: 1 flotando, 2.1 al subir o despegar.
     property real empuje: volando || impulso ? 2.1 : 1
 
@@ -36,6 +38,20 @@ Item {
 
     function escapar(texto) {
         return texto.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    component Gesto: Image {
+        required property string nombre
+        required property bool puesto
+
+        anchors.fill: parent
+        source: Qt.resolvedUrl("../images/sudo-" + parent.modelData + "-" + nombre + ".png")
+        asynchronous: true
+        smooth: true
+        opacity: puesto ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity { NumberAnimation { duration: 45 } }
     }
 
     implicitWidth: 260
@@ -64,6 +80,27 @@ Item {
         onTriggered: sudo.letras += 1
     }
 
+    // Parpadea: los ojos cerrados un instante; abiertos, unos segundos. A veces, dos seguidos.
+    Timer {
+        interval: 1800
+        repeat: true
+        running: !sudo.quieto && sudo.visible
+        onTriggered: {
+            sudo.ojosCerrados = !sudo.ojosCerrados;
+            interval = sudo.ojosCerrados ? 110 : Math.random() < 0.2 ? 170 : 2000 + Math.random() * 3600;
+        }
+        onRunningChanged: if (!running) sudo.ojosCerrados = false
+    }
+
+    // Habla: mueve el pico mientras el globo escribe.
+    Timer {
+        interval: 105
+        repeat: true
+        running: maquina.running && !sudo.quieto && sudo.visible
+        onTriggered: sudo.picoMovido = !sudo.picoMovido
+        onRunningChanged: if (!running) sudo.picoMovido = false
+    }
+
     // La sombra se queda en el suelo: se achica y se aclara cuando Sudo sube.
     Image {
         readonly property real altura: Math.min(1, Math.max(0, -(flotar.y + vuelo.y) / 60))
@@ -87,14 +124,14 @@ Item {
 
         // Las llamas, detrás del cuerpo, saliendo de las dos toberas.
         Repeater {
-            model: [55, 205]
+            model: [76, 186]
 
             Image {
                 required property int modelData
                 width: 26 * sudo.escala
                 height: 64 * sudo.escala * sudo.empuje * pulso.valor
                 x: modelData * sudo.escala - width / 2
-                y: 238 * sudo.escala
+                y: 234 * sudo.escala
                 source: Qt.resolvedUrl("../images/llama.png")
                 visible: sudo.conCohete
                 opacity: 0.9
@@ -115,6 +152,10 @@ Item {
                 scale: brinco.escalaActual
 
                 Behavior on opacity { NumberAnimation { duration: sudo.quieto ? 0 : 280 } }
+
+                // Encima, solo lo que cambia: los ojos cerrados o el pico movido.
+                Gesto { nombre: "parpadea"; puesto: sudo.ojosCerrados }
+                Gesto { nombre: "habla"; puesto: sudo.picoMovido }
             }
         }
     }
@@ -123,7 +164,8 @@ Item {
     Item {
         id: globo
 
-        readonly property real ancho: Math.min(sudo.width - 4, medida.implicitWidth + 32)
+        // Unos pixeles de sobra: la palabra a medio escribir va en dos partes y mide un pelo más.
+        readonly property real ancho: Math.min(sudo.width - 4, medida.implicitWidth + 36)
         width: ancho
         height: texto.implicitHeight + 26
         x: 6

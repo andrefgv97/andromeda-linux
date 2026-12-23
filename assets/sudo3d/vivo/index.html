@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<!-- Sudo vivo: el ejemplo más corto de cómo ponerlo en una página.
+     Se abre con un servidor: python3 -m http.server -d assets/sudo3d/vivo 8000
+     Su imagen es CC BY-NC 4.0 (ver MASCOTA.md). -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0a22">
+<title>Sudo vivo</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; display: grid; grid-template-rows: minmax(220px, 1fr) auto; font: 600 15px/1.3 system-ui, sans-serif; color: #f4f2ff;
+    background: radial-gradient(90% 60% at 50% 42%, #34236f, transparent 70%), radial-gradient(60% 40% at 82% 12%, #0f4a63, transparent 70%), #0d0a22; }
+  #sudo { min-height: 0; overflow: hidden; touch-action: none; cursor: grab; }
+  #sudo:active { cursor: grabbing; }
+  nav { display: grid; gap: 10px; padding: 12px max(14px, env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  nav div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  button { min-height: 44px; padding: 0 16px; border: 1px solid #a78bfa55; border-radius: 14px; background: linear-gradient(#ffffff1f, #ffffff0a); color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+  button:hover { background: linear-gradient(#ffffff33, #ffffff14); }
+  button:focus-visible { outline: 3px solid #22d3ee; outline-offset: 2px; }
+  button[aria-pressed="true"] { background: linear-gradient(#a78bfa, #6d3fd6); }
+  p { margin: auto; padding: 24px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="sudo" role="img" aria-label="Sudo, el pingüino de Andromeda, en 3D"><p>Cargando…</p></div>
+<nav><div id="trajes" role="group" aria-label="Trajes"></div><div id="movimientos" role="group" aria-label="Movimientos"></div></nav>
+<script type="module">
+import { carga, crear } from './sudo3d.js';
+
+const caja = document.getElementById('sudo');
+const botones = (id, lista, alTocar) => lista.forEach(([nombre, valor]) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = nombre; b.onclick = () => alTocar(valor, b);
+  document.getElementById(id).append(b);
+});
+
+try {
+  const sudo = await crear(await carga('./datos/')).alista();
+  caja.textContent = '';
+  sudo.ajusta = true; // la cámara se abre si salta o se pone algo alto
+  sudo.pon(caja, { encuadre: 'aire' });
+  sudo.haz('saludo');
+
+  botones('trajes', [['Sin traje', null], ['Piloto', 'piloto'], ['Superusuario', 'super'], ['DJ', 'dj'], ['Navidad', 'navidad']], (traje, b) => {
+    document.querySelectorAll('#trajes button').forEach(o => o.setAttribute('aria-pressed', o === b));
+    sudo.viste(traje);
+    sudo.haz('celebrar');
+  });
+  // `haz` es de una vez; los que se repiten (bailar, caminar…) se quedan hasta el siguiente.
+  botones('movimientos', [['Saludar', 'saludo'], ['Saltar', 'saltar'], ['Bailar', 'bailar'], ['Caminar', 'caminar'], ['Aletear', 'aletear'], ['Pensar', 'pensar'], ['Decir que no', 'negar'], ['Despegar', 'despegue'], ['Dormir', 'dormir']], n => {
+    const seRepite = sudo.MOV[n].ciclo;
+    sudo.quedate(seRepite ? n : 'reposo');
+    sudo.haz(n);
+  });
+
+  // Se gira arrastrando y se acerca con la rueda; con los ojos sigue al puntero.
+  let desde = null;
+  caja.onpointerdown = e => { desde = [e.clientX, sudo.gira]; caja.setPointerCapture(e.pointerId); sudo.agarrado = true; };
+  caja.onpointerup = caja.onpointercancel = () => { desde = null; sudo.agarrado = false; };
+  caja.onpointermove = e => {
+    if (desde) return sudo.agarra(desde[1] + (e.clientX - desde[0]) * .01);
+    const r = caja.getBoundingClientRect();
+    sudo.mira((e.clientX - r.left - r.width / 2) / (r.width / 2), (e.clientY - r.top - r.height * .35) / (r.height / 2));
+  };
+  caja.onpointerleave = () => sudo.distrae();
+  caja.addEventListener('wheel', e => { e.preventDefault(); sudo.acerca = Math.max(0, Math.min(1, sudo.acerca - e.deltaY * .001)); }, { passive: false });
+  document.addEventListener('visibilitychange', () => document.hidden ? sudo.para() : sudo.sigue());
+  window.sudo = sudo;
+} catch (error) {
+  caja.innerHTML = '<p>No se pudo mostrar a Sudo en 3D. Hace falta WebGL 2 y abrir la página con un servidor.</p>';
+  console.error(error);
+}
+</script>
+</body>
+</html>

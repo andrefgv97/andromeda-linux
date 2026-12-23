@@ -378,16 +378,21 @@ def cinta():
     guardar(encima(np.dstack([np.zeros((h, w, 3)), sombra]), np.dstack([np.clip(color, 0, 1), alfa])), "cinta")
 
 
+def crece(m, radio):
+    """Engorda una silueta en redondo, para que las esquinas de la orilla no salgan cuadradas."""
+    vecinos = [(dy, dx) for dy in range(-radio, radio + 1) for dx in range(-radio, radio + 1) if dy * dy + dx * dx <= radio * (radio + 0.6)]
+    return np.maximum.reduce([np.roll(m, v, (0, 1)) for v in vecinos])
+
+
 def calcomania():
     """Sudo DJ, en una calcomanía de vinil con su orilla blanca, un poco levantada."""
     sudo = Image.open(SUDO).convert("RGBA").resize((156, 192), Image.LANCZOS)
     lienzo = Image.new("RGBA", (184, 220))
     lienzo.paste(sudo, (14, 14))
     a = np.asarray(lienzo, np.float32) / 255
-    m = Image.fromarray((np.clip(a[..., 3] * 3, 0, 1) * 255).astype(np.uint8))
-    orilla = np.asarray(m.filter(ImageFilter.MaxFilter(13)).filter(ImageFilter.GaussianBlur(1.6)), np.float32) / 255
-    # Que no queden agujeros entre la nota, el brazo y el cuerpo.
-    cerrada = np.asarray(Image.fromarray((escalon(0.4, 0.6, orilla) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MinFilter(9)), np.float32) / 255
+    orilla = crece(np.clip(a[..., 3] * 3, 0, 1), 6)
+    # Que no queden agujeros ni rendijas: entre el disco, el brazo y el cuerpo, o entre las patas.
+    cerrada = desenfocar(1 - crece(1 - crece(orilla, 10), 10), 0.7)
     h, w = cerrada.shape
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     vinil = np.dstack([np.stack([np.full((h, w), 0.96), np.full((h, w), 0.95), np.full((h, w), 0.93)], -1), cerrada])

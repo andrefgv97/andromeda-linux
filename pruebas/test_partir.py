@@ -43,6 +43,7 @@ class Partir(unittest.TestCase):
             "usr/share/era-carpeta/dentro": "x",
             "usr/lib/modules/7.0/initramfs.img": "el de la base",
             "usr/share/rpm/rpmdb.sqlite": "uno",
+            "usr/lib/sysimage/libdnf5/transaction_history.sqlite": "el de la base",
             "usr/share/sobra/dentro": "x",
         }.items():
             (self.base / ruta).parent.mkdir(parents=True, exist_ok=True)
@@ -67,6 +68,8 @@ class Partir(unittest.TestCase):
         os.utime(o / "usr/share/mime/a.xml", (5, 5))
         (o / "usr/lib/modules/7.0/initramfs.img").write_text("el de la base, y algo más")
         (o / "usr/share/rpm/rpmdb.sqlite").write_text("dos")
+        for fin in ("", "-wal"):                 # cambia con la hora: no se lleva
+            (o / f"usr/lib/sysimage/libdnf5/transaction_history.sqlite{fin}").write_text("a las 12:07")
         (o / "usr/lib/python").mkdir(parents=True)
         (o / "usr/lib/python/m.pyc").write_bytes(b"\x0f\x0e\r\n" + struct.pack("<III", 0, 1796731623, 7) + b"codigo")
         os.link(o / "usr/lib/python/m.pyc", o / "usr/lib/python/m.opt-1.pyc")

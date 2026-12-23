@@ -19,6 +19,8 @@ barra.addWidget("org.kde.plasma.systemtray");
 // La luz del Modo Estudio: un clic y el equipo se dedica a grabar. Va después de la bandeja
 // porque al encender aparecen íconos en ella y crece hacia la izquierda: así no se mueve.
 barra.addWidget("org.andromeda.estudio");
+// «Actualizar ahora»: gira mientras baja una versión y brilla cuando hay una lista.
+barra.addWidget("org.andromeda.actualizar");
 
 const reloj = barra.addWidget("org.kde.plasma.digitalclock");
 reloj.currentConfigGroup = ["Appearance"];
