@@ -507,20 +507,13 @@ def letrero():
 
 
 def sudo():
-    """Sudo DJ sin sus notas: las notas van aparte, para que solo floten cuando hay sonido."""
+    """Sudo DJ, de sus retratos en 3D. Las notas van aparte, para que solo floten cuando hay sonido."""
     from PIL import Image
-    a = np.asarray(Image.open(rack.SUDO).convert("RGBA"), np.float32) / 255
-    cuantas, partes, datos, _ = cv2.connectedComponentsWithStats((a[..., 3] > 0.02).astype(np.uint8), connectivity=8)
-    cuerpo = 1 + int(np.argmax(datos[1:, cv2.CC_STAT_AREA]))
-    notas = [i for i in range(1, cuantas) if i != cuerpo and datos[i, cv2.CC_STAT_AREA] > 300 and datos[i, cv2.CC_STAT_TOP] < 170]
-    solo = a.copy()
-    for n, i in enumerate(sorted(notas, key=lambda i: datos[i, cv2.CC_STAT_LEFT])):
-        x, y, w, h = datos[i, :4]
-        nota = a[y - 2:y + h + 2, x - 2:x + w + 2].copy()
-        nota[..., 3] *= partes[y - 2:y + h + 2, x - 2:x + w + 2] == i
-        guardar(nota, f"nota-{n + 1}")
-        solo[..., 3] = np.where(partes == i, 0, solo[..., 3])
-    guardar(solo, "sudo")
+    guardar(np.asarray(Image.open(rack.SUDO).convert("RGBA"), np.float32) / 255, "sudo")
+    guardar(svg(33, 45, '<g fill="#F472B6" stroke="#F472B6" stroke-linecap="round"><ellipse cx="10" cy="37" rx="8" ry="6" stroke="none"/>'
+                        '<path d="M16 36 V4.5" stroke-width="5"/><path d="M16.5 5.5 C24 9 29.5 15.5 28 25" fill="none" stroke-width="4.4"/></g>'), "nota-1")
+    guardar(svg(41, 54, '<g fill="#67E8F9"><ellipse cx="10" cy="46" rx="8" ry="6"/><ellipse cx="30" cy="36" rx="8" ry="6"/>'
+                        '<path d="M13.5 46 V10 L38.6 2.8 V36 H33.5 V9.2 L18.6 13.6 V46 Z"/></g>'), "nota-2")
 
 
 PIEZAS = {
