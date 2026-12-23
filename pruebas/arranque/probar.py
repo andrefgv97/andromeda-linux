@@ -44,6 +44,7 @@ from PIL import Image
 AQUI = Path(__file__).resolve().parent
 REPO = AQUI.parent.parent
 IMAGENES = REPO / "system_files/usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images"
+ARRANQUE = REPO / "system_files/usr/share/plymouth/themes/andromeda"
 JOYA = (748, 78)                                 # la joya, dentro del rack (840 × 546; ver Rack.qml)
 TECLAS = {"ardour": (224, 515), "guitarix": (432, 515), "conexiones": (640, 515)}
 ANCHO, ALTO = 1920, 1080
@@ -115,7 +116,9 @@ def instalar(repo, etiqueta, destino, carpeta):
           "-v", "/dev:/dev", "-v", f"{carpeta}:/salida", "-v", f"{registros}:/etc/containers/registries.conf.d/99-prueba.conf:ro",
           "-e", "LD_PRELOAD=/salida/sin-esperar.so", INSTALADOR, "bootc", "install", "to-disk", "--generic-image", "--via-loopback", "--filesystem", "btrfs", "--skip-fetch-check",
           "--source-imgref", f"docker://{REGISTRO}/{repo}:{etiqueta}", "--target-imgref", destino,
-          "--karg", "console=tty0", "--karg", "console=ttyS0,115200", "/salida/disco.raw")
+          "--karg", "console=tty0", "--karg", "console=ttyS0,115200",
+          # Con una consola por el puerto serie, Plymouth se queda en puro texto; en un equipo no hay.
+          "--karg", "plymouth.ignore-serial-consoles", "/salida/disco.raw")
     return disco
 
 
@@ -231,10 +234,11 @@ class Maquina:
             if "return" in respuesta or "error" in respuesta:
                 return respuesta
 
-    def foto(self, nombre):
+    def foto(self, nombre, callada=False):
         archivo = self.carpeta / f"{nombre}.png"
         respuesta = self.orden("screendump", filename=str(archivo), format="png")
-        print(f"   retrato: {nombre} {respuesta.get('error', '')}", flush=True)
+        if not callada:
+            print(f"   retrato: {nombre} {respuesta.get('error', '')}", flush=True)
         return archivo
 
     def clic(self, x, y):
@@ -272,6 +276,44 @@ def buscar(foto, imagen, lados, arriba, abajo):
                         mejor = (parecido, x + lado // 2, arriba + y + lado // 2, lado)
     print(f"   {imagen}: {mejor}", flush=True)
     return mejor if mejor[0] > 0.6 else None
+
+
+class PantallaDeArranque:
+    """Busca el nombre de Andromeda en la pantalla mientras el equipo enciende, antes de que cargue nada más."""
+
+    def __init__(self):
+        tema = dict(re.findall(r"^(\w+)=(\S+)$", (ARRANQUE / "andromeda.plymouth").read_text(), re.M))
+        rotulo = Image.open(ARRANQUE / "watermark.png").convert("RGBA")
+        self.x = int((ANCHO - rotulo.width) * float(tema["WatermarkHorizontalAlignment"]))
+        self.y = int((ALTO - rotulo.height) * float(tema["WatermarkVerticalAlignment"]))
+        datos = np.asarray(rotulo, np.float32) / 255
+        self.modelo = datos[..., :3].mean(-1) * datos[..., 3]
+        self.hasta = 0.0
+
+    def empezar(self):
+        self.hasta = time.monotonic() + 150
+
+    def mirar(self, maquina):
+        """Un vistazo; si la reconoce, deja dos retratos para ver que el disco gira y deja de buscar."""
+        if time.monotonic() > self.hasta:
+            return None
+        parecido = self.parecido(maquina.foto("arranque", callada=True))
+        if parecido < 0.8:
+            return None
+        self.hasta = 0.0
+        time.sleep(0.4)
+        uno, otro = (np.asarray(Image.open(maquina.foto(n)).convert("RGB"), np.int16) for n in ("arranque-1", "arranque-2"))
+        giro = int((np.abs(uno - otro).max(-1) > 24).sum())
+        return f"parecido={parecido:.2f} giro={giro}"
+
+    def parecido(self, foto):
+        pantalla = np.asarray(Image.open(foto).convert("RGB"), np.float32).mean(-1) / 255
+        if pantalla.shape != (ALTO, ANCHO):
+            return 0.0
+        zona = pantalla[self.y:self.y + self.modelo.shape[0], self.x:self.x + self.modelo.shape[1]]
+        if zona.std() < 0.05:
+            return 0.0
+        return float(np.corrcoef(zona.ravel(), self.modelo.ravel())[0, 1])
 
 
 # ── Lo que tiene que cumplirse ───────────────────────────────────────────────
@@ -334,6 +376,8 @@ def juzgar(datos):
             return {}
 
     pide(uno("nueva_escritorio") == "si", "no cargó el escritorio")
+    arranque = dict(re.findall(r"(\w+)=([\d.]+)", uno("pantalla_de_arranque")))
+    pide(arranque and int(arranque["giro"]) > 400, f"no se vio girar el disco en la pantalla de arranque: «{uno('pantalla_de_arranque')}»")
     for argumento in ("preempt=full", "threadirqs"):
         pide(argumento in uno("arranque").split(), f"el arranque no trae «{argumento}»: {uno('arranque')}")
     pide("PREEMPT" in uno("preferencia") and "(full)" in uno("preferencia"), f"el núcleo no quedó en «full»: {uno('preferencia')}")
@@ -359,6 +403,9 @@ def juzgar(datos):
         pide({k: luego.get(k) for k in apagado} == apagado and luego.get("perfil") == antes.get("perfil"),
              f"{nombre} no volvió todo: antes «{uno('antes')}», después «{luego}»")
 
+    pide((como_json("perfil_versiones") or ["", "?"])[1] == "", f"cambiar el modo de energía dejó una versión en espera: {uno('perfil_versiones')}")
+    notas.append(f"cambiar el modo de energía tardó {uno('perfil_ms')} ms; tuned se queja de: {uno('perfil_quejas') or 'nada'}")
+
     sonido = como_json("sonido")
     pide(sonido.get("veredicto") == "virtual", f"la prueba de sonido no terminó: {uno('sonido')}")
     pide(isinstance(sonido.get("retraso_us"), int), "cyclictest no pudo medir con los permisos de una cuenta normal")
@@ -381,7 +428,7 @@ def juzgar(datos):
 
 def al_registro(carpeta):
     """Los retratos, en base64, para verlos desde el registro de la corrida sin bajar sus archivos."""
-    for archivo in sorted(carpeta.glob("*.png")):
+    for archivo in sorted(a for a in carpeta.glob("*.png") if a.stem != "arranque"):
         retrato = Image.open(archivo).convert("RGB")
         retrato.thumbnail((1600, 900))
         jpeg = io.BytesIO()
@@ -412,13 +459,19 @@ def main():
     nueva.etiquetar(etiqueta)
 
     datos, luz, fin = {}, None, False
+    arranque = PantallaDeArranque()
     maquina = Maquina(disco, carpeta)
+    if not vieja:
+        arranque.empezar()
     leido = 0
     limite = time.monotonic() + LIMITE
     reinicios = 0
     try:
         while time.monotonic() < limite and not fin and maquina.proceso.poll() is None:
             time.sleep(0.3)
+            if visto := arranque.mirar(maquina):
+                datos["pantalla_de_arranque"] = [visto]
+                print(f"   pantalla de arranque: {visto}", flush=True)
             texto = maquina.serie.read_bytes().decode("utf-8", "replace") if maquina.serie.exists() else ""
             nuevo, leido_antes = texto[leido:], leido
             corte = nuevo.rfind("\n") + 1
@@ -444,6 +497,8 @@ def main():
                         maquina.clic(joya[1] - JOYA[0] + TECLAS[resto][0], joya[2] - JOYA[1] + TECLAS[resto][1])
                 elif que == "fase":
                     print(f"── se reinicia: {resto}", flush=True)
+                    if resto == "nueva":
+                        arranque.empezar()
                 elif que == "reinicio":
                     reinicios += 1
                     print("   se reinicia solo (Bazzite fija sus argumentos de arranque)", flush=True)

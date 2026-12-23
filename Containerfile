@@ -51,6 +51,7 @@ FROM base
 
 RUN --mount=type=bind,from=construida,source=/partes,target=/partes \
     cd / && xargs -0r -a /partes/quitar rm -rf --
+COPY --from=construida /partes/arranque/ /
 COPY --from=construida /partes/programas/ /
 COPY --from=construida /partes/registro/ /
 COPY --from=construida /partes/arte/ /

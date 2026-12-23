@@ -143,6 +143,16 @@ for ayudante in metronomo ideas afinador cielo letra; do
     [[ -x "${ROOT}/usr/libexec/andromeda-${ayudante}" ]]
     python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}/usr/libexec/andromeda-${ayudante}"
 done
+# La pantalla de arranque: el tema está completo y es el de fábrica (el paso 78 ya comprobó
+# que quedara también en el initramfs).
+arranque=/usr/share/plymouth/themes/andromeda
+grep -qx 'ModuleName=two-step' "${ROOT}${arranque}/andromeda.plymouth"
+grep -qx 'Theme=andromeda' "${ROOT}/usr/share/plymouth/plymouthd.defaults"
+for imagen in watermark background-tile lock entry bullet capslock keyboard keymap-render; do
+    [[ -s "${ROOT}${arranque}/${imagen}.png" ]]
+done
+[[ "$(find "${ROOT}${arranque}" -name 'throbber-00[0-9][0-9].png' -size +1k | wc -l)" -eq 27 ]]
+[[ -s "${ROOT}${lnf}/contents/splash/images/plato.png" ]]
 # Despegue, la bienvenida: su plasmoide (oculto en «Añadir widgets»), sus imágenes y
 # su sonido, el ayudante, la entrada del menú y el autoinicio; lo que usa de otros
 # paquetes; y ya sin el Portal de Bazzite, sus anuncios ni la bienvenida de KDE.

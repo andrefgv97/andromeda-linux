@@ -148,7 +148,7 @@ Para no esperar: `andromeda actualizar` y reinicia (en las variantes x86 hace lo
 
 En las variantes x86 la descarga automática se pospone si la laptop va con menos de 20 % de batería, si la conexión es de datos medidos o si el equipo está muy ocupado; `andromeda actualizar` no hace esas pausas.
 
-**Cuánto baja.** La imagen va en capas y el equipo solo descarga las que cambiaron. Lo de Andromeda va en cuatro (los programas del estudio, la lista de paquetes, el arte y lo propio), que salen idénticas mientras no cambien: un ajuste nuestro baja más o menos 1 MB, y una versión nueva de Ardour o de otro programa del estudio, unos 150 MB. Cuando Bazzite renueva su base, varias veces por semana, son entre 1 y 3 GB, igual que en Bazzite; el canal `stable` la renueva menos seguido.
+**Cuánto baja.** La imagen va en capas y el equipo solo descarga las que cambiaron. Lo de Andromeda va en cinco (el arranque, los programas del estudio, la lista de paquetes, el arte y lo propio), que salen idénticas mientras no cambien: un ajuste nuestro baja más o menos 1 MB, y una versión nueva de Ardour o de otro programa del estudio, unos 150 MB. Cuando Bazzite renueva su base, varias veces por semana, son entre 1 y 3 GB, igual que en Bazzite; el canal `stable` la renueva menos seguido.
 
 Lo que no viaja en la imagen, y por eso una actualización no lo toca: tus archivos, tus ajustes y tus apps de Flatpak. Las apps se actualizan aparte (solas en las variantes x86; desde Discover en ARM).
 
@@ -158,7 +158,8 @@ Andromeda no trae telemetría ni acceso remoto encendido, y cada compilación lo
 
 **Lo que Andromeda apaga**
 
-- **Count Me**, el conteo anónimo de Fedora: al encender y cada pocos días avisa a los servidores de Fedora que el equipo existe y qué tan viejo es, sin datos personales. Era lo único de la base que enviaba algo sin que lo pidieras.
+- **Count Me**, el conteo anónimo de Fedora: al encender y cada pocos días avisa a los servidores de Fedora que el equipo existe y qué tan viejo es, sin datos personales.
+- **Las estadísticas de Homebrew** (variantes x86): cuenta a sus creadores, sin tu nombre, qué programas de terminal instalas. Bazzite lo trae y lo actualiza a diario; aquí se actualiza igual, pero callado (`/etc/homebrew/brew.env`).
 - **Acceso remoto**: SSH, Cockpit, Tailscale, Sunshine y los escritorios remotos vienen instalados pero apagados, también en instalaciones nuevas. Para usarlos en las variantes x86: `ujust ssh enable`, `ujust cockpit enable`, `ujust tailscale enable` o `ujust setup-sunshine enable`. En ARM: `sudo systemctl enable --now sshd`.
 
 **Lo que revisa cada compilación** (se detiene si lo encuentra)
@@ -167,7 +168,7 @@ Andromeda no trae telemetría ni acceso remoto encendido, y cada compilación lo
 - Cuentas sin contraseña, otra cuenta con poderes de root o cuentas personales.
 - Reglas de sudo sin contraseña.
 - Acceso remoto encendido, o que se encendería al instalar.
-- Count Me encendido, o un servicio que envíe las métricas del sistema (systemd-report).
+- Count Me o las estadísticas de Homebrew encendidas, o un servicio que envíe las métricas del sistema (systemd-report).
 
 **Lo que sí se conecta a internet**
 
@@ -175,6 +176,7 @@ Andromeda no trae telemetría ni acceso remoto encendido, y cada compilación lo
 |---|---|---|
 | Actualizaciones del sistema | ghcr.io (GitHub) | A diario |
 | Apps de Flatpak | Flathub | Al instalar o actualizar apps |
+| Homebrew (variantes x86) | github.com y formulae.brew.sh | A diario, junto con las actualizaciones |
 | Comprobación de internet (NetworkManager) | fedoraproject.org | Periódicamente con red; detecta las páginas de inicio de sesión de Wi-Fi de hoteles y cafés |
 | Hora | Servidores de hora (chrony) | Periódicamente |
 | Firmware (fwupd) | LVFS | Solo cuando un programa busca actualizaciones de firmware |
@@ -220,6 +222,7 @@ Qué no es: no te vuelve invisible. Tu proveedor de internet puede ver que usas 
 
 El escritorio de fábrica: barra arriba con el menú de la app, dock flotante abajo y la galaxia de Andrómeda de fondo, girando despacio como un disco.
 
+- **Desde que enciende:** el disco-galaxia gira a 33⅓ revoluciones con el brazo levantado mientras arranca el equipo, y al entrar a tu sesión baja la aguja. Los puntos del plato son los del estroboscopio de un tocadiscos: a la velocidad justa se ven quietos. Si cifras el disco, cada letra de la contraseña es una estrella. Es un tema de Plymouth (`assets/arranque/generar.py`) y no aumenta lo que se descarga: su archivo toma el lugar del de Bazzite en vez de sumarse.
 - **Letras:** Syncopate para los títulos y el nombre, Tomorrow para el texto (licencias Apache 2.0 y SIL OFL, en `/usr/share/licenses/andromeda-fonts/`).
 - **Fondo animado:** dibuja a 20 cuadros por segundo y se pausa solo cuando una ventana maximizada o un juego tapa el escritorio, con batería baja, con el Modo Estudio encendido o si no hay aceleración gráfica (en máquinas virtuales como Andromeda Capsule el procesador dibuja todo y moverlo haría lento el escritorio). Se cambia en *Configurar escritorio y fondo* o con `andromeda tema animacion on|off|auto`. También hay una versión fija, «Andromeda cósmico», entre los fondos normales.
 - **Estrellas fugaces de verdad:** de noche, en el fondo de la galaxia caen tantas como verías afuera con el cielo oscuro: seis u ocho por hora una noche cualquiera, una cada medio minuto en las Gemínidas. Las fechas, las tasas y los radiantes salen del calendario de la [Organización Internacional de Meteoros](https://www.imo.net/resources/calendar/), y las de una misma lluvia nacen todas del mismo punto, como en el cielo. «Cielo de esta noche» avisa cuál cae y a qué hora. Nada se consulta en internet: el lugar sale de la zona horaria. Se apagan en *Configurar escritorio y fondo*.
@@ -229,7 +232,7 @@ El escritorio de fábrica: barra arriba con el menú de la app, dock flotante ab
 - **Widgets** (en *Añadir widgets*; los seis primeros ya en el escritorio si caben sobre el dock): **Sonando ahora** (lo que suena en cualquier app, en un vinilo que gira con la galaxia), **Afinador** (aguja de centésimas, nota y cuerda más cercana; guitarra, Drop D, bajo, ukelele o cromático; el micrófono se cierra solo), **Grabadora de ideas** (un toque graba a FLAC en Música/Ideas; clic para escuchar, doble clic para nombrar, Supr a la papelera), **Metrónomo** (el clic es un compás de audio en bucle, así que no se desfasa; tempo con toques y compases), **Medidores del sistema** (procesador, memoria y temperatura en agujas de consola de grabación), **Cielo de esta noche** (cuándo y hacia dónde ver la galaxia de Andrómeda, con mapa de estrellas y la Luna; el lugar sale de la zona horaria, sin internet), **Letra** (la letra de lo que suena, de tus archivos .lrc o .txt junto a la canción o en Música/Letras; con .lrc el verso que se canta se ilumina) y **Próximas sesiones** (tiempo apartado para grabar o ensayar, con aviso antes de empezar). Todo se queda en el equipo. Comparten el estilo del módulo QML `org.andromeda.estilo`, cuyas imágenes salen de `assets/widgets/`.
 - **Colores** violeta y cian, **sonidos** propios (seis temas de sonido: cósmico, cristal, metal, papel, lino y consola) y las pantallas de bienvenida, inicio de sesión y bloqueo con la galaxia.
 - **Equipos que ya tenían Andromeda:** al iniciar sesión después de actualizar, el tema se pone solo una vez (barra, dock, fondo, colores, letras y sonidos) y avisa con una notificación. Para volver a ponerlo: `andromeda tema aplicar`.
-- **Sudo tiene voz:** la pantalla de arranque escoge sus frases según la hora, el día y el cielo de esa noche. Al abrir una terminal, Sudo saluda con la versión y un consejo en tu idioma, en lugar del mensaje de Bazzite (`ujust toggle-user-motd` lo esconde), y se presenta la primera vez que usas `sudo`. También guarda sorpresas: él da las pistas.
+- **Sudo tiene voz:** la pantalla de carga de Plasma escoge sus frases según la hora, el día y el cielo de esa noche. Al abrir una terminal, Sudo saluda con la versión y un consejo en tu idioma, en lugar del mensaje de Bazzite (`ujust toggle-user-motd` lo esconde), y se presenta la primera vez que usas `sudo`. También guarda sorpresas: él da las pistas.
 - Las imágenes y los sonidos se generan con los programas de `assets/tema/` (no usan fotos ni sonidos ajenos).
 
 ## Modo Estudio
@@ -310,14 +313,14 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | Ruta | Qué es |
 |---|---|
 | `Containerfile` | Receta de la imagen: parte de Bazzite, corre los pasos de `build_files/` y publica el resultado en capas chicas (`partir.py`) |
-| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `42` saludo de la terminal, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `76` ventanas propias, `77` Despegue, `80` programas del estudio, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso. `partir.py` reparte lo construido en capas y comprueba que juntas sean lo mismo |
+| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `42` saludo de la terminal, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `76` ventanas propias, `77` Despegue, `78` pantalla de arranque, `80` programas del estudio, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso. `partir.py` reparte lo construido en capas y comprueba que juntas sean lo mismo; `relevar.py`, al publicar, saca las capas de Bazzite que la nuestra reemplaza; `injertar.py` añade el tema al arranque |
 | `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo y las frases del arranque. `maquina.sh` prueba la Cuarentena completa. `arranque/` instala en una máquina virtual la versión publicada, la actualiza a la nueva, revisa el escritorio y el Modo Estudio, y vuelve atrás (`arrancar.sh`). Las dos corren en los pull requests |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
 | `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`), revisión del arranque UEFI (`comprobar-uefi.sh`), pruebas en máquina virtual (`test/`) y publicación en Releases (`publicar/`: partes, manifiesto y comprobación de la descarga) |
 | `Justfile` | `just build`, `just iso`, `just lint`, `just pruebas`, `just pruebas-js`, `just logo` |
-| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/`, `assets/terminal/`, `assets/ventanas/`, `assets/estudio/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de los widgets, de la lluvia de código, de Despegue (Sudo, sus luces y su sonido), de Sudo en pixeles para la terminal, de las ventanas de Ecos, Cabinas y Cuarentena, del rack del Modo Estudio y de la marca del instalador (`iso/marca/`) |
+| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/arranque/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/`, `assets/terminal/`, `assets/ventanas/`, `assets/estudio/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de la pantalla de arranque, de los widgets, de la lluvia de código, de Despegue (Sudo, sus luces y su sonido), de Sudo en pixeles para la terminal, de las ventanas de Ecos, Cabinas y Cuarentena, del rack del Modo Estudio y de la marca del instalador (`iso/marca/`) |
 | `assets/sudo3d/` | Sudo en 3D: el modelo de Tripo, su esqueleto, sus animaciones y los guiones de Blender que los hacen |
 | `MASCOTA.md`, `LICENSES/`, `REUSE.toml` | Las licencias que no son Apache-2.0: la de Sudo, la mascota (CC BY-NC 4.0, con sus reglas en `MASCOTA.md`), y la GPL de los widgets; `REUSE.toml` dice qué archivos son Sudo |
 | `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub), `promote.yml` (testing → stable), `build-iso.yml` (generar y probar la ISO) y `publicar-iso.yml` (publicarla en Releases) |

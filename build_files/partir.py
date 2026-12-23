@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Parte lo que Andromeda añade a la base en cuatro pedazos, para que actualizar baje poco.
+"""Parte lo que Andromeda añade a la base en cinco pedazos, para que actualizar baje poco.
 
     partir.py BASE DESTINO          reparte lo que cambió (en la imagen recién construida)
     partir.py --revisar CONSTRUIDA  comprueba que la imagen armada con los pedazos quedó igual
@@ -8,6 +8,7 @@ Una imagen baja por capas, y una capa se vuelve a bajar entera si cambia un solo
 todo lo nuestro iba en una: corregir una frase eran 278 MB. Aquí se compara el sistema con la
 base (montada en BASE) y lo que cambió se reparte en DESTINO, con los mismos permisos y dueños:
 
+    arranque    el initramfs, con la pantalla de arranque; cambia con cada núcleo
     programas   los paquetes que instala Andromeda; cambian cuando sale una versión nueva
     registro    la base de datos de paquetes; cambia con cada base nueva
     arte        imágenes, letras y sonidos propios; cambian poco
@@ -33,9 +34,10 @@ import sys
 # Lo que no es del sistema, o no se guarda en la imagen. Lo de /var lo dejan dnf y flatpak al
 # correr durante la construcción, y es de cada equipo: ahí lo crean ellos mismos.
 APARTE = {"proc", "sys", "dev", "run", "tmp", "sysroot", "ostree", ".dockerenv", "var/lib/dnf", "var/lib/flatpak"}
+ARRANQUE = re.compile(r"^usr/lib/modules/[^/]+/initramfs\.img$")
 REGISTRO = re.compile(r"^usr/(share/rpm|lib/sysimage)(/|$)")
 ARTE = re.compile(r"\.(png|jpe?g|jxl|webp|svgz?|gif|ico|oga|ogg|flac|wav|ttf|otf|woff2?|glb|ansi)$", re.I)
-PARTES = ("programas", "registro", "arte", "andromeda")
+PARTES = ("arranque", "programas", "registro", "arte", "andromeda")
 
 
 def datos(ruta):
@@ -114,6 +116,8 @@ def archivos_de(nuevos):
 
 
 def parte(ruta, de_paquetes):
+    if ARRANQUE.search(ruta):
+        return "arranque"
     if REGISTRO.search(ruta):
         return "registro"
     if ruta in de_paquetes:
