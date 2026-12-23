@@ -16,6 +16,7 @@ from tema import mezcla
 
 class Lino(Piel):
     id, clave = "lino", "Lino"
+    corto = {"es": "lino", "en": "linen"}
     nombre = {"es": "Lino y cuero", "en": "Linen & Leather"}
     descripcion = {"es": "Lino oscuro, cuero cosido y botones de gel", "en": "Dark linen, stitched leather and gel buttons"}
     letras = {"texto": "Noto Sans", "titulos": "Alfa Slab One", "ventana": "Noto Sans"}
@@ -32,7 +33,6 @@ class Lino(Piel):
              titulo="#f6efe4", sobre_boton="#f2ebe0", seleccion="#2f6cc4", seleccion2="#4a5f82", sobre_seleccion="#ffffff", globo="#d2b078", globo2="#c29f66", sobre_globo="#2a1a10",
              foco="#6a9be6", activo="#f0d9b0", enlace="#8fb8f4", visitado="#c9a8e8", mal="#f08a78", ojo="#f0c060", bien="#9be08a",
              mal_osc="#8f2417", ojo_osc="#6b4a08", bien_osc="#2c5a1c", activo_osc="#5a3208", enlace_osc="#1d4a8c", visitado_osc="#5a2f7a")
-
 
     # Las letras van estampadas: su sombra cae hacia arriba.
     estampa = {"text.shadow": True, "text.shadow.xshift": 0, "text.shadow.yshift": -1, "text.shadow.color": "#000000", "text.shadow.alpha": 120, "text.shadow.depth": 1}

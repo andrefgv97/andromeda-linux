@@ -8,10 +8,16 @@ Cada tema (lino.py, cristal.py…) dice de qué material es cada cosa; aquí se 
   marcos()     aurorae/themes/Andromeda*/              marcos y botones de las ventanas
   apps()       Kvantum/Andromeda*/                     botones, listas, menús… de las apps
   terminal()   konsole/Andromeda*.{colorscheme,profile}
+  editor()     org.kde.syntax-highlighting/themes/andromeda-*.theme
   global_()    plasma/look-and-feel/org.andromeda.*/   lo que se elige en Ajustes
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
 """
 
+import importlib
 import json
+import sys
 from pathlib import Path
 
 import cv2
@@ -66,6 +72,21 @@ def sombra_en_piezas(h, orillas, margen, radio, capas):
 
 def circulo(cx, cy, r, relleno, mas=""):
     return f'<circle cx="{cx}" cy="{cy}" r="{r}" {relleno} {mas}/>'
+
+
+# El tamaño que dice tener cada archivo del estilo de fábrica de Plasma (breeze, plasma-framework 6).
+# Al cambiar de tema, KSvg mide algunas piezas nuevas con la regla del archivo anterior: si los dos
+# archivos dicen medir distinto, la barra crece en esa proporción y Plasma guarda ese grueso. Así, los
+# nuestros dicen medir lo mismo que los suyos, aunque lo dibujado se salga de la hoja: cada pieza se
+# pide por su nombre y no se recorta.
+HOJAS = {
+    **{x: (157, 64) for x in ("dialogs/background", "widgets/panel-background", "widgets/tooltip")},
+    "widgets/background": (148, 148), "widgets/translucentbackground": (121, 56), "widgets/button": (288, 224), "widgets/tasks": (144, 126),
+    "widgets/bar_meter_horizontal": (22, 17), "widgets/bar_meter_vertical": (22, 17), "widgets/busywidget": (136, 136), "widgets/checkmarks": (16, 32),
+    "widgets/frame": (17, 57), "widgets/line": (3, 1), "widgets/lineedit": (80, 30), "widgets/listitem": (128, 300), "widgets/menubaritem": (126, 42),
+    "widgets/pager": (50, 50), "widgets/plasmoidheading": (173, 56), "widgets/radiobutton": (60, 40), "widgets/scrollbar": (48, 48), "widgets/slider": (128, 128),
+    "widgets/switch": (51, 59), "widgets/tabbar": (744, 1052), "widgets/viewitem": (257, 161),
+}
 
 
 class Tema:
@@ -283,7 +304,7 @@ class Tema:
         for archivo, que in self.piezas_plasma.items():
             h = Hoja()
             if self.pieza_plasma(h, que) is not False:
-                h.guarda(self.salida / d / f"{archivo}.svgz")
+                h.guarda(self.salida / d / f"{archivo}.svgz", HOJAS.get(archivo, (100, 100)))
         self.escribe(f"{d}/colors", self.esquema)
         self.escribe(f"{d}/plasmarc", ini({"Wallpaper": {"defaultWallpaperTheme": self.Nombre, "defaultFileSuffix": ".jpg", "defaultWidth": 1920, "defaultHeight": 1080},
                                            "BlurBehindEffect": {"enabled": self.translucido}, "ContrastEffect": {"enabled": False}, "AdaptiveTransparency": {"enabled": False}} | self.ajustes_plasma))
@@ -382,14 +403,34 @@ class Tema:
             "kdeglobals][WM": {"activeFont": letra(self.letras["ventana"], p, 600)}, "kdeglobals][Icons": {"Theme": self.iconos}, "plasmarc][Theme": {"name": self.estilo}, "Wallpaper": {"Image": self.fondo_fijo},
             "kcminputrc][Mouse": {"cursorTheme": "breeze_cursors"}, "kwinrc][org.kde.kdecoration2": marco, "ksplashrc][KSplash": {"Theme": "org.andromeda.cosmico.desktop"}}))
         self.escribe(f"andromeda/temas/{self.id}.json", json.dumps({
-            "id": self.id, "nombre": self.nombre, "descripcion": self.descripcion, "global": ident, "colores": self.Nombre, "estilo": self.estilo, "kvantum": self.Nombre, "iconos": self.iconos, "marco": marco,
+            "id": self.id, "corto": self.corto, "nombre": self.nombre, "descripcion": self.descripcion, "global": ident, "colores": self.Nombre, "estilo": self.estilo, "kvantum": self.Nombre, "iconos": self.iconos, "marco": marco,
             "sonidos": self.sonidos, "terminal": f"Andromeda{self.clave}" if self.terminal_ else None, "letras": self.letras, "fondo": {"plugin": self.fondo_vivo[0], "ajustes": self.fondo_vivo[1], "fijo": self.fondo_fijo},
             "dock": self.alto_dock}, ensure_ascii=False, indent=2) + "\n")
-        foto = Path(__file__).parent / "vistas" / f"{self.id}.jpg"
-        if foto.exists():
-            im = cv2.imread(str(foto))
-            v = self.salida / d / "contents/previews"
-            v.mkdir(parents=True, exist_ok=True)
-            cv2.imwrite(str(v / "fullscreenpreview.jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 86])
-            chica = cv2.resize(im, (600, round(im.shape[0] * 600 / im.shape[1])), interpolation=cv2.INTER_AREA)
-            cv2.imwrite(str(v / "preview.png"), chica, [cv2.IMWRITE_PNG_COMPRESSION, 9])
+        muestras(self.id, self.salida)
+
+
+def muestras(ident, salida):
+    """Las muestras que enseñan Ajustes y Despegue: una foto del escritorio de verdad con el tema puesto."""
+    foto = Path(__file__).parent / "vistas" / f"{ident}.jpg"
+    if not foto.exists():
+        print(f"  ojo: falta la foto {foto.name}")
+        return
+    im = cv2.imread(str(foto))
+    v = Path(salida) / f"plasma/look-and-feel/org.andromeda.{ident}.desktop/contents/previews"
+    v.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(v / "fullscreenpreview.jpg"), im, [cv2.IMWRITE_JPEG_QUALITY, 86])
+    chica = cv2.resize(im, (600, round(im.shape[0] * 600 / im.shape[1])), interpolation=cv2.INTER_AREA)
+    cv2.imwrite(str(v / "preview.png"), chica, [cv2.IMWRITE_PNG_COMPRESSION, 9])
+
+
+TODO = ("colores", "apps", "marcos", "plasma", "terminal", "editor", "global_")
+
+if __name__ == "__main__":
+    # tema.py TEMA CARPETA [parte…]: dibuja el tema de ese archivo; «muestras» hace solo las fotos.
+    quien, donde, *partes = sys.argv[1:]
+    if partes == ["muestras"]:
+        muestras(quien, donde)
+    else:
+        obra = getattr(importlib.import_module(quien), quien.capitalize())(donde)
+        for parte in partes or TODO:
+            getattr(obra, parte)()

@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "",
+        "Description": "Dark linen, stitched leather and gel buttons",
+        "Description[es]": "Lino oscuro, cuero cosido y botones de gel",
+        "Id": "org.andromeda.lino.desktop",
+        "License": "Apache-2.0",
+        "Name": "Andromeda Linen & Leather",
+        "Name[es]": "Andromeda Lino y cuero",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    }
+}

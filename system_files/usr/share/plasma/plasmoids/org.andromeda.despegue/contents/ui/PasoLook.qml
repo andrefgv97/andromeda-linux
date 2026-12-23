@@ -67,8 +67,13 @@ Item {
 
         GridLayout {
             id: rejilla
+            readonly property int filas: Math.max(1, Math.ceil(paso.temas.length / columns))
+            // Lo que pide una tarjeta: su foto, de 16 a 9, y dos renglones.
+            readonly property real alto: ((width - columnSpacing * (columns - 1)) / columns - 14) * 9 / 16 + 66
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.maximumHeight: filas * alto + (filas - 1) * rowSpacing
+            Layout.verticalStretchFactor: 1000
             columns: paso.temas.length <= 2 ? 2 : 3
             columnSpacing: 12
             rowSpacing: 12
@@ -189,7 +194,7 @@ Item {
             }
         }
 
-        // Lo que se puede mover del fondo: solo en Andromeda cósmico, que es el que gira solo.
+        // Lo que se puede elegir del fondo: solo en Andromeda cósmico, que es el que gira solo.
         RowLayout {
             Layout.fillWidth: true
             visible: paso.tema === "cosmico" || paso.tema === ""
@@ -245,6 +250,12 @@ Item {
             font.family: Estilo.letra
             font.pixelSize: 12
             wrapMode: Text.WordWrap
+        }
+
+        // Con pocos temas, lo que sobra queda abajo y no entre renglón y renglón.
+        Item {
+            Layout.fillHeight: true
+            Layout.verticalStretchFactor: 1
         }
     }
 }

@@ -1,0 +1,14 @@
+[Wallpaper]
+defaultWallpaperTheme=AndromedaLino
+defaultFileSuffix=.jpg
+defaultWidth=1920
+defaultHeight=1080
+
+[BlurBehindEffect]
+enabled=false
+
+[ContrastEffect]
+enabled=false
+
+[AdaptiveTransparency]
+enabled=false

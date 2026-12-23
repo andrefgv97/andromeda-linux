@@ -70,14 +70,17 @@ def guarda(ruta, a, calidad=90):
 
 
 if __name__ == "__main__":
-    vivo, quieto = Path(sys.argv[1]), Path(sys.argv[2])
+    # fondos.py TEMA CARPETA_DEL_FONDO_VIVO CARPETA_DE_FONDOS
+    nombre, vivo, quieto = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
+    if nombre not in MESAS:
+        sys.exit()
+    hace, foco = MESAS[nombre]
+    vivo.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(vivo / "luz.png"), luz())
-    for nombre, (hace, foco) in MESAS.items():
-        guarda(vivo / f"{nombre}.jpg", hace(), 91)
-        cv2.imwrite(str(vivo / f"{nombre}-lampara.png"), lampara(**foco))
-        g = fijo(nombre, 3840, 2160)
-        d = quieto / f"Andromeda{nombre.capitalize()}" / "contents"
-        guarda(d / "images/3840x2160.jpg", g, 84)
-        for w, h in ((2560, 1440), (1920, 1080)):
-            guarda(d / f"images/{w}x{h}.jpg", fijo(nombre, w, h), 88)
-        guarda(d / "screenshot.jpg", cv2.resize(fijo(nombre, 1280, 720), (640, 360), interpolation=cv2.INTER_AREA), 88)
+    guarda(vivo / f"{nombre}.jpg", hace(), 91)
+    cv2.imwrite(str(vivo / f"{nombre}-lampara.png"), lampara(**foco))
+    d = quieto / f"Andromeda{nombre.capitalize()}" / "contents"
+    guarda(d / "images/3840x2160.jpg", fijo(nombre, 3840, 2160), 84)
+    for w, h in ((2560, 1440), (1920, 1080)):
+        guarda(d / f"images/{w}x{h}.jpg", fijo(nombre, w, h), 88)
+    guarda(d / "screenshot.jpg", cv2.resize(fijo(nombre, 1280, 720), (640, 360), interpolation=cv2.INTER_AREA), 88)

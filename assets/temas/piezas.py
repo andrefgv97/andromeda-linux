@@ -289,15 +289,16 @@ class Hoja:
             self.pieza(f"{nombre}{sep}{lado}" if nombre and lado else nombre or lado, x0 + x, y0 + y, w, h, self.imagen(im[a[0]:a[1], a[2]:a[3]], x0 + x, y0 + y, w, h))
 
     # ── Guardar ─────────────────────────────────────────────────────────────
-    def texto(self):
-        return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{n(math.ceil(self.ancho))}" height="{n(math.ceil(self.y))}" '
-                f'viewBox="0 0 {n(math.ceil(self.ancho))} {n(math.ceil(self.y))}">'
+    def texto(self, hoja=None):
+        """`hoja`: el tamaño que dice tener el archivo, si no es el de lo dibujado (ver HOJAS en tema.py)."""
+        w, h = hoja or (n(math.ceil(self.ancho)), n(math.ceil(self.y)))
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
                 f'<defs>{"".join(self.defs)}</defs>\n' + "\n".join(self.piezas) + "\n</svg>\n")
 
-    def guarda(self, ruta):
+    def guarda(self, ruta, hoja=None):
         ruta = Path(ruta)
         ruta.parent.mkdir(parents=True, exist_ok=True)
-        t = self.texto().encode()
+        t = self.texto(hoja).encode()
         if ruta.suffix == ".svgz":
             with open(ruta, "wb") as f, gzip.GzipFile(fileobj=f, mode="wb", mtime=0, filename="", compresslevel=9) as z:
                 z.write(t)

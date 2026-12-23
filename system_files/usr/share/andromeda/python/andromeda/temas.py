@@ -45,7 +45,7 @@ def buscar(nombre):
     limpio = _llano(nombre)
     todos = lista()
     for tema in todos:
-        if limpio in (tema["id"], _llano(tema["nombre"]["es"]), _llano(tema["nombre"]["en"]), _llano(tema["global"])):
+        if limpio in (tema["id"], *(_llano(x) for x in (*tema["corto"].values(), *tema["nombre"].values(), tema["global"]))):
             return tema
     for tema in todos:
         if limpio and any(p.startswith(limpio) for n in tema["nombre"].values() for p in _llano(n).split()):
@@ -91,14 +91,60 @@ def _leer(archivo, grupo, clave):
 
 def _escribir(archivo, grupo, clave, valor, avisa=True):
     """Pone un valor en los ajustes de la persona, o lo quita (None) para que mande el de fábrica."""
+    if valor is None:
+        return quitar(archivo, grupo, clave, avisa)
     orden = ["kwriteconfig6", "--file", archivo, *_grupos(grupo), "--key", clave]
     if avisa:
         orden.append("--notify")
-    if valor is None:
-        orden.append("--delete")
-    else:
-        orden += ["--type", "bool", "true" if valor else "false"] if isinstance(valor, bool) else ["--", str(valor)]
+    orden += ["--type", "bool", "true" if valor else "false"] if isinstance(valor, bool) else ["--", str(valor)]
     return _corre(*orden)
+
+
+def quitar(archivo, grupo, clave, avisa=True, solo_borrados=False):
+    """Quita un ajuste de la persona para que vuelva a mandar el de fábrica.
+
+    «kwriteconfig6 --delete» no sirve para esto: si el ajuste tiene un valor de fábrica, lo anota como
+    borrado («clave[$d]») y la app se queda sin el de la persona y sin el de fábrica. Con
+    `solo_borrados` se quita nada más esa anotación.
+    """
+    ruta = config() / archivo                       # con una ruta completa, es esa ruta
+    grupos = [grupo] if isinstance(grupo, str) else list(grupo)
+    cabecera = "".join(f"[{g}]" for g in grupos)
+    renglon = re.compile(rf"{re.escape(clave)}" + (r"\[\$d\]$" if solo_borrados else r"(\[\$\w+\])*\s*(=|$)"))
+    try:
+        lineas = ruta.read_text(encoding="utf-8").splitlines(keepends=True)
+    except OSError:
+        return False
+    quedan, dentro = [], False
+    for linea in lineas:
+        if linea.startswith("["):
+            dentro = linea.strip() == cabecera
+        elif dentro and renglon.match(linea.strip()):
+            continue
+        quedan.append(linea)
+    if len(quedan) == len(lineas):
+        return False
+    nuevo = ruta.with_name(f".{ruta.name}.andromeda")
+    try:
+        nuevo.write_text("".join(quedan), encoding="utf-8")
+        nuevo.chmod(ruta.stat().st_mode & 0o777)
+        nuevo.replace(ruta)
+    except OSError:
+        return False
+    if avisa:
+        # El mismo aviso que manda KConfig: {grupo: [clave]}, con las letras de la clave una por una.
+        letras = clave.encode()
+        _corre("busctl", "--user", "--no-pager", "emit", f"/{ruta.name}", "org.kde.kconfig.notify", "ConfigChanged", "a{saay}",
+               "1", "\x1d".join(grupos), "1", str(len(letras)), *(str(x) for x in letras))
+    return True
+
+
+def sanar():
+    """Las cuentas que venían de Bazzite se quedaron con la letra de KDE: al darles el tema por primera
+    vez, sus ajustes viejos se quitaron con «--delete» y quedaron anotados como borrados."""
+    for grupo, claves in (("General", ("font", "menuFont", "toolBarFont", "smallestReadableFont", "AccentColor")), ("WM", ("activeFont",)), ("Sounds", ("Theme",))):
+        for clave in claves:
+            quitar("kdeglobals", grupo, clave, solo_borrados=True)
 
 
 # ── Cambiar de tema ──────────────────────────────────────────────────────────
@@ -171,7 +217,7 @@ def _marcos(tema):
             _escribir("kwinrc", grupo, clave, None)
         # Plasma guarda aparte lo que pidió el último tema, y un tema ajeno puede no decir nada del borde.
         if not tema:
-            _corre("kwriteconfig6", "--file", config() / "kdedefaults" / "kwinrc", "--group", grupo, "--key", "BorderSize", "--delete")
+            quitar("kdedefaults/kwinrc", grupo, "BorderSize", avisa=False)
     _corre("busctl", "--user", "--no-pager", "call", "org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure")
 
 
@@ -272,4 +318,4 @@ def nombre(tema):
 def resumen():
     """Lo que necesitan Despegue y el comando: los temas y cuál está puesto."""
     actual = puesto()
-    return {"puesto": actual, "temas": [{k: x.get(k) for k in ("id", "nombre", "descripcion", "global", "letras", "fondo")} | {"puesto": x["id"] == actual} for x in lista()]}
+    return {"puesto": actual, "temas": [{k: x.get(k) for k in ("id", "corto", "nombre", "descripcion", "global", "letras", "fondo")} | {"puesto": x["id"] == actual} for x in lista()]}

@@ -1,0 +1,40 @@
+{
+  "id": "lino",
+  "corto": {
+    "es": "lino",
+    "en": "linen"
+  },
+  "nombre": {
+    "es": "Lino y cuero",
+    "en": "Linen & Leather"
+  },
+  "descripcion": {
+    "es": "Lino oscuro, cuero cosido y botones de gel",
+    "en": "Dark linen, stitched leather and gel buttons"
+  },
+  "global": "org.andromeda.lino.desktop",
+  "colores": "AndromedaLino",
+  "estilo": "andromeda-lino",
+  "kvantum": "AndromedaLino",
+  "iconos": "Andromeda-Lino",
+  "marco": {
+    "library": "org.kde.kwin.aurorae.v2",
+    "theme": "__aurorae__svg__AndromedaLino",
+    "BorderSize": "VeryLarge"
+  },
+  "sonidos": "andromeda-lino",
+  "terminal": "AndromedaLino",
+  "letras": {
+    "texto": "Noto Sans",
+    "titulos": "Alfa Slab One",
+    "ventana": "Noto Sans"
+  },
+  "fondo": {
+    "plugin": "org.andromeda.mesa",
+    "ajustes": {
+      "Material": "lino"
+    },
+    "fijo": "AndromedaLino"
+  },
+  "dock": 66
+}

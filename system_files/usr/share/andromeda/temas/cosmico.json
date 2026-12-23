@@ -1,5 +1,9 @@
 {
   "id": "cosmico",
+  "corto": {
+    "es": "cosmico",
+    "en": "cosmic"
+  },
   "nombre": {
     "es": "Andromeda cósmico",
     "en": "Andromeda Cosmic"
