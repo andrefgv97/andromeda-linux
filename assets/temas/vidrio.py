@@ -53,10 +53,14 @@ class Vidrio(Piel):
         a = np.clip(np.round(np.clip(opaco + self.esmeril * fuerza * min(1, 3 * (1 - opaco) + 0.25), 0, 1) * 85) * 3, 0, 255).astype(np.uint8)
         return np.dstack([np.broadcast_to(m.ocho(m.rgb(color)), (*a.shape, 3)), a])
 
+    def lamina(self, h, nombre, color, opaco, que):
+        """Un mosaico de vidrio con ese nombre. `que`: para qué es (ventana, panel, menu, barra, dock…)."""
+        h.mosaico(nombre, self.vidrio(color, opaco), self.lado_)
+
     def superficies(self, h):
         c = self.c
         for que, color, op in (("ventana", c["ventana"], self.opaco), ("panel", self.panel, self.pagina), ("menu", c["ventana"], self.opaco_menu)):
-            h.mosaico(f"{que}-{self.id}-normal", self.vidrio(color, op), self.lado_)
+            self.lamina(h, f"{que}-{self.id}-normal", color, op, que)
 
     que_ = ""
     lado_ = 160                         # lo que mide un mosaico de vidrio
@@ -69,7 +73,7 @@ class Vidrio(Piel):
         """El centro de la barra, del dock o de una tarjeta: esmerilado, y encima su reflejo."""
         op = {"barra": self.opaco_barra if p == "north" else self.opaco_dock, "tarjeta_widget": self.opaco_widget}.get(self.que_, self.opaco_tarjeta)
         q = p + "-" if p else ""
-        h.mosaico(f"{q}center", self.vidrio(color, op), self.lado_)
+        self.lamina(h, f"{q}center", color, op, "dock" if self.que_ == "barra" and p != "north" else self.que_)
         h.pista(f"{q}hint-tile-center")
         h.pista(f"{q}hint-compose-over-border")
         brillo = self.reflejo(p)

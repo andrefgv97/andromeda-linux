@@ -149,6 +149,18 @@ def sanar():
             quitar("kdeglobals", grupo, clave, solo_borrados=True)
 
 
+def estrenar():
+    """El cósmico se dibujaba con las piezas de KDE hasta que tuvo las suyas, de cristal. Quien lo tenga
+    tal como salió de fábrica las estrena; si cambió los íconos, los marcos o los colores, no se toca."""
+    def es(archivo, grupo, clave, *valores):
+        return _leer(archivo, grupo, clave).lower() in valores
+    if puesto() != DE_FABRICA or not (
+            es("kdeglobals", "KDE", "widgetStyle", "breeze", "") and es("kdeglobals", "General", "ColorScheme", "andromedacosmico") and es("kdeglobals", "Icons", "Theme", "breeze-dark")
+            and es("plasmarc", "Theme", "name", "default", "") and es("kwinrc", "org.kde.kdecoration2", "theme", "breeze", "")):
+        return False
+    return poner(buscar(DE_FABRICA))
+
+
 # ── Cambiar de tema ──────────────────────────────────────────────────────────
 motivo = []                     # lo que dijo Plasma si no pudo
 
@@ -262,9 +274,9 @@ def _terminal(tema):
     if actual not in nuestros:
         return
     perfil = tema.get("terminal") if tema else None
-    if not perfil and not actual:
-        return
-    _escribir("konsolerc", "Desktop Entry", "DefaultProfile", f"{perfil}.profile" if perfil else None)
+    # El de fábrica no se anota: así, al volver a él no queda rastro.
+    propio = perfil and tema["id"] != DE_FABRICA
+    _escribir("konsolerc", "Desktop Entry", "DefaultProfile", f"{perfil}.profile" if propio else None)
     if not perfil:
         return
     r = _corre("busctl", "--user", "--no-pager", "--json=short", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames")
@@ -323,14 +335,16 @@ def _escritorio(tema, fondo):
 
 
 def _bloqueo(tema):
-    """La pantalla de bloqueo lleva el fondo fijo del tema, si no eligieron otro."""
-    grupo = ["Greeter", "Wallpaper", "org.kde.image", "General"]
-    actual = _leer("kscreenlockerrc", grupo, "Image")
-    if actual and not FOTO_NUESTRA.search(actual):
+    """La pantalla de bloqueo lleva el mismo fondo vivo que el escritorio, si no eligieron otro."""
+    foto = ["Greeter", "Wallpaper", "org.kde.image", "General"]
+    plugin, imagen = _leer("kscreenlockerrc", "Greeter", "WallpaperPlugin"), _leer("kscreenlockerrc", foto, "Image")
+    if plugin and plugin != "org.kde.image" and not FONDO_NUESTRO.search(plugin) or imagen and not FOTO_NUESTRA.search(imagen):
         return
-    fijo = tema["fondo"].get("fijo")
-    de_fabrica = tema["id"] == DE_FABRICA or not fijo
-    _escribir("kscreenlockerrc", grupo, "Image", None if de_fabrica else f"file:///usr/share/wallpapers/{fijo}/", avisa=False)
+    fondo, de_fabrica = tema["fondo"], tema["id"] == DE_FABRICA
+    _escribir("kscreenlockerrc", "Greeter", "WallpaperPlugin", None if de_fabrica else fondo["plugin"], avisa=False)
+    for clave, valor in fondo["ajustes"].items():
+        _escribir("kscreenlockerrc", ["Greeter", "Wallpaper", fondo["plugin"], "General"], clave, valor, avisa=False)
+    _escribir("kscreenlockerrc", foto, "Image", None, avisa=False)          # la fija que ponían las primeras versiones
 
 
 # ── En palabras ──────────────────────────────────────────────────────────────

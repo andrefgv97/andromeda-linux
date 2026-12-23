@@ -8,6 +8,8 @@
     andromeda-tema quitar ARCHIVO GRUPO CLAVE   quita un ajuste propio: vuelve a mandar el de fábrica
     andromeda-tema sanar                   limpia los ajustes que la primera versión dejó anotados
                                            como borrados
+    andromeda-tema estrenar                pone el cristal nuevo de Andromeda cósmico a quien lo
+                                           tenga como salió de fábrica antes de tenerlo
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
@@ -57,6 +59,8 @@ def main():
         temas.quitar(*resto[1:])
     elif accion == "sanar":
         temas.sanar()
+    elif accion == "estrenar":
+        temas.estrenar()
     else:
         print(__doc__.split("\n\nSPDX")[0], file=sys.stderr)
         sys.exit(2)

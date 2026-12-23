@@ -224,12 +224,14 @@ class Cambiar(unittest.TestCase):
         self.assertEqual(self.puestos["kdeglobals", "Theme"], "andromeda-lino")
         self.assertEqual(self.puestos["konsolerc", "DefaultProfile"], "AndromedaLino.profile")
         self.assertIs(self.puestos["kwinrc", "BorderSizeAuto"], False)
-        self.assertTrue(self.puestos["kscreenlockerrc", "Image"].endswith("/AndromedaLino/"))
+        self.assertEqual((self.puestos["kscreenlockerrc", "WallpaperPlugin"], self.puestos["kscreenlockerrc", "Material"]), ("org.andromeda.mesa", "lino"))
         self.assertEqual((temas.config() / "Kvantum/kvantum.kvconfig").read_text(), "[General]\ntheme=AndromedaLino\n")
         self.assertIn("org.andromeda.mesa", self.guion())
         self.assertTrue(temas.poner(temas.buscar("cosmico")))
         self.assertIn("org.andromeda.cosmos", self.guion())
-        self.puestos.pop(("kdeglobals", "widgetStyle"))         # el estilo de las apps lo regresa Plasma
+        self.assertEqual((temas.config() / "Kvantum/kvantum.kvconfig").read_text(), "[General]\ntheme=AndromedaCosmico\n")
+        self.puestos.pop(("kdeglobals", "widgetStyle"))         # con este se les pide a las apps que se vistan otra vez
+        self.puestos.pop(("kscreenlockerrc", "Material"))       # el ajuste de un fondo que ya no está
         self.assertEqual(self.puestos, {})
 
     def test_seguir_no_repite_el_trabajo(self):
@@ -249,6 +251,13 @@ class Cambiar(unittest.TestCase):
         temas.poner(temas.buscar("lino"))
         for clave, valor in propios.items():
             self.assertEqual(self.puestos[clave], valor)
+        self.assertNotIn(("kscreenlockerrc", "WallpaperPlugin"), self.puestos)
+
+    def test_el_bloqueo_que_dejo_una_version_anterior_se_pone_al_dia(self):
+        self.puestos["kscreenlockerrc", "Image"] = "file:///usr/share/wallpapers/AndromedaLino/"
+        temas.poner(temas.buscar("papel"))
+        self.assertNotIn(("kscreenlockerrc", "Image"), self.puestos)
+        self.assertEqual(self.puestos["kscreenlockerrc", "WallpaperPlugin"], "org.andromeda.mesa")
 
     def test_a_un_tema_ajeno_se_le_deja_en_paz(self):
         self.corre("plasma-apply-lookandfeel", "--apply", "org.kde.breeze.desktop")
@@ -263,6 +272,24 @@ class Cambiar(unittest.TestCase):
         self.assertNotIn(("kdeglobals", "Theme"), self.puestos)
         self.assertNotIn(("konsolerc", "DefaultProfile"), self.puestos)
         self.assertNotIn(("kwinrc", "BorderSizeAuto"), self.puestos)
+
+    def test_el_cristal_lo_estrena_quien_tiene_el_cosmico_de_antes(self):
+        antes = {("kdeglobals", "widgetStyle"): "Breeze", ("kdeglobals", "ColorScheme"): "AndromedaCosmico", ("kdeglobals", "Theme"): "breeze-dark", ("plasmarc", "name"): "default", ("kwinrc", "theme"): "Breeze"}
+        se_puso = lambda: [o for o in self.ordenes if o[0] == "plasma-apply-lookandfeel"]
+        self.corre("plasma-apply-lookandfeel", "--apply", "org.andromeda.cosmico.desktop")
+        self.ordenes.clear()
+        for cambio in ({("kdeglobals", "Theme"): "Papirus"}, {("kwinrc", "theme"): "__aurorae__svg__Otro"}, {("kdeglobals", "ColorScheme"): "BreezeDark"}):
+            self.puestos.clear()
+            self.puestos.update(antes | cambio)
+            self.assertFalse(temas.estrenar())
+        self.assertEqual(se_puso(), [])
+        self.puestos.clear()
+        self.puestos.update(antes)
+        self.assertTrue(temas.estrenar())
+        self.assertEqual(se_puso(), [["plasma-apply-lookandfeel", "--apply", "org.andromeda.cosmico.desktop"]])
+        # Con otro tema puesto no hay nada que estrenar.
+        self.corre("plasma-apply-lookandfeel", "--apply", "org.andromeda.lino.desktop")
+        self.assertFalse(temas.estrenar())
 
     def test_el_motor_de_las_apps_cambia_de_nombre_para_que_se_vuelvan_a_vestir(self):
         temas.poner(temas.buscar("lino"))

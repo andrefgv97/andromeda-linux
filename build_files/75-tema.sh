@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Paso 75 — tema «Andromeda cósmico» de fábrica para todos los usuarios: letras
-# (Syncopate y Tomorrow), colores, fondo animado, sonidos y las pantallas de
-# bienvenida, inicio de sesión y bloqueo. Los archivos ya los copió el paso 10; aquí
+# Paso 75 — tema «Andromeda cósmico» de fábrica para todos los usuarios: ventanas,
+# botones, barra y carpetas de cristal violeta, letras (Syncopate y Tomorrow), colores,
+# terminal, fondo animado, sonidos y las pantallas de bienvenida, inicio de sesión y
+# bloqueo. Los archivos ya los copió el paso 10; aquí
 # se dejan como valores de sistema. Las cuentas que ya existían lo reciben una vez al
 # iniciar sesión (/usr/libexec/andromeda-tema-usuario). También, lo que les falta a los
 # demás temas (/usr/share/andromeda/temas), que cada quien elige cuando quiera.
@@ -35,14 +36,14 @@ for dir in "${destinos[@]}"; do
     # Con el cambio automático de Plasma (apagado de fábrica): el claro de día y el oscuro de noche.
     kw "${globales}" --group KDE --key DefaultLightLookAndFeel org.andromeda.metal.desktop
     kw "${globales}" --group KDE --key DefaultDarkLookAndFeel "${LNF}"
-    kw "${globales}" --group KDE --key widgetStyle Breeze
+    kw "${globales}" --group KDE --key widgetStyle kvantum
     kw "${globales}" --group General --key ColorScheme AndromedaCosmico
     kw "${globales}" --group General --key font "$(letra Tomorrow 10 400)"
     kw "${globales}" --group General --key menuFont "$(letra Tomorrow 10 400)"
     kw "${globales}" --group General --key toolBarFont "$(letra Tomorrow 9 400)"
     kw "${globales}" --group General --key smallestReadableFont "$(letra Tomorrow 8 400)"
     kw "${globales}" --group WM --key activeFont "$(letra Tomorrow 10 600)"
-    kw "${globales}" --group Icons --key Theme breeze-dark
+    kw "${globales}" --group Icons --key Theme Andromeda-Cosmico
     kw "${globales}" --group Sounds --key Theme andromeda-cosmico
 
     # Los colores del esquema, copiados tal cual: así las apps los ven desde la
@@ -72,10 +73,31 @@ for dir in "${destinos[@]}"; do
         kw "${globales}" "${argumentos[@]}" --key "${linea%%=*}" "${linea#*=}"
     done <"${ESQUEMA}"
 
-    kw "${dir}/plasmarc" --group Theme --key name default
+    kw "${dir}/plasmarc" --group Theme --key name andromeda-cosmico
+    kw "${dir}/kwinrc" --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae.v2
+    kw "${dir}/kwinrc" --group org.kde.kdecoration2 --key theme __aurorae__svg__AndromedaCosmico
+    # Los botones, las listas y los menús de las apps: Kvantum lee aquí si la persona no eligió otro.
+    mkdir -p "${dir}/Kvantum"
+    printf '[General]\ntheme=AndromedaCosmico\n' >"${dir}/Kvantum/kvantum.kvconfig"
+    # La terminal. Bazzite pone la suya en kdeglobals, así que ahí también.
+    for archivo in konsolerc kdeglobals; do
+        kw "${dir}/${archivo}" --group "Desktop Entry" --key DefaultProfile AndromedaCosmico.profile
+    done
     kw "${dir}/ksplashrc" --group KSplash --key Engine KSplashQML
     kw "${dir}/ksplashrc" --group KSplash --key Theme "${LNF}"
 done
+
+# Las apps de GTK (Guitarix, Firefox, GIMP…) toman los colores del tema que esté puesto, pero solo si
+# usan el estilo Breeze. Bazzite les pide uno que no trae, y salían grises.
+if [[ -d "${ROOT}/usr/share/themes/Breeze/gtk-3.0" ]]; then
+    for dir in "${ROOT}"/etc/xdg/gtk-3.0 "${ROOT}"/etc/xdg/gtk-4.0; do
+        mkdir -p "${dir}"
+        kw "${dir}/settings.ini" --group Settings --key gtk-theme-name Breeze
+    done
+    printf "[org.gnome.desktop.interface]\ngtk-theme='Breeze'\n" \
+        >"${ROOT}/usr/share/glib-2.0/schemas/zz1-andromeda.gschema.override"
+    glib-compile-schemas "${ROOT}/usr/share/glib-2.0/schemas"
+fi
 
 # De Kvantum solo se usa el motor. Sus treinta temas llenarían de esquemas de color ajenos la lista
 # de Ajustes, y su app de configuración sale sobrando: aquí el estilo lo elige cada tema.

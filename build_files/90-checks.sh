@@ -120,6 +120,21 @@ if [[ -z "${ROOT}" ]]; then
         [[ "$(fc-match -f '%{family}' "${letra}")" == *"${letra}"* ]]
     done < <(jq -r '.letras[]' /usr/share/andromeda/temas/*.json | sort -u; echo 'Martian Mono')
 fi
+# Lo de fábrica es lo mismo que pide el tema cósmico: una cuenta nueva y una que vuelve a él quedan iguales.
+de_fabrica() {
+    awk -v grupo="[$2]" -v clave="$3=" '$0 == grupo { d = 1; next } /^\[/ { d = 0 } d && index($0, clave) == 1 { print substr($0, length(clave) + 1); exit }' "${ROOT}/etc/xdg/$1"
+}
+cosmico="${ROOT}/usr/share/andromeda/temas/cosmico.json"
+[[ "$(de_fabrica kdeglobals KDE widgetStyle)" == kvantum ]]
+[[ "$(de_fabrica Kvantum/kvantum.kvconfig General theme)" == "$(jq -r .kvantum "${cosmico}")" ]]
+[[ "$(de_fabrica kdeglobals Icons Theme)" == "$(jq -r .iconos "${cosmico}")" ]]
+[[ "$(de_fabrica plasmarc Theme name)" == "$(jq -r .estilo "${cosmico}")" ]]
+[[ "$(de_fabrica kwinrc org.kde.kdecoration2 library)" == "$(jq -r .marco.library "${cosmico}")" ]]
+[[ "$(de_fabrica kwinrc org.kde.kdecoration2 theme)" == "$(jq -r .marco.theme "${cosmico}")" ]]
+[[ "$(de_fabrica konsolerc 'Desktop Entry' DefaultProfile)" == "$(jq -r .terminal "${cosmico}").profile" ]]
+if [[ -z "${ROOT}" ]]; then
+    [[ "$(GSETTINGS_BACKEND=memory gsettings get org.gnome.desktop.interface gtk-theme)" == "'Breeze'" ]]
+fi
 # Las letras de fábrica son las mismas que el tema cósmico pide al volver a él.
 for clave in font menuFont toolBarFont smallestReadableFont activeFont; do
     [[ "$(grep -m1 "^${clave}=" "${ROOT}${lnf}/contents/defaults")" == "$(grep -m1 "^${clave}=" "${ROOT}/etc/xdg/kdeglobals")" ]]

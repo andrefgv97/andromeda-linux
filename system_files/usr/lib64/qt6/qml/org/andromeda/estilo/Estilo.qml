@@ -21,12 +21,15 @@ QtObject {
     id: estilo
 
     // El nombre del estilo de Plasma: andromeda-lino → lino. Cambia solo al cambiar de tema.
+    readonly property string deplasma: Qt.application.name === "plasmashell" ? String(KSvg.ImageSet.imageSetName) : ""
     readonly property string tema: {
-        const puesto = Qt.application.name === "plasmashell" ? String(KSvg.ImageSet.imageSetName).replace("andromeda-", "") : "";
+        const puesto = deplasma.replace("andromeda-", "");
         return vestidos[puesto] !== undefined ? puesto : "cosmico";
     }
-    readonly property bool vestido: tema !== "cosmico"
-    readonly property var este: vestido ? Object.assign({}, vestidos.cosmico, vestidos[tema]) : vestidos.cosmico
+    // Vestidos, los widgets usan las piezas de ese estilo: su tarjeta, sus botones, su interruptor.
+    // Con un estilo ajeno, y en las ventanas propias, el cristal violeta que dibujan ellos mismos.
+    readonly property bool vestido: deplasma === "andromeda-" + tema
+    readonly property var este: tema === "cosmico" ? vestidos.cosmico : Object.assign({}, vestidos.cosmico, vestidos[tema])
 
     // Cada tema dice solo lo que cambia. «violeta», «cian» y «rosa» son los nombres de siempre:
     // lo principal, lo que está bien o encendido, y lo que llama la atención.

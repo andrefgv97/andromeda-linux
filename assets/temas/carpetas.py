@@ -994,7 +994,147 @@ class Consola(Carpetas):
         return h
 
 
-TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel, "cristal": Cristal, "consola": Consola}
+class Cosmico(Carpetas):
+    """Cada carpeta guarda un pedazo de cielo: una nebulosa distinta detrás del vidrio."""
+    id, nombre, color = "cosmico", "Cosmico", "#8b5cf6"
+    metal = ("#eafcff", "#a392f5", "#0c0826")
+    CIAN, ROSA, LILA, HONDO = "#22d3ee", "#f472b6", "#c9bcff", "#0c0826"
+
+    def color_de(self, color):
+        return {"#2b2b2f": "#6a63a8", "#6a6c72": "#a7a2d8"}.get(color, m_mezcla(color, "#c9a8ff", .20))
+
+    def cielo(self, semilla):
+        """La nebulosa de esa carpeta, con sus estrellas, de 512 × 512 para 64 × 64."""
+        if semilla not in self.guardadas:
+            from cosmico import nebulosa
+            a = nebulosa(512, 1.75, 300 + semilla % 900, .02) * 1.18
+            azar = np.random.default_rng(semilla)
+            for _ in range(46):                          # estrellas chicas, unas pocas con brillo
+                x, y, r, op = azar.integers(12, 500), azar.integers(12, 500), azar.uniform(.9, 2.3), azar.uniform(.35, 1)
+                yy, xx = np.mgrid[-10:11, -10:11].astype(np.float32)
+                q = np.exp(-(xx * xx + yy * yy) / (2 * r * r))[..., None] * op
+                a[y - 10:y + 11, x - 10:x + 11] = a[y - 10:y + 11, x - 10:x + 11] * (1 - q) + m.rgb("#f1ebff") * q
+            self.guardadas[semilla] = np.clip(a, 0, 1)
+        return self.guardadas[semilla]
+
+    def dibuja(self, tam, dibujo=None, color=None):
+        import zlib
+        self.cual = zlib.crc32((dibujo.__name__ if dibujo else color or "sola").encode())
+        return super().dibuja(tam, dibujo, color)
+
+    def canto(self, h, traza, g, op=1.0):
+        """La arista: afuera la noche; adentro, la atmósfera, cian de un lado y rosa del otro."""
+        traza(h, 0)
+        h.traza(h.color(self.HONDO, .90 * op), g)
+        traza(h, g * .9)
+        h.traza(h.lineal(3, 0, 61, 0, (0, m_mezcla(self.CIAN, BLANCO, .35), op), (.42, self.LILA, .82 * op), (.62, self.LILA, .82 * op), (1, m_mezcla(self.ROSA, BLANCO, .35), op)), g * .8)
+
+    def atras(self, h, color, chico):
+        self.forma_atras(h)
+        h.llena(h.lineal(0, 10, 0, 46, (0, m_mezcla(color, BLANCO, .30), 1), (.30, m_mezcla(color, "#3b259c", .42), 1), (1, m_mezcla(color, self.HONDO, .70), 1)))
+        self.canto(h, lambda t, q: self.forma_atras(t), 1.0 if not chico else 1.3, .8)
+        if not chico:
+            h.caja(9, 11.7, 12.5, 1.5, .75)
+            h.llena(h.color(BLANCO, .55))
+
+    def frente(self, h, color, chico):
+        self.forma_frente(h)
+        propio = color == self.color
+        if chico:
+            h.llena(h.lineal(6, 20, 58, 56, (0, m_mezcla(color, self.CIAN if propio else BLANCO, .30)), (.40, m_mezcla(color, "#4527b4" if propio else self.HONDO, .45)), (1, m_mezcla(color, self.HONDO, .58))), True)
+        else:
+            a = self.cielo(self.cual)
+            if not propio:                               # la misma nube, teñida
+                gris = a.max(-1, keepdims=True)
+                a = np.clip(m.rgb(color) * (.16 + 1.15 * gris) + np.clip(gris - .72, 0, 1) * 2, 0, 1)
+            h.llena(h.textura(a, 0, 6, 8), True)
+            h.llena(h.radial(8, 20, 46, (0, "#8ff1ff" if propio else m_mezcla(color, BLANCO, .6), .34), (1, self.CIAN if propio else color, 0)), True)
+            h.llena(h.lineal(0, 20, 0, 55, (0, BLANCO, .20), (.42, BLANCO, .03), (.70, self.HONDO, 0), (1, self.HONDO, .42)), True)
+            self.forma_frente(h)
+            h.dentro()                                   # el reflejo del vidrio, en curva
+            h.c.new_path()
+            h.c.move_to(0, 18)
+            h.c.line_to(64, 18)
+            h.c.line_to(64, 27)
+            h.c.curve_to(44, 33, 22, 30, 0, 37)
+            h.c.close_path()
+            h.llena(h.lineal(0, 20, 0, 37, (0, BLANCO, .30), (1, BLANCO, .05)))
+            h.fuera()
+        self.canto(h, self.forma_frente, 1.0 if not chico else 1.3)
+
+    def lucero(self, h, x, y, r, op=1.0):
+        """Una estrella de cuatro puntas con su halo."""
+        h.circulo(x, y, r * .95)
+        h.llena(h.radial(x, y, r * .95, (0, self.CIAN, .55 * op), (1, self.CIAN, 0)))
+        h.poligono(*[(x + (r if k % 2 == 0 else r * .20) * math.sin(math.pi / 4 * k), y - (r if k % 2 == 0 else r * .20) * math.cos(math.pi / 4 * k)) for k in range(8)])
+        h.llena(h.color(BLANCO, op))
+
+    def herraje(self, h, dibujo, chico):
+        """El dibujo, encendido como una constelación."""
+        k = 1.12 if not chico else 1.32
+        t = Lienzo(64, 64, h.e)
+        t.c.translate(32, 38.2)
+        t.c.scale(k, k)
+        t.c.set_source(t.color(BLANCO))
+        dibujo(t.c)
+        a = t.arreglo()[..., 3]
+        tinta = lambda c, q: np.dstack([np.broadcast_to(m.rgb(c), (*a.shape, 3)), q])
+        h.pega(tinta(self.HONDO, np.clip(cv2.GaussianBlur(a, (0, 0), 1.1 * h.e) * (.95 if not chico else .6), 0, .70)))
+        if not chico:
+            h.pega(tinta("#7de9fb", np.clip(cv2.GaussianBlur(a, (0, 0), 2.0 * h.e) * .60, 0, .55)))
+        h.pega(tinta("#ffffff", a))
+        if h.e >= 1.5:
+            self.lucero(h, 50.5, 27.2, 3.4, .95)
+            self.lucero(h, 13.2, 47.6, 2.2, .75)
+
+    def sola(self, h, chico):
+        if chico:
+            self.lucero(h, 32, 38, 8.4)
+            return
+        # Andrómeda: sus estrellas principales, unidas como en el mapa del cielo.
+        p = [(15.5, 44.6, 2.5), (25.2, 40.6, 2.9), (34.4, 38.2, 3.9), (46.8, 32.4, 3.2)]
+        rama = [(34.4, 38.2, 0), (37.8, 45.2, 2.2), (45.0, 48.4, 2.5)]
+        for camino in (p, rama):
+            for (x0, y0, _), (x1, y1, _) in zip(camino, camino[1:]):
+                h.linea(x0, y0, x1, y1, h.color("#a9eefb", .55), .7)
+        for x, y, r in (*p, *rama[1:]):
+            self.lucero(h, x, y, r)
+
+    def interior(self, h):
+        self.forma_cesto(h)
+        h.llena(h.lineal(0, 17, 0, 57, (0, "#2a1d66", .72), (1, "#120c33", .86)))
+        self.elipse(h, *self.BOCA)
+        h.llena(h.lineal(0, 12, 0, 23, (0, "#07041c", .92), (1, "#3a2793", .70)))
+
+    def basura(self, h):
+        for q in ((26, 47.6, 7.4, 21), (38, 47.2, 7.6, 22), (31, 38, 8, 23), (24.4, 29, 7.6, 24), (39.8, 30, 8.2, 25), (32, 21.6, 8.2, 26), (23.6, 15.4, 7, 4), (41.4, 14.8, 7.6, 9), (32.6, 10.6, 8.2, 15)):
+            self.bola_de_papel(h, *q, claro="#fbf8ff", oscuro="#5d4fa8")
+
+    def cesto(self, h, chico):
+        self.forma_cesto(h)
+        h.llena(h.lineal(12, 0, 52, 0, (0, "#1a1048", .84), (.14, "#8f74f4", .46), (.32, "#c9bcff", .24), (.62, "#7a5cf0", .26), (.86, "#a07bff", .36), (1, "#1a1048", .84)), True)
+        h.llena(h.radial(20, 30, 30, (0, self.CIAN, .26), (1, self.CIAN, 0)), True)
+        h.llena(h.radial(46, 52, 26, (0, self.ROSA, .34), (1, self.ROSA, 0)))
+        if not chico:
+            for x0, x1, w, op in ((17.8, 21.8, 3.0, .50), (47.2, 44.2, 1.4, .40)):
+                h.poligono((x0, 23), (x0 + w, 23.6), (x1 + w * .8, 51), (x1, 50.4), r=1.1)
+                h.llena(h.lineal(0, 23, 0, 51, (0, BLANCO, op), (1, BLANCO, op * .15)))
+            for x, y, r in ((29, 45, 2.0), (38.5, 34, 2.8), (34, 51, 1.3)):
+                self.lucero(h, x, y, r, .85)
+        self.forma_cesto(h)
+        h.traza(h.lineal(14, 0, 50, 0, (0, self.CIAN, .85), (.5, self.LILA, .60), (1, self.ROSA, .85)), .9 if not chico else 1.3)
+        self.aro(h, self.BOCA[1], self.BOCA[2], self.BOCA[3], 2.0 if not chico else 2.6)
+
+    def aro(self, h, y, r, ry, g):
+        for q, p in ((g + 1.0, h.color(self.HONDO, .85)), (g, h.lineal(32 - r, 0, 32 + r, 0, (0, "#4fdcf2"), (.28, "#ffffff"), (.55, "#c9bcff"), (.8, "#f6dcff"), (1, "#f48cc4")))):
+            self.elipse(h, 32, y, r, ry, 180, 0, alreves=True)
+            h.c.set_line_width(q)
+            h.c.set_line_cap(cairo.LINE_CAP_ROUND)
+            h.c.set_source(p)
+            h.c.stroke()
+
+
+TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel, "cristal": Cristal, "consola": Consola, "cosmico": Cosmico}
 
 if __name__ == "__main__":
     TEMAS[sys.argv[1]]().todo(sys.argv[2])
