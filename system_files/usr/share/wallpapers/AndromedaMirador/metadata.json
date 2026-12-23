@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Phantom / Andromeda Linux"
+            }
+        ],
+        "Id": "AndromedaMirador",
+        "License": "CC-BY-NC-4.0",
+        "Name": "Sudo at the lookout",
+        "Name[es]": "Sudo en el mirador"
+    }
+}

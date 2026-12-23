@@ -10,14 +10,15 @@ Estos archivos son Sudo y llevan esa licencia:
 
 | Archivos | Qué son |
 |---|---|
-| `assets/despegue/sudo.py` | El dibujo de Sudo en 2D, escrito como código |
 | `system_files/usr/share/plasma/plasmoids/org.andromeda.despegue/contents/images/sudo-*.png` | Sudo en sus poses de Despegue |
 | `system_files/usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images/calcomania.png` | La calcomanía de Sudo en el Modo Estudio |
+| `system_files/usr/share/wallpapers/AndromedaMirador/` | El fondo de pantalla «Sudo en el mirador» |
 | `assets/terminal/generar.py` y `system_files/usr/share/andromeda/saludo/*.ansi` | Sudo en pixeles, para la terminal |
 | `assets/sudo3d/original/` | El modelo 3D de Sudo |
 | `assets/sudo3d/Sudo.blend` y `assets/sudo3d/Sudo.glb` | Sudo en 3D, con su esqueleto y sus animaciones |
+| `assets/sudo3d/vivo/datos/` | Sudo en 3D para páginas, con sus plumas y sus trajes |
 
-Los guiones que arman a Sudo en 3D (`assets/sudo3d/*.py` y `generar.sh`) y el resto de la repo conservan su licencia libre. [REUSE.toml](REUSE.toml) dice lo mismo para las herramientas que leen licencias.
+Los guiones que arman a Sudo en 3D (los `.py`, `.js`, `.mjs`, `.sh` y `.html` de `assets/sudo3d/`) y el resto de la repo conservan su licencia libre. [REUSE.toml](REUSE.toml) dice lo mismo para las herramientas que leen licencias.
 
 ## Qué puedes hacer con Sudo
 

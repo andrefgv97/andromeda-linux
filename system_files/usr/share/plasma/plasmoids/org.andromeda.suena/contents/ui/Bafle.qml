@@ -48,7 +48,7 @@ Item {
         x: 34
         width: 150
         height: 184.6
-        y: (baila ? -171 : -80) - 9 * bafle.golpe
+        y: (baila ? -171 : -87) - 9 * bafle.golpe
         rotation: bafle.golpe * (brinco.veces % 2 ? 3.2 : -3.2)
         transformOrigin: Item.Bottom
         Behavior on y { enabled: !bafle.calma && !brinco.running; NumberAnimation { duration: 460; easing.type: Easing.OutBack } }
