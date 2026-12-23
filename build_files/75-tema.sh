@@ -32,6 +32,9 @@ fi
 for dir in "${destinos[@]}"; do
     globales="${dir}/kdeglobals"
     kw "${globales}" --group KDE --key LookAndFeelPackage "${LNF}"
+    # Con el cambio automático de Plasma (apagado de fábrica): el claro de día y el oscuro de noche.
+    kw "${globales}" --group KDE --key DefaultLightLookAndFeel org.andromeda.metal.desktop
+    kw "${globales}" --group KDE --key DefaultDarkLookAndFeel "${LNF}"
     kw "${globales}" --group KDE --key widgetStyle Breeze
     kw "${globales}" --group General --key ColorScheme AndromedaCosmico
     kw "${globales}" --group General --key font "$(letra Tomorrow 10 400)"
@@ -82,6 +85,23 @@ if [[ -f "${ROOT}/usr/share/applications/kvantummanager.desktop" ]]; then
     sed -i -e '/^NoDisplay=/d' -e 's/^\[Desktop Entry\]$/&\nNoDisplay=true/' \
         "${ROOT}/usr/share/applications/kvantummanager.desktop"
 fi
+
+# Las carpetas de cada tema son de su material, también en chico. Pero a los íconos de una sola tinta
+# («folder-music-symbolic», los de botones y menús) KDE les quita el apellido si el tema no los
+# tiene, y saldría una silueta de carpeta: aquí van enlaces a los de Breeze.
+for tema in "${ROOT}"/usr/share/icons/Andromeda-*; do
+    breeze="$(sed -n 's/^Inherits=\([a-z-]*\).*/\1/p' "${tema}/index.theme")"
+    for tam in 16:16 22:22 24:24 32:16 22@2x:22 48:24; do
+        for carpeta in "${tema}"/places/64/*.png; do
+            nombre="$(basename "${carpeta}" .png)-symbolic.svg"
+            # La papelera del dock también se pide así: ahí sí va la del tema.
+            [[ "${nombre}" == user-trash* ]] && continue
+            if [[ -e "${ROOT}/usr/share/icons/${breeze}/places/${tam#*:}/${nombre}" ]]; then
+                ln -sfn "/usr/share/icons/${breeze}/places/${tam#*:}/${nombre}" "${tema}/places/${tam%:*}/${nombre}"
+            fi
+        done
+    done
+done
 
 # Caché de letras, para que las apps encuentren las de los temas desde el primer arranque.
 if command -v fc-cache >/dev/null; then

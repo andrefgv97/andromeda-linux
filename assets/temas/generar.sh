@@ -39,6 +39,10 @@ for tema in "${temas[@]}"; do
         continue
     fi
     python3 tema.py "${tema}" "${compartido}"
+    # Que ninguna pieza se asome por la orilla y deje rendijas (si está PyQt6).
+    if python3 -c 'import PyQt6.QtSvg' 2>/dev/null; then
+        python3 revisa.py "${compartido}" "${tema}"
+    fi
     python3 carpetas.py "${tema}" "${compartido}/icons"
     python3 fondos.py "${tema}" "${compartido}/plasma/wallpapers/org.andromeda.mesa/contents/images" "${compartido}/wallpapers"
     mkdir -p "${estilo}/${tema}"

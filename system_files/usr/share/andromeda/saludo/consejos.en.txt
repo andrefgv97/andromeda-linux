@@ -9,6 +9,7 @@ A program looks fishy? `andromeda quarantine FILE` opens it in a disposable mach
 `andromeda booth` gives each AI agent its own desktop and its own mouse. Yours won't move on its own.
 `andromeda phantom on` sends the whole computer through the Tor network. If Tor goes down, nothing gets out.
 `andromeda theme linen` dresses the whole computer in stitched leather, linen and brass; `andromeda theme cosmic` brings the galaxy back.
+`andromeda theme` shows the themes there are: the galaxy, stitched leather, studio metal, or paper and wax.
 `andromeda theme wallpaper rain` swaps the galaxy for a rain of code and musical notes.
 Updates download on their own and go in when you reboot. Never mid-song.
 If a new version goes wrong, the previous one is still there: pick it in the boot menu.

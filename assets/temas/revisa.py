@@ -46,7 +46,9 @@ if __name__ == "__main__":
         rutas = [compartida / f"Kvantum/Andromeda{clave}/Andromeda{clave}.svg", *sorted((compartida / f"aurorae/themes/Andromeda{clave}").glob("*.svg")), *sorted((compartida / f"plasma/desktoptheme/andromeda-{tema}").rglob("*.svgz"))]
         for ruta in rutas:
             for nombre, fuera in revisa(ruta):
+                # Las piezas sueltas (una flecha, una perilla) no se juntan con ninguna: solo se avisa.
                 marco = nombre.rsplit("-", 1)[-1] in LADOS
-                print(f"  {'MAL ' if marco else 'ojo '} {ruta.relative_to(compartida)}  {nombre}: se sale {fuera}")
+                if marco or fuera > 1:
+                    print(f"  {'MAL' if marco else 'ojo'}: {ruta.relative_to(compartida)}, {nombre} se sale {fuera} puntos")
                 mal += marco
     sys.exit(1 if mal else 0)

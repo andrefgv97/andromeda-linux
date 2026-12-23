@@ -9,6 +9,7 @@ Meta+Mayús+E enciende el Modo Estudio desde donde estés.
 `andromeda cabina` le da a cada agente de IA su propio escritorio y su propio ratón. El tuyo no se mueve solo.
 `andromeda phantom on` manda todo el equipo por la red Tor. Si Tor se cae, nada sale.
 `andromeda tema lino` viste todo el equipo de cuero cosido, lino y latón; con `andromeda tema cosmico` vuelve la galaxia.
+`andromeda tema` enseña los temas que hay: la galaxia, cuero cosido, metal de estudio o papel con lacre.
 `andromeda tema fondo lluvia` cambia la galaxia por una lluvia de código con notas musicales.
 Las actualizaciones bajan solas y entran cuando reinicias. Nunca a media canción.
 Si una versión nueva sale mal, la anterior sigue ahí: elígela en el menú de arranque.

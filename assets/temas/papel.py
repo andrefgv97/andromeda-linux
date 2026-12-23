@@ -54,7 +54,7 @@ class Papel(Piel):
     sonidos = "andromeda-papel"
     alto_dock = 68
     # La terminal es una hoja de máquina de escribir.
-    terminal_ = dict(fondo="#f8f1df", texto="#2a1d12", margen=14, letra=("Courier Prime", 12), cursor=0, colores=["#3a2b1d", "#a3221b", "#2f6627", "#7d5400", "#1f47a8", "#7a2f86", "#12616a", "#6b5a45",
+    terminal_ = dict(fondo="#f8f1df", texto="#2a1d12", margen=14, letra=("Courier Prime", 11), cursor=0, colores=["#3a2b1d", "#a3221b", "#2f6627", "#7d5400", "#1f47a8", "#7a2f86", "#12616a", "#6b5a45",
                                                                                                                  "#5b4936", "#b8362c", "#3b7a31", "#8f6206", "#2f5bc4", "#8d3f9a", "#1b727c", "#4a3a2a"])
     c = dict(ventana="#f3ead6", ventana2="#e8dcc2", vista="#fcf8ec", vista2="#f4edda", cabeza="#e2cfa9", cabeza2="#ead9b8", boton="#faf4e4", boton2="#eee2c9", texto="#2a1d12", texto2="#5f4c39",
              marco="#5d2b1f", marco2="#6f4436", titulo="#f7e8c8", sobre_boton="#2a1d12", seleccion="#ffdf5e", seleccion2="#eadcae", sobre_seleccion="#2a1d12", globo="#fff0a2", globo2="#f8e07e", sobre_globo="#3a2a08",
@@ -319,9 +319,9 @@ class Papel(Piel):
                 return ""
             cx, cy, k = x + w / 2, y + hh - sube, min(1, sube / 3.8)      # en la barra de arriba, más chica
             if ancho > 10:
-                q = 2.6 * k
-                liston = lambda dy: f"M{cx - 9} {cy - q + dy}H{cx + 9}L{cx + 6.6} {cy + dy}L{cx + 9} {cy + q + dy}H{cx - 9}L{cx - 6.6} {cy + dy}Z"
-                return f'<path d="{liston(.8 * k)}" fill="{SEPIA}" fill-opacity=".45"/><path d="{liston(0)}" fill="#c8362a"/><rect x="{cx - 6.6}" y="{cy - q + .6}" width="13.2" height="{.9 * k}" fill="#ff9a86" fill-opacity=".75"/>'
+                q, m_ = 2.6 * k, min(9, w / 2)
+                liston = lambda dy: f"M{cx - m_} {cy - q + dy}H{cx + m_}L{cx + m_ - 2.4} {cy + dy}L{cx + m_} {cy + q + dy}H{cx - m_}L{cx - m_ + 2.4} {cy + dy}Z"
+                return f'<path d="{liston(.8 * k)}" fill="{SEPIA}" fill-opacity=".45"/><path d="{liston(0)}" fill="#c8362a"/><rect x="{cx - m_ + 2.4}" y="{cy - q + .6}" width="{2 * m_ - 4.8}" height="{.9 * k}" fill="#ff9a86" fill-opacity=".75"/>'
             i = ident("n")
             return (f'<radialGradient id="{i}" cx=".36" cy=".30" r=".85"><stop offset="0" stop-color="#fff3c8"/><stop offset=".5" stop-color="#d9ac52"/><stop offset="1" stop-color="#7a5414"/></radialGradient><circle cx="{cx + .4 * k}" cy="{cy + .8 * k}" r="{2.9 * k}" fill="{NEGRO}" fill-opacity=".45"/>'
                     f'<circle cx="{cx}" cy="{cy}" r="{2.7 * k}" fill="url(#{i})" fill-opacity="{1 if fuerza > .5 else .55}"/>')

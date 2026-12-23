@@ -245,7 +245,7 @@ class Hoja:
                 puntos.append([en(a + k.puntada * real / paso * j / 6) for j in range(7)])
         puntos = [[(px + x0, py + y0) for px, py in p] for p in puntos]
         # La sombra de una puntada pegada a la orilla no se pasa a la pieza de al lado.
-        cabe = lambda a, b, g_=k.grueso / 2: (min(max(a, x0 + x + g_), x0 + x + w - g_), min(max(b, y0 + y + g_), y0 + y + h - g_))
+        cabe = lambda a, b, g_=k.grueso * 0.71: (min(max(a, x0 + x + g_), x0 + x + w - g_), min(max(b, y0 + y + g_), y0 + y + h - g_))
         linea = lambda p, dx=0, dy=0: "M" + "L".join("{} {}".format(*(n(round(v, 2)) for v in cabe(a + dx, b + dy))) for a, b in p)
         hilo = "".join(linea(p) for p in puntos)
         sombra = "".join(linea(p, 0.3, 1.0) for p in puntos)

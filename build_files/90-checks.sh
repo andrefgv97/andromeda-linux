@@ -108,6 +108,7 @@ done
 for tema in "${ROOT}"/usr/share/icons/Andromeda-*; do
     # Sus carpetas, también en chico y para pantallas de doble densidad, sin enlaces rotos.
     [[ "$(find "${tema}/places/22/" "${tema}/places/22@2x/" "${tema}/places/16@2x/" -name '*.png' | wc -l)" -ge 200 ]]
+    [[ -n "${ROOT}" || "$(readlink -f "${tema}/places/22/folder-music-symbolic.svg")" == /usr/share/icons/breeze*/folder-music-symbolic.svg ]]
     [[ -n "${ROOT}" || -z "$(find -L "${tema}" -type l)" ]]
 done
 if [[ -z "${ROOT}" ]]; then
@@ -577,6 +578,9 @@ if [[ -z "${ROOT}" ]] && command -v fc-list >/dev/null; then
 fi
 if command -v kreadconfig6 >/dev/null; then
     [[ "$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group KDE --key LookAndFeelPackage)" == org.andromeda.cosmico.desktop ]]
+    for momento in Light Dark; do
+        [[ -s "${ROOT}/usr/share/plasma/look-and-feel/$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group KDE --key "Default${momento}LookAndFeel")/metadata.json" ]]
+    done
     [[ "$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group Colors:Window --key BackgroundNormal)" == 21,19,52 ]]
     [[ "$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group General --key font)" == Tomorrow,* ]]
 fi

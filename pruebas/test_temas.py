@@ -287,7 +287,8 @@ class Cambiar(unittest.TestCase):
 class Nombres(unittest.TestCase):
     def test_se_piden_como_se_dicen(self):
         for dicho, ident in {"lino": "lino", "Lino y cuero": "lino", "linen": "lino", "Linen & Leather": "lino", "cuero": "lino", "cosmico": "cosmico", "Cósmico": "cosmico",
-                             "Andromeda cósmico": "cosmico", "cosmic": "cosmico", "org.andromeda.lino.desktop": "lino"}.items():
+                             "Andromeda cósmico": "cosmico", "cosmic": "cosmico", "org.andromeda.lino.desktop": "lino", "metal": "metal", "Metal y tela": "metal",
+                             "Metal & Fabric": "metal", "papel": "papel", "Cuero y papel": "papel", "paper": "papel", "Leather & Paper": "papel"}.items():
             with self.subTest(dicho):
                 self.assertEqual(temas.buscar(dicho)["id"], ident)
         for dicho in ("", "   ", "terciopelo"):

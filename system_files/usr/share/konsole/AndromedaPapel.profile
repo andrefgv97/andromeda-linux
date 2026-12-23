@@ -1,7 +1,7 @@
 [Appearance]
 ColorScheme=AndromedaPapel
 TabColor=invalid
-Font=Courier Prime,12,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+Font=Courier Prime,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 
 [General]
 Name=Andromeda Papel
