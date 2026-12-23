@@ -10,3 +10,6 @@ _build*
 
 # Python
 __pycache__/
+
+# Lo que assets/sudo3d/generar.sh hace de paso
+assets/sudo3d/_cache/

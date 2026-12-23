@@ -5,14 +5,15 @@ version = 1
 
 [[annotations]]
 path = [
-    "assets/despegue/sudo.py",
     "assets/terminal/generar.py",
     "assets/sudo3d/original/**",
     "assets/sudo3d/Sudo.blend",
+    "assets/sudo3d/vivo/datos/**",
     "assets/sudo3d/Sudo.glb",
     "system_files/usr/share/plasma/plasmoids/org.andromeda.despegue/contents/images/sudo-*.png",
     "system_files/usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images/calcomania.png",
     "system_files/usr/share/andromeda/saludo/*.ansi",
+    "system_files/usr/share/wallpapers/AndromedaMirador/**",
 ]
 SPDX-FileCopyrightText = "2026 Andromeda Phantom"
 SPDX-License-Identifier = "CC-BY-NC-4.0"

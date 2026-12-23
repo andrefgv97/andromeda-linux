@@ -112,6 +112,10 @@ for archivo in "${lluvia}/contents/config/main.xml" "${lluvia}/contents/images/f
     /usr/share/wallpapers/AndromedaLluvia/contents/screenshot.png; do
     [[ -s "${ROOT}${archivo}" ]]
 done
+# Fondo «Sudo en el mirador»: sale Sudo, así que lleva la licencia de la mascota.
+mirador=/usr/share/wallpapers/AndromedaMirador
+[[ "$(jq -r '.KPlugin | .Id + " " + .License' "${ROOT}${mirador}/metadata.json")" == 'AndromedaMirador CC-BY-NC-4.0' ]]
+[[ -s "${ROOT}${mirador}/contents/images/3840x2400.jpg" && -s "${ROOT}${mirador}/contents/screenshot.png" ]]
 [[ "$(find "${ROOT}${lluvia}/contents/images" -name 'tira-[0-9][0-9].png' -size +1k | wc -l)" -eq 24 ]]
 [[ "$(find "${ROOT}${lluvia}/contents/images" -name 'tira-[0-9][0-9]@2x.png' -size +1k | wc -l)" -eq 24 ]]
 grep -q '<entry name="PausarSinAceleracion" type="Bool">' "${ROOT}${lluvia}/contents/config/main.xml"
@@ -150,7 +154,7 @@ for archivo in main Fondo Intro Novedades Constelacion Sudo Hueco Encabezado Pal
     PasoConoce PasoLook PasoApps PasoPrivacidad PasoFinal; do
     [[ -s "${ROOT}${despegue}/contents/ui/${archivo}.qml" ]]
 done
-for imagen in sudo-piloto sudo-piloto-saluda sudo-dj sudo-superusuario llama brillo-cian brillo-violeta \
+for imagen in sudo-{piloto,piloto-saluda,dj,superusuario}{,-parpadea,-habla} llama brillo-cian brillo-violeta \
     sombra destello rotulo; do
     [[ -s "${ROOT}${despegue}/contents/images/${imagen}.png" && -s "${ROOT}${despegue}/contents/images/${imagen}@2x.png" ]]
 done
