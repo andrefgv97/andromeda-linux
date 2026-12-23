@@ -138,6 +138,11 @@ en_sesion /usr/libexec/andromeda-ventana estudio
 sleep 14
 foto 6-ventana
 
+# «Arreglar» pone en el arranque lo que falte (aquí, un argumento inventado) y no lo ofrece dos veces.
+echo 'kargs = ["andromeda.prueba=1"]' >/run/falta.toml
+arreglo="$(ANDROMEDA_KARGS=/run/falta.toml timeout 300 andromeda-estudio arreglar --json 2>&1)"
+dato arreglar "${arreglo} · $(rpm-ostree kargs 2>/dev/null | tr ' ' '\n' | grep -c '^andromeda.prueba=1$') · $(ANDROMEDA_KARGS=/run/falta.toml andromeda-estudio revisar --json 2>/dev/null | jq -r '.puntos[0] | .texto + " [" + .arreglo + "]"')"
+
 journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.estudio|andromeda-estudio|estudio\.json' |
     grep -vE '^(Starting|Started|Stopping|Stopped|Deactivated) |SIGKILL|status=9/KILL|Failed with result .signal' | sort | uniq -c | head -n 20 | while read -r renglon; do dato registro "${renglon}"; done
 dato avc "$(journalctl -b -q --no-pager -o cat --grep='avc:.*denied' 2>/dev/null | grep -E 'comm="(andromeda|pipewire|wireplumber|pw-|guitarix|ardour|cyclictest)|cpu_dma_latency' | head -n 3 | tr '\n' ' ')"
