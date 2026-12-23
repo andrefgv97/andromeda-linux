@@ -4,7 +4,7 @@
 #  - Apaga «Count Me», el conteo anónimo de Fedora: al encender y cada pocos días avisa
 #    a los servidores de Fedora que el equipo existe y su antigüedad aproximada, sin
 #    datos personales.
-#    Es lo único de la base que envía algo sin que lo pidas.
+#  - Apaga las estadísticas anónimas de Homebrew, que Bazzite trae y actualiza a diario.
 #  - Deja apagado todo servicio de acceso remoto (SSH, Cockpit, Tailscale, Sunshine,
 #    escritorio remoto…), aunque la base lo traiga encendido. Siguen instalados.
 #    Los presets de system_files/usr/lib/systemd/*-preset/01-andromeda.preset cubren
@@ -34,6 +34,14 @@ for unit in rpm-ostree-countme.timer rpm-ostree-countme.service; do
         sc mask "${unit}"
     fi
 done
+
+# --- Homebrew ---------------------------------------------------------------------
+# De fábrica cuenta a sus creadores, sin tu nombre, qué programas instalas. Este archivo lo
+# lee siempre `brew`, también cuando lo corre la actualización diaria.
+if [[ -e "${ROOT}/usr/share/homebrew.tar.zst" ]]; then
+    install -d "${ROOT}/etc/homebrew"
+    printf '# Andromeda Linux — sin estadísticas de uso.\nHOMEBREW_NO_ANALYTICS=1\n' >>"${ROOT}/etc/homebrew/brew.env"
+fi
 
 # --- Acceso remoto ----------------------------------------------------------------
 # Apaga los que la imagen trae encendidos (del sistema y de cada usuario).

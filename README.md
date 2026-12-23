@@ -158,7 +158,8 @@ Andromeda no trae telemetría ni acceso remoto encendido, y cada compilación lo
 
 **Lo que Andromeda apaga**
 
-- **Count Me**, el conteo anónimo de Fedora: al encender y cada pocos días avisa a los servidores de Fedora que el equipo existe y qué tan viejo es, sin datos personales. Era lo único de la base que enviaba algo sin que lo pidieras.
+- **Count Me**, el conteo anónimo de Fedora: al encender y cada pocos días avisa a los servidores de Fedora que el equipo existe y qué tan viejo es, sin datos personales.
+- **Las estadísticas de Homebrew** (variantes x86): cuenta a sus creadores, sin tu nombre, qué programas de terminal instalas. Bazzite lo trae y lo actualiza a diario; aquí se actualiza igual, pero callado (`/etc/homebrew/brew.env`).
 - **Acceso remoto**: SSH, Cockpit, Tailscale, Sunshine y los escritorios remotos vienen instalados pero apagados, también en instalaciones nuevas. Para usarlos en las variantes x86: `ujust ssh enable`, `ujust cockpit enable`, `ujust tailscale enable` o `ujust setup-sunshine enable`. En ARM: `sudo systemctl enable --now sshd`.
 
 **Lo que revisa cada compilación** (se detiene si lo encuentra)
@@ -167,7 +168,7 @@ Andromeda no trae telemetría ni acceso remoto encendido, y cada compilación lo
 - Cuentas sin contraseña, otra cuenta con poderes de root o cuentas personales.
 - Reglas de sudo sin contraseña.
 - Acceso remoto encendido, o que se encendería al instalar.
-- Count Me encendido, o un servicio que envíe las métricas del sistema (systemd-report).
+- Count Me o las estadísticas de Homebrew encendidas, o un servicio que envíe las métricas del sistema (systemd-report).
 
 **Lo que sí se conecta a internet**
 
@@ -175,6 +176,7 @@ Andromeda no trae telemetría ni acceso remoto encendido, y cada compilación lo
 |---|---|---|
 | Actualizaciones del sistema | ghcr.io (GitHub) | A diario |
 | Apps de Flatpak | Flathub | Al instalar o actualizar apps |
+| Homebrew (variantes x86) | github.com y formulae.brew.sh | A diario, junto con las actualizaciones |
 | Comprobación de internet (NetworkManager) | fedoraproject.org | Periódicamente con red; detecta las páginas de inicio de sesión de Wi-Fi de hoteles y cafés |
 | Hora | Servidores de hora (chrony) | Periódicamente |
 | Firmware (fwupd) | LVFS | Solo cuando un programa busca actualizaciones de firmware |
