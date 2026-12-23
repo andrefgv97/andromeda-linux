@@ -318,7 +318,9 @@ dato saludo "$(como bash -lic true 2>/dev/null | tr '\n' ' ')"
 pkill -u "${quien}" -x konsole
 
 # ── Los temas: a Lino y cuero, y de regreso sin dejar rastro ─────────────────
-ajuste() { como kreadconfig6 --file "$1" --group "$2" --key "$3"; }
+# Con las carpetas de ajustes de la sesión: lo que pone un tema global vive en ~/.config/kdedefaults.
+carpetas="$(como systemctl --user show-environment | sed -n 's/^XDG_CONFIG_DIRS=//p')"
+ajuste() { como env XDG_CONFIG_DIRS="${carpetas:-/var/home/${quien}/.config/kdedefaults:/etc/xdg}" kreadconfig6 --file "$1" --group "$2" --key "$3"; }
 paneles() { como busctl --user --no-pager --json=short call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s 'panels().forEach(p => print(p.location + "=" + p.height + " "))' | jq -r '.data[0]' | tr -d '\n'; }
 fondo() { como busctl --user --no-pager call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell wallpaper u 0 | grep -o 'org\.andromeda\.[a-z]*' | head -n 1; }
 vestido() { printf '%s|' "$(ajuste kdeglobals General font | cut -d, -f1)" "$(ajuste kdeglobals General ColorScheme)" "$(ajuste kdeglobals Icons Theme)" "$(ajuste kdeglobals KDE widgetStyle | sed 's/-dark//')" "$(ajuste kdeglobals Sounds Theme)" \
