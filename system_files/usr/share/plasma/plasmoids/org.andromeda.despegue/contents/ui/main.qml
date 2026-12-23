@@ -175,6 +175,9 @@ PlasmoidItem {
         if (datos.fondo !== undefined) {
             cambiar("fondo", datos.fondo === "lluvia" ? "org.andromeda.lluvia" : "org.andromeda.cosmos");
         }
+        if (datos.tema !== undefined) {
+            cambiar("tema", datos.tema);
+        }
         if (datos.animacion !== undefined) {
             cambiar("animacion", datos.animacion);
         }

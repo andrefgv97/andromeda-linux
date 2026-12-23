@@ -25,6 +25,9 @@ Item {
         const fondo = estado.fondo === "org.andromeda.lluvia" ? Estilo.t("lluvia de código y notas", "code and notes rain")
                     : (estado.fondo === "org.andromeda.cosmos" ? Estilo.t("galaxia de Andrómeda", "Andromeda galaxy")
                                                                : Estilo.t("el que elegiste", "the one you chose"));
+        const puesto = (estado.temas || []).find(x => x.id === estado.tema);
+        const tema = !puesto ? Estilo.t("el que elegiste, con ", "the one you chose, with ") + fondo
+                   : puesto.nombre[Estilo.espanol ? "es" : "en"] + (puesto.id === "cosmico" ? Estilo.t(", con ", ", with ") + fondo : "");
         const nombres = {
             "steam": "Steam", "com.heroicgameslauncher.hgl": "Heroic", "net.lutris.Lutris": "Lutris",
             "waydroid": "Waydroid", "org.kde.krita": "Krita", "org.blender.Blender": "Blender",
@@ -39,7 +42,7 @@ Item {
                 + (listas.length > 4 ? Estilo.t(" y " + (listas.length - 4) + " más", " and " + (listas.length - 4) + " more") : "");
         }
         return [
-            { titulo: Estilo.t("Fondo", "Wallpaper"), texto: fondo },
+            { titulo: Estilo.t("Tema", "Theme"), texto: tema },
             { titulo: Estilo.t("Apps", "Apps"), texto: apps },
             { titulo: Estilo.t("Modo Phantom", "Phantom Mode"),
               texto: estado.phantom === true ? Estilo.t("encendido", "on") : Estilo.t("apagado; el navegador te espera", "off; the browser is waiting") }
