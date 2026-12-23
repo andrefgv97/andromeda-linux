@@ -1,0 +1,19 @@
+# Modo Estudio: mientras corre, el equipo se dedica a grabar (ver «andromeda estudio ayuda»).
+# Viene apagado; lo encienden «andromeda estudio on», la barra y el atajo Meta+Mayús+E.
+[Unit]
+Description=Modo Estudio
+Documentation=https://github.com/andrefgv97/andromeda-linux
+After=pipewire.service wireplumber.service
+Wants=pipewire.service
+
+[Service]
+Type=dbus
+BusName=org.andromedalinux.Estudio
+ExecStart=/usr/bin/andromeda-estudio servir
+# Devuelve el buffer y suelta las actualizaciones, también si el programa se cerró de golpe.
+ExecStopPost=/usr/bin/andromeda-estudio soltar
+RuntimeDirectory=andromeda-estudio
+RuntimeDirectoryMode=0700
+TimeoutStartSec=45
+TimeoutStopSec=10
+Slice=session.slice

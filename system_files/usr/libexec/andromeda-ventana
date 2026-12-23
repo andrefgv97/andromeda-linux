@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Abre una de las ventanas de Andromeda: andromeda-ventana ecos|cabinas|cuarentena [ARGUMENTO]
+# Abre una de las ventanas de Andromeda: andromeda-ventana ecos|cabinas|cuarentena|estudio [ARGUMENTO]
 #
 # Cada una es un plasmoide oculto que corre en su propia ventana (plasmawindowed), como
 # Despegue. El argumento (una carpeta, un archivo) se deja en un archivo de la sesión, que
@@ -8,9 +8,9 @@ set -uo pipefail
 
 ventana="${1:-}"
 case "${ventana}" in
-ecos | cabinas | cuarentena) ;;
+ecos | cabinas | cuarentena | estudio) ;;
 *)
-    echo "Uso: andromeda-ventana ecos|cabinas|cuarentena [ARGUMENTO]" >&2
+    echo "Uso: andromeda-ventana ecos|cabinas|cuarentena|estudio [ARGUMENTO]" >&2
     exit 2
     ;;
 esac

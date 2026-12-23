@@ -56,3 +56,18 @@ if [[ -z "${ROOT}" ]]; then
         dnf5 install -y --setopt=install_weak_deps=False "${faltan[@]}"
     fi
 fi
+
+# El estudio: Ardour (grabar y mezclar), Guitarix (el amplificador), plugins LV2 para la
+# mezcla y qpwgraph (las conexiones de audio y MIDI). Hablan con PipeWire por JACK, así que
+# suenan junto a lo demás. realtime-tests trae cyclictest, que usa la prueba de sonido; la
+# prueba y el Modo Estudio leen a PipeWire con pw-top, pw-dump y pw-metadata.
+if [[ -z "${ROOT}" ]]; then
+    faltan=()
+    for paquete in ardour9 guitarix lv2-guitarix-plugins lsp-plugins-lv2 lv2-x42-plugins lv2-calf-plugins qpwgraph \
+        realtime-tests pipewire-utils pipewire-jack-audio-connection-kit tuned-ppd; do
+        rpm -q "${paquete}" >/dev/null 2>&1 || faltan+=("${paquete}")
+    done
+    if ((${#faltan[@]} > 0)); then
+        dnf5 install -y --setopt=install_weak_deps=False "${faltan[@]}"
+    fi
+fi

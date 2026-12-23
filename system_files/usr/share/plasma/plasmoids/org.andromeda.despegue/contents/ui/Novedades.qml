@@ -19,18 +19,24 @@ Item {
 
     readonly property var cambios: [
         {
-            titulo: Estilo.t("Despegue", "Despegue"),
-            texto: Estilo.t("Esta bienvenida, con Sudo de guía. Vive en el menú.",
-                            "This welcome, with Sudo as your guide. It lives in the menu.")
+            titulo: Estilo.t("Modo Estudio", "Studio Mode"),
+            texto: Estilo.t("La luz morada de la barra: un clic y el equipo se dedica a grabar. Con Ardour y Guitarix.",
+                            "The purple light on the top bar: one click and the computer is all about recording. With Ardour and Guitarix.")
         },
         {
-            titulo: Estilo.t("Lluvia de código y notas", "Code and notes rain"),
-            texto: Estilo.t("Un fondo animado nuevo, en cian y violeta.", "A new animated wallpaper in cyan and violet.")
+            titulo: Estilo.t("«Se me fue»", "“Got away”"),
+            texto: Estilo.t("Guarda lo que tocaste aunque no estuvieras grabando. Está en la Grabadora de ideas.",
+                            "Keeps what you just played even if you were not recording. It is in the Idea recorder.")
         },
         {
-            titulo: Estilo.t("Widgets para músicos", "Widgets for musicians"),
-            texto: Estilo.t("Afinador, ideas grabadas, letras, sesiones y el cielo de esta noche.",
-                            "Tuner, recorded ideas, lyrics, sessions and tonight's sky.")
+            titulo: "Ecos",
+            texto: Estilo.t("Tu carpeta personal, copiada y cifrada en un disco externo, en un vinilo que se gira al pasado.",
+                            "Your home folder, copied and encrypted to an external drive, on a vinyl you spin into the past.")
+        },
+        {
+            titulo: Estilo.t("Cabinas y Cuarentena", "Booths and Quarantine"),
+            texto: Estilo.t("Un escritorio aparte para cada agente de IA, y una máquina desechable para abrir lo dudoso.",
+                            "A separate desktop for each AI agent, and a disposable machine to open anything suspicious.")
         }
     ]
 

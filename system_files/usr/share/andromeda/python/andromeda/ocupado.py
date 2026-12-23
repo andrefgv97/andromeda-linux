@@ -10,8 +10,9 @@ import json
 import subprocess
 from pathlib import Path
 
-# Flujos que escuchan sin que eso sea «estar grabando»: la memoria de «Se me fue».
-SIN_GRABAR = {"andromeda-semefue"}
+# Flujos que escuchan sin que eso sea «estar grabando»: la memoria de «Se me fue» y la
+# prueba de sonido del Modo Estudio.
+SIN_GRABAR = {"andromeda-semefue", "andromeda-prueba"}
 
 
 def grabando(nodos=None):

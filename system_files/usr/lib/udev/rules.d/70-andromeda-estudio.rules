@@ -1,0 +1,4 @@
+# Andromeda Linux — el Modo Estudio le pide al procesador que no se duerma profundo mientras
+# grabas (/dev/cpu_dma_latency). Solo puede hacerlo quien está sentado frente al equipo, y el
+# permiso dura lo que dura el archivo abierto.
+KERNEL=="cpu_dma_latency", SUBSYSTEM=="misc", TAG+="uaccess"

@@ -1,0 +1,314 @@
+#!/usr/bin/python3
+"""Modo Estudio: un botón y el equipo se dedica a grabar.
+
+Encendido, el audio trabaja con un buffer chico (128 muestras: 2.7 ms), el procesador va al
+máximo, los avisos callan, la pantalla no se apaga ni se bloquea, el fondo se queda quieto
+y las actualizaciones esperan. Al apagarlo, todo vuelve a como estaba.
+
+Viene apagado y se apaga al cerrar sesión. También está en la barra de arriba, en el menú
+(Modo Estudio) y en el atajo Meta+Mayús+E.
+
+    andromeda estudio                  cómo va: buffer, cortes y qué está puesto
+    andromeda estudio on | off         encender y apagar
+    andromeda estudio buffer [N]       64, 128, 256 o 512 muestras (de fábrica, 128)
+    andromeda estudio probar           prueba de sonido: hasta dónde aguanta tu equipo (1 min)
+    andromeda estudio revisar          qué le falta al equipo para grabar bien
+    andromeda estudio arreglar         pone la baja latencia en el arranque, si falta
+
+Opciones: --json (para la ventana), --aviso (responde con una notificación; lo usa el
+atajo), --segundos N (cuánto dura cada escalón de la prueba; de fábrica, 20).
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import comun, estudio  # noqa: E402
+from andromeda.comun import Color, fila, t  # noqa: E402
+
+
+def sistema(*orden):
+    return subprocess.run(["systemctl", "--user", *orden], capture_output=True, text=True)
+
+
+# ── Encender y apagar ────────────────────────────────────────────────────────
+def encender():
+    """El servicio está listo cuando toma su nombre en D-Bus (Type=dbus)."""
+    if not estudio.estado()["activo"]:
+        sistema("reset-failed", estudio.UNIDAD)
+        hecho = sistema("start", estudio.UNIDAD)
+        if hecho.returncode != 0:
+            return {"activo": False, "error": "arranque", "detalle": hecho.stderr.strip()[-200:]}
+        # Un momento para que contesten el modo de energía, los avisos y la pantalla.
+        for _ in range(30):
+            if not estudio.estado().get("esperando"):
+                break
+            time.sleep(0.1)
+    return estudio.estado()
+
+
+def apagar():
+    sistema("stop", estudio.UNIDAD)
+    return estudio.estado()
+
+
+def poner_buffer(buffer):
+    """Guarda el buffer y, si el modo está encendido, lo cambia al momento."""
+    estudio.guardar_buffer(buffer)
+    if estudio.estado()["activo"]:
+        subprocess.run(["busctl", "--user", "--no-pager", "--timeout=10", "call", estudio.NOMBRE_BUS, estudio.OBJETO,
+                        estudio.NOMBRE_BUS, "Buffer", "i", str(buffer)], capture_output=True, text=True)
+    return estudio.estado()
+
+
+# ── Lo que se dice en la terminal ────────────────────────────────────────────
+def duracion(segundos):
+    """«31 min», «1 h 5 min» o «40 s»."""
+    s = int(segundos)
+    if s < 60:
+        return f"{s} s"
+    return f"{s // 60} min" if s < 3600 else f"{s // 3600} h {s % 3600 // 60} min"
+
+
+def texto_buffer(e):
+    return t(f"{e['buffer']} muestras · {e['ms']} ms", f"{e['buffer']} samples · {e['ms']} ms")
+
+
+def cmd_estado(e):
+    comun.titulo(t("Modo Estudio", "Studio Mode"), t("el equipo se dedica a grabar", "the computer is all about recording"))
+    print()
+    if not e["activo"]:
+        fila(t("Estado", "Status"), t("apagado", "off"))
+        fila("Buffer", texto_buffer(e) + t(" al encenderlo", " when on"))
+        print(f"\n  {Color.tenue}{t('Encender: andromeda estudio on · o Meta+Mayús+E', 'Turn on: andromeda studio on · or Meta+Shift+E')}{Color.fin}\n")
+        return
+    fila(t("Estado", "Status"), f"{Color.verde}{t('encendido', 'on')}{Color.fin} {Color.tenue}{comun.hace(e['desde'])}{Color.fin}")
+    fila("Buffer", texto_buffer(e) + (f"  {Color.tenue}{t('(máquina virtual: no baja de aquí)', '(virtual machine: it stays here)')}{Color.fin}" if e["virtual"] else ""))
+    if e["interfaz"]:
+        fila(t("Interfaz", "Interface"), e["interfaz"])
+    if e["cortes"]:
+        culpa = t(f"; el último, por {e['culpable']}", f"; the last one, because of {e['culpable']}") if e["culpable"] else ""
+        fila(t("Cortes", "Dropouts"), f"{Color.amarillo}{e['cortes']}{Color.fin} {Color.tenue}({comun.hace(e['ultimo'])}{culpa}){Color.fin}")
+    else:
+        fila(t("Cortes", "Dropouts"), t("ninguno", "none"))
+    if e["racha"]:
+        fila(t("Sin cortes", "Clean"), t(f"{duracion(e['racha'])} seguidos (tu récord: {duracion(e['record'])})",
+                                         f"{duracion(e['racha'])} in a row (your record: {duracion(e['record'])})"))
+    fila(t("Trabajo", "Load"), f"{e['carga']} %")
+    p = e["puesto"]
+    for clave, bien_es, bien_en, mal_es, mal_en, es, en in (
+            ("energia", "al máximo", "at full speed", "no pude subirlo: revisa el modo de energía", "could not raise it: check the power mode", "Procesador", "Processor"),
+            ("avisos", "en silencio", "silenced", "siguen sonando", "still on", "Avisos", "Notifications"),
+            ("bloqueo", "no se apaga ni se bloquea", "stays on and unlocked", "puede bloquearse", "may lock", "Pantalla", "Screen"),
+            ("suspension", "no se suspende solo", "does not sleep by itself", "puede suspenderse solo", "may sleep by itself", "Equipo", "Computer")):
+        fila(t(es, en), t(bien_es, bien_en) if p.get(clave) else f"{Color.amarillo}{t(mal_es, mal_en)}{Color.fin}")
+    fila(t("Actualizar", "Updates"), t("espera a que termines", "wait until you finish"))
+    print(f"\n  {Color.tenue}{t('Apagar: andromeda estudio off · Probar tu equipo: andromeda estudio probar', 'Turn off: andromeda studio off · Test your computer: andromeda studio test')}{Color.fin}\n")
+
+
+SENALES = {"bien": ("verde", "✓"), "aviso": ("amarillo", "!"), "mal": ("rojo", "✗"), "igual": ("tenue", "·")}
+
+
+def decir_puntos(puntos):
+    for p in puntos:
+        color, signo = SENALES[p["como"]]
+        print(f"  {getattr(Color, color)}{signo}{Color.fin} {p['nombre']:<16} {p['texto']}")
+
+
+def cmd_revisar(banderas):
+    puntos = estudio.revisar()
+    if "--json" in banderas:
+        print(json.dumps({"puntos": puntos}, ensure_ascii=False))
+        return
+    comun.titulo(t("Revisión del equipo", "Computer check"))
+    print()
+    decir_puntos(puntos)
+    if any(p["arreglo"] == "arranque" for p in puntos):
+        print(f"\n  {Color.tenue}{t('Se arregla con: andromeda estudio arreglar', 'Fix it with: andromeda studio fix')}{Color.fin}")
+    print()
+
+
+def cmd_arreglar(banderas):
+    """Los argumentos de arranque llegan solos con la imagen; esto es para equipos donde no entraron."""
+    en_json = "--json" in banderas
+    faltan = estudio.argumentos_que_faltan()
+    if not faltan:
+        texto = t("No falta nada: el arranque ya trae la baja latencia.", "Nothing is missing: it already boots with low latency.")
+        print(json.dumps({"listo": True, "texto": texto}, ensure_ascii=False) if en_json else texto)
+        return
+    if not en_json:
+        print(t(f"Falta en el arranque: {' '.join(faltan)}", f"Missing at boot: {' '.join(faltan)}"))
+    try:
+        hecho = subprocess.run(["rpm-ostree", "kargs", *(f"--append-if-missing={a}" for a in faltan)], capture_output=en_json).returncode == 0
+    except OSError:
+        hecho = False
+    if not hecho:
+        texto = t("No se pudo cambiar el arranque.", "Could not change the boot settings.")
+        if en_json:
+            print(json.dumps({"listo": False, "error": texto}, ensure_ascii=False))
+            return
+        comun.salir(texto, texto)
+    estudio.ruta_reinicio().touch()
+    texto = t("Listo. Reinicia para que entre.", "Done. Restart to apply it.")
+    print(json.dumps({"listo": True, "texto": texto}, ensure_ascii=False) if en_json else f"{Color.verde}{texto}{Color.fin}")
+
+
+# ── La prueba de sonido ──────────────────────────────────────────────────────
+def cmd_probar(banderas, segundos):
+    from andromeda import estudio_prueba, estudio_servicio
+    en_json = "--json" in banderas
+    ruta = estudio.ruta_prueba()
+    if ruta.exists() and time.time() - ruta.stat().st_mtime < 10:
+        fallo = {"error": t("Ya hay una prueba corriendo.", "A test is already running.")}
+        print(json.dumps(fallo, ensure_ascii=False)) if en_json else comun.salir(fallo["error"], fallo["error"])
+        return
+
+    def cancelar(*_):
+        raise estudio_prueba.Interrumpida(t("Prueba cancelada.", "Test cancelled."))
+    signal.signal(signal.SIGTERM, cancelar)
+    signal.signal(signal.SIGINT, cancelar)
+
+    def avisar(d):
+        comun.escribir_json(ruta, d)
+        if not en_json and sys.stdout.isatty():
+            hecho = "█" * (24 * d["segundo"] // d["total"])
+            print(f"\r  {Color.cian}{d['buffer']:>4}{Color.fin} {Color.violeta}{hecho:<24}{Color.fin} "
+                  + t(f"{d['cortes']} cortes ", f"{d['cortes']} dropouts "), end="", flush=True)
+
+    era = estudio.estado()["activo"]
+    pedido = estudio.ajustes()["buffer"]
+    if not en_json:
+        comun.titulo(t("Prueba de sonido", "Sound test"), t("no se oye nada; dura cerca de un minuto", "you will not hear anything; it takes about a minute"))
+        print()
+    try:
+        avisar({"buffer": pedido, "ms": estudio.milisegundos(pedido), "segundo": 0, "total": segundos, "cortes": 0, "escalon": 1, "listos": []})
+        if not era and not encender()["activo"]:
+            raise estudio_prueba.Interrumpida(t("No se pudo encender el Modo Estudio.", "Could not turn on Studio Mode."))
+        puntos = estudio.revisar(activo=True)
+        resultado = estudio_prueba.probar(lambda b: estudio_servicio.metadatos("clock.force-quantum", b), segundos, avisar)
+        resultado["puntos"] = puntos
+        comun.escribir_json(estudio.ruta_resultado(), resultado)
+    except estudio_prueba.Interrumpida as e:
+        resultado = {"error": str(e)}
+    finally:
+        # Mientras se deshace todo ya no hay quien cancele.
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        if era:
+            poner_buffer(pedido)
+        else:
+            apagar()
+        ruta.unlink(missing_ok=True)
+
+    if en_json:
+        print(json.dumps(resultado, ensure_ascii=False))
+        return
+    if sys.stdout.isatty():
+        print("\r" + " " * 60 + "\r", end="")
+    if "error" in resultado:
+        comun.salir(resultado["error"], resultado["error"])
+    for paso in resultado["escalones"]:
+        limpio = paso["cortes"] == 0
+        marca = f"{Color.verde}✓{Color.fin}" if limpio else f"{Color.amarillo}!{Color.fin}"
+        cuantos = t("sin cortes", "no dropouts") if limpio else comun.cuantos(paso["cortes"], t("corte", "dropout"), t("cortes", "dropouts"))
+        print(f"  {marca} {paso['buffer']:>4} {t('muestras', 'samples')}  {cuantos}")
+    if resultado["retraso_us"] is not None:
+        print(f"  {Color.tenue}{t('Lo más que se tardó en despertar', 'Longest it took to wake up')}: {resultado['retraso_us']} µs{Color.fin}")
+    print(f"\n  {Color.negrita}{resultado['titulo']}{Color.fin}\n  {resultado['texto']}\n")
+    decir_puntos([p for p in resultado["puntos"] if p["como"] in ("aviso", "mal")])
+    if resultado["recomendado"] != pedido and not resultado["virtual"]:
+        print(f"\n  {Color.tenue}{t('Para usar ese tamaño', 'To use that size')}: andromeda estudio buffer {resultado['recomendado']}{Color.fin}")
+    print()
+
+
+def cmd_resultado():
+    """La última prueba, para la ventana. Se vuelve a redactar: el idioma pudo cambiar desde entonces."""
+    from andromeda import estudio_prueba
+    datos = comun.leer_json(estudio.ruta_resultado())
+    if not isinstance(datos, dict) or not datos.get("escalones"):
+        print("{}")
+        return
+    datos.pop("puntos", None)
+    datos.update(estudio_prueba.conclusion({p["buffer"]: p["cortes"] for p in datos["escalones"]}, datos.get("virtual", False)))
+    print(json.dumps(datos, ensure_ascii=False))
+
+
+# ── El comando ───────────────────────────────────────────────────────────────
+def main():
+    argumentos = sys.argv[1:]
+    segundos = 20
+    if "--segundos" in argumentos:
+        lugar = argumentos.index("--segundos")
+        valor = argumentos[lugar + 1] if lugar + 1 < len(argumentos) else ""
+        if not valor.isdigit() or not 2 <= int(valor) <= 3600:
+            comun.salir("Los segundos van de 2 a 3600.", "Seconds go from 2 to 3600.", 2)
+        segundos = int(valor)
+        del argumentos[lugar:lugar + 2]
+    banderas = {a for a in argumentos if a.startswith("--")}
+    argumentos = [a for a in argumentos if not a.startswith("--")]
+    orden = argumentos.pop(0) if argumentos else "estado"
+
+    if orden in ("on", "encender", "off", "apagar", "alternar", "toggle"):
+        prender = not estudio.estado()["activo"] if orden in ("alternar", "toggle") else orden in ("on", "encender")
+        e = encender() if prender else apagar()
+        if "--json" in banderas:
+            print(json.dumps(e, ensure_ascii=False))
+        elif e.get("error"):
+            texto = t("No se pudo encender el Modo Estudio.", "Could not turn on Studio Mode.")
+            if "--aviso" in banderas:
+                comun.avisar(t("Modo Estudio", "Studio Mode"), texto, "andromeda-estudio")
+            comun.salir(f"{texto} ({e['detalle']})", f"{texto} ({e['detalle']})")
+        elif "--aviso" in banderas:
+            # Con el modo encendido los avisos callan, así que solo se anuncia al apagarlo;
+            # al encenderlo se ve en la luz de la barra.
+            if not e["activo"]:
+                comun.avisar(t("Modo Estudio apagado", "Studio Mode off"), t("Todo volvió a como estaba.", "Everything is back as it was."), "andromeda-estudio")
+        elif e["activo"]:
+            cmd_estado(e)
+        else:
+            print(t("Modo Estudio apagado. Todo volvió a como estaba.", "Studio Mode is off. Everything is back as it was."))
+    elif orden in ("estado", "status"):
+        e = estudio.estado()
+        print(json.dumps(e, ensure_ascii=False)) if "--json" in banderas else cmd_estado(e)
+    elif orden == "buffer":
+        if not argumentos:
+            actual = estudio.ajustes()["buffer"]
+            for b in estudio.BUFFERS:
+                marca = f"{Color.cian}●{Color.fin}" if b == actual else " "
+                print(f" {marca} {b:>4}  {estudio.milisegundos(b)} ms")
+            return
+        if not argumentos[0].isdigit() or int(argumentos[0]) not in estudio.BUFFERS:
+            opciones = ", ".join(str(b) for b in estudio.BUFFERS)
+            comun.salir(f"El buffer puede ser {opciones}.", f"The buffer can be {opciones}.", 2)
+        e = poner_buffer(int(argumentos[0]))
+        print(json.dumps(e, ensure_ascii=False) if "--json" in banderas else t(f"Listo: {texto_buffer(e)}.", f"Done: {texto_buffer(e)}."))
+    elif orden in ("probar", "test"):
+        cmd_probar(banderas, segundos)
+    elif orden == "resultado":
+        cmd_resultado()
+    elif orden in ("revisar", "check"):
+        cmd_revisar(banderas)
+    elif orden in ("arreglar", "fix"):
+        cmd_arreglar(banderas)
+    elif orden == "servir":
+        from andromeda import estudio_servicio
+        estudio_servicio.servir()
+    elif orden == "soltar":
+        from andromeda import estudio_servicio
+        estudio_servicio.soltar()
+    elif orden in ("ayuda", "help"):
+        print(__doc__.split("SPDX")[0].strip())
+    else:
+        comun.salir(f"No conozco «{orden}». Mira: andromeda estudio ayuda", f"Unknown command “{orden}”. See: andromeda studio help", 2)
+
+
+if __name__ == "__main__":
+    main()

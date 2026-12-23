@@ -1,0 +1,156 @@
+#!/usr/bin/bash
+# Andromeda Linux — lo que hace por dentro la máquina virtual de pruebas/arranque/probar.py.
+#
+# Corre como root en cada arranque, hasta que termina. Habla con quien la enciende por el
+# puerto serie, un renglón a la vez:
+#
+#   ANDROMEDA dato CLAVE VALOR      lo que encontró (probar.py decide si está bien)
+#   ANDROMEDA foto NOMBRE           pide un retrato de la pantalla
+#   ANDROMEDA luz                   pide un clic en la luz del Modo Estudio, en la barra
+#   ANDROMEDA tecla NOMBRE          pide un clic en una tecla del rack, que tiene que estar abierto
+#   ANDROMEDA fin                   terminó
+set -uo pipefail
+
+di() { printf 'ANDROMEDA %s\n' "$*"; }
+dato() { di "dato $1 $(tr -d '\n' <<<"${2:-}")"; }
+foto() {
+    di "foto $1"
+    sleep "${2:-4}"
+}
+
+# Bazzite se reinicia solo la primera vez, para fijar sus argumentos de arranque.
+estado="$(timeout 600 systemctl is-system-running --wait 2>/dev/null)" || true
+if [[ ${estado} == stopping || "$(systemctl list-jobs --no-legend 2>/dev/null)" =~ (reboot|poweroff|halt|shutdown)\.target ]]; then
+    di "reinicio"
+    exit 0
+fi
+dato estado "${estado:-desconocido}"
+systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | while read -r unidad; do
+    dato falla "${unidad} $(journalctl -b -q --no-pager -u "${unidad}" -o cat 2>/dev/null | tail -n 2 | tr '\n' ' ')"
+done
+
+quien=prueba
+uid="$(id -u "${quien}")"
+como() {
+    runuser -u "${quien}" -- env HOME="/var/home/${quien}" XDG_RUNTIME_DIR="/run/user/${uid}" WAYLAND_DISPLAY=wayland-0 \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${uid}/bus" XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland \
+        LANG=es_MX.UTF-8 PATH=/usr/bin:/usr/sbin "$@"
+}
+en_sesion() { como systemd-run --user --quiet --collect --slice=app.slice "$@"; }
+modo() { como andromeda-estudio estado --json 2>/dev/null; }
+espera() { # espera SEGUNDOS ORDEN…
+    local limite=$((SECONDS + $1))
+    shift
+    until "$@"; do
+        ((SECONDS < limite)) || return 1
+        sleep 1
+    done
+}
+encendido() { [[ "$(modo | jq -r '.activo and (.esperando | length == 0)' 2>/dev/null)" == true ]]; }
+apagado() { [[ "$(modo | jq -r '.activo' 2>/dev/null)" == false ]]; }
+cuadro_forzado() { como pw-metadata -n settings 0 clock.force-quantum 2>/dev/null | sed -n "s/.*value:'\([0-9]*\)'.*/\1/p"; }
+
+# Lo que se pide de verdad a Plasma y al sistema, preguntado a cada uno.
+puesto() {
+    local avisos suspension perfil
+    avisos="$(como busctl --user --no-pager get-property org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications Inhibited 2>/dev/null)"
+    suspension="$(como busctl --user --no-pager call org.freedesktop.PowerManagement.Inhibit /org/freedesktop/PowerManagement/Inhibit org.freedesktop.PowerManagement.Inhibit HasInhibit 2>/dev/null)"
+    perfil="$(tuned-adm active 2>/dev/null | sed -n 's/^Current active profile: //p')"
+    printf 'cuadro=%s avisos=%s suspension=%s perfil=%s marca=%s' "$(cuadro_forzado)" "${avisos#b }" "${suspension#b }" "${perfil}" \
+        "$([[ -e /run/user/${uid}/andromeda-estudio/activo ]] && echo si || echo no)"
+}
+
+# ── El escritorio ────────────────────────────────────────────────────────────
+espera 240 pgrep -u "${quien}" -x plasmashell >/dev/null || {
+    dato escritorio no
+    foto sin-escritorio
+    di fin
+    sleep 5
+    systemctl poweroff
+    exit 0
+}
+dato escritorio si
+sleep 45
+pkill -u "${quien}" -i -f 'steam|yafti|plasma-welcome|org.andromeda.despegue' 2>/dev/null
+sleep 5
+
+# ── Baja latencia de fábrica ─────────────────────────────────────────────────
+dato arranque "$(cat /proc/cmdline)"
+dato preferencia "$(uname -v) · $(cat /sys/kernel/debug/sched/preempt 2>/dev/null)"
+dato interrupciones "$(pgrep -c '^irq/')"
+dato limites "$(como bash -c 'ulimit -Hr; ulimit -Hl' | tr '\n' ' ')"
+dato limites_sesion "$(sed -n 's/^Max realtime priority *\([0-9]*\).*/\1/p' "/proc/$(pgrep -u "${quien}" -x plasmashell | head -n 1)/limits")"
+dato despierto "$(como test -w /dev/cpu_dma_latency && echo si || echo no)"
+dato revision "$(como andromeda-estudio revisar --json 2>&1)"
+dato antes "$(puesto)"
+foto 1-escritorio
+
+# ── Un clic en la luz de la barra ────────────────────────────────────────────
+di luz
+if espera 40 encendido; then dato clic si; else dato clic no; fi
+sleep 5
+dato encendido "$(modo)"
+dato con_modo "$(puesto)"
+foto 2-encendido
+encendido || como andromeda-estudio on >/dev/null 2>&1
+
+# La prueba de sonido, con los permisos de una cuenta normal (cyclictest incluido).
+como andromeda-estudio probar --json --segundos 6 >/run/prueba-de-sonido.json 2>&1 &
+sleep 7
+foto 3-prueba 2
+wait $!
+dato sonido "$(jq -c 'del(.puntos)' /run/prueba-de-sonido.json 2>/dev/null || head -c 400 /run/prueba-de-sonido.json)"
+# La misma, a 128 muestras: solo para saber; en una máquina virtual puede cortarse.
+dato sonido_128 "$(como env ANDROMEDA_VIRTUAL=0 andromeda-estudio probar --json --segundos 6 2>&1 | jq -c '{escalones, retraso_us, titulo, error}' 2>/dev/null)"
+
+# ── Si se muere de golpe, todo vuelve ────────────────────────────────────────
+como systemctl --user kill --signal=KILL andromeda-estudio.service
+espera 20 apagado
+sleep 3
+dato tras_golpe "$(puesto)"
+como andromeda-estudio on >/dev/null 2>&1
+dato otra_vez "$(puesto)"
+como andromeda-estudio off >/dev/null 2>&1
+sleep 3
+dato al_apagar "$(puesto)"
+
+# ── Los programas del estudio ────────────────────────────────────────────────
+# Con un clic en las teclas del rack, que sigue abierto desde el primer clic.
+como andromeda-estudio on >/dev/null 2>&1
+sleep 2
+di tecla guitarix
+espera 60 bash -c "runuser -u ${quien} -- env XDG_RUNTIME_DIR=/run/user/${uid} pw-cli ls Node 2>/dev/null | grep -q gx_head"
+sleep 8
+dato guitarix "$(como pw-link -l 2>/dev/null | grep -c gx_head)"
+# ¿Abrió con un aviso de error? KWin dice qué ventanas hay con ese nombre.
+dato guitarix_aviso "$(como busctl --user --no-pager --json=short call org.kde.KWin /WindowsRunner org.kde.krunner1 Match s 'GUITARIX ERROR' 2>&1 | jq -c '[.data[0][]?[1]]' 2>/dev/null)"
+foto 4-guitarix
+pkill -u "${quien}" -x guitarix
+sleep 2
+di luz                                   # al abrir Guitarix el rack se guardó
+sleep 6
+di tecla ardour
+sleep 40
+dato ardour "$(pgrep -u "${quien}" -f ardour | wc -l)"
+foto 5-ardour
+pkill -u "${quien}" -f ardour
+sleep 3
+
+# El rack en su propia ventana.
+como andromeda-estudio off >/dev/null 2>&1
+en_sesion /usr/libexec/andromeda-ventana estudio
+sleep 14
+foto 6-ventana
+
+# «Arreglar» pone en el arranque lo que falte (aquí, un argumento inventado) y no lo ofrece dos veces.
+echo 'kargs = ["andromeda.prueba=1"]' >/run/falta.toml
+arreglo="$(ANDROMEDA_KARGS=/run/falta.toml timeout 300 andromeda-estudio arreglar --json 2>&1)"
+dato arreglar "${arreglo} · $(rpm-ostree kargs 2>/dev/null | tr ' ' '\n' | grep -c '^andromeda.prueba=1$') · $(ANDROMEDA_KARGS=/run/falta.toml andromeda-estudio revisar --json 2>/dev/null | jq -r '.puntos[0] | .texto + " [" + .arreglo + "]"')"
+
+journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.estudio|andromeda-estudio|estudio\.json' |
+    grep -vE '^(Starting|Started|Stopping|Stopped|Deactivated) |SIGKILL|status=9/KILL|Failed with result .signal' | sort | uniq -c | head -n 20 | while read -r renglon; do dato registro "${renglon}"; done
+dato avc "$(journalctl -b -q --no-pager -o cat --grep='avc:.*denied' 2>/dev/null | grep -E 'comm="(andromeda|pipewire|wireplumber|pw-|guitarix|ardour|cyclictest)|cpu_dma_latency' | head -n 3 | tr '\n' ' ')"
+di fin
+sleep 5
+systemctl disable andromeda-prueba.service >/dev/null 2>&1
+systemctl poweroff

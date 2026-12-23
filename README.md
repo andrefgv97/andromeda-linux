@@ -4,13 +4,13 @@
 
 # Andromeda Linux
 
-**A studio for musicians that is ready to play.** Andromeda Linux is an atomic, image-based Linux distribution built on [Bazzite](https://bazzite.gg) (Fedora Atomic + KDE Plasma) with [bootc](https://bootc.dev). This repository builds the images (x86_64 and ARM) and publishes them to the GitHub Container Registry. Status: **phase 1, "Hello, Andromeda"** (personal testing).
+**A studio for musicians that is ready to play.** Andromeda Linux is an atomic, image-based Linux distribution built on [Bazzite](https://bazzite.gg) (Fedora Atomic + KDE Plasma) with [bootc](https://bootc.dev). This repository builds the images (x86_64 and ARM) and publishes them to the GitHub Container Registry. Status: **phase 2, the audio studio** (personal testing).
 
 ---
 
 Andromeda Linux es una distribución atómica para músicos, lista también para jugar, construida sobre Bazzite con bootc. Este repositorio compila las imágenes y las publica en GitHub Container Registry (GHCR).
 
-**Estado: fase 1, «Hola, Andromeda».** El sistema ya se presenta como Andromeda (menú de arranque, «Acerca de este sistema» y la terminal), trae el comando `andromeda` y los canales testing y stable. El estudio de audio llega en la fase 2.
+**Estado: fase 2, el estudio de audio.** El sistema ya se presenta como Andromeda, trae el comando `andromeda` y los canales testing y stable, y con el [Modo Estudio](#modo-estudio) se dedica a grabar. Falta medirlo con interfaces de audio de verdad.
 
 ## Variantes
 
@@ -219,7 +219,7 @@ Qué no es: no te vuelve invisible. Tu proveedor de internet puede ver que usas 
 El escritorio de fábrica: barra arriba con el menú de la app, dock flotante abajo y la galaxia de Andrómeda de fondo, girando despacio como un disco.
 
 - **Letras:** Syncopate para los títulos y el nombre, Tomorrow para el texto (licencias Apache 2.0 y SIL OFL, en `/usr/share/licenses/andromeda-fonts/`).
-- **Fondo animado:** dibuja a 20 cuadros por segundo y se pausa solo cuando una ventana maximizada o un juego tapa el escritorio, con batería baja o si no hay aceleración gráfica (en máquinas virtuales como Andromeda Capsule el procesador dibuja todo y moverlo haría lento el escritorio). Se cambia en *Configurar escritorio y fondo* o con `andromeda tema animacion on|off|auto`. También hay una versión fija, «Andromeda cósmico», entre los fondos normales.
+- **Fondo animado:** dibuja a 20 cuadros por segundo y se pausa solo cuando una ventana maximizada o un juego tapa el escritorio, con batería baja, con el Modo Estudio encendido o si no hay aceleración gráfica (en máquinas virtuales como Andromeda Capsule el procesador dibuja todo y moverlo haría lento el escritorio). Se cambia en *Configurar escritorio y fondo* o con `andromeda tema animacion on|off|auto`. También hay una versión fija, «Andromeda cósmico», entre los fondos normales.
 - **Lluvia de código y notas:** el segundo fondo animado. Caen columnas de código en cian con notas musicales en violeta y rosa; las lejanas, más chicas y tenues. Se elige en *Configurar escritorio y fondo* (tipo de fondo) o con `andromeda tema fondo lluvia` (y `andromeda tema fondo galaxia` para volver). Se pausa igual que la galaxia y también tiene versión fija. Sus imágenes salen de `assets/lluvia/generar.sh`, que baja la letra Martian Mono (licencia OFL).
 - **Despegue, la bienvenida:** se abre sola la primera vez que entra cada cuenta (y cuando hay novedades) y vive en el menú. Una intro con sonido propio y **Sudo, el pingüino espacial**, y cinco estaciones unidas como constelación: conoce Andromeda, tu look (fondo y movimiento), tus apps (juegos, Android y creatividad desde Flathub), tu privacidad (Modo Phantom) y ¡despegamos! Sustituye al Portal y los anuncios de Bazzite y a la bienvenida de KDE. Sudo, las luces y el sonido salen de `assets/despegue/generar.sh`.
 - **Sudo en 3D** (`assets/sudo3d/`): el modelo de Sudo (hecho en Tripo 3D, en `original/`) con esqueleto de 14 huesos y siete animaciones: reposo, caminar, saludo, saltar, bailar, volar y despegue. `Sudo.glb` sirve para la web, Godot o Unity (cada animación con su nombre) y `Sudo.blend` para editarlo en Blender, en proyectos sin fines comerciales: Sudo tiene su propia licencia (ver [MASCOTA.md](MASCOTA.md)). Se rehacen con `assets/sudo3d/generar.sh` (Blender 4.2 o más nuevo); `revisar.py` arma hojas de contacto para ver las animaciones.
@@ -227,6 +227,25 @@ El escritorio de fábrica: barra arriba con el menú de la app, dock flotante ab
 - **Colores** violeta y cian, **sonidos** propios (seis temas de sonido: cósmico, cristal, metal, papel, lino y consola) y las pantallas de bienvenida, inicio de sesión y bloqueo con la galaxia.
 - **Equipos que ya tenían Andromeda:** al iniciar sesión después de actualizar, el tema se pone solo una vez (barra, dock, fondo, colores, letras y sonidos) y avisa con una notificación. Para volver a ponerlo: `andromeda tema aplicar`.
 - Las imágenes y los sonidos se generan con los programas de `assets/tema/` (no usan fotos ni sonidos ajenos).
+
+## Modo Estudio
+
+Un botón y el equipo se dedica a grabar. Se enciende con la luz de la barra, con `Meta+Mayús+E`, desde el menú de apps o con `andromeda estudio on`. Viene apagado y, al apagarlo, todo vuelve a como estaba.
+
+| Mientras está encendido | Cómo |
+|---|---|
+| El sonido va al día | PipeWire trabaja con un buffer de 128 muestras (2.7 ms); con la perilla, de 64 a 512 |
+| El procesador no se duerme | Modo de rendimiento (tuned) y sin sueños profundos (`/dev/cpu_dma_latency`) |
+| Nadie interrumpe | No molestar, sin bloqueo ni suspensión, el fondo quieto y las actualizaciones esperan |
+| Sabes si algo se cortó | Cuenta los cortes, dice qué programa llegó tarde y cuántos minutos llevas sin uno |
+
+- **El rack:** su ventana es un previo de bulbos. Al subir la palanca se calientan; la aguja marca la carga de audio y el contador de cinta, los minutos sin cortes. Las luces de abajo dicen qué le falta al equipo, y la que se puede arreglar se arregla con un clic.
+- **Prueba de sonido** (`andromeda estudio probar`): un minuto, sin que se oiga nada. Hace trabajar al equipo como en una sesión (efectos a tiempo real, 16 pistas al disco y el procesador ocupado) y dice hasta qué buffer aguanta sin cortes.
+- **De fábrica:** arranque de baja latencia (`preempt=full` y `threadirqs`, en x86_64) y prioridad de tiempo real para el audio de cualquier cuenta, sin configurar nada.
+- **Los programas:** [Ardour 9](https://ardour.org) para grabar y mezclar, [Guitarix](https://guitarix.org) como amplificador, plugins LV2 (LSP, x42, Calf y los de Guitarix) y qpwgraph para las conexiones. Usan el JACK de PipeWire, así que suenan junto a lo demás.
+- **Si algo se cierra de golpe,** el sistema recupera todo solo: cada cosa va prestada a un servicio de usuario, no cambiada.
+
+Los 2.7 ms son del buffer. El retraso completo al tocar suma la entrada, la salida y la interfaz, y depende de cada una. En una máquina virtual el buffer se queda en 1024 muestras: sirve para conocerlo, no para grabar.
 
 ## Cuatro herramientas propias
 
@@ -287,14 +306,14 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | Ruta | Qué es |
 |---|---|
 | `Containerfile` | Receta de la imagen: parte de Bazzite y corre los pasos de `build_files/` |
-| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `77` Despegue, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso |
-| `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `maquina.sh` prueba la Cuarentena completa y corre en los pull requests |
+| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `77` Despegue, `80` programas del estudio, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso |
+| `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `maquina.sh` prueba la Cuarentena completa y `arranque/` enciende la imagen en una máquina virtual y revisa el Modo Estudio; las dos corren en los pull requests |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
 | `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`), revisión del arranque UEFI (`comprobar-uefi.sh`), pruebas en máquina virtual (`test/`) y publicación en Releases (`publicar/`: partes, manifiesto y comprobación de la descarga) |
 | `Justfile` | `just build`, `just iso`, `just lint`, `just pruebas`, `just logo` |
-| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/`, `assets/ventanas/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de los widgets, de la lluvia de código, de Despegue (Sudo, sus luces y su sonido), de las ventanas de Ecos, Cabinas y Cuarentena y de la marca del instalador (`iso/marca/`) |
+| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/`, `assets/ventanas/`, `assets/estudio/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de los widgets, de la lluvia de código, de Despegue (Sudo, sus luces y su sonido), de las ventanas de Ecos, Cabinas y Cuarentena, del rack del Modo Estudio y de la marca del instalador (`iso/marca/`) |
 | `assets/sudo3d/` | Sudo en 3D: el modelo de Tripo, su esqueleto, sus animaciones y los guiones de Blender que los hacen |
 | `MASCOTA.md`, `LICENSES/`, `REUSE.toml` | Las licencias que no son Apache-2.0: la de Sudo, la mascota (CC BY-NC 4.0, con sus reglas en `MASCOTA.md`), y la GPL de los widgets; `REUSE.toml` dice qué archivos son Sudo |
 | `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub), `promote.yml` (testing → stable), `build-iso.yml` (generar y probar la ISO) y `publicar-iso.yml` (publicarla en Releases) |

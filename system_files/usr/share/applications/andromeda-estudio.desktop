@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Studio Mode
+Name[es]=Modo Estudio
+GenericName=Low latency recording
+GenericName[es]=Grabar con baja latencia
+Comment=One button and the computer is all about recording
+Comment[es]=Un botón y el equipo se dedica a grabar
+Keywords=audio;latency;buffer;xrun;recording;daw;jack;pipewire;
+Keywords[es]=audio;latencia;buffer;cortes;grabar;tocar;guitarra;interfaz;
+Exec=/usr/libexec/andromeda-ventana estudio
+Icon=andromeda-estudio
+Categories=AudioVideo;Audio;
+StartupNotify=true
+StartupWMClass=org.andromeda.estudio

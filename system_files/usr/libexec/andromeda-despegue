@@ -19,8 +19,8 @@
 # descargas de Flathub que la persona pide.
 set -uo pipefail
 
-# Súbela cuando haya novedades que contar (y escríbelas en el main.qml de Despegue).
-VERSION=1
+# Súbela cuando haya novedades que contar (y escríbelas en Novedades.qml).
+VERSION=2
 estado_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/andromeda"
 marca="${estado_dir}/despegue"
 

@@ -19,6 +19,7 @@ Kirigami.FormLayout {
     property alias cfg_PausarTapado: tapado.checked
     property alias cfg_PausarConBateria: bateria.checked
     property alias cfg_PausarSinAceleracion: aceleracion.checked
+    property alias cfg_PausarEnEstudio: estudio.checked
 
     readonly property bool es: Qt.locale().name.startsWith("es")
 
@@ -44,5 +45,11 @@ Kirigami.FormLayout {
         id: aceleracion
         enabled: animacion.checked
         text: root.es ? "Quedarse quieto sin aceleración gráfica (máquinas virtuales)" : "Stay still without graphics acceleration (virtual machines)"
+    }
+
+    QQC2.CheckBox {
+        id: estudio
+        enabled: animacion.checked
+        text: root.es ? "Quedarse quieto con el Modo Estudio encendido" : "Stay still while Studio Mode is on"
     }
 }

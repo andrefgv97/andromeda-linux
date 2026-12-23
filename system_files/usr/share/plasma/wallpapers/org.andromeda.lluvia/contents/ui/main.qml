@@ -5,8 +5,8 @@
     columna es una tira ya dibujada (assets/lluvia/generar.py) que solo se mueve, así
     que gasta muy poco. Las columnas lejanas son más chicas, tenues y lentas. Se
     pausa sola cuando una ventana maximizada o un juego tapa el escritorio, con
-    batería baja o si el escritorio se dibuja sin aceleración gráfica (máquinas
-    virtuales); entonces queda como una imagen fija.
+    batería baja, con el Modo Estudio encendido o si el escritorio se dibuja sin
+    aceleración gráfica (máquinas virtuales); entonces queda como una imagen fija.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -24,8 +24,10 @@ WallpaperItem {
         && bateria.status === Loader.Ready && bateria.item.baja
     readonly property bool sinAceleracion: configuration.PausarSinAceleracion
         && aceleracion.status === Loader.Ready && aceleracion.item.sinAceleracion
+    readonly property bool grabando: configuration.PausarEnEstudio
+        && estudio.status === Loader.Ready && estudio.item.encendido
     readonly property bool animando: configuration.Animacion && !tapado && !bateriaBaja
-        && !sinAceleracion
+        && !sinAceleracion && !grabando
 
     readonly property int separacion: 26
     readonly property int tiras: 24
@@ -94,5 +96,11 @@ WallpaperItem {
         id: aceleracion
         active: fondo.configuration.PausarSinAceleracion
         source: "Aceleracion.qml"
+    }
+
+    Loader {
+        id: estudio
+        active: fondo.configuration.PausarEnEstudio
+        source: "Estudio.qml"
     }
 }
