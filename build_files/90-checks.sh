@@ -246,9 +246,9 @@ for ventana in despegue ecos cabinas cuarentena estudio suena escenario; do
     grep -qx 'SingleMainWindow=true' "${acceso}"
 done
 [[ -s "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.ideas/contents/ui/SeMeFue.qml" ]]
-declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Cursor Letrero Etiqueta Tecla Nueva Cambios" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid"
+declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Canal Cursor Letrero Etiqueta Tecla Nueva Cambios" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid"
     [suena]="Pedalera Pedal Cable Bafle Letrero")
-declare -A dibujos=([ecos]="disco disco-luz brazo" [cabinas]="espuma marco vidrio consola tornillo letrero letrero-vidrio tecla tecla-luz boton-rojo"
+declare -A dibujos=([ecos]="disco disco-luz brazo" [cabinas]="espuma marco vidrio consola tornillo letrero letrero-vidrio tecla tecla-luz boton-rojo canal ranura fader"
     [cuarentena]="capsula-atras capsula-frente papel broche franjas sello-peligroso-es sello-sospechoso-es sello-nada-raro-es sello-sin-probar-es sello-peligroso-en"
     [suena]="tablero pedal-entrada pedal-programa pedal-suyo pedal-equipo perilla perilla-marca mirilla mirilla-vidrio aguja aguja-vidrio pisada pisada-abajo
         foco-apagado foco-encendido foco-ambar foco-rojo cinta-1 cinta-2 cinta-3 clavija clavija-suelta bafle cono cono-luz letrero sudo nota-1 nota-2")
@@ -279,7 +279,7 @@ done
 [[ -s "${ROOT}/usr/share/andromeda/ecos/excluir.txt" ]]
 [[ -s "${ROOT}/usr/share/andromeda/cuarentena/sintetizador-gratis.py" ]]
 if [[ -z "${ROOT}" ]]; then
-    for orden in restic flac fusermount3 bwrap pasta dbus-daemon kwin_wayland Xwayland auditctl nft ip ldd; do
+    for orden in kscreen-doctor restic flac fusermount3 bwrap pasta dbus-daemon kwin_wayland Xwayland auditctl nft ip ldd; do
         command -v "${orden}" >/dev/null
     done
     for modulo in org/kde/pipewire org/kde/plasma/workspace/dbus QtQuick/Dialogs; do

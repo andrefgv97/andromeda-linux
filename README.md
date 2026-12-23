@@ -305,6 +305,8 @@ Copias cifradas en un disco externo: lo conectas y guarda solo lo que cambió, s
 ### Cabinas — un escritorio, un ratón y un teclado para cada agente de IA
 Varios agentes y tú pueden trabajar a la vez: cada uno en su cabina, un escritorio aparte (KWin sin pantalla) que no mueve tu cursor ni tus ventanas y que **solo ve las carpetas que le compartas**. Desde la sala de control los miras en vivo, les abres apps, los pausas, tomas el control cuando quieras y deshaces lo que hicieron en tus archivos (lo que cambies tú después de cerrarla no se toca). Sirven las apps del sistema y las de Flatpak, y empiezan de cero: el navegador de una cabina no tiene tus sesiones ni tu historial. Mientras grabas audio se congelan solos. Hablan MCP, así que sirven con Claude Code y cualquier otro agente que use servidores MCP: `andromeda cabina conectar NOMBRE` da la orden exacta. Para verlo sin IA: `andromeda cabina demo`.
 
+Cada cabina tiene su canal, como en una consola de mezcla: el **fader** dice cuánto del procesador puede usar y cuántas veces por segundo se dibuja su pantalla (eso es lo que le ahorra trabajo a la tarjeta gráfica), las luces de al lado enseñan lo que está usando y **Solo** pausa a las demás. Sin moverlo no hay tope, pero lo que haces tú va primero. También `andromeda cabina fuerza NOMBRE 40`.
+
 La cabina separa el escritorio, los archivos y los procesos, y su internet no llega a lo que escucha tu propio equipo. No es una máquina virtual: comparte el núcleo y la tarjeta gráfica. Para abrir algo en lo que no confías está la Cuarentena.
 
 ### Cuarentena — abre un programa dudoso en una máquina desechable

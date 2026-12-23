@@ -12,6 +12,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.workspace.dbus as DBus
 import org.andromeda.estilo
 import "file:///usr/share/plasma/plasmoids/org.andromeda.despegue/contents/ui" as Despegue
 
@@ -180,11 +181,11 @@ PlasmoidItem {
         Ventanal {
             id: principal
             visible: !!raiz.actual
-            readonly property real anchoMaximo: parent.width - (raiz.cabinas.length > 1 ? 280 : 80)
+            readonly property real anchoMaximo: parent.width - (raiz.cabinas.length > 1 ? 372 : 188)
             readonly property real altoMaximo: parent.height - 74 - 168
             height: Math.min(altoMaximo, (anchoMaximo - 2 * borde) / proporcion + 2 * borde)
             width: (height - 2 * borde) * proporcion + 2 * borde
-            x: raiz.cabinas.length > 1 ? 36 + (anchoMaximo - width) / 2 : (parent.width - width) / 2
+            x: raiz.cabinas.length > 1 ? 36 + (anchoMaximo - width) / 2 : (parent.width - width - 92) / 2
             y: 70
             cabina: raiz.actual
             tono: raiz.tono(raiz.actual)
@@ -207,6 +208,26 @@ PlasmoidItem {
             texto: raiz.actual ? raiz.actual.titulo : ""
             tono: raiz.tono(raiz.actual)
             ancho: 300
+        }
+
+        // ── Su canal: cuánto del equipo le toca ──
+        Canal {
+            visible: !!raiz.actual
+            x: principal.x + principal.width + 20
+            y: principal.y + 4
+            width: 68
+            height: Math.min(principal.height - 8, 430)
+            abierta: !!raiz.actual && !!raiz.actual.estado
+            pausada: abierta && raiz.actual.estado.pausa !== ""
+            tono: raiz.tono(raiz.actual)
+            fuerza: raiz.actual ? (abierta && raiz.actual.estado.fuerza || raiz.actual.fuerza || 100) : 100
+            uso: principal.uso
+            haySolo: raiz.cabinas.filter((c) => c.estado).length > 1
+            solo: haySolo && abierta && !pausada && raiz.cabinas.every((c) => c.nombre === raiz.elegida || !c.estado || c.estado.pausa !== "")
+            // Mientras se mueve va directo a la cabina; al soltarlo se guarda.
+            onMover: (f) => { if (abierta) { principal.llamar("Fuerza", [new DBus.int32(f)], "(i)"); } }
+            onSoltar: (f) => raiz.mandar(["fuerza", raiz.actual.nombre, String(f), "--json"])
+            onAlternarSolo: raiz.mandar(["solo", raiz.actual.nombre, "--json"])
         }
 
         // ── Las demás, en la pared ──

@@ -77,6 +77,12 @@ class Servicio(dbus.service.Object):
         self.ordenes = queue.Queue()
         self.cerrando = threading.Event()
         self.tropiezo = ""                   # si algo suyo se cierra solo, por qué
+        self.fuerza = cabinas.fuerza_de(self.conf)
+        self.cuadros = 60                    # por segundo, en su pantalla
+        self.fader = threading.Event()       # se movió: hay que repartir otra vez
+        self.ambiente = {}                   # el de su KWin
+        self.gastado = self.uso = 0
+        self.medido = 0.0
         self.bucle = GLib.MainLoop()
 
     # ── Armar ────────────────────────────────────────────────────────────────
@@ -137,6 +143,7 @@ class Servicio(dbus.service.Object):
             KWIN_WAYLAND_NO_PERMISSION_CHECKS="1", KWIN_SCREENSHOT_NO_PERMISSION_CHECKS="1")
         if extra:
             ambiente["LD_PRELOAD"] = extra
+        self.ambiente = ambiente
         self.proceso("kwin", ["kwin_wayland", "--virtual", "--width", str(self.ancho), "--height", str(self.alto), "--no-lockscreen",
                               "--no-global-shortcuts", "--socket", "wayland"], env=ambiente)
         self.esperar((self.dir / "wayland").exists, 20, t("KWin no arrancó", "KWin did not start"))
@@ -254,7 +261,7 @@ class Servicio(dbus.service.Object):
         return {"pid": os.getpid(), "nombre": self.nombre, "titulo": self.conf["titulo"], "color": self.conf["color"], "lista": self.lista,
                 "ancho": self.ancho, "alto": self.alto, "nodo": self.nodo, "serie": self.serie, "control": self.control, "pausa": self.pausa,
                 "x": round(self.x), "y": round(self.y), "actividad": self.actividad, "haciendo": self.haciendo, "apps": self.apps,
-                "internet": self.conf["internet"],
+                "internet": self.conf["internet"], "fuerza": self.fuerza,
                 "carpetas": [c["dentro"] for c in self.conf["carpetas"]], "sin_deshacer": self.sin_antes}
 
     def publicar(self):
@@ -496,6 +503,8 @@ class Servicio(dbus.service.Object):
             return self.poner_pausa("persona" if pedido.get("valor", True) else "")
         if que == "control":
             return self.poner_control("persona" if pedido.get("persona") else "agente")
+        if que == "fuerza":
+            return self.poner_fuerza(pedido.get("valor", 100))
         respuesta = queue.Queue()
         self.ordenes.put((pedido, respuesta))
         try:
@@ -519,6 +528,66 @@ class Servicio(dbus.service.Object):
                 self.poner_pausa("")         # congelada no respondería
             self.publicar()
         return {"listo": True, "control": self.control}
+
+    # ── El fader: cuánto del equipo le toca ──────────────────────────────────
+    def poner_fuerza(self, valor):
+        nueva = cabinas.fuerza_de({"fuerza": valor})
+        if nueva != self.fuerza:
+            self.fuerza = nueva
+            self.fader.set()
+            self.publicar()
+        return {"listo": True, "fuerza": self.fuerza}
+
+    def repartidor(self):
+        """Aplica el fader en su propio hilo; si se mueve seguido, solo cuenta el último lugar."""
+        aplicada = 100
+        while not self.cerrando.is_set():
+            if self.fader.wait(0.5) and self.fuerza != aplicada:
+                self.fader.clear()
+                aplicada = self.fuerza
+                cabinas.repartir(self.nombre, aplicada)
+                self.poner_cuadros(cabinas.cuadros_de(aplicada))
+                time.sleep(0.25)
+            else:
+                self.fader.clear()
+
+    def poner_cuadros(self, cuantos):
+        """Menos cuadros por segundo en su pantalla, menos trabajo para la tarjeta gráfica. La
+        pantalla es inventada, así que acepta cualquier frecuencia."""
+        if cuantos == self.cuadros:
+            return
+        def pantalla(*orden):
+            return subprocess.run(["kscreen-doctor", *orden], env={**self.ambiente, "WAYLAND_DISPLAY": "wayland", "QT_QPA_PLATFORM": "wayland"},
+                                  stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15)
+        try:
+            tamano = f"{self.ancho}x{self.alto}"
+            if cuantos < 60:
+                pantalla(f"output.1.addCustomMode.{self.ancho}.{self.alto}.{cuantos * 1000}.full")
+            pantalla(f"output.1.mode.{tamano}@{cuantos}")
+            if self.cuadros < 60:
+                pantalla("output.1.removeCustomMode.0")              # el de antes
+            self.cuadros = cuantos
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print("sin cambiar los cuadros por segundo:", e, flush=True)
+
+    def medir(self):
+        """Cada segundo: cuánto del procesador usan su escritorio y sus apps."""
+        try:
+            mio = "/sys/fs/cgroup" + Path("/proc/self/cgroup").read_text().strip().split("::", 1)[1]
+            total = 0
+            for grupo in (mio, os.path.join(os.path.dirname(mio), cabinas.ambito(self.nombre))):
+                total += int(Path(grupo, "cpu.stat").read_text().split()[1])             # usage_usec, el primero
+        except (OSError, ValueError, IndexError):
+            return True
+        ahora = time.monotonic()
+        if self.medido:
+            uso = 100 * (total - self.gastado) / 1e6 / (ahora - self.medido) / (os.cpu_count() or 1)
+            uso = round(max(0.0, min(100.0, uso)), 1)
+            if abs(uso - self.uso) >= 0.5:
+                self.uso = uso
+                self.Uso(uso)
+        self.gastado, self.medido = total, ahora
+        return True
 
     def soltar_todo(self):
         for clase, codigo in list(self.pulsado):
@@ -567,6 +636,15 @@ class Servicio(dbus.service.Object):
     @dbus.service.signal(INTERFAZ, signature="ddi")
     def Pulso(self, x, y, boton):
         return True
+
+    @dbus.service.signal(INTERFAZ, signature="d")
+    def Uso(self, cuanto):
+        return True
+
+    @dbus.service.method(INTERFAZ, in_signature="i", out_signature="")
+    def Fuerza(self, valor):
+        """Mientras se arrastra el fader; al soltarlo, la ventana lo guarda con «andromeda cabina fuerza»."""
+        self.poner_fuerza(int(valor))
 
     @dbus.service.method(INTERFAZ, in_signature="", out_signature="s")
     def Estado(self):
@@ -645,10 +723,13 @@ class Servicio(dbus.service.Object):
             dbus.service.Object.__init__(self, bus, "/org/andromedalinux/Cabina")
             threading.Thread(target=self.obrero, daemon=True).start()
             threading.Thread(target=self.puerta_de_ordenes, daemon=True).start()
+            threading.Thread(target=self.repartidor, daemon=True).start()
+            self.fader.set()                 # con el fader donde se quedó la vez pasada
             self.lista = True
             self.publicar()
             GLib.timeout_add_seconds(5, self.vigilar)
             GLib.timeout_add(300, self.latido)
+            GLib.timeout_add_seconds(1, self.medir)
             self.bucle.run()
         except Exception as e:                # noqa: BLE001 — se le cuenta a quien la abrió
             comun.escribir_json(self.dir / "fallo.json", {"mensaje": str(e)})
