@@ -217,9 +217,11 @@ Item {
                 font.pixelSize: 50
             }
             Text {
-                readonly property int parte: ventana.agujero.preguntas > 0 ? Math.round(100 * ventana.agujero.tragadas / ventana.agujero.preguntas) : 0
+                readonly property int cada: ventana.agujero.tragadas > 0 ? Math.round(ventana.agujero.preguntas / ventana.agujero.tragadas) : 0
                 text: ventana.agujero.pausado ? Estilo.t("en pausa: todo pasa", "paused: everything goes through")
-                    : Estilo.t("tragados hoy", "swallowed today") + (parte > 0 && cuenta.width > 560 ? Estilo.t(" · uno de cada ", " · one in every ") + Math.max(1, Math.round(100 / parte)) + Estilo.t(" que se piden", " requests") : "")
+                    : Estilo.t("tragados hoy", "swallowed today") + (cada < 1 || cada > 99 || cuenta.width <= 560 ? ""
+                        : cada === 1 ? Estilo.t(" · casi todo lo que se pide", " · almost everything requested")
+                        : Estilo.t(" · uno de cada ", " · one in every ") + cada + Estilo.t(" que se piden", " requests"))
                 color: Qt.rgba(0.91, 0.90, 1, 0.88)
                 font.family: Estilo.letra
                 font.pixelSize: 14

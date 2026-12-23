@@ -380,7 +380,7 @@ como rm -f "${toma}"
 desde="$(date +%s%3N)"
 como andromeda-ecos recuperar "${toma}" --json >/run/vuelve.txt 2>&1
 dato horas_vuelve "$(($(date +%s%3N) - desde)) ms ${huella} $(find "$(dirname "${toma}")" -type f -exec sha256sum {} + | cut -c1-12 | tr '\n' ' ') $(head -c 300 /run/vuelve.txt)"
-dato horas_ajeno "$(runuser -u nobody -- find /var/home/.ecos -name voz.flac 2>/dev/null | wc -l) $(como touch "$(find /var/home/.ecos -mindepth 1 -maxdepth 1 -name '2*' | head -n 1)/${quien}/nuevo" 2>&1 | grep -c 'Read-only')"
+dato horas_ajeno "$(runuser -u nobody -- find /var/home/.ecos -name voz.flac 2>/dev/null | wc -l) $(como env LC_ALL=C touch "$(find /var/home/.ecos -mindepth 1 -maxdepth 1 -name '2*' | head -n 1)/${quien}/nuevo" 2>&1 | grep -c 'Read-only')"
 /usr/libexec/andromeda-ecos-horas apagar >/dev/null 2>&1
 dato horas_apagar "$(systemctl is-enabled andromeda-ecos-horas.timer 2>/dev/null) copias=$(find /var/home/.ecos -mindepth 1 -maxdepth 1 -name '2*' 2>/dev/null | wc -l)"
 
