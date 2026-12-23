@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Id": "AndromedaConsola",
+        "License": "CC-BY-SA-4.0",
+        "Name": "Neon rings",
+        "Name[es]": "Anillos de neón"
+    }
+}

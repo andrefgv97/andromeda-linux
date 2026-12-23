@@ -44,7 +44,7 @@ class Cristal(Vidrio):
     filo, borde, borde_op, marca = "#ffffff", MAR, 0.55, "#0b86c9"
     velo, raya, luz, hondo = ("#5fc4f5", 0.24), (MAR, 0.20), 0.85, 0.06
     sombra_, fuerza = MAR, 0.62
-    radio, radio_lista, radio_tarjeta, radio_dock = 7, 4, 13, 16
+    radio, radio_lista, radio_tarjeta, radio_dock = 7, 4, 13, 15
     signo_color, signo_opacidad = "#2a0508", 0.62
     sombra_menu = ((3.6, 0.40, 3), (1.2, 0.26, 0.8))
     # En la barra, el vidrio de noche.
@@ -113,7 +113,7 @@ class Cristal(Vidrio):
         return self.gota(lado / 2, s / 2, tono, 1, apretada) + signo
 
     def redonda(self, tono, apretada=False):
-        return self.gota(20, 18, tono, 1, apretada, y=.4)
+        return self.gota(20, 17, tono, 1, apretada, y=.2)
 
     def tono_boton(self, que):
         return {"close": self.rojo, "maximize": self.verde, "restore": self.verde, "minimize": self.ambar}.get(que, ("#ffffff", "#8fbfe4"))

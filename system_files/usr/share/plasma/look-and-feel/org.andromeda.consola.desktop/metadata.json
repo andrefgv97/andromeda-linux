@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "",
+        "Description": "Black glass, neon rings and big buttons",
+        "Description[es]": "Vidrio negro, anillos de neón y botones grandes",
+        "Id": "org.andromeda.consola.desktop",
+        "License": "Apache-2.0",
+        "Name": "Andromeda Glowing Console",
+        "Name[es]": "Andromeda Consola luminosa",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    }
+}

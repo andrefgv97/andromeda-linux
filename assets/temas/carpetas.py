@@ -908,7 +908,93 @@ class Cristal(Carpetas):
             h.c.stroke()
 
 
-TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel, "cristal": Cristal}
+class Consola(Carpetas):
+    """Una carpeta de vidrio negro con su contorno de neón."""
+    id, nombre, color = "consola", "Consola", "#a3e635"
+
+    def color_de(self, color):
+        return {"#2b2b2f": "#8a9a86", "#6a6c72": "#c9d6c4"}.get(color, m_mezcla(color, BLANCO, .34))
+
+    def neon(self, h, traza, color, g, brillo=1.0):
+        """El tubo: resplandor ancho, resplandor corto, color y un hilo casi blanco."""
+        for q, op, c in ((g * 4.6, .13 * brillo, color), (g * 2.6, .26 * brillo, color), (g, 1, color), (g * .42, .80, m_mezcla(color, BLANCO, .82))):
+            traza(h)
+            h.traza(h.color(c, op), q)
+
+    def panel(self, h, traza, color, y0, y1):
+        traza(h)
+        h.llena(h.lineal(0, y0, 0, y1, (0, m_mezcla(color, "#030803", .74), .97), (.55, m_mezcla(color, "#030803", .88), .97), (1, m_mezcla(color, "#030803", .80), .97)))
+
+    def atras(self, h, color, chico):
+        self.panel(h, self.forma_atras, color, 10, 50)
+        self.neon(h, self.forma_atras, m_mezcla(color, "#1c3a0c", .30), 1.1 if not chico else 1.5, .6)
+
+    def frente(self, h, color, chico):
+        self.panel(h, self.forma_frente, color, 20, 55)
+        if not chico:
+            self.forma_frente(h)
+            h.dentro()
+            for i in range(-1, 9):                       # el panal, apenas
+                for j in range(6):
+                    x, y = 4 + 8 * i + (4 if j % 2 else 0), 21 + 6.93 * j
+                    h.poligono(*[(x + 4.6 * math.sin(math.radians(60 * k)), y + 4.6 * math.cos(math.radians(60 * k))) for k in range(6)])
+                    h.traza(h.color(color, .10), .5)
+            h.llena(h.radial(32, 60, 36, (0, color, .34), (1, color, 0)))
+            h.caja(0, 40, 64, 20)
+            h.llena(h.radial(32, 60, 34, (0, color, .30), (1, color, 0)))
+            h.fuera()
+        self.neon(h, lambda t: self.forma_frente(t, .4), color, 1.35 if not chico else 1.9)
+
+    def herraje(self, h, dibujo, chico):
+        """El dibujo, encendido: un resplandor debajo y el trazo claro encima."""
+        k = 1.10 if not chico else 1.30
+        t = Lienzo(64, 64, h.e)
+        t.c.translate(32, 38)
+        t.c.scale(k, k)
+        t.c.set_source(t.color(BLANCO))
+        dibujo(t.c)
+        a = t.arreglo()[..., 3]
+        luz = np.clip(cv2.GaussianBlur(a, (0, 0), 1.9 * h.e) * 1.05 + cv2.GaussianBlur(a, (0, 0), .8 * h.e) * .35, 0, .9)
+        h.pega(np.dstack([np.broadcast_to(m.rgb(self.color), (*a.shape, 3)), luz]))
+        h.pega(np.dstack([np.broadcast_to(m.rgb("#eaffc0"), (*a.shape, 3)), a]))
+
+    def sola(self, h, chico):
+        """Un anillo encendido, como el botón de una consola."""
+        for r, op, g in ((5.6, 1, 1.5), (2.2, 1, 0)) if not chico else ((6.2, 1, 2.2),):
+            if g:
+                self.neon(h, lambda t, q=r: t.circulo(32, 38, q), self.color, g)
+            else:
+                h.circulo(32, 38, r + 1.4)
+                h.llena(h.color(self.color, .35))
+                h.circulo(32, 38, r)
+                h.llena(h.color("#eaffc0"))
+
+    def papelera(self, tam, llena):
+        """Un cesto dibujado con luz."""
+        h = Lienzo(64, 64, tam / 64)
+        chico = tam < 48
+        g = 1.3 if not chico else 2.0
+        (x, y, rx, ry), (x2, y2, rx2, ry2) = self.BOCA, self.FONDO
+        h.sombra(lambda t: (self.forma_cesto(t), t.llena(NEGRO)), 1.5, .5, 0, 1.7)
+        self.elipse(h, *self.BOCA)
+        h.llena(h.color("#050c04", .96))
+        self.neon(h, lambda t: self.elipse(t, *self.BOCA, 180, 360), m_mezcla(self.color, "#1c3a0c", .30), g * .9, .5)
+        if llena:
+            for q in ((23.4, 14.6, 7.2, 4), (41.2, 14.2, 7.6, 9), (32.4, 10.4, 8.0, 15)):
+                self.bola_de_papel(h, *q, claro="#f2ffdc", oscuro="#3d5a26")
+        self.forma_cesto(h)
+        h.llena(h.lineal(12, 0, 52, 0, (0, "#0d1c08", .95), (.3, "#1d3a0f", .93), (.7, "#0d1c08", .95), (1, "#060d04", .97)), True)
+        h.llena(h.radial(32, 60, 30, (0, self.color, .34), (1, self.color, 0)))
+        if not chico:
+            for k in (-2, -1, 0, 1, 2):
+                q = math.radians(90 - 27 * k)
+                h.linea(x + rx * math.cos(q) * .98, y + ry * math.sin(q) + 4, x2 + rx2 * math.cos(q), y2 + ry2 * math.sin(q) - 3, h.color(self.color, .34), .8)
+        self.neon(h, self.forma_cesto, self.color, g)
+        self.neon(h, lambda t: self.elipse(t, *self.BOCA, 0, 180), self.color, g * 1.25)
+        return h
+
+
+TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel, "cristal": Cristal, "consola": Consola}
 
 if __name__ == "__main__":
     TEMAS[sys.argv[1]]().todo(sys.argv[2])

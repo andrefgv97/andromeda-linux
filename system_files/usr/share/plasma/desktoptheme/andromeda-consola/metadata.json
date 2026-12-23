@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Theme",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "",
+        "Description": "Black glass, neon rings and big buttons",
+        "Description[es]": "Vidrio negro, anillos de neón y botones grandes",
+        "Id": "andromeda-consola",
+        "License": "Apache-2.0",
+        "Name": "Glowing Console",
+        "Name[es]": "Consola luminosa",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "5.0"
+}

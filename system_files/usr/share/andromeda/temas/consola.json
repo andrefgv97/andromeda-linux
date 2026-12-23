@@ -1,0 +1,40 @@
+{
+  "id": "consola",
+  "corto": {
+    "es": "consola",
+    "en": "console"
+  },
+  "nombre": {
+    "es": "Consola luminosa",
+    "en": "Glowing Console"
+  },
+  "descripcion": {
+    "es": "Vidrio negro, anillos de neón y botones grandes",
+    "en": "Black glass, neon rings and big buttons"
+  },
+  "global": "org.andromeda.consola.desktop",
+  "colores": "AndromedaConsola",
+  "estilo": "andromeda-consola",
+  "kvantum": "AndromedaConsola",
+  "iconos": "Andromeda-Consola",
+  "marco": {
+    "library": "org.kde.kwin.aurorae.v2",
+    "theme": "__aurorae__svg__AndromedaConsola",
+    "BorderSize": "Large"
+  },
+  "sonidos": "andromeda-consola",
+  "terminal": "AndromedaConsola",
+  "letras": {
+    "texto": "Red Hat Text",
+    "titulos": "Chakra Petch",
+    "ventana": "Chakra Petch"
+  },
+  "fondo": {
+    "plugin": "org.andromeda.capas",
+    "ajustes": {
+      "Material": "consola"
+    },
+    "fijo": "AndromedaConsola"
+  },
+  "dock": 72
+}

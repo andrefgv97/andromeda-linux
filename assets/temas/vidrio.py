@@ -15,7 +15,7 @@ import materiales as m
 import numpy as np
 from pieles import BLANCO, NEGRO, Piel, mezcla, recorre
 from piezas import Capa, cuatro
-from tema import sombra_en_piezas
+from tema import rgb255, sombra_en_piezas
 
 
 class Vidrio(Piel):
@@ -56,9 +56,10 @@ class Vidrio(Piel):
     def superficies(self, h):
         c = self.c
         for que, color, op in (("ventana", c["ventana"], self.opaco), ("panel", self.panel, self.pagina), ("menu", c["ventana"], self.opaco_menu)):
-            h.mosaico(f"{que}-{self.id}-normal", self.vidrio(color, op), 160)
+            h.mosaico(f"{que}-{self.id}-normal", self.vidrio(color, op), self.lado_)
 
     que_ = ""
+    lado_ = 160                         # lo que mide un mosaico de vidrio
 
     def pieza_plasma(self, h, que):
         self.que_ = que
@@ -68,7 +69,7 @@ class Vidrio(Piel):
         """El centro de la barra, del dock o de una tarjeta: esmerilado, y encima su reflejo."""
         op = {"barra": self.opaco_barra if p == "north" else self.opaco_dock, "tarjeta_widget": self.opaco_widget}.get(self.que_, self.opaco_tarjeta)
         q = p + "-" if p else ""
-        h.mosaico(f"{q}center", self.vidrio(color, op), 160)
+        h.mosaico(f"{q}center", self.vidrio(color, op), self.lado_)
         h.pista(f"{q}hint-tile-center")
         h.pista(f"{q}hint-compose-over-border")
         brillo = self.reflejo(p)
@@ -134,7 +135,15 @@ class Vidrio(Piel):
         h.marco("tabframe-normal", [Capa(1, (0, 3, 3, 3), hoja), corona(0, (0, 4, 4, 4), 1, k), corona(1, (0, 3, 3, 3), 1, (luz, 0.40))], 40, 40, 5, centro="")
 
     def sombra_fuera(self, h, orilla, margen, r):
-        return sombra_en_piezas(h, orilla, margen, r, self.sombra_menu)
+        return self.con_luz(h, sombra_en_piezas(h, orilla, margen, r, self.sombra_menu), orilla, margen, r, .5)
+
+    def con_luz(self, h, cae, orilla, margen, r, talla=1.0):
+        """La sombra y, si el tema es de neón, su resplandor."""
+        if not self.resplandor:
+            return cae
+        color, luces = self.resplandor
+        brilla = sombra_en_piezas(h, orilla, margen, r, [(s * talla, op, 0) for s, op, _ in luces], [int(v) for v in rgb255(color).split(",")])
+        return lambda *q: cae(*q) + brilla(*q)
 
     # ── Marcos de ventana ───────────────────────────────────────────────────
     def capas_marco(self, activa, p, dentro, R):
@@ -149,7 +158,8 @@ class Vidrio(Piel):
         (l, a, r, b), L, B, T, R = k["sombra"], k["lados"], k["abajo"], k["titulo"], k["radio"]
         margen, dentro, p = self.margen_ventana(), (l + L, a + T, r + L, b + B), (l, a, r, b)
         medidas = (2 * margen[0] + 60, margen[1] + margen[3] + 60, margen)
-        h.marco(nombre, self.capas_marco(activa, p, dentro, R), *medidas, centro=None, extra=self.sombra_ventana(h, self.cae_ventana(activa)))
+        cae = self.sombra_ventana(h, self.cae_ventana(activa))
+        h.marco(nombre, self.capas_marco(activa, p, dentro, R), *medidas, centro=None, extra=self.con_luz(h, cae, k["sombra"], margen, R) if activa else cae)
         h.marco(f"mask-{nombre}", [Capa(p, R, NEGRO)], *medidas)
         if activa:
             h.marco("mask", [Capa(p, R, NEGRO)], *medidas)      # con esta se pide el desenfoque

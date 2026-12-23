@@ -1,0 +1,16 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Description": "Black glass, neon rings and big buttons",
+        "Description[es]": "Vidrio negro, anillos de neón y botones grandes",
+        "Id": "AndromedaConsola",
+        "License": "Apache-2.0",
+        "Name": "Glowing Console",
+        "Name[es]": "Consola luminosa",
+        "Version": "1.0"
+    }
+}

@@ -64,6 +64,13 @@ QtObject {
             "titulos": "Instrument Serif", "talla": 1.32, "letra": "Instrument Sans", "etiqueta": "Instrument Sans", "etiquetaPuntos": 12, "mayusculas": false, "relieve": "",
             "numero": "#FFFFFF", "placa": null, "sobrePrincipal": "#04233F",
             "imagenes": ["metronomo", "vinilo", "etiqueta", "grabar", "cielo", "esfera"]
+        },
+        "consola": {
+            "texto": "#EBFFE0", "suave": 0.76, "tenue": 0.60, "principal": "#A3E635", "bien": "#4ADE80", "alerta": "#FB7185", "noche": "#020602",
+            "hueco": "#24A3E635", "filo": "#59A3E635", "aguja": "#F2FFDC", "pendulo": "#D9FF9A", "pesa": "#A3E635", "eje": ["#D9FF9A", "#5C8F1A"], "dial": "#F2FFDC",
+            "titulos": "Chakra Petch", "pesoTitulos": 700, "letra": "Red Hat Text", "etiqueta": "Chakra Petch", "etiquetaPuntos": 11, "mayusculas": true, "relieve": "",
+            "numero": "#D9FF9A", "placa": null, "sobrePrincipal": "#0A1A04",
+            "imagenes": ["metronomo", "vinilo", "etiqueta", "grabar", "cielo", "esfera"]
         }
     })
 

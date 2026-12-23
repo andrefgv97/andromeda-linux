@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 import cv2
+import numpy as np
 from piezas import Hoja, cuatro, sombra
 
 ESTADOS = ("normal", "focused", "pressed", "toggled")
@@ -52,12 +53,13 @@ def ini(secciones):
     return "\n".join(f"[{g}]\n" + "".join(f"{k}={str(v).lower() if isinstance(v, bool) else v}\n" for k, v in c.items()) for g, c in secciones.items())
 
 
-def sombra_en_piezas(h, orillas, margen, radio, capas):
-    """Una función que pone, detrás de cada pieza de un marco, el pedazo de sombra que le toca.
-    La sombra se calcula para algo grande: en medio de cada lado es pareja y se puede repetir."""
+def sombra_en_piezas(h, orillas, margen, radio, capas, color=(0, 0, 0)):
+    """Una función que pone, detrás de cada pieza de un marco, el pedazo de sombra que le toca (o de
+    resplandor, si lleva color). La sombra se calcula para algo grande: en medio de cada lado es
+    pareja y se puede repetir."""
     (l, a, r, b), (_, _, mr, mb), o = cuatro(orillas), cuatro(margen), int(max(cuatro(orillas)))
     lado = 2 * o + 260
-    s = sombra(lado, lado, radio, o, 0, 0, capas=capas)
+    s = sombra(lado, lado, radio, o, 0, 0, color=color, capas=capas)
     s = s[int(o - a):int(o + lado + b), int(o - l):int(o + lado + r)]
     H, W = s.shape[:2]
 
@@ -67,6 +69,14 @@ def sombra_en_piezas(h, orillas, margen, radio, capas):
         p = s[int(fy):int(fy + hh), int(fx):int(fx + w)]
         return h.imagen(p, x, y, w, hh) if p.size and p[..., 3].any() else ""
     return pon
+
+
+def encima(a, b):
+    """Una imagen RGBA sobre otra."""
+    x, y = a.astype(np.float32) / 255, b.astype(np.float32) / 255
+    al = y[..., 3:] + x[..., 3:] * (1 - y[..., 3:])
+    c = (y[..., :3] * y[..., 3:] + x[..., :3] * x[..., 3:] * (1 - y[..., 3:])) / np.maximum(al, 1e-6)
+    return np.clip(np.dstack([c, al]) * 255 + .5, 0, 255).astype(np.uint8)
 
 
 def circulo(cx, cy, r, relleno, mas=""):
@@ -288,10 +298,10 @@ class Tema:
         self.escribe(f"{d}/metadata.json", json.dumps({"KPlugin": {"Authors": [{"Name": "Andromeda Linux"}], "Description": self.descripcion["en"], "Description[es]": self.descripcion["es"], "Id": self.Nombre,
                      "License": "Apache-2.0", "Name": self.nombre["en"], "Name[es]": self.nombre["es"], "Version": "1.0"}}, ensure_ascii=False, indent=4) + "\n")
 
-    def sombra_ventana(self, h, capas):
+    def sombra_ventana(self, h, capas, color=(0, 0, 0)):
         """La sombra de una ventana, lista para ir detrás de cada pieza del marco."""
         k = self.marco_
-        return sombra_en_piezas(h, k["sombra"], self.margen_ventana(), k["radio"], capas)
+        return sombra_en_piezas(h, k["sombra"], self.margen_ventana(), k["radio"], capas, color)
 
     def margen_ventana(self):
         """Las esquinas del marco se meten bajo la ventana: así cabe entera la curva de la sombra."""
@@ -323,11 +333,15 @@ class Tema:
         self.escribe(f"{d}/metadata.json", json.dumps({"KPackageStructure": "Plasma/Theme", "KPlugin": {"Authors": [{"Name": "Andromeda Linux"}], "Category": "", "Description": self.descripcion["en"],
                      "Description[es]": self.descripcion["es"], "Id": self.estilo, "License": "Apache-2.0", "Name": self.nombre["en"], "Name[es]": self.nombre["es"], "Version": "1.0"}, "X-Plasma-API": "5.0"}, ensure_ascii=False, indent=4) + "\n")
 
-    @staticmethod
-    def sombra_kwin(h, radio, orilla, capas, dentro=34, prefijo="shadow"):
+    resplandor = None           # (color, capas): la luz que echa alrededor, si es de neón
+
+    def sombra_kwin(self, h, radio, orilla, capas, dentro=34, prefijo="shadow"):
         """La sombra de un menú o de la barra: la dibuja KWin alrededor de la ventana."""
         lado = 2 * (orilla + dentro) + 24
         s = sombra(lado - 2 * orilla, lado - 2 * orilla, radio, orilla, 0, 0, capas=capas)
+        if self.resplandor:
+            color, luces = self.resplandor
+            s = encima(s, sombra(lado - 2 * orilla, lado - 2 * orilla, radio, orilla, 0, 0, color=[int(v) for v in rgb255(color).split(",")], capas=luces))
         h.rebana(prefijo, s, orilla + dentro)
         h.suelta(f"{prefijo}-center", 4, 4, "")
         h.margenes(prefijo, orilla, orilla, orilla, orilla)

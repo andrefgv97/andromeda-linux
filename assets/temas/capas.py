@@ -163,7 +163,90 @@ def capas_cristal():
     return [("atras", atras.arreglo(), {"hondo": .012}), ("frente", frente.arreglo(), {"hondo": .034})]
 
 
-MESAS = {"cristal": (fondo_cristal, capas_cristal, ("Láminas de vidrio", "Panes of glass"))}
+# ── Consola ──────────────────────────────────────────────────────────────────
+LIMA, MENTA = "#a3e635", "#4ade80"
+CENTRO = (.66, .45)
+
+
+def fondo_consola():
+    y, x = np.mgrid[0:AL, 0:AN].astype(np.float32)
+    dx, dy = (x - CENTRO[0] * AN) / AL, (y - CENTRO[1] * AL) / AL
+    r = np.hypot(dx, dy)
+    t = m.rgb("#020502") * np.ones((AL, AN, 1), np.float32)
+    t += np.exp(-(r / .34) ** 1.5)[..., None] * m.rgb("#5c9a12") * .62 + np.exp(-(r / .95) ** 2)[..., None] * m.rgb("#0f3a10") * .80
+    t += luces(AN, AL, ((.10, 1.05, .75, "#0c3d16", .85), (.98, .02, .45, "#0a3a1c", .55)))
+    # El panal del casco, que se deja ver cerca de la luz.
+    from consola import panal
+    n = 1280
+    q = cv2.resize(panal(n, 53.3), (AN, AN), interpolation=cv2.INTER_CUBIC)[:AL]
+    q = cv2.GaussianBlur(q, (0, 0), .8)
+    cerca = np.exp(-((r - .52) / .42) ** 2) * .85 + .16
+    parche = np.clip((m.ruido(1280, 230, 8, 2) - .38) * 2.4, 0, 1)
+    parche = cv2.resize(parche, (AN, AN), interpolation=cv2.INTER_LINEAR)[:AL]
+    t += (q * cerca * parche)[..., None] * m.rgb(LIMA) * .22
+    return np.clip(grano(t * (1 - .30 * np.clip(r - .75, 0, 1))[..., None]), 0, 1)
+
+
+def neon(dibuja, color=LIMA, difunde=(26, 8), fuerza=(.55, .65)):
+    """Lo que dibuje esa función (en blanco, sobre nada), convertido en tubos de neón con su resplandor."""
+    c = Capa()
+    dibuja(c.c)
+    a = c.arreglo()[..., 3]
+    chico = cv2.resize(a, None, fx=.25, fy=.25, interpolation=cv2.INTER_AREA)
+    luz = sum(f * cv2.resize(cv2.GaussianBlur(chico, (0, 0), s / 4), (a.shape[1], a.shape[0]), interpolation=cv2.INTER_LINEAR) * (s / 5) ** .55 for s, f in zip(difunde, fuerza, strict=True))
+    luz = np.clip(luz, 0, .9)
+    al = 1 - (1 - a) * (1 - luz)
+    blanco = np.clip(a * .62 + np.clip(cv2.GaussianBlur(a, (0, 0), 1.2) - .55, 0, 1) * .6, 0, 1)[..., None]
+    return np.dstack([m.rgb(color) * (1 - blanco) + m.rgb("#f6ffe6") * blanco, al])
+
+
+def capas_consola():
+    cx, cy = CENTRO[0] * AN, CENTRO[1] * AL
+
+    def arco(c, r, a0, a1, g, op=1.0, punta=cairo.LINE_CAP_ROUND):
+        c.new_path()
+        c.arc(cx, cy, r, math.radians(a0), math.radians(a1))
+        c.set_line_width(g)
+        c.set_line_cap(punta)
+        c.set_source_rgba(1, 1, 1, op)
+        c.stroke()
+
+    def anillos(c):
+        for r, g, op in ((236, 2.2, .85), (330, 1.4, .45), (436, 3.0, .75), (560, 1.4, .34), (700, 2.4, .50), (860, 1.4, .26), (1050, 2.0, .30), (1290, 1.6, .20)):
+            arco(c, r, 0, 360, g, op)
+
+    def arcos(c):
+        for r, a0, a1, g in ((284, -78, 22, 10), (284, 118, 176, 10), (384, 40, 128, 6), (384, 196, 214, 6), (384, 222, 240, 6), (498, -128, -44, 13), (498, 66, 82, 13), (630, 98, 206, 5), (780, -64, -12, 9), (780, 150, 168, 9), (955, 172, 238, 6), (1170, -60, -28, 7)):
+            arco(c, r, a0, a1, g, .95)
+        for k in range(72):                          # la graduación, como la de una perilla
+            q = math.radians(5 * k)
+            largo = 26 if k % 6 == 0 else 12
+            c.new_path()
+            c.move_to(cx + 436 * math.cos(q), cy + 436 * math.sin(q))
+            c.line_to(cx + (436 + largo) * math.cos(q), cy + (436 + largo) * math.sin(q))
+            c.set_line_width(2.4)
+            c.set_source_rgba(1, 1, 1, .8 if k % 6 == 0 else .4)
+            c.stroke()
+
+    def frente(c):
+        for r, a, d in ((330, -38, 11), (330, 202, 8), (560, 24, 13), (560, 28.5, 7), (700, -96, 10), (700, 138, 15), (860, 12, 9), (860, 214, 12), (1050, -140, 14), (1050, 128, 9)):
+            q = math.radians(a)
+            c.new_path()
+            c.arc(cx + r * math.cos(q), cy + r * math.sin(q), d, 0, 7)
+            c.set_source_rgba(1, 1, 1, 1)
+            c.fill()
+            arco(c, r, a - 9 - d / 8, a - 2.2 - d / 14, 3.2, .75)
+        for r, a in ((700, 138), (1050, -140), (560, 24)):       # una mira alrededor de tres de ellos
+            q = math.radians(a)
+            c.new_path()
+            c.arc(cx + r * math.cos(q), cy + r * math.sin(q), 32, 0, 7)
+            c.set_line_width(2.2)
+            c.set_source_rgba(1, 1, 1, .8)
+            c.stroke()
+    return [("anillos", neon(anillos, "#86c923", (30, 9), (.50, .55)), {}), ("arcos", neon(arcos, LIMA, (34, 10), (.55, .60)), {}), ("frente", neon(frente, MENTA, (22, 7), (.70, .70)), {})]
+
+
+MESAS = {"consola": (fondo_consola, capas_consola, ("Anillos de neón", "Neon rings")), "cristal": (fondo_cristal, capas_cristal, ("Láminas de vidrio", "Panes of glass"))}
 
 
 def fijo(base, capas):

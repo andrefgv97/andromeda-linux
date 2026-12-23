@@ -16,7 +16,7 @@ donde la posición es una fracción del alto, o pixeles si va como «12px» («-
 import base64
 import gzip
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import cv2
@@ -42,6 +42,7 @@ class Capa:
     pintura: object = "#000000"
     ancla: str = ""                    # «abajo»: solo se ve en las piezas de abajo, etcétera
     grueso: float = 0                  # si no es 0, solo se pinta un aro de ese grueso
+    hasta: float = 0                   # si no es 0, ahí termina hacia abajo (la luz de un título)
 
     def esquinas(self):
         r = self.radio
@@ -183,7 +184,7 @@ class Hoja:
     def _corte(c, lado, x, y, w, h, W, H):
         """La parte de una capa que cae en esa pieza, como camino."""
         l, t, r, b = cuatro(c.orilla)
-        X0, Y0, X1, Y1 = l, t, W - r, H - b
+        X0, Y0, X1, Y1 = l, t, W - r, c.hasta or H - b
         tl, tr, br, bl = c.esquinas()
         a0, b0, a1, b1 = max(x, X0), max(y, Y0), min(x + w, X1), min(y + h, Y1)
         if a1 - a0 <= 1e-6 or b1 - b0 <= 1e-6:
@@ -269,7 +270,7 @@ class Hoja:
         nuevas = tuple(min(v, max(k, 0)) if k else v for v, k in zip(q, caben))
         if any(v - w > 2 for v, w in zip(q, nuevas)):
             raise ValueError(f"{nombre}: una esquina de radio {max(q)} no cabe en su pieza ({c.orilla} en {margen})")
-        return c if nuevas == tuple(q) else Capa(c.orilla, nuevas, c.pintura, c.ancla, c.grueso)
+        return c if nuevas == tuple(q) else replace(c, radio=nuevas)
 
     def mosaico(self, nombre, im, ancho, alto=None, calidad=82):
         """El centro de un marco cuando es una textura que se repite."""
