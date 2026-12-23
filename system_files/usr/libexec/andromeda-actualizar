@@ -1,0 +1,201 @@
+#!/usr/bin/python3
+"""Baja la versión nueva de Andromeda y la deja lista para el siguiente reinicio.
+
+Lo corre andromeda-actualizar.service, que enciende el botón «Actualizar ahora» (ventana
+«Actualizar Andromeda» y «andromeda actualizar»). Hace lo mismo que la actualización
+automática, pero ya, y contando cómo va en /run/andromeda/actualizar.json. El trabajo es de
+bootc: la versión nueva queda junto a la de hoy, y nada cambia hasta reiniciar.
+
+Después pone al día las apps de Flatpak, como hace el actualizador de Bazzite.
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import re
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import actualizar, comun  # noqa: E402
+
+SENAL = actualizar.AVANCE.with_name("actualizando")      # existe mientras se trabaja: la luz de la barra la mira
+INTENTOS = 4
+ESPERAS = (5, 15, 40)
+
+
+def de_que_fue(texto):
+    """De lo que dijo bootc a un motivo que se pueda explicar."""
+    bajo = texto.lower()
+    if "no space left" in bajo or "enospc" in bajo or "min-free-space" in bajo:
+        return "lleno"
+    if "signature" in bajo or "policy" in bajo and "reject" in bajo:
+        return "firma"
+    if re.search(r"dns|resolve|timed? ?out|connection|network|unreachable|tls|eof|sending request|reset by peer|no route|i/o timeout|502|503|504", bajo):
+        return "sin-internet"
+    return "otro"
+
+
+class Avance:
+    """El estado que ven la ventana, la barra y la terminal."""
+
+    def __init__(self):
+        self.datos = {"fase": "empezando", "pid": os.getpid(), "empezo": time.time(), "porcentaje": 0, "bajado": 0, "total": 0,
+                      "velocidad": 0, "faltan": None, "motivo": "", "apps": ""}
+        self.escrito = 0.0
+        self.antes = None                    # (momento, octetos) para la velocidad
+        self.poner()
+
+    def poner(self, ya=True, **cambios):
+        self.datos.update(cambios, cuando=time.time())
+        if ya or time.monotonic() - self.escrito > 0.25:
+            comun.escribir_json(actualizar.AVANCE, self.datos, 0o644)
+            self.escrito = time.monotonic()
+
+    def fase(self, cual, **cambios):
+        print(f"fase: {cual} {cambios or ''}", flush=True)
+        self.poner(fase=cual, **cambios)
+
+    def oir(self, linea):
+        """Un renglón de «bootc --progress-fd». Bajar es casi todo: ocupa hasta el 90 %."""
+        try:
+            e = json.loads(linea)
+        except ValueError:
+            return
+        tarea = e.get("task")
+        if tarea == "pulling" and e.get("type") == "ProgressBytes":
+            total, bajado = int(e.get("bytesTotal") or 0), int(e.get("bytes") or 0)
+            if self.datos["fase"] != "bajando":
+                self.fase("bajando", total=total)
+            if not total:
+                return
+            ahora = time.monotonic()
+            if self.antes is None:
+                self.antes = (ahora, bajado)
+            elif ahora - self.antes[0] >= 1:
+                nueva = max(0, bajado - self.antes[1]) / (ahora - self.antes[0])
+                self.datos["velocidad"] = round(nueva if not self.datos["velocidad"] else 0.72 * self.datos["velocidad"] + 0.28 * nueva)
+                self.antes = (ahora, bajado)
+            v = self.datos["velocidad"]
+            self.poner(ya=False, bajado=bajado, total=total, porcentaje=round(90 * min(1, bajado / total), 1),
+                       faltan=round((total - bajado) / v) if v > 1000 else None)
+        elif tarea == "importing" and self.datos["fase"] != "preparando":
+            self.fase("preparando", porcentaje=91, velocidad=0, faltan=None)
+        elif tarea == "staging":
+            pasos = int(e.get("stepsTotal") or 3) or 3
+            self.poner(fase="preparando", porcentaje=92 + round(8 * min(1, int(e.get("steps") or 0) / pasos)), velocidad=0, faltan=None)
+
+
+def estado_bootc():
+    try:
+        return json.loads(subprocess.run(["bootc", "status", "--json"], capture_output=True, text=True, timeout=60, check=True).stdout).get("status") or {}
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {}
+
+
+def en_espera():
+    """La huella de la versión que entra al reiniciar."""
+    espera = actualizar.despliegues()["espera"]
+    return (espera or {}).get("huella") or (espera or {}).get("version") or ""
+
+
+def correr(orden, avance, canal=None):
+    """Corre el actualizador y escucha su avance. Devuelve (código, lo último que dijo)."""
+    lee, escribe = os.pipe()
+    if canal:
+        orden = [*orden, canal, str(escribe)]
+    proceso = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, pass_fds=[escribe])
+    os.close(escribe)
+    signal.signal(signal.SIGTERM, lambda *_: (proceso.terminate(), sys.exit(143)))
+    dicho, sobras = [], {lee: b"", proceso.stdout.fileno(): b""}
+    abiertos = set(sobras)
+    while abiertos:
+        for fd in select.select(abiertos, [], [], 1)[0]:
+            trozo = os.read(fd, 65536)
+            if not trozo:
+                abiertos.discard(fd)
+                continue
+            *lineas, sobras[fd] = (sobras[fd] + trozo).split(b"\n")
+            for linea in lineas:
+                texto = linea.decode("utf-8", "replace").strip()
+                if fd == lee:
+                    avance.oir(texto)
+                elif texto:
+                    print(texto, flush=True)
+                    dicho = [*dicho[-30:], texto]
+                    # rpm-ostree cuenta su avance en lo que escribe: «Receiving objects: 45% …».
+                    m = re.search(r"\b(\d{1,3})%", texto) if not canal else None
+                    if m:
+                        avance.poner(ya=False, fase="bajando", porcentaje=round(0.9 * min(100, int(m[1]))))
+    os.close(lee)
+    return proceso.wait(), "\n".join(dicho)
+
+
+def sistema(avance):
+    """La versión nueva del sistema. Devuelve si queda una esperando el reinicio."""
+    habia = en_espera()
+    con_bootc = shutil.which("bootc") and not (estado_bootc().get("booted") or {}).get("incompatible")
+    # Con paquetes añadidos a mano (rpm-ostree install), bootc no quiere y lo hace rpm-ostree.
+    orden, canal = (["bootc", "upgrade"], "--progress-fd") if con_bootc else (["rpm-ostree", "upgrade"], None)
+    for intento in range(INTENTOS):
+        avance.fase("buscando", motivo="")
+        codigo, dicho = correr(orden, avance, canal)
+        if codigo == 0:
+            break
+        motivo = de_que_fue(dicho)
+        if motivo != "sin-internet" or intento == INTENTOS - 1:
+            avance.fase("fallo", motivo=motivo, detalle=dicho.splitlines()[-1][:300] if dicho else "")
+            return None
+        # Lo que ya bajó se queda: se sigue desde ahí.
+        avance.fase("esperando", motivo="sin-internet")
+        time.sleep(ESPERAS[min(intento, len(ESPERAS) - 1)])
+    hay = en_espera()
+    print(f"en espera: antes «{habia}», ahora «{hay}»", flush=True)
+    return bool(hay)
+
+
+def apps():
+    """Las apps de Flatpak. Con el actualizador de Bazzite, también las de cada cuenta."""
+    if shutil.which("uupd"):
+        orden = ["uupd", "--hw-check=false", "--json", "--log-level=info", "--disable-module-system"]
+    elif shutil.which("flatpak"):
+        orden = ["flatpak", "update", "--system", "--noninteractive", "--assumeyes"]
+    else:
+        return True
+    try:
+        return subprocess.run(orden, stdin=subprocess.DEVNULL, timeout=3600, check=False).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def main():
+    actualizar.AVANCE.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    SENAL.touch()
+    avance = Avance()
+    try:
+        quedo = sistema(avance)
+        if quedo is None:
+            return 1
+        avance.fase("lista" if quedo else "al-dia", porcentaje=100, velocidad=0, faltan=None, apps="en-marcha")
+        # Desde aquí ya se puede reiniciar; las apps siguen solas.
+        SENAL.unlink(missing_ok=True)
+        avance.poner(apps="listas" if apps() else "fallaron")
+        return 0
+    except SystemExit:
+        avance.fase("fallo", motivo="cortado")
+        raise
+    finally:
+        SENAL.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    if os.geteuid() != 0 and not os.environ.get("ANDROMEDA_ACTUALIZAR_AVANCE"):
+        sys.exit("Lo corre andromeda-actualizar.service. Para actualizar: andromeda actualizar")
+    sys.exit(main())

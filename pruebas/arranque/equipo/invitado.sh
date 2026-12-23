@@ -14,6 +14,9 @@
 #   ANDROMEDA foto NOMBRE           pide un retrato de la pantalla
 #   ANDROMEDA luz                   pide un clic en la luz del Modo Estudio, en la barra
 #   ANDROMEDA tecla NOMBRE          pide un clic en una tecla del rack, que tiene que estar abierto
+#   ANDROMEDA clic X Y              pide un clic ahí
+#   ANDROMEDA pulsa TECLA…          pide que se aprieten esas teclas, una por una
+#   ANDROMEDA publica               pide que el canal tenga una versión más nueva (inventada)
 #   ANDROMEDA fase NOMBRE           se reinicia para seguir con la fase NOMBRE
 #   ANDROMEDA fin                   terminó
 set -uo pipefail
@@ -107,7 +110,7 @@ if [[ ${fase} == vieja ]]; then
     desde="${SECONDS}"
     LANG=es_MX.UTF-8 timeout 1500 andromeda actualizar >/run/actualizar.txt 2>&1
     dato actualizar "codigo=$? segundos=$((SECONDS - desde)) bytes=$(($(bajado) - antes))"
-    dato actualizar_dice "$(tail -n 1 /run/actualizar.txt | sed 's/\x1b\[[0-9;]*m//g')"
+    dato actualizar_dice "$(sed 's/\x1b\[[0-9;]*[mK]//g' /run/actualizar.txt | grep -E 'Lista\.|más reciente|no terminó|^No ' | tail -n 1)"
     tail -n 25 /run/actualizar.txt | while read -r renglon; do dato actualizar_registro "${renglon:0:300}"; done
     dato vieja_despues "$(versiones)"
     touch "${casa}/actualizada"
@@ -313,14 +316,50 @@ foto 8-terminal
 dato saludo "$(como bash -lic true 2>/dev/null | tr '\n' ' ')"
 pkill -u "${quien}" -x konsole
 
+# ── Actualizar ahora: el botón grande, con una versión inventada en el canal ─
+boton() { como andromeda-actualizar "$@" --json 2>/dev/null; }
+# shellcheck disable=SC2329  # las llama espera
+fase_va() { jq -r '.fase' /run/andromeda/actualizar.json 2>/dev/null; }
+# shellcheck disable=SC2329
+va_en() { [[ "$(fase_va)" =~ ^($1)$ ]]; }
+# Quien no está frente al equipo (aquí, otra cuenta sin sesión en pantalla) no lo puede encender.
+dato boton_ajeno "$(runuser -u nobody -- env LANG=es_MX.UTF-8 andromeda-actualizar ya --json 2>/dev/null | jq -r '.motivo')"
+di publica
+sleep 4
+dato boton_busca "$(boton buscar | jq -c '{hay, lista, version, baja, novedades}')"
+en_sesion /usr/libexec/andromeda-ventana actualizar
+sleep 14
+foto 8a-actualizar-nueva
+desde="${SECONDS}"
+di pulsa ret                             # el botón grande ya trae el teclado
+espera 60 va_en 'bajando|preparando|lista|fallo|al-dia'
+foto 8b-actualizar-bajando 1
+espera 300 va_en 'preparando|lista|fallo|al-dia'
+foto 8c-actualizar-preparando 1
+espera 900 va_en 'lista|fallo|al-dia'
+dato boton_tardo "$((SECONDS - desde))"
+sleep 5
+foto 8d-actualizar-lista
+dato boton_versiones "$(versiones)"
+dato boton_estado "$(boton estado | jq -c '{espera: .espera.version, novedades: .espera.novedades}')"
+dato boton_fases "$(journalctl -b -q --no-pager -o cat -u andromeda-actualizar.service | sed -n 's/^fase: \([a-z-]*\).*/\1/p' | jq -R . | jq -sc .)"
+journalctl -b -q --no-pager -o cat -u andromeda-actualizar.service | tail -n 12 | while read -r renglon; do dato boton_registro "${renglon:0:300}"; done
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-actualizar'
+sleep 2
+foto 8e-actualizar-barra 2               # la luz de la barra, con una versión esperando
+# Lo que falta son las apps, y aquí no hay internet: no hace falta esperarlas.
+systemctl stop andromeda-actualizar.service
+rpm-ostree cleanup -p >/dev/null 2>&1
+dato boton_limpio "$(versiones)"
+
 # «Arreglar» pone en el arranque lo que falte (aquí, un argumento inventado) y no lo ofrece dos veces.
 echo 'kargs = ["andromeda.prueba=1"]' >/run/falta.toml
 arreglo="$(ANDROMEDA_KARGS=/run/falta.toml timeout 300 andromeda-estudio arreglar --json 2>&1)"
 dato arreglar "${arreglo} · $(rpm-ostree kargs 2>/dev/null | tr ' ' '\n' | grep -c '^andromeda.prueba=1$') · $(ANDROMEDA_KARGS=/run/falta.toml andromeda-estudio revisar --json 2>/dev/null | jq -r '.puntos[0] | .texto + " [" + .arreglo + "]"')"
 
-journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.(estudio|suena|escenario|tono)|andromeda-(estudio|suena|escenario|afinado)|(estudio|escenario)\.json|(suena|pulso|prestado).*\.py' |
+journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.(estudio|suena|escenario|tono|actualizar)|andromeda-(estudio|suena|escenario|afinado|actualizar)|(estudio|escenario)\.json|(suena|pulso|prestado).*\.py' |
     grep -vE '^(Starting|Started|Stopping|Stopped|Deactivated) |SIGKILL|status=9/KILL|Failed with result .signal' | sort | uniq -c | head -n 20 | while read -r renglon; do dato registro "${renglon}"; done
-dato avc "$(journalctl -b -q --no-pager -o cat --grep='avc:.*denied' 2>/dev/null | grep -E 'comm="(andromeda|pipewire|wireplumber|pw-|guitarix|ardour|cyclictest)|cpu_dma_latency' | head -n 3 | tr '\n' ' ')"
+dato avc "$(journalctl -b -q --no-pager -o cat --grep='avc:.*denied' 2>/dev/null | grep -E 'comm="(andromeda|bootc|ostree|skopeo|pipewire|wireplumber|pw-|guitarix|ardour|cyclictest)|cpu_dma_latency' | head -n 3 | tr '\n' ' ')"
 # Todo lo que SELinux detuvo en este arranque, junto por programa, para revisarlo a mano.
 journalctl -b -q --no-pager -o cat --grep='avc: +denied' 2>/dev/null |
     sed -nE 's/.*denied +\{ ([^}]+) \} for +(pid=[0-9]+ )?(.*) scontext=[^:]*:[^:]*:([^: ]+)[^ ]* tcontext=[^:]*:[^:]*:([^: ]+)[^ ]* tclass=([a-z0-9_]+)( permissive=([01]))?.*/{ \1 } \4 → \5 : \6 \8 | \3/p' |

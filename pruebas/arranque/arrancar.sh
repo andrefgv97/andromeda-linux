@@ -36,7 +36,8 @@ if [[ -n "${publicada}" ]]; then
     argumentos+=(--actualizar)
 fi
 echo "Subiendo ${imagen}…"
-podman push -q --tls-verify=false --compression-format zstd --force-compression=false "${imagen}" "docker://${registro}/${repo}:nueva"
+# Comprimida igual que al publicar (build.yml): así, una capa que no cambió tiene la misma huella.
+podman push -q --tls-verify=false --compression-format zstd --compression-level 12 --force-compression=false "${imagen}" "docker://${registro}/${repo}:nueva"
 
 # Lo mismo que se hace al publicar: fuera las capas de la base que la nuestra ya reemplaza.
 python3 -B "${aqui}/../../build_files/relevar.py" "${registro}/${repo}:nueva" --sin-tls

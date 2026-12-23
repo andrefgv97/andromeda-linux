@@ -132,7 +132,7 @@ Cuando la firma esté configurada, corre una vez `andromeda canal testing`: a pa
 - [ ] Arranca en la PC (variante `andromeda-nvidia`).
 - [ ] Abre un juego de Steam en la PC.
 - [ ] Arranca en una máquina virtual ARM en la Mac Studio (variante `andromeda-arm`).
-- [ ] `andromeda actualizar` encuentra una versión nueva y entra al reiniciar.
+- [ ] «Actualizar ahora» encuentra una versión nueva y entra al reiniciar.
 - [ ] Tema: barra arriba, dock abajo, la galaxia girando, letras Tomorrow, colores violeta y los sonidos nuevos (al iniciar sesión y al subir el volumen).
 - [ ] El fondo se queda quieto con una ventana maximizada y vuelve a moverse al minimizarla.
 
@@ -144,13 +144,23 @@ No hay que reinstalar nunca. El equipo no sigue a Bazzite ni a Fedora: sigue a l
 2. El equipo la descarga solo, en segundo plano: a diario, o al encenderlo si estaba apagado a esa hora.
 3. Entra en el siguiente reinicio. La versión anterior queda guardada por si hay que volver.
 
-Para no esperar: `andromeda actualizar` y reinicia (en las variantes x86 hace lo mismo que `ujust update`). El comando `andromeda` avisa si ya hay una versión esperando el reinicio.
+En las variantes x86 la descarga automática se pospone si la laptop va con menos de 20 % de batería, si la conexión es de datos medidos o si el equipo está muy ocupado.
 
-En las variantes x86 la descarga automática se pospone si la laptop va con menos de 20 % de batería, si la conexión es de datos medidos o si el equipo está muy ocupado; `andromeda actualizar` no hace esas pausas.
+### Actualizar ahora — sin esperar a la automática
+
+El botoncito de esmalte de la barra, junto a la luz del Modo Estudio, abre el correo neumático: pregunta si hay una versión nueva y dice **qué trae y cuánto baja** antes de bajarla. Con el botón grande la cápsula sale por el tubo de vidrio; el manómetro marca los megas por segundo y el botón se va encendiendo con el avance. Cuando cae en la ventanilla de tu equipo, eliges: **Reiniciar ahora** o seguir en lo tuyo, y entra en el siguiente reinicio.
+
+- **Cerrar la ventana no la detiene:** el botoncito gira mientras baja, brilla cuando hay una versión lista y, si no estabas mirando, te avisa al terminar. «Dejarla para después» sí la detiene, y lo que ya bajó no se vuelve a bajar.
+- **También pone al día las apps** de Flatpak, haya o no versión nueva.
+- **Avisa antes, pero no lo impide,** si estás en Modo Estudio o en escena (bajar puede cortar el audio), si queda poca batería o si todo va por Tor. Sin internet, vuelve a intentarlo unas cuantas veces.
+- **Sin contraseña, y solo para quien está frente al equipo:** el permiso alcanza para encender ese único servicio (`andromeda-actualizar.service`), que trae la versión publicada y nada más.
+- Lo que trae cada versión viaja en una etiqueta de la imagen; sale de `system_files/usr/share/andromeda/novedades.json`.
+
+En la terminal: `andromeda actualizar` (y `buscar`, `estado`, `detener` o `reiniciar`). En el menú es «Actualizar Andromeda», y toma el lugar del actualizador de Bazzite, que ofrece pasarse a imágenes sin nada de Andromeda.
 
 **Cuánto baja.** La imagen va en capas y el equipo solo descarga las que cambiaron. Lo de Andromeda va en cinco (el arranque, los programas del estudio, la lista de paquetes, el arte y lo propio), que salen idénticas mientras no cambien: un ajuste nuestro baja más o menos 1 MB, y una versión nueva de Ardour o de otro programa del estudio, unos 150 MB. Cuando Bazzite renueva su base, varias veces por semana, son entre 1 y 3 GB, igual que en Bazzite; el canal `stable` la renueva menos seguido.
 
-Lo que no viaja en la imagen, y por eso una actualización no lo toca: tus archivos, tus ajustes y tus apps de Flatpak. Las apps se actualizan aparte (solas en las variantes x86; desde Discover en ARM).
+Lo que no viaja en la imagen, y por eso una actualización no lo toca: tus archivos, tus ajustes y tus apps de Flatpak. Las apps se actualizan aparte (solas en las variantes x86; con «Actualizar ahora» o desde Discover en ARM).
 
 ## Privacidad y seguridad
 
@@ -174,7 +184,7 @@ Andromeda no trae telemetría ni acceso remoto encendido, y cada compilación lo
 
 | Qué | A dónde | Cuándo |
 |---|---|---|
-| Actualizaciones del sistema | ghcr.io (GitHub) | A diario |
+| Actualizaciones del sistema | ghcr.io (GitHub) | A diario, y cuando abres «Actualizar ahora» |
 | Apps de Flatpak | Flathub | Al instalar o actualizar apps |
 | Homebrew (variantes x86) | github.com y formulae.brew.sh | A diario, junto con las actualizaciones |
 | Comprobación de internet (NetworkManager) | fedoraproject.org | Periódicamente con red; detecta las páginas de inicio de sesión de Wi-Fi de hoteles y cafés |
@@ -223,7 +233,7 @@ Qué no es: no te vuelve invisible. Tu proveedor de internet puede ver que usas 
 El escritorio de fábrica: barra arriba con el menú de la app, dock flotante abajo y la galaxia de Andrómeda de fondo, girando despacio como un disco.
 
 - **Desde que enciende:** el disco-galaxia gira a 33⅓ revoluciones con el brazo levantado mientras arranca el equipo, y al entrar a tu sesión baja la aguja. Los puntos del plato son los del estroboscopio de un tocadiscos: a la velocidad justa se ven quietos. Si cifras el disco, cada letra de la contraseña es una estrella. Es un tema de Plymouth (`assets/arranque/generar.py`). En las variantes x86 no aumenta lo que se descarga, porque su archivo toma el lugar del de Bazzite; en ARM se suma a cada núcleo nuevo de Fedora, unos 280 MB.
-- **Letras:** Syncopate para los títulos y el nombre, Tomorrow para el texto y Permanent Marker para lo escrito con plumón (licencias Apache 2.0 y SIL OFL, en `/usr/share/licenses/andromeda-fonts/`).
+- **Letras:** Syncopate para los títulos y el nombre, Tomorrow para el texto, Permanent Marker para lo escrito con plumón y Courier Prime para lo escrito a máquina (licencias Apache 2.0 y SIL OFL, en `/usr/share/licenses/andromeda-fonts/`).
 - **Fondo animado:** dibuja a 20 cuadros por segundo y se pausa solo cuando una ventana maximizada o un juego tapa el escritorio, con batería baja, con el Modo Estudio encendido o si no hay aceleración gráfica (en máquinas virtuales como Andromeda Capsule el procesador dibuja todo y moverlo haría lento el escritorio). Se cambia en *Configurar escritorio y fondo* o con `andromeda tema animacion on|off|auto`. También hay una versión fija, «Andromeda cósmico», entre los fondos normales.
 - **Estrellas fugaces de verdad:** de noche, en el fondo de la galaxia caen tantas como verías afuera con el cielo oscuro: seis u ocho por hora una noche cualquiera, una cada medio minuto en las Gemínidas. Las fechas, las tasas y los radiantes salen del calendario de la [Organización Internacional de Meteoros](https://www.imo.net/resources/calendar/), y las de una misma lluvia nacen todas del mismo punto, como en el cielo. «Cielo de esta noche» avisa cuál cae y a qué hora. Nada se consulta en internet: el lugar sale de la zona horaria. Se apagan en *Configurar escritorio y fondo*.
 - **Lluvia de código y notas:** el segundo fondo animado. Caen columnas de código en cian con notas musicales en violeta y rosa; las lejanas, más chicas y tenues. Se elige en *Configurar escritorio y fondo* (tipo de fondo) o con `andromeda tema fondo lluvia` (y `andromeda tema fondo galaxia` para volver). Se pausa igual que la galaxia y también tiene versión fija. Sus imágenes salen de `assets/lluvia/generar.sh`, que baja la letra Martian Mono (licencia OFL).
@@ -353,13 +363,13 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 |---|---|
 | `Containerfile` | Receta de la imagen: parte de Bazzite, corre los pasos de `build_files/` y publica el resultado en capas chicas (`partir.py`) |
 | `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `42` saludo de la terminal, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `76` ventanas propias, `77` Despegue, `78` pantalla de arranque, `80` programas del estudio, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso. `partir.py` reparte lo construido en capas y comprueba que juntas sean lo mismo; `relevar.py`, al publicar, saca las capas de Bazzite que la nuestra reemplaza; `injertar.py` añade el tema al arranque |
-| `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo y las frases del arranque. `maquina.sh` prueba la Cuarentena completa. `arranque/` instala en una máquina virtual la versión publicada, la actualiza a la nueva, revisa el escritorio y el Modo Estudio, y vuelve atrás (`arrancar.sh`). Las dos corren en los pull requests |
+| `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo y las frases del arranque. `maquina.sh` prueba la Cuarentena completa. `arranque/` instala en una máquina virtual la versión publicada, la actualiza a la nueva, revisa el escritorio, el Modo Estudio y «Actualizar ahora», y vuelve atrás (`arrancar.sh`). Las dos corren en los pull requests |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
 | `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`), revisión del arranque UEFI (`comprobar-uefi.sh`), pruebas en máquina virtual (`test/`) y publicación en Releases (`publicar/`: partes, manifiesto y comprobación de la descarga) |
 | `Justfile` | `just build`, `just iso`, `just lint`, `just pruebas`, `just pruebas-js`, `just logo` |
-| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/arranque/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/`, `assets/terminal/`, `assets/ventanas/`, `assets/estudio/`, `assets/suena/`, `assets/tono/`, `assets/escenario/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de la pantalla de arranque, de los widgets, de la lluvia de código, de Despegue (sus luces y su sonido), de Sudo en pixeles para la terminal, de las ventanas de Ecos, Cabinas y Cuarentena, del rack del Modo Estudio, de la pedalera de ¿Por qué no suena?, de la rueda de tonalidades, del camerino y los visuales del Modo Escenario (`generar.sh` compila los shaders) y de la marca del instalador (`iso/marca/`) |
+| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/arranque/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/`, `assets/terminal/`, `assets/ventanas/`, `assets/estudio/`, `assets/suena/`, `assets/tono/`, `assets/escenario/`, `assets/actualizar/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de la pantalla de arranque, de los widgets, de la lluvia de código, de Despegue (sus luces y su sonido), de Sudo en pixeles para la terminal, de las ventanas de Ecos, Cabinas y Cuarentena, del rack del Modo Estudio, de la pedalera de ¿Por qué no suena?, de la rueda de tonalidades, del camerino y los visuales del Modo Escenario (`generar.sh` compila los shaders), del correo neumático de «Actualizar ahora» y de la marca del instalador (`iso/marca/`) |
 | `assets/sudo3d/` | Sudo en 3D: el modelo de Tripo y los guiones que le ponen plumas, trajes y movimientos y hacen sus retratos |
 | `MASCOTA.md`, `LICENSES/`, `REUSE.toml` | Las licencias que no son Apache-2.0: la de Sudo, la mascota (CC BY-NC 4.0, con sus reglas en `MASCOTA.md`), y la GPL de los widgets; `REUSE.toml` dice qué archivos son Sudo |
 | `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub), `promote.yml` (testing → stable), `build-iso.yml` (generar y probar la ISO) y `publicar-iso.yml` (publicarla en Releases) |
@@ -373,7 +383,7 @@ Para compilar en un equipo con Linux y podman: `just build`, `just build androme
 - Basado en [ublue-os/image-template](https://github.com/ublue-os/image-template) de Universal Blue (Apache-2.0), con cambios para Andromeda Linux.
 - Construido sobre [Bazzite](https://github.com/ublue-os/bazzite) y [Fedora Kinoite](https://fedoraproject.org/atomic-desktops/kinoite/). Andromeda Linux no está afiliada a Universal Blue, Bazzite ni Fedora.
 - El Navegador Phantom es [Tor Browser](https://www.torproject.org/), del Proyecto Tor; la llave con la que se comprueba su firma viene de [torbrowser-launcher](https://gitlab.torproject.org/tpo/applications/torbrowser-launcher) (MIT). Andromeda Linux no está afiliada al Proyecto Tor.
-- Letras: [Syncopate](https://fonts.google.com/specimen/Syncopate) (Astigmatic, Apache 2.0) y [Tomorrow](https://github.com/MonicaRizzolli/Tomorrow) (Tony de Marco y Monica Rizzolli, SIL OFL 1.1) y [Permanent Marker](https://fonts.google.com/specimen/Permanent+Marker) (Font Diner, Apache 2.0), tomadas de google/fonts.
+- Letras: [Syncopate](https://fonts.google.com/specimen/Syncopate) (Astigmatic, Apache 2.0), [Tomorrow](https://github.com/MonicaRizzolli/Tomorrow) (Tony de Marco y Monica Rizzolli, SIL OFL 1.1), [Permanent Marker](https://fonts.google.com/specimen/Permanent+Marker) (Font Diner, Apache 2.0) y [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime) (Alan Dague-Greene, SIL OFL 1.1), tomadas de google/fonts.
 - La ISO usa el instalador de Fedora ([Anaconda](https://github.com/rhinstaller/anaconda)) y se arma con `mkksiso`, de [lorax](https://github.com/weldr/lorax).
 - Sudo en 3D: modelo de Andromeda Phantom hecho con [Tripo](https://www.tripo3d.ai/) (plan con uso comercial); plumas, trajes, esqueleto, animaciones y retratos hechos con [Blender](https://www.blender.org/).
 - Licencia: [Apache-2.0](LICENSE), salvo:

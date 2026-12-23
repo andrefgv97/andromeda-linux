@@ -4,12 +4,13 @@
 # También pone, una vez por versión, los widgets nuevos de Andromeda en las cuentas que
 # ya tenían el tema (1: sonando ahora, metrónomo y medidores del sistema; 2: afinador,
 # grabadora de ideas y cielo de esta noche; 3: la luz del Modo Estudio, en la barra después
-# de la bandeja). Un widget que la persona quitó no vuelve con la versión siguiente.
+# de la bandeja; 4: el botón «Actualizar ahora», a su lado). Un widget que la persona quitó no
+# vuelve con la versión siguiente.
 # Se vuelve a aplicar con: andromeda tema aplicar   (que llama a este guion con --forzar)
 set -uo pipefail
 
 VERSION_TEMA=1
-VERSION_WIDGETS=3
+VERSION_WIDGETS=4
 LNF=org.andromeda.cosmico.desktop
 
 forzar=0
@@ -43,8 +44,8 @@ done
 
 # Agrega a la pantalla principal los widgets de Andromeda de las versiones que la
 # cuenta todavía no recibió, en el mismo acomodo que el diseño del tema (contents/layouts
-# del tema global) y solo si caben sobre el dock. La luz del Modo Estudio va en la barra
-# que tenga la bandeja del sistema, justo después. No toca nada más.
+# del tema global) y solo si caben sobre el dock. La luz del Modo Estudio y «Actualizar
+# ahora» van en la barra que tenga la bandeja del sistema, justo después. No toca nada más.
 widgets() {
     local desde="${1:-0}" guion
     [[ "${desde}" =~ ^[0-9]+$ ]] || desde=0
@@ -79,20 +80,26 @@ for (var i = 0; i < escritorios.length; ++i) {
         }
     }
 }
-if (desde < 3) {
-    var barras = panels(), luz = false, lugar = null;
+// En la barra, después del primero de «vecinos» que esté; si no hay ninguno, no se pone.
+var enLaBarra = function (tipo, vecinos) {
+    var barras = panels(), lugar = null, mejor = vecinos.length;
     for (var b = 0; b < barras.length; ++b) {
         var puestos = barras[b].widgets();
         for (var p = 0; p < puestos.length; ++p) {
-            if (puestos[p].type === "org.andromeda.estudio") luz = true;
-            if (puestos[p].type === "org.kde.plasma.systemtray" && !lugar) lugar = [barras[b], puestos[p].index];
+            if (puestos[p].type === tipo) return;
+            var cual = vecinos.indexOf(puestos[p].type);
+            if (cual >= 0 && cual < mejor) {
+                mejor = cual;
+                lugar = [barras[b], puestos[p].index];
+            }
         }
     }
-    if (!luz && lugar) {
-        var nueva = lugar[0].addWidget("org.andromeda.estudio");
-        if (nueva) nueva.index = lugar[1] + 1;
-    }
-}
+    if (!lugar) return;
+    var nueva = lugar[0].addWidget(tipo);
+    if (nueva) nueva.index = lugar[1] + 1;
+};
+if (desde < 3) enLaBarra("org.andromeda.estudio", ["org.kde.plasma.systemtray"]);
+if (desde < 4) enLaBarra("org.andromeda.actualizar", ["org.andromeda.estudio", "org.kde.plasma.systemtray"]);
 JS
 )"
     busctl --user --no-pager call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell \

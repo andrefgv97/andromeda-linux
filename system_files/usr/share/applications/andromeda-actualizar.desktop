@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Update Andromeda
+Name[es]=Actualizar Andromeda
+GenericName=Get the new version now
+GenericName[es]=Trae la versión nueva ahora
+Comment=See what the new version brings and get it now, without waiting for the automatic update
+Comment[es]=Mira qué trae la versión nueva y tráela ahora, sin esperar a la actualización automática
+Keywords=update;upgrade;updater;version;new;system;patch;security;
+Keywords[es]=actualizar;actualización;actualizador;versión;nueva;sistema;parche;seguridad;
+Exec=/usr/libexec/andromeda-ventana actualizar
+Icon=andromeda-actualizar
+Categories=System;
+StartupNotify=true
+StartupWMClass=andromeda-actualizar
+SingleMainWindow=true
+Actions=ya;
+
+[Desktop Action ya]
+Name=Update now
+Name[es]=Actualizar ahora
+Exec=/usr/libexec/andromeda-ventana actualizar ya
+Icon=andromeda-actualizar

@@ -1,0 +1,10 @@
+[
+ {"id": "actualizar", "es": "Un botón para actualizar ahora, sin esperar a la automática: dice qué trae la versión nueva y cuánto pesa", "en": "An update now button, so you do not wait for the automatic one: it says what the new version brings and how big it is"},
+ {"id": "escenario", "es": "Modo Escenario: tu letra en grande, visuales para el público y nada que interrumpa", "en": "Stage Mode: your lyrics big, visuals for the audience and nothing to interrupt"},
+ {"id": "afinado", "es": "Sistema afinado: los avisos y el metrónomo, en la tonalidad de tu canción", "en": "Tuned System: notifications and the metronome in the key of your song"},
+ {"id": "suena", "es": "¿Por qué no suena?: una pedalera que se enciende hasta donde se corta el sonido, y lo arregla", "en": "Why is there no sound?: a pedalboard that lights up to where the sound stops, and fixes it"},
+ {"id": "arranque", "es": "El disco-galaxia gira desde que enciendes el equipo", "en": "The galaxy record spins from the moment you turn the computer on"},
+ {"id": "ligeras", "es": "Actualizaciones más ligeras: solo baja lo que cambió", "en": "Lighter updates: only what changed is downloaded"},
+ {"id": "estudio", "es": "Modo Estudio: todo el equipo para grabar, con Ardour, Guitarix y una prueba de sonido", "en": "Studio Mode: the whole computer for recording, with Ardour, Guitarix and a sound check"},
+ {"id": "herramientas", "es": "Se me fue, Ecos, Cabinas y Cuarentena", "en": "Missed It, Ecos, Booths and Quarantine"}
+]
