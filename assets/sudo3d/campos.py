@@ -93,7 +93,7 @@ class Campos:
         return suave01(-orilla, orilla, self._campo(p))
 
     # ---- Color de la pluma ----
-    def color(self, p, n, tinte_cresta=None):
+    def color(self, p, n):
         p = np.asarray(p, np.float32); x, y, z = p.T; b = self.blanco(p)[:, None]
         for s in (1, -1):  # junto al ojo todo es blanco
             a, bb, r = rumbo_ojo(p, s); b = np.maximum(b, (suave01(15, 7, np.degrees(a - abertura(bb))) * (r < 1.45) * (r > .3))[:, None])
@@ -113,10 +113,6 @@ class Campos:
             d = np.linalg.norm((p - lado([.150, -.150, .612], s)) / [.034, .060, .026], axis=1)
             q = (.62 * np.exp(-d ** 2 * 1.1))[:, None]; claro = claro * (1 - q) + srgb("#ff8fa6") * q
         c = azul * (1 - b) + claro * b
-        # Debajo de las aletas, lavanda (como en tu modelo).
-        cr = suave01(.885, .905, z)[:, None]
-        if tinte_cresta is not None:
-            q = np.clip((z - .885) / .07, 0, 1)[:, None]; c = c * (1 - cr) + (srgb(tinte_cresta[0]) * (1 - q) + srgb(tinte_cresta[1]) * q) * cr
         return np.clip(c, 0, 1)
 
     def galaxia(self, p, n):

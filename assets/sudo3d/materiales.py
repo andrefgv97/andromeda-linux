@@ -125,11 +125,11 @@ def reloj(n=512, barras=True):
     return _a_srgb(o * (r < 1.02)[..., None])
 
 
-def fondo_medalla(n=512):
+def fondo_medalla(n=512, centro="#ffe3f0"):
     from campos import nube
     x, y = _malla01(n); r = np.hypot(x, y); a = np.radians(-30); u, v = x * np.cos(a) + y * np.sin(a), (-x * np.sin(a) + y * np.cos(a)) / .5; q = np.hypot(u, v); t = np.arctan2(v, u)
     br = .5 + .5 * np.cos(2 * t - 5.8 * np.log(q + .15)); g = np.exp(-q ** 2 * 1.9) * (.25 + .9 * br ** 1.7) * (.6 + .8 * nube(np.stack([x.ravel(), y.ravel(), 0 * x.ravel()], 1), 7, 3).reshape(n, n))
-    o = srgb("#07061a")[None, None] + srgb("#8d5bff") * (g * .9)[..., None] + srgb("#22d3ee") * (g * np.clip(q * 1.1, 0, 1) * .8)[..., None] + srgb("#ffe3f0") * np.exp(-(q / .2) ** 2)[..., None] * .8
+    o = srgb("#07061a")[None, None] + srgb("#8d5bff") * (g * .9)[..., None] + srgb("#22d3ee") * (g * np.clip(q * 1.1, 0, 1) * .8)[..., None] + srgb(centro) * np.exp(-(q / .2) ** 2)[..., None] * .8
     rng = np.random.default_rng(8)
     for _ in range(90):
         b, c = rng.uniform(-1, 1, 2); o = o + (np.exp(-((x - b) ** 2 + (y - c) ** 2) / rng.uniform(.004, .010) ** 2) * rng.uniform(.3, 1))[..., None]
@@ -180,8 +180,8 @@ def vinilo(n=1024):
     o = srgb("#0a0914")[None, None] * (.8 + .5 * sur)[..., None] + (srgb("#7a5cff") * .5 + srgb("#22d3ee") * .4) * (aba * (.30 + .5 * sur) * (r > .36))[..., None]
     for k in (.50, .66, .81):
         o = o * (1 - .7 * np.exp(-((r - k) / .0055) ** 2))[..., None]
-    et = cv2.resize(fondo_medalla(512), (int(n * .345), int(n * .345)), interpolation=cv2.INTER_AREA); et = np.where(et <= .04045, et / 12.92, ((et + .055) / 1.055) ** 2.4); m = et.shape[0]; i0 = (n - m) // 2; f = np.zeros((n, n, 3), np.float32); f[i0:i0 + m, i0:i0 + m] = et * 1.35 + srgb("#6d2fd0") * .35
-    q = (r < .335)[..., None]; o = np.where(q, f, o); o = o + srgb("#ff8ad1") * np.exp(-((r - .335) / .008) ** 2)[..., None] * .8; o = np.where((r < .028)[..., None], .005, o); return _a_srgb(o)
+    et = cv2.resize(fondo_medalla(512, "#d6f6ff"), (int(n * .345), int(n * .345)), interpolation=cv2.INTER_AREA); et = np.where(et <= .04045, et / 12.92, ((et + .055) / 1.055) ** 2.4); m = et.shape[0]; i0 = (n - m) // 2; f = np.zeros((n, n, 3), np.float32); f[i0:i0 + m, i0:i0 + m] = et * 1.35 + srgb("#6d2fd0") * .35
+    q = (r < .335)[..., None]; o = np.where(q, f, o); o = o + srgb("#5fe6ff") * np.exp(-((r - .335) / .008) ** 2)[..., None] * .8; o = np.where((r < .028)[..., None], .005, o); return _a_srgb(o)
 
 
 def esmalte(n=512):
@@ -197,7 +197,7 @@ def de_trajes():
     """nombre de la pieza → material."""
     esm = bulto(liso("esmalte_blanco", "#b8b2e4", .25, .27, barniz=.8), 40, .04); vio = liso("esmalte_violeta", "#6a35d8", .55, .28, barniz=.7); ace = bulto(liso("acero", "#b4b6da", 1., .26), 600, .05); osc = liso("acero_oscuro", "#4a4a70", 1., .34); web = bulto(liso("cinta", "#1b1833", aspero=.7, esponja=.4), 900, .5, "escamas", .0005)
     cian = liso("luz_cian", "#c9fbff", brilla="#35dcff", fuerza=6); oro = bulto(liso("oro", "#f2b63c", 1., .22), 300, .04); bro = liso("bronce", "#5a3208", .6, .45); te = con_imagen("cielo", cielo(), aspero=.62, luz=.22); te.node_tree.nodes["Principled BSDF"].inputs["Sheen Weight"].default_value = .45; te.node_tree.nodes["Principled BSDF"].inputs["Sheen Tint"].default_value = (*srgb("#9f7bff"), 1)
-    blanco = liso("signo_blanco", "#ffffff", aspero=.25, brilla="#e8f6ff", fuerza=.9, barniz=.5); lil = liso("concha", "#3a1f9e", .35, .20, barniz=1.); ros = bulto(liso("cojin", "#ef3f92", aspero=.75, esponja=.8, sub=.1), 420, .3, "escamas", .0008); rl = liso("luz_rosa", "#ffd6ec", brilla="#ff5fb4", fuerza=4)
+    blanco = liso("signo_blanco", "#ffffff", aspero=.25, brilla="#e8f6ff", fuerza=.9, barniz=.5); lil = liso("concha", "#3a1f9e", .35, .20, barniz=1.); coj = bulto(liso("cojin", "#0f9fc0", aspero=.75, esponja=.8, sub=.1), 420, .3, "escamas", .0008); rl = liso("luz_rosa", "#ffd6ec", brilla="#ff5fb4", fuerza=4)
     rojo = bulto(liso("terciopelo", "#8a0619", aspero=.78, esponja=.35), 340, .25); nieve = liso("borrego", "#f4f1ff", aspero=.9, esponja=.6)
     return {"piloto_burbuja": vidrio("burbuja", (.955, .975, 1), borde=5.5), "piloto_reflejos": reflejo(), "piloto_aro": esm, "piloto_aro_luz": cian, "piloto_remaches": ace, "piloto_antena": ace, "piloto_antena_luz": rl, "piloto_tanques": esm, "piloto_franjas": vio, "piloto_toberas": osc, "piloto_luces": cian, "piloto_arnes": web, "piloto_hebillas": ace, "piloto_llave": oro, "piloto_llave_signo": bro,
-            "super_capa": te, "super_cuello": te, "super_broches": oro, "super_escudo_filo": ace, "super_escudo": con_imagen("esmalte", esmalte(), aspero=.2, barniz=1.), "super_signo": blanco, "dj_concha": lil, "dj_cojin": ros, "dj_luces": cian, "dj_estrellas": rl, "dj_disco": con_imagen("vinilo", vinilo(), aspero=.22, barniz=.6, luz=.12), "navidad_gorro": rojo, "navidad_ribete": nieve, "navidad_pompon": nieve}
+            "super_capa": te, "super_cuello": te, "super_broches": oro, "super_escudo_filo": ace, "super_escudo": con_imagen("esmalte", esmalte(), aspero=.2, barniz=1.), "super_signo": blanco, "dj_concha": lil, "dj_cojin": coj, "dj_luces": cian, "dj_estrellas": cian, "dj_disco": con_imagen("vinilo", vinilo(), aspero=.22, barniz=.6, luz=.12), "navidad_gorro": rojo, "navidad_ribete": nieve, "navidad_pompon": nieve}

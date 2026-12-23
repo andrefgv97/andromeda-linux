@@ -74,10 +74,10 @@ const PLUMA_V = `
 #include <common>
 #include <skinning_pars_vertex>
 attribute vec3 flujo; attribute float largo, ao, capa;
-uniform vec3 uViento; uniform float uCresta;
-varying vec2 vUv; varying vec3 vN, vF, vP, vR, vD; varying float vH, vAo, vL, vCr;
+uniform vec3 uViento;
+varying vec2 vUv; varying vec3 vN, vF, vP, vR, vD; varying float vH, vAo, vL;
 void main(){
-  vUv = uv; vR = position; vD = flujo * largo * .0170 * (capa * .28 + capa * capa * .62); vH = capa; vAo = ao; vL = largo; vCr = smoothstep(.885, .905, position.z);
+  vUv = uv; vR = position; vD = flujo * largo * .0170 * (capa * .28 + capa * capa * .62); vH = capa; vAo = ao; vL = largo;
   float l = largo * .0170, h = capa;
   vec3 transformed = position + normal * l * (h * .86 - h * h * .30) + flujo * l * (h * .28 + h * h * .62);
   vec3 objectNormal = normal, objectTangent = flujo;
@@ -94,9 +94,9 @@ void main(){
 }`;
 const PLUMA_F = `
 precision highp sampler3D;
-uniform sampler2D uPlumas, uEstrellas; uniform sampler3D uRizos; uniform float uDens, uT, uBrillo, uTinte;
-uniform vec3 uL0, uC0, uL1, uC1, uL2, uC2, uL3, uC3, uCr0, uCr1;
-varying vec2 vUv; varying vec3 vN, vF, vP, vR, vD; varying float vH, vAo, vL, vCr;
+uniform sampler2D uPlumas, uEstrellas; uniform sampler3D uRizos; uniform float uDens, uT, uBrillo;
+uniform vec3 uL0, uC0, uL1, uC1, uL2, uC2, uL3, uC3;
+varying vec2 vUv; varying vec3 vN, vF, vP, vR, vD; varying float vH, vAo, vL;
 /* Dónde cae en la textura la punta de la pluma (y no su raíz): así las estrellas salen nítidas. */
 vec2 enPunta(){
   vec3 a = dFdx(vR), b = dFdy(vR); float p = dot(a, a), q = dot(a, b), s = dot(b, b), d = p * s - q * q, u = dot(a, vD), w = dot(b, vD); if (d < 1e-18) return vUv;
@@ -109,7 +109,6 @@ void main(){
   if (vH > .001 && (k >= 1. || r.r > .62 * pow(1. - k, .62))) discard;
   if (vH > .001 && vL < .02) discard;
   vec3 c = texture2D(uPlumas, vUv).rgb; float es = texture2D(uEstrellas, punta).r; { vec2 q = fwidth(vUv) * 2048.; es = mix(es, smoothstep(.34, .66, es), clamp(1.6 - 1.5 * max(q.x, q.y), 0., 1.)); }
-  c = mix(c, mix(uCr0, uCr1, smoothstep(.885, .955, vR.z)), vCr * uTinte); es *= 1. - vCr * uTinte;
   c *= (.84 + .28 * r.g) * mix(.80, 1., smoothstep(.06, .4, dot(c, vec3(.3, .59, .11))));
   vec3 N = normalize(vN), F = normalize(vF), V = normalize(vP), H;
   vec3 t = normalize(N * (.86 - .60 * vH) + F * (.28 + 1.24 * vH));          // hacia dónde apunta la pluma
@@ -186,7 +185,7 @@ export function crear({ d, tx }, { capas = 22, maxPix = 1.1e6 } = {}) {
   /* Plumas */
   const g0 = malla(M.cuerpo), g = new T.InstancedBufferGeometry(); for (const n in g0.attributes) g.setAttribute(n, g0.attributes[n]); g.setIndex(g0.index);
   const aCapa = new T.InstancedBufferAttribute(new Float32Array(capas), 1), lleva = n => { n = Math.min(n, capas); for (let i = 0; i < n; i++) aCapa.array[i] = i / (n - 1); aCapa.needsUpdate = true; g.instanceCount = n; }; g.setAttribute('capa', aCapa); lleva(capas);
-  const riz = rizos(), uP = { uPlumas: { value: tx.plumas }, uEstrellas: { value: tx.estrellas }, uRizos: { value: riz }, uDens: { value: 22 }, uT: { value: 0 }, uBrillo: { value: 1 }, uTinte: { value: 0 }, uCresta: { value: 0 }, uViento: { value: new T.Vector3() }, uCr0: { value: color('#ff2f92') }, uCr1: { value: color('#ffb4dc') } };
+  const riz = rizos(), uP = { uPlumas: { value: tx.plumas }, uEstrellas: { value: tx.estrellas }, uRizos: { value: riz }, uDens: { value: 22 }, uT: { value: 0 }, uBrillo: { value: 1 }, uViento: { value: new T.Vector3() } };
   [['llave', 2.15], ['relleno', .62], ['cian', 2.5], ['violeta', 2.2]].forEach(([n, f], i) => { uP['uL' + i] = { value: LUZ[n].de }; uP['uC' + i] = { value: LUZ[n].c.clone().multiplyScalar(f) }; });
   const mP = new T.ShaderMaterial({ uniforms: uP, vertexShader: PLUMA_V, fragmentShader: PLUMA_F }); const plumas = conPiel(g, mP);
 
@@ -240,7 +239,7 @@ export function crear({ d, tx }, { capas = 22, maxPix = 1.1e6 } = {}) {
     x.lineWidth = 9; x.beginPath(); x.ellipse(178, 94, 18, 14, -.35, 0, 7); x.fill(); x.beginPath(); x.moveTo(193, 90); x.lineTo(193, 24); x.quadraticCurveTo(200, 46, 222, 58); x.stroke();
     x.lineWidth = 13; x.beginPath(); x.moveTo(294, 34); x.lineTo(346, 34); x.lineTo(294, 94); x.lineTo(346, 94); x.stroke();
     x.beginPath(); for (let i = 0; i <= 64; i++) { const a = i / 64 * 2 * Math.PI, r = 58 * (.16 + .84 * Math.abs(Math.cos(a * 2)) ** 4); x.lineTo(448 + Math.cos(a) * r, 64 + Math.sin(a) * r); } x.fill(); const t = new T.CanvasTexture(c); t.anisotropy = 2; return t; })();
-  const mC = new T.ShaderMaterial({ uniforms: { uM: { value: atlas }, uP: { value: 1 } }, transparent: true, depthWrite: false, vertexShader: 'attribute vec4 dato;uniform float uP;varying vec4 d;void main(){d=dato;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=dato.y*uP/-p.z;}', fragmentShader: 'uniform sampler2D uM;varying vec4 d;void main(){vec2 q=gl_PointCoord-.5;float s=sin(d.w),c=cos(d.w);q=vec2(q.x*c-q.y*s,q.x*s+q.y*c)+.5;if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)discard;float a=texture2D(uM,vec2((d.x+q.x)/4.,1.-q.y)).a*d.z;if(a<.01)discard;gl_FragColor=vec4(mix(vec3(.45,.93,1.),vec3(.95,.55,1.),fract(d.x*.37+d.w)),1.)*vec4(1.,1.,1.,a);}' });
+  const mC = new T.ShaderMaterial({ uniforms: { uM: { value: atlas }, uP: { value: 1 } }, transparent: true, depthWrite: false, vertexShader: 'attribute vec4 dato;uniform float uP;varying vec4 d;void main(){d=dato;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=dato.y*uP/-p.z;}', fragmentShader: 'uniform sampler2D uM;varying vec4 d;void main(){vec2 q=gl_PointCoord-.5;float s=sin(d.w),c=cos(d.w);q=vec2(q.x*c-q.y*s,q.x*s+q.y*c)+.5;if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)discard;float a=texture2D(uM,vec2((d.x+q.x)/4.,1.-q.y)).a*d.z;if(a<.01)discard;gl_FragColor=vec4(mix(vec3(.45,.93,1.),vec3(.66,.55,1.),fract(d.x*.37+d.w)),1.)*vec4(1.,1.,1.,a);}' });
   const chispas = new T.Points(gP, mC); chispas.frustumCulled = false; chispas.renderOrder = 9; pie.add(chispas); const vida = Array.from({ length: NP }, () => ({ t: 9, d: 1 })); let turno = 0;
   const chispa = (tipo, x, y, z, { sube = .22, lado = .06, dura = 1.7, tam = 90 } = {}) => { const v = vida[turno = (turno + 1) % NP]; Object.assign(v, { t: 0, d: dura, tipo, x, y, z, sube, lado, tam, f: Math.random() * 6.28, g: (Math.random() - .5) * .7 }); };
 
@@ -355,7 +354,7 @@ export function crear({ d, tx }, { capas = 22, maxPix = 1.1e6 } = {}) {
     sigue() { if (!corre) { corre = true; tAnt = performance.now(); R.setAnimationLoop(cuadro); } }, para() { corre = false; R.setAnimationLoop(null); },
     /* Movimientos: `quedate` es lo que hace mientras no pasa nada; `haz`, algo de una vez. */
     quedate(n) { if (!MOV[n]) return; base = n; if (MOV[ahora.n].ciclo) entra(n); }, haz(n, f) { entra(n, f); }, luego(n, f) { cola = { n, f }; },
-    viste(t) { if (t === traje) return; traje = t && TR[t] ? t : null; for (const k in TR) for (const o of TR[k]) o.visible = k === traje; uP.uTinte.value = traje === 'dj' ? 1 : 0; Pose.tope = traje === 'piloto' ? 26 : 90; capaLista = false; },
+    viste(t) { if (t === traje) return; traje = t && TR[t] ? t : null; for (const k in TR) for (const o of TR[k]) o.visible = k === traje; Pose.tope = traje === 'piloto' ? 26 : 90; capaLista = false; },
     mira(x, y) { mira.x = lim(x, -1, 1); mira.y = lim(y, -1, 1); mira.F = 1; }, distrae() { mira.F = 0; }, espia(k) { op.asoma = k; }, sube(k) { op.sube = k; }, plato(v) { plato.visible = v; uS.uA.value = 0; }, habla(s = 1.2) { hablaT = s; }, vuelta(a) { giroX = a; }, agarra(a) { giro.rotation.y = giroM = giroX = a; }, chispa,
     capas(n) { lleva(n); }, paso1(dt = 1 / 60) { paso(dt); }, pinta() { R.render(E, C); }, salta(n, t) { ahora = { n, t }; antes = null; cruce = 1; }, parpadea() { pt = 0; }, quietoOjo() { parpadea = 99; pt = 9; },
     tira() { api.quita(); E.traverse(o => { o.geometry?.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); }); Object.values(tx).forEach(t => t.dispose()); riz.dispose(); atlas.dispose(); E.environment.dispose(); esq.dispose(); R.dispose(); },
