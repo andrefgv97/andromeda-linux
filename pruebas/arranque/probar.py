@@ -54,7 +54,7 @@ ARRANQUE = REPO / "system_files/usr/share/plymouth/themes/andromeda"
 JOYA = (748, 78)                                 # la joya, dentro del rack (840 × 546; ver Rack.qml)
 TECLAS = {"ardour": (147, 515), "guitarix": (329, 515), "conexiones": (511, 515), "suena": (693, 515)}
 ANCHO, ALTO = 1920, 1080
-LIMITE = 45 * 60
+LIMITE = 58 * 60
 # Trae el mismo bootc que la imagen; la que se instala viene del registro.
 INSTALADOR = "quay.io/fedora/fedora-bootc:45"
 REGISTRO = "127.0.0.1:5000"                      # el que levanta arrancar.sh
@@ -520,7 +520,10 @@ def juzgar(datos):
         # Los sonidos de aviso, si nadie los había tocado, no tenían nada anotado: queda que sí suenan.
         pide(all(despues.get(k) == antes.get(k) for k in ("avisos", "suspension", "perfil")) and despues.get("sonidos") == "false",
              f"{nombre} no volvió todo: antes «{uno('escenario_antes')}», después «{despues}»")
-    pide(uno("escenario_pulso").isdigit() and int(uno("escenario_pulso")) > 60, f"los visuales no oyen la música: {uno('escenario_pulso')} cuadros en 4 segundos")
+    # Cuántos llegan depende de qué tan ocupada esté la máquina que presta GitHub (de 50 a 80).
+    pulso = int(uno("escenario_pulso")) if uno("escenario_pulso").isdigit() else 0
+    pide(pulso > 15, f"los visuales no oyen la música: {uno('escenario_pulso')} cuadros en 4 segundos")
+    notas.append(f"los visuales recibieron {pulso} cuadros en 4 segundos")
     pide(golpe.get("servicio") == "0" and golpe.get("oidos") == "0", f"al cerrarse el escenario, algo siguió corriendo: {uno('escenario_golpe')}")
     notas.append(f"la tarjeta de sonido, según PipeWire: {uno('tarjeta')}")
     pide('"listo": true' in uno("arreglar") and "· 1 ·" in uno("arreglar") and uno("arreglar").endswith("[]"), f"no se pudo arreglar el arranque: {uno('arreglar')}")

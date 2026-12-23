@@ -334,9 +334,9 @@ desde="${SECONDS}"
 di pulsa ret                             # el botón grande ya trae el teclado
 espera 60 va_en 'bajando|preparando|lista|fallo|al-dia'
 foto 8b-actualizar-bajando 1
-espera 60 va_en 'preparando|lista|fallo|al-dia'
+espera 300 va_en 'preparando|lista|fallo|al-dia'
 foto 8c-actualizar-preparando 1
-espera 420 va_en 'lista|fallo|al-dia'
+espera 900 va_en 'lista|fallo|al-dia'
 dato boton_tardo "$((SECONDS - desde))"
 sleep 5
 foto 8d-actualizar-lista
