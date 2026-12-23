@@ -14,6 +14,7 @@ import os
 import platform
 import re
 import subprocess
+import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -26,6 +27,7 @@ from .comun import t
 UNIDAD = "andromeda-actualizar.service"
 AVANCE = Path(os.environ.get("ANDROMEDA_ACTUALIZAR_AVANCE", "/run/andromeda/actualizar.json"))
 NOVEDADES = Path(os.environ.get("ANDROMEDA_NOVEDADES", "/usr/share/andromeda/novedades.json"))
+REGISTROS = Path("/etc/containers")
 ETIQUETA_NOVEDADES = "org.andromedalinux.novedades"
 EN_MARCHA = ("empezando", "buscando", "bajando", "preparando", "esperando")
 MANIFIESTOS = "application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, " \
@@ -46,13 +48,16 @@ def referencia(texto):
 
 def _despliegue(d):
     """De un renglón de «rpm-ostree status» a lo que interesa."""
-    capas = []
-    try:
-        capas = [c["digest"] for c in json.loads(d.get("base-commit-meta", {}).get("ostree.manifest") or "{}").get("layers", [])]
-    except (ValueError, KeyError, TypeError):
-        pass
+    datos = d.get("base-commit-meta") or {}
+    def leer(clave):
+        try:
+            return json.loads(datos.get(clave) or "{}")
+        except (ValueError, TypeError):
+            return {}
+    capas = [c["digest"] for c in leer("ostree.manifest").get("layers") or [] if isinstance(c, dict) and c.get("digest")]
+    etiquetas = (leer("ostree.container.image-config").get("config") or {}).get("Labels") or {}
     return {"version": d.get("version") or "", "huella": d.get("container-image-reference-digest") or "", "cuando": d.get("timestamp") or 0,
-            "imagen": referencia(d.get("container-image-reference")), "capas": capas}
+            "imagen": referencia(d.get("container-image-reference")), "capas": capas, "etiquetas": etiquetas}
 
 
 def despliegues():
@@ -89,6 +94,21 @@ def vivo(pid):
 
 
 # ── Lo publicado ─────────────────────────────────────────────────────────────
+def donde(imagen):
+    """De dónde la baja este equipo: si /etc/containers manda a otro servidor, ahí se pregunta también."""
+    mejor = {}
+    for archivo in (REGISTROS / "registries.conf", *sorted(REGISTROS.glob("registries.conf.d/*.conf"))):
+        try:
+            datos = tomllib.loads(archivo.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for r in datos.get("registry") or []:
+            prefijo = r.get("prefix") or r.get("location") or ""
+            if prefijo and re.match(re.escape(prefijo) + r"(?=[/:@]|$)", imagen) and len(prefijo) >= len(mejor.get("prefijo", "")):
+                mejor = {"prefijo": prefijo, "lugar": r.get("location") or prefijo, "esquema": "http" if r.get("insecure") else "https"}
+    return (mejor["lugar"] + imagen[len(mejor["prefijo"]):], mejor["esquema"]) if mejor else (imagen, "https")
+
+
 class Registro:
     """Lo mínimo para preguntarle a un registro de imágenes, con la entrada anónima de siempre."""
 
@@ -174,13 +194,13 @@ def segundos(texto):
         return 0
 
 
-def buscar(esquema="https"):
+def buscar():
     """¿Hay una versión más nueva? {"hay", "version", "cuando", "huella", "baja", "novedades", "base"}"""
     aqui = despliegues()
     actual = aqui["actual"]
     if not actual or not actual["imagen"]:
         raise Fallo("sin-imagen")
-    registro = Registro(actual["imagen"], esquema)
+    registro = Registro(*donde(actual["imagen"]))
     manifiesto, huella = registro.manifiesto()
     ya_esta = [d for d in aqui.values() if d]
     salida = {"hay": huella != actual["huella"], "lista": bool(aqui["espera"]) and huella == aqui["espera"]["huella"], "huella": huella,
@@ -239,3 +259,7 @@ MOTIVOS = {
 
 def explicar(motivo):
     return t(*MOTIVOS.get(motivo, MOTIVOS["otro"]))
+
+
+def advertir(cual):
+    return t(*ADVERTENCIAS[cual]) if cual in ADVERTENCIAS else ""

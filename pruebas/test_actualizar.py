@@ -89,47 +89,51 @@ class Buscar(unittest.TestCase):
         self.addCleanup(carpeta.cleanup)
         locales = Path(carpeta.name) / "novedades.json"
         locales.write_text(json.dumps(NOVEDADES[2:]))
-        for parche in (mock.patch.object(actualizar, "NOVEDADES", locales), mock.patch.object(actualizar.Registro, "entrar", staticmethod(lambda pide: "pase"))):
+        # Como en un equipo con su propio servidor: el nombre de siempre, pero en otro lugar.
+        ajustes = Path(carpeta.name) / "registries.conf.d"
+        ajustes.mkdir()
+        (ajustes / "99-prueba.conf").write_text(f'[[registry]]\nprefix = "ghcr.io/yo"\nlocation = "{self.registro.lugar}/yo"\ninsecure = true\n')
+        for parche in (mock.patch.object(actualizar, "NOVEDADES", locales), mock.patch.object(actualizar, "REGISTROS", Path(carpeta.name)), mock.patch.object(actualizar.Registro, "entrar", staticmethod(lambda pide: "pase"))):
             parche.start()
             self.addCleanup(parche.stop)
 
     def con(self, *despliegues):
-        imagen = f"ostree-unverified-registry:{self.registro.lugar}/yo/andromeda:testing"
+        imagen = "ostree-unverified-registry:ghcr.io/yo/andromeda:testing"
         datos = json.dumps({"deployments": [{**d, "container-image-reference": imagen} for d in despliegues]})
         return mock.patch.object(actualizar.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, datos, ""))
 
     def test_hay_una_nueva(self):
         with self.con(despliegue("sha256:vieja", capas=[capa("a", 1000), capa("b", 20)], booted=True)):
-            b = actualizar.buscar("http")
+            b = actualizar.buscar()
         self.assertEqual((b["hay"], b["lista"], b["version"], b["baja"], b["actual"]), (True, False, "45.2", 35, "45.1"))
         self.assertEqual(b["novedades"], ["Tercera", "Segunda"])              # la primera ya la tenía
         self.assertEqual(int(b["cuando"]), 1798047299)
 
     def test_si_el_equipo_no_dice_sus_capas_se_le_pregunta_al_registro(self):
         with self.con(despliegue("sha256:vieja", booted=True)):
-            self.assertEqual(actualizar.buscar("http")["baja"], 35)
+            self.assertEqual(actualizar.buscar()["baja"], 35)
         with self.con(despliegue("sha256:otra", booted=True)):               # ya no está publicada: no se inventa un número
-            self.assertIsNone(actualizar.buscar("http")["baja"])
+            self.assertIsNone(actualizar.buscar()["baja"])
 
     def test_al_dia(self):
         self.registro.pedidos.clear()
         with self.con(despliegue("sha256:nueva", booted=True)):
-            b = actualizar.buscar("http")
+            b = actualizar.buscar()
         self.assertEqual((b["hay"], b["baja"], b["novedades"]), (False, 0, []))
         self.assertFalse([p for p in self.registro.pedidos if "blobs" in p])   # con la huella basta
 
     def test_ya_espera_al_reinicio(self):
         with self.con(despliegue("sha256:nueva", "45.2", staged=True), despliegue("sha256:vieja", booted=True)):
-            b = actualizar.buscar("http")
+            b = actualizar.buscar()
         self.assertEqual((b["hay"], b["lista"]), (True, True))
 
     def test_sin_internet_y_sin_version_publicada(self):
         with self.con(despliegue("sha256:vieja", booted=True)), mock.patch.object(actualizar.urllib.request, "urlopen", side_effect=actualizar.urllib.error.URLError("no")), \
                 self.assertRaises(actualizar.Fallo) as f:
-            actualizar.buscar("http")
+            actualizar.buscar()
         self.assertEqual(f.exception.clave, "sin-internet")
         with self.con(), self.assertRaises(actualizar.Fallo) as f:
-            actualizar.buscar("http")
+            actualizar.buscar()
         self.assertEqual(f.exception.clave, "sin-imagen")
 
     def test_el_pase_solo_se_pide_por_https(self):
@@ -142,6 +146,23 @@ class Piezas(unittest.TestCase):
         for texto in ("ostree-image-signed:docker://ghcr.io/a/b:testing", "ostree-unverified-registry:ghcr.io/a/b:testing", "docker://ghcr.io/a/b:testing",
                       "ostree-unverified-image:docker://ghcr.io/a/b:testing", "ghcr.io/a/b:testing"):
             self.assertEqual(actualizar.referencia(texto), "ghcr.io/a/b:testing")
+
+    def test_de_donde_se_baja(self):
+        with tempfile.TemporaryDirectory() as c:
+            carpeta = Path(c)
+            (carpeta / "registries.conf.d").mkdir()
+            (carpeta / "registries.conf").write_text('unqualified-search-registries = ["docker.io"]\n[[registry]]\nlocation = "ghcr.io"\n')
+            (carpeta / "registries.conf.d/50-a.conf").write_text('[[registry]]\nprefix = "ghcr.io/yo"\nlocation = "espejo.casa:5000/copias"\ninsecure = true\n')
+            (carpeta / "registries.conf.d/60-roto.conf").write_text("esto no es TOML [[")
+            with mock.patch.object(actualizar, "REGISTROS", carpeta):
+                self.assertEqual(actualizar.donde("ghcr.io/yo/andromeda:testing"), ("espejo.casa:5000/copias/andromeda:testing", "http"))
+                self.assertEqual(actualizar.donde("ghcr.io/yotra/andromeda:testing"), ("ghcr.io/yotra/andromeda:testing", "https"))
+                self.assertEqual(actualizar.donde("quay.io/yo/andromeda:testing"), ("quay.io/yo/andromeda:testing", "https"))
+
+    def test_las_etiquetas_salen_del_despliegue(self):
+        config = {"ostree.container.image-config": json.dumps({"config": {"Labels": {"org.andromedalinux.novedades": "[]"}}}), "ostree.manifest": "esto no es JSON"}
+        d = actualizar._despliegue({"version": "45.2", "base-commit-meta": config})
+        self.assertEqual((d["etiquetas"], d["capas"]), ({"org.andromedalinux.novedades": "[]"}, []))
 
     def test_que_despliegue_es_cual(self):
         def con(*ds):
@@ -274,6 +295,13 @@ class Orden(unittest.TestCase):
             _, texto = self.decir("estado", "--json", despliegues=lambda e=espera: {**d, "espera": e}, avance=lambda: {"fase": "lista"}, advertencia=lambda: "")
             e = json.loads(texto)
             self.assertEqual((e["avance"].get("fase"), e["actual"]), (fase, {"version": "45.1", "huella": "h", "cuando": 1}))
+        # Lo que trae la que está esperando sale de su propia etiqueta, sin internet.
+        nueva = {**d["actual"], "version": "45.2", "etiquetas": {actualizar.ETIQUETA_NOVEDADES: json.dumps([{"id": "x9", "es": "Una cosa", "en": "A thing"}])}}
+        _, texto = self.decir("estado", "--json", despliegues=lambda: {**d, "espera": nueva}, avance=lambda: {"fase": "fallo", "motivo": "lleno"}, advertencia=lambda: "bateria")
+        e = json.loads(texto)
+        self.assertEqual(e["espera"]["novedades"], ["Una cosa"])
+        self.assertIn("espacio", e["avance"]["mensaje"])
+        self.assertIn("batería", e["advertencia_texto"])
 
     def test_buscar_en_palabras(self):
         b = {"hay": True, "lista": False, "version": "45.2", "cuando": 0, "baja": 22_000_000, "novedades": ["Algo"], "actual": "45.1"}

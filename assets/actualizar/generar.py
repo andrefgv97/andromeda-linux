@@ -44,7 +44,7 @@ TUBO_Y, CODO_X, CODO, GRUESO = 74, 770, 110, 56
 BAJADA_X = CODO_X + CODO
 RECEPTOR = (800, 206, 160 - 16, 170)     # dónde va y cuánto mide
 VENTANA = (822 - 800, 24, 100, 104)      # el hueco, dentro del receptor
-LETRERO = (540, 380, 390, 78)            # el letrero que dice cómo va
+LETRERO = (540, 391, 390, 74)            # el letrero que dice cómo va
 CHAPA = (30, 7, 118, 25)                 # la plaquita de donde sale el tubo
 CUELLO = 44                              # lo que mide el tubito del que cuelga el manómetro
 
@@ -139,7 +139,7 @@ def pared():
     d, _ = distancia(x, y)
     m = (np.abs(d) < 1).astype(np.float32)
     m = np.maximum(m, bulto(*RECEPTOR, 10))
-    m = np.maximum(m, bulto(542, 472, 386, 80, 40))
+    m = np.maximum(m, bulto(542, 480, 386, 80, 40))
     m = np.maximum(m, bulto(*LETRERO, 9))
     m = np.maximum(m, bulto(*CHAPA, 4))
     m = np.maximum(m, (np.hypot(x - 600, y - 208) < 54).astype(np.float32))
@@ -245,9 +245,9 @@ def receptor():
     piezas += f'<path d="M{vx} {vy + vh} V{vy + 62} A{vw / 2} 62 0 0 1 {vx + vw} {vy + 62} V{vy + vh} Z" fill="url(#cristal)"/><path d="M{vx + 18} {vy + vh - 16} V{vy + 66} Q{vx + 22} {vy + 30} {vx + 62} {vy + 16}" fill="none" stroke="#fff" stroke-opacity=".50" stroke-width="7" stroke-linecap="round" filter="url(#b1)"/>'
     encima(a, svg(W, H, piezas, LATON + '<linearGradient id="cristal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DDEBFF" stop-opacity=".26"/><stop offset=".4" stop-color="#fff" stop-opacity=".03"/><stop offset=".72" stop-color="#fff" stop-opacity=".09"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>'))
     guardar(a, "receptor-frente")
-    # La luz, blanca: QML la tiñe.
-    foco = svg(68, 68, '<circle cx="34" cy="34" r="22" fill="#fff" opacity=".75" filter="url(#b9)"/><circle cx="34" cy="34" r="12" fill="#fff"/>', LATON)
-    guardar(foco, "foco")
+    # La luz de la ventanilla, de los cuatro colores.
+    for nombre, tono in (("ambar", "#FFC04D"), ("cian", "#6FF0FF"), ("verde", "#5CFFB4"), ("rojo", "#FF5A6E")):
+        guardar(svg(68, 68, f'<circle cx="34" cy="34" r="21" fill="{tono}" opacity=".72" filter="url(#b9)"/><circle cx="34" cy="34" r="12" fill="{tono}"/><circle cx="33" cy="32" r="7" fill="#fff" opacity=".75" filter="url(#b1)"/>', LATON), f"foco-{nombre}")
 
 
 def manometro():
@@ -287,7 +287,7 @@ def letrero():
     m = caja(H, W, MARGEN, MARGEN, w, h, 18)
     onda = suave(azar.random((H, W)), 16)
     onda = (onda - onda.mean()) / onda.std()
-    luz = 0.215 - 0.075 * (y - MARGEN) / h + 0.010 * onda + 0.16 * canto(m, 12, 2.0) + grano(H, W, 0.0045)
+    luz = 0.250 - 0.080 * (y - MARGEN) / h + 0.010 * onda + 0.16 * canto(m, 12, 2.0) + grano(H, W, 0.0045)
     luz += 0.11 * np.exp(-(((x - MARGEN) / w - 0.16 - 0.10 * (y - MARGEN) / h) / 0.055) ** 2) + 0.05 * np.exp(-(((x - MARGEN) / w - 0.27 - 0.10 * (y - MARGEN) / h) / 0.016) ** 2)
     color = luz[..., None] * tinta("#5E63D6") * np.array([0.90, 0.95, 1.18]) * 1.15
     # Los despostillados: se ve la lámina, y alrededor el óxido.
@@ -322,7 +322,7 @@ def boton():
     R = 40 * E
     y, x = np.mgrid[0:H, 0:W].astype(np.float32)
     m = caja(H, W, MARGEN, MARGEN, w, h, R)
-    luz = 0.60 + 0.26 * np.exp(-((y - MARGEN) / h / 0.20) ** 2) - 0.22 * (y - MARGEN) / h + 0.13 * (ruido(H, W, (1.5, 240), 2) - 0.5) + 0.40 * canto(m, 14) + grano(H, W, 0.007)
+    luz = 0.60 + 0.26 * np.exp(-((y - MARGEN) / h / 0.20) ** 2) - 0.22 * (y - MARGEN) / h + 0.07 * (ruido(H, W, (1.5, 240), 2) - 0.5) + 0.40 * canto(m, 14) + grano(H, W, 0.007)
     aro = np.dstack([np.clip(luz[..., None] * tinta("#E5B253") * 1.28, 0, 1), m]).astype(np.float32)
     pozo = caja(H, W, MARGEN + 16, MARGEN + 16, w - 32, h - 32, R - 16)
     aro[..., :3] = aro[..., :3] * (1 - pozo[..., None]) + pozo[..., None] * np.array([0.030, 0.018, 0.060])
@@ -402,8 +402,8 @@ def sellos():
             m = m.resize((w, h), Image.LANCZOS)
             forma = np.asarray(m, np.float32) / 255
             junta = np.asarray(m.filter(ImageFilter.GaussianBlur(3)), np.float32) / 255
-            falta = escalon(0.60, 0.80, ruido(h, w, 6, 3) * 0.62 + ruido(h, w, (70, 130), 2) * 0.52)
-            alfa = forma * (0.80 + 0.5 * np.clip(forma - junta, 0, 1)) * (1 - 0.9 * falta) * (0.86 + 0.14 * ruido(h, w, 2, 1))
+            falta = escalon(0.66, 0.86, ruido(h, w, 6, 3) * 0.62 + ruido(h, w, (70, 130), 2) * 0.52)
+            alfa = forma * (0.80 + 0.5 * np.clip(forma - junta, 0, 1)) * (1 - 0.8 * falta) * (0.86 + 0.14 * ruido(h, w, 2, 1))
             guardar(np.dstack([np.full((h, w), c) for c in color] + [alfa]), f"sello-{clave}-{idioma}")
 
 
@@ -440,13 +440,12 @@ def barra():
             LATON + '<radialGradient id="es" cx=".40" cy=".28" r=".90"><stop offset="0" stop-color="#5BE3E6"/><stop offset=".45" stop-color="#12939E"/><stop offset="1" stop-color="#06434E"/></radialGradient>')
     a[..., :3] += (grano(n, n, 0.012) * m)[..., None]
     guardar(a, "barra")
+    # La flecha da la vuelta como el reloj: empieza a la derecha, pasa por abajo y la punta va arriba.
     rr = 24
-    a0, a1 = math.radians(-52), math.radians(218)
+    a0, a1 = math.radians(24), math.radians(312)
     x0, y0, x1, y1 = c + rr * math.cos(a0), c + rr * math.sin(a0), c + rr * math.cos(a1), c + rr * math.sin(a1)
-    # La punta sigue la vuelta: se abre donde termina el arco.
-    px, py = x0, y0
-    tx, ty = math.sin(a0), -math.cos(a0)
-    punta = f"M{px + 17 * tx:.1f} {py + 17 * ty:.1f} L{px - 15 * ty - 2 * tx:.1f} {py + 15 * tx - 2 * ty:.1f} L{px + 15 * ty - 2 * tx:.1f} {py - 15 * tx - 2 * ty:.1f} Z"
+    tx, ty, nx, ny = -math.sin(a1), math.cos(a1), math.cos(a1), math.sin(a1)
+    punta = f"M{x1 + 18 * tx:.1f} {y1 + 18 * ty:.1f} L{x1 + 15 * nx - 3 * tx:.1f} {y1 + 15 * ny - 3 * ty:.1f} L{x1 - 15 * nx - 3 * tx:.1f} {y1 - 15 * ny - 3 * ty:.1f} Z"
     flecha = f'<path d="M{x0:.1f} {y0:.1f} A{rr} {rr} 0 1 1 {x1:.1f} {y1:.1f}" fill="none" stroke-width="10.500" stroke-linecap="round"/><path d="{punta}" stroke-width="3" stroke-linejoin="round"/>'
     guardar(svg(n, n, f'<g transform="translate(1.500 3)" stroke="#032B33" fill="#032B33" opacity=".7">{flecha}</g><g stroke="#F4FFFF" fill="#F4FFFF">{flecha}</g>'), "barra-flecha")
     halo = suave((r < 0.70).astype(np.float32), 9)

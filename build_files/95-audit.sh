@@ -142,6 +142,8 @@ for rule in "${ROOT}"/usr/share/polkit-1/rules.d/*.rules "${ROOT}"/etc/polkit-1/
         who="solo administradores"
     elif [[ -n "${service_users}" ]]; then
         who="solo la cuenta del servicio ${service_users}"
+    elif grep -q 'subject\.active && subject\.local' "${rule}"; then
+        who="solo quien está frente al equipo"
     else
         who="cualquier usuario del equipo"
     fi

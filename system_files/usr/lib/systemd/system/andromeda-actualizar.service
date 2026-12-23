@@ -12,6 +12,8 @@ Type=exec
 # Si la automática ya iba en camino, se sigue desde donde iba: lo bajado no se pierde.
 ExecStartPre=-/usr/bin/systemctl stop uupd.service uupd-manual.service rpm-ostreed-automatic.service
 ExecStart=/usr/libexec/andromeda-actualizar
+# La luz de la barra mira este archivo: que no se quede si el programa se cierra de golpe.
+ExecStopPost=/usr/bin/rm -f /run/andromeda/actualizando
 RuntimeDirectory=andromeda
 RuntimeDirectoryPreserve=yes
 TimeoutStopSec=30

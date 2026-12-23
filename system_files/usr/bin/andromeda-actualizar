@@ -54,11 +54,16 @@ def empezar():
 def estado():
     d = actualizar.despliegues()
     limpio = {k: v and {c: v[c] for c in ("version", "huella", "cuando")} for k, v in d.items()}
+    if d["espera"]:
+        limpio["espera"]["novedades"] = actualizar.lo_que_trae(d["espera"].get("etiquetas") or {})
     avance = actualizar.avance()
-    # Lo que se dijo de una versión anterior ya no cuenta si después se reinició con ella.
+    # Lo que se dijo de una versión anterior ya no cuenta si después se quitó.
     if avance.get("fase") == "lista" and not d["espera"]:
         avance = {}
-    return {**limpio, "avance": avance, "advertencia": actualizar.advertencia(),
+    if avance.get("fase") == "fallo":
+        avance = {**avance, "mensaje": actualizar.explicar(avance.get("motivo"))}
+    ojo = actualizar.advertencia()
+    return {**limpio, "avance": avance, "advertencia": ojo, "advertencia_texto": actualizar.advertir(ojo),
             "novedades": [t(n["es"], n["en"]) for n in actualizar.novedades_locales()[:6]]}
 
 
@@ -117,8 +122,8 @@ def traer(en_json):
             decir_nueva(b)
     except actualizar.Fallo:
         pass                                     # el servicio lo intenta de todos modos, y con paciencia
-    if aviso := actualizar.advertencia():
-        print(f"\n  {Color.amarillo}{t(*actualizar.ADVERTENCIAS[aviso])}{Color.fin}")
+    if aviso := actualizar.advertir(actualizar.advertencia()):
+        print(f"\n  {Color.amarillo}{aviso}{Color.fin}")
     print()
     motivo = empezar()
     if motivo:

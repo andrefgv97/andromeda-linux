@@ -10,8 +10,9 @@ traiga la baja latencia, que el audio vaya en tiempo real, que un clic en la luz
 encienda el modo, que Plasma calle los avisos y no suspenda, que todo vuelva si el servicio se
 muere de golpe, que Guitarix y Ardour abran, que «¿Por qué no suena?» encuentre y arregle lo que
 se corta, que el Modo Escenario ponga la letra y los visuales y calle todo lo demás, que el dock
-reconozca las ventanas propias y que la terminal salude. La máquina tiene UEFI y una tarjeta de audio con entrada y salida (muda); de
-la red solo ve el registro con las dos versiones.
+reconozca las ventanas propias, que la terminal salude y que el botón «Actualizar ahora» traiga una
+versión inventada, con los permisos de una cuenta normal. La máquina tiene UEFI y una tarjeta de
+audio con entrada y salida (muda); de la red solo ve el registro con las dos versiones.
 
 Las imágenes no se tocan: lo que la prueba necesita por dentro (pruebas/arranque/equipo) se escribe
 en el disco ya instalado, donde van las cosas de cada equipo.
@@ -27,6 +28,8 @@ SPDX-License-Identifier: GPL-2.0-or-later
 import argparse
 import base64
 import contextlib
+import gzip
+import hashlib
 import io
 import json
 import os
@@ -35,7 +38,9 @@ import shutil
 import socket
 import subprocess
 import sys
+import tarfile
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -77,8 +82,8 @@ class Version:
         self.crudo, cabeza = self._pide("manifests", etiqueta, Accept=MANIFIESTO)
         self.huella = cabeza["Docker-Content-Digest"]
         self.capas = {c["digest"]: c["size"] for c in json.loads(self.crudo)["layers"]}
-        ajustes = json.loads(self._pide("blobs", json.loads(self.crudo)["config"]["digest"])[0])
-        self.letreros = ajustes.get("config", {}).get("Labels") or {}
+        self.ajustes = json.loads(self._pide("blobs", json.loads(self.crudo)["config"]["digest"])[0])
+        self.letreros = self.ajustes.get("config", {}).get("Labels") or {}
 
     def _pide(self, que, cual, datos=None, metodo="GET", **cabezas):
         pedido = urllib.request.Request(f"http://{REGISTRO}/v2/{self.repo}/{que}/{cual}", datos, cabezas, method=metodo)
@@ -87,6 +92,35 @@ class Version:
 
     def etiquetar(self, etiqueta):
         self._pide("manifests", etiqueta, self.crudo, "PUT", **{"Content-Type": MANIFIESTO})
+
+    def _sube(self, crudo):
+        """Una pieza al registro: se pide lugar y se deja completa. Devuelve su huella."""
+        huella = "sha256:" + hashlib.sha256(crudo).hexdigest()
+        _, cabezas = self._pide("blobs", "uploads/", b"", "POST")
+        lugar = urllib.parse.urljoin(f"http://{REGISTRO}/", cabezas["Location"])
+        pedido = urllib.request.Request(f"{lugar}{'&' if '?' in lugar else '?'}digest={huella}", crudo, {"Content-Type": "application/octet-stream"}, method="PUT")
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(pedido):
+            return huella
+
+    def inventar(self, etiqueta, version, megas, novedad):
+        """Una versión más nueva que nadie compiló: esta misma, con una capa de relleno que haya que bajar."""
+        tira = io.BytesIO()
+        with tarfile.open(fileobj=tira, mode="w") as t:
+            relleno = tarfile.TarInfo("usr/share/andromeda/relleno-de-prueba")
+            relleno.size, relleno.mode, relleno.mtime = megas * 1_000_000, 0o644, 1
+            t.addfile(relleno, io.BytesIO(os.urandom(relleno.size)))
+        capa = gzip.compress(tira.getvalue(), 1, mtime=0)
+        ajustes, manifiesto = json.loads(json.dumps(self.ajustes)), json.loads(self.crudo)
+        ajustes["rootfs"]["diff_ids"].append("sha256:" + hashlib.sha256(tira.getvalue()).hexdigest())
+        ajustes.setdefault("history", []).append({"created": "2026-12-24T00:00:00Z", "created_by": "relleno de prueba"})
+        letreros = ajustes["config"].setdefault("Labels", {})
+        letreros["org.opencontainers.image.version"] = version
+        letreros["org.andromedalinux.novedades"] = json.dumps([{"id": "inventada", "es": novedad, "en": novedad}, *json.loads(letreros.get("org.andromedalinux.novedades", "[]"))])
+        cuerpo = json.dumps(ajustes).encode()
+        manifiesto["config"].update(digest=self._sube(cuerpo), size=len(cuerpo))
+        manifiesto["layers"].append({"mediaType": "application/vnd.oci.image.layer.v1.tar+gzip", "digest": self._sube(capa), "size": len(capa)})
+        self._pide("manifests", etiqueta, json.dumps(manifiesto).encode(), "PUT", **{"Content-Type": MANIFIESTO})
+        return Version(self.repo, etiqueta)
 
     def baja_sobre(self, otra):
         """Los bytes que descarga quien ya tiene la otra: las capas que no comparten."""
@@ -352,7 +386,7 @@ def juzgar_cambio(datos, vieja, nueva):
     pide(uno("vieja_escritorio") == "si", "la versión publicada no cargó el escritorio")
     pide(versiones("vieja_versiones").get("encendida") == vieja.huella, f"no se instaló la versión publicada: {uno('vieja_versiones')}")
     medida = dict(re.findall(r"(\w+)=(\d+)", uno("actualizar")))
-    pide(versiones("vieja_despues").get("espera") == nueva.huella and uno("actualizar_dice").startswith("Lista."),
+    pide(versiones("vieja_despues").get("espera") == nueva.huella and "Lista." in uno("actualizar_dice"),
          f"«andromeda actualizar» no dejó lista la versión nueva: {uno('actualizar')} · {uno('actualizar_dice')} · {datos.get('actualizar_registro')}")
     pide(quedo.get("anterior") == vieja.huella, f"no quedó guardada la versión anterior: {uno('nueva_versiones')}")
     pide(uno("regreso_escritorio") == "si" and versiones("regreso_versiones").get("encendida") == vieja.huella,
@@ -363,6 +397,33 @@ def juzgar_cambio(datos, vieja, nueva):
     if nueva.misma_base(vieja) and capas > 450:
         avisos.append(f"con la misma base, actualizar no debería bajar {capas:.0f} MB: ¿alguna capa dejó de salir idéntica?")
     return fallos, avisos, notas
+
+
+def juzgar_boton(datos, inventada, nueva):
+    """«Actualizar ahora»: la encontró, la bajó y la dejó lista, apretando el botón desde una cuenta normal."""
+    fallos, notas = [], []
+
+    def como_json(clave):
+        try:
+            return json.loads(datos.get(clave, [""])[-1])
+        except ValueError:
+            return {}
+
+    def pide(condicion, texto):
+        if not condicion:
+            fallos.append(texto)
+
+    version = inventada.letreros["org.opencontainers.image.version"]
+    vio, fases, quedo, estado = (como_json(f"boton_{c}") for c in ("busca", "fases", "versiones", "estado"))
+    pesa = inventada.baja_sobre(nueva)
+    pide(vio.get("hay") is True and vio.get("lista") is False and vio.get("version") == version and vio.get("baja") == pesa and vio.get("novedades") == ["Una cosa inventada"],
+         f"«Actualizar ahora» no vio la versión nueva como es ({version}, {pesa} bytes): {datos.get('boton_busca')}")
+    pide({"buscando", "bajando", "preparando", "lista"} <= set(fases or []), f"el botón no trajo la versión: {datos.get('boton_fases')} · {datos.get('boton_registro')}")
+    pide((quedo or ["", ""])[1] == inventada.huella, f"el botón no dejó lista la versión: {datos.get('boton_versiones')}")
+    pide(estado.get("espera") == version and estado.get("novedades") == ["Una cosa inventada"], f"el equipo no sabe qué trae la que espera: {datos.get('boton_estado')}")
+    pide(datos.get("boton_ajeno", [""])[-1] == "permiso", f"el permiso del botón alcanza a quien no está frente al equipo: {datos.get('boton_ajeno')}")
+    notas.append(f"el botón trajo {pesa / 1e6:.0f} MB en {datos.get('boton_tardo', ['?'])[-1]} s; fases: {fases}")
+    return fallos, [], notas
 
 
 def juzgar(datos):
@@ -488,6 +549,7 @@ def main():
     preparar_equipo(disco, pedido.destino, "vieja" if vieja else "nueva")
     # Ya instalada la anterior, el canal pasa a tener la nueva: lo que encontrará al actualizarse.
     nueva.etiquetar(etiqueta)
+    inventada = nueva.inventar("inventada", "99.20270101", 120, "Una cosa inventada")
 
     datos, luz, fin = {}, None, False
     arranque = PantallaDeArranque()
@@ -508,7 +570,7 @@ def main():
             corte = nuevo.rfind("\n") + 1
             leido = leido_antes + corte
             for renglon in nuevo[:corte].splitlines():
-                m = re.search(r"ANDROMEDA (dato|foto|luz|tecla|clic|pulsa|fin|fase|reinicio) ?(.*)", renglon.rstrip())
+                m = re.search(r"ANDROMEDA (dato|foto|luz|tecla|clic|pulsa|publica|fin|fase|reinicio) ?(.*)", renglon.rstrip())
                 if not m:
                     continue
                 que, resto = m.groups()
@@ -530,6 +592,9 @@ def main():
                     maquina.clic(*map(int, resto.split()))
                 elif que == "pulsa":
                     maquina.pulsa(*resto.split())
+                elif que == "publica":
+                    inventada.etiquetar(etiqueta)
+                    print(f"   el canal tiene ahora la {inventada.letreros['org.opencontainers.image.version']}: {inventada.huella}", flush=True)
                 elif que == "fase":
                     print(f"── se reinicia: {resto}", flush=True)
                     if resto == "nueva":
@@ -550,7 +615,7 @@ def main():
         maquina.apagar()
         disco.unlink(missing_ok=True)
 
-    fallos, avisos, notas = (a + b for a, b in zip(juzgar_cambio(datos, vieja, nueva), juzgar(datos), strict=True))
+    fallos, avisos, notas = (a + b + c for a, b, c in zip(juzgar_cambio(datos, vieja, nueva), juzgar_boton(datos, inventada, nueva), juzgar(datos), strict=True))
     if not fin:
         fallos.insert(0, "la máquina no terminó sus pruebas")
         print("── Final del puerto serie", flush=True)
