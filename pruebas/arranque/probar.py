@@ -156,6 +156,15 @@ def preparar_equipo(disco, destino, fase):
         etc = next((raiz / "ostree/deploy/default/deploy").glob("*.0/etc"))
         var = raiz / "ostree/deploy/default/var"
         escribir(etc / "locale.conf", "LANG=es_MX.UTF-8\n", "locale_t")
+        # Un puente, solo para lo publicado antes del 23 dic 2026: en un disco como este, sin /boot en
+        # fstab, esas versiones lo desmontaban antes de guardar la actualización y se perdía. Ya va
+        # arreglado en la imagen (build_files/50-updates.sh), pero quien guarda la nueva al apagar es la
+        # vieja. El invitado lo quita en cuanto arranca la nueva, que se tiene que valer sola.
+        if not (etc.parent / "usr/lib/systemd/system/boot.automount").is_symlink():
+            print("   lo publicado todavía pierde las actualizaciones en un disco así: va con puente", flush=True)
+            puente = etc / "systemd/system/boot.automount"
+            puente.symlink_to("/dev/null")
+            etiquetar(puente, "systemd_unit_file_t")
         # La actualización se busca donde siempre, pero ese lugar es el registro de aquí al lado.
         servidor = destino.rsplit("/", 1)[0]
         escribir(etc / "containers/registries.conf.d/99-prueba.conf",
@@ -285,6 +294,7 @@ def juzgar_cambio(datos, vieja, nueva):
 
     quedo = versiones("nueva_versiones")
     pide(quedo.get("encendida") == nueva.huella, f"la versión encendida no es la nueva: {uno('nueva_versiones')} · al apagar: {uno('cierre')} · /boot: {uno('montado')}")
+    pide(uno("automontaje") == "masked /usr/lib/systemd/system/boot.automount", f"la versión nueva no protege /boot al apagar: {uno('automontaje')}")
     conservado = dict(re.findall(r"(\w+)=(\S*)", uno("conservado")))
     pide({"prueba", "wheel"} <= set(conservado.get("cuenta", "").split(",")) and conservado.get("ajuste") == "si" and conservado.get("idioma") == "es_MX.UTF-8",
          f"no se conservó lo de la persona: {uno('conservado')}")

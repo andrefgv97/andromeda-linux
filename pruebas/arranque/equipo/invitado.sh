@@ -126,6 +126,14 @@ sleep 45
 pkill -u "${quien}" -i -f 'steam|yafti|plasma-welcome|org.andromeda.despegue' 2>/dev/null
 sleep 5
 
+# Si la versión anterior necesitó el puente (ver preparar_equipo en probar.py), aquí se quita: desde
+# ahora protege a /boot lo que trae la imagen.
+if [[ -L /etc/systemd/system/boot.automount ]]; then
+    rm -f /etc/systemd/system/boot.automount
+    systemctl daemon-reload
+fi
+dato automontaje "$(systemctl show -P LoadState boot.automount) $(systemctl show -P FragmentPath boot.automount)"
+
 # Cómo le fue a ostree al guardar esta versión, en el apagado anterior: ahí es donde puede fallar
 # una actualización que ya decía «Lista».
 dato cierre "$(journalctl -b -1 -q --no-pager -o cat -u ostree-finalize-staged.service 2>/dev/null | grep -vE '^(Starting|Started|Stopping|Stopped|Finished) ' | tail -n 4 | tr '\n' ' ')"
