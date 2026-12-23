@@ -15,6 +15,7 @@ import QtMultimedia
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5Support
+import org.kde.plasma.workspace.dbus as DBus
 import org.andromeda.estilo
 
 PlasmoidItem {
@@ -82,9 +83,21 @@ PlasmoidItem {
         }
     }
 
-    // Si cambian el tempo o el compás mientras suena, se arma el compás nuevo.
+    // Si cambian el tempo, el compás o la tonalidad mientras suena, se arma el compás nuevo.
     onBpmChanged: if (encendido) espera.restart()
     onTiemposChanged: if (encendido) espera.restart()
+
+    DBus.SignalWatcher {
+        busType: DBus.BusType.Session
+        service: "org.andromedalinux.Afinado"
+        path: "/org/andromedalinux/Afinado"
+        iface: "org.andromedalinux.Afinado"
+        function dbusPuesta(tonalidad) {
+            if (raiz.encendido) {
+                espera.restart();
+            }
+        }
+    }
 
     Timer {
         id: espera

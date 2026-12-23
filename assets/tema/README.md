@@ -12,4 +12,4 @@ Todo lo del tema se genera con números, sin fotos ni sonidos ajenos:
 
 Para regenerar: `assets/tema/generar.sh` (python3 con numpy, scipy y pillow; ffmpeg con libvorbis).
 
-Las letras vienen de google/fonts: Syncopate (licencia Apache 2.0) y Tomorrow (licencia SIL OFL 1.1). Sus licencias van en `/usr/share/licenses/andromeda-fonts/`.
+Las letras vienen de google/fonts: Syncopate y Permanent Marker (licencia Apache 2.0) y Tomorrow (licencia SIL OFL 1.1). Sus licencias van en `/usr/share/licenses/andromeda-fonts/`.

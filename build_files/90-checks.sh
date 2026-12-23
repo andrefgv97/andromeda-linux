@@ -129,7 +129,7 @@ for archivo in qmldir Estilo.qml Tarjeta.qml Boton.qml Medidor.qml Interruptor.q
     cielo.png cielo@2x.png; do
     [[ -s "${ROOT}${estilo}/${archivo}" ]]
 done
-for widget in metronomo sistema sonando ideas afinador cielo letra sesiones; do
+for widget in metronomo sistema sonando ideas afinador cielo letra sesiones tono; do
     paquete="/usr/share/plasma/plasmoids/org.andromeda.${widget}"
     [[ "$(jq -r '.KPlugin.Id' "${ROOT}${paquete}/metadata.json")" == "org.andromeda.${widget}" ]]
     [[ -s "${ROOT}${paquete}/contents/ui/main.qml" ]]
@@ -231,8 +231,8 @@ if [[ -z "${ROOT}" ]]; then
     [[ "$(stat -c %s "${compas}")" -eq $((44 + 120000 * 2)) ]]
 fi
 
-# «Se me fue», Ecos, Cabinas y Cuarentena: sus programas, sus ventanas y lo que usan.
-for programa in /usr/bin/andromeda-semefue /usr/bin/andromeda-ecos /usr/bin/andromeda-cabina /usr/bin/andromeda-cuarentena \
+# «Se me fue», Ecos, Cabinas, Cuarentena y ¿Por qué no suena?: sus programas, sus ventanas y lo que usan.
+for programa in /usr/bin/andromeda-semefue /usr/bin/andromeda-ecos /usr/bin/andromeda-cabina /usr/bin/andromeda-cuarentena /usr/bin/andromeda-suena \
     /usr/libexec/andromeda-cabina-interior /usr/libexec/andromeda-cuarentena-dentro; do
     [[ -x "${ROOT}${programa}" ]]
     python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${programa}"
@@ -241,7 +241,7 @@ done
 bash -n "${ROOT}/usr/libexec/andromeda-ventana"
 # Cada ventana tiene su programa (paso 76), y su acceso del menú dice cuál es: por ahí la
 # reconoce el dock.
-for ventana in despegue ecos cabinas cuarentena estudio; do
+for ventana in despegue ecos cabinas cuarentena estudio suena escenario; do
     cmp -s "${ROOT}/usr/bin/plasmawindowed" "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}"
     [[ -x "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}" ]]
     acceso="${ROOT}/usr/share/applications/andromeda-${ventana}.desktop"
@@ -250,10 +250,13 @@ for ventana in despegue ecos cabinas cuarentena estudio; do
     grep -qx 'SingleMainWindow=true' "${acceso}"
 done
 [[ -s "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.ideas/contents/ui/SeMeFue.qml" ]]
-declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Cursor Letrero Etiqueta Tecla Nueva Cambios" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid")
+declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Cursor Letrero Etiqueta Tecla Nueva Cambios" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid"
+    [suena]="Pedalera Pedal Cable Bafle Letrero")
 declare -A dibujos=([ecos]="disco disco-luz brazo" [cabinas]="espuma marco vidrio consola tornillo letrero letrero-vidrio tecla tecla-luz boton-rojo"
-    [cuarentena]="capsula-atras capsula-frente papel broche franjas sello-peligroso-es sello-sospechoso-es sello-nada-raro-es sello-sin-probar-es sello-peligroso-en")
-for ventana in ecos cabinas cuarentena; do
+    [cuarentena]="capsula-atras capsula-frente papel broche franjas sello-peligroso-es sello-sospechoso-es sello-nada-raro-es sello-sin-probar-es sello-peligroso-en"
+    [suena]="tablero pedal-entrada pedal-programa pedal-suyo pedal-equipo perilla perilla-marca mirilla mirilla-vidrio aguja aguja-vidrio pisada pisada-abajo
+        foco-apagado foco-encendido foco-ambar foco-rojo cinta-1 cinta-2 cinta-3 clavija clavija-suelta bafle cono cono-luz letrero sudo nota-1 nota-2")
+for ventana in ecos cabinas cuarentena suena; do
     paquete="/usr/share/plasma/plasmoids/org.andromeda.${ventana}"
     [[ "$(jq -r '.KPlugin.Id' "${ROOT}${paquete}/metadata.json")" == "org.andromeda.${ventana}" ]]
     [[ "$(jq -r '.NoDisplay' "${ROOT}${paquete}/metadata.json")" == true ]]
@@ -267,7 +270,7 @@ for ventana in ecos cabinas cuarentena; do
     grep -q "^Exec=/usr/libexec/andromeda-ventana ${ventana}" "${ROOT}/usr/share/applications/andromeda-${ventana}.desktop"
 done
 for unidad in andromeda-semefue.service andromeda-ecos.service andromeda-ecos.timer andromeda-ecos-conectado@.service \
-    andromeda-cabina@.service andromeda-cabinas.slice; do
+    andromeda-cabina@.service andromeda-cabinas.slice andromeda-afinado.service andromeda-escenario.service; do
     [[ -s "${ROOT}/usr/lib/systemd/user/${unidad}" ]]
     # Nada de esto arranca por su cuenta: ni escuchar, ni copiar, ni abrir cabinas.
     estado="$(systemctl --root="${ROOT:-/}" --global is-enabled "${unidad}" 2>/dev/null || true)"
@@ -297,6 +300,67 @@ if [[ -z "${ROOT}" ]]; then
     [[ "$(HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)" andromeda-cuarentena reportes --json | jq -c '.faltan')" == '[]' ]]
     # El demonio de auditoría de Andromeda no existe: la auditoría solo se usa dentro de la máquina.
     [[ "$(systemctl is-enabled auditd.service 2>/dev/null || true)" != "enabled" ]] || echo "auditd viene encendido de la base"
+fi
+
+# ¿Por qué no suena?: el servicio que D-Bus enciende al abrir la ventana, su sonido de prueba y lo que usa.
+grep -qx 'Exec=/usr/bin/andromeda-suena servir' "${ROOT}/usr/share/dbus-1/services/org.andromedalinux.Suena.service"
+[[ -s "${ROOT}/usr/share/andromeda/suena/prueba.oga" ]]
+if [[ -z "${ROOT}" ]]; then
+    for orden in pw-dump pw-record pw-play pw-link wpctl pactl kstart; do
+        command -v "${orden}" >/dev/null
+    done
+    # Sin sonido encendido (como aquí) también contesta, y dice qué falta.
+    [[ "$(HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)" andromeda-suena --json | jq -r '.corte.arreglo[0]')" == reiniciar ]]
+fi
+
+# Sistema afinado: su programa, su rueda con todas sus imágenes, y que oiga y toque de verdad.
+[[ -x "${ROOT}/usr/bin/andromeda-afinado" ]]
+for archivo in /usr/bin/andromeda-afinado /usr/share/andromeda/python/andromeda/{afinado,afinado_servicio,oido,sonidos}.py; do
+    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${archivo}"
+done
+rueda=/usr/share/plasma/plasmoids/org.andromeda.tono
+[[ -s "${ROOT}${rueda}/contents/ui/Rueda.qml" && -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-afinado.svg" ]]
+for imagen in sombra rueda nombres-es nombres-en luz-fija aro remache chinche destello sostenido bemol; do
+    [[ -s "${ROOT}${rueda}/contents/images/${imagen}.png" ]]
+done
+if [[ -z "${ROOT}" ]]; then
+    prueba="$(mktemp -d)"
+    [[ "$(HOME="${prueba}" XDG_RUNTIME_DIR="${prueba}" andromeda-afinado --json | jq -c .)" == '{"activo":false}' ]]
+    HOME="${prueba}" python3 -B -c 'import sys; sys.path.insert(0, "/usr/share/andromeda/python"); from andromeda import afinado, sonidos; sonidos.escribir_tema("cosmico", sys.argv[1], afinado.leer_tono("Fa# menor"))' "${prueba}"
+    [[ -s "${prueba}/andromeda-cosmico/stereo/message-new-instant.oga" ]]
+    rm -rf "${prueba}"
+fi
+
+# Modo Escenario: su programa, su camerino con todas sus imágenes, los tres visuales y lo que calla.
+[[ -x "${ROOT}/usr/bin/andromeda-escenario" ]]
+for archivo in /usr/bin/andromeda-escenario /usr/libexec/andromeda-letra /usr/share/andromeda/python/andromeda/{escenario,escenario_servicio,letras,prestado,pulso}.py; do
+    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${archivo}"
+done
+camerino=/usr/share/plasma/plasmoids/org.andromeda.escenario
+[[ "$(jq -r '.KPlugin.Id, .NoDisplay' "${ROOT}${camerino}/metadata.json" | paste -sd ' ')" == "org.andromeda.escenario true" ]]
+for archivo in main Camerino Atril Telon Reproductor; do
+    [[ -s "${ROOT}${camerino}/contents/ui/${archivo}.qml" ]]
+done
+for visual in galaxia luces surcos; do
+    [[ -s "${ROOT}${camerino}/contents/shaders/${visual}.frag.qsb" ]]
+done
+while read -r imagen; do
+    if [[ ! -s "${ROOT}${camerino}/contents/images/${imagen}" ]]; then
+        echo "::error::Al camerino del Modo Escenario le falta la imagen ${imagen}" >&2
+        exit 1
+    fi
+done < <(grep -oE 'img\("[a-z-]+\.(png|webp)"' "${ROOT}${camerino}/contents/ui/Camerino.qml" | cut -d'"' -f2 | sort -u
+    printf 'gobo-%s.png\n' {galaxia,luces,surcos}{,-luz})
+[[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-escenario.svg" ]]
+[[ -s "${ROOT}/usr/share/fonts/andromeda/PermanentMarker-Regular.ttf" && -s "${ROOT}/usr/share/licenses/andromeda-fonts/PermanentMarker-LICENSE.txt" ]]
+grep -qx 'Exec=/usr/bin/andromeda-escenario pulso' "${ROOT}/usr/share/dbus-1/services/org.andromedalinux.Pulso.service"
+for unidad in uupd rpm-ostreed-automatic; do
+    grep -qx 'ConditionPathExistsGlob=!/run/user/\*/andromeda-escenario/activo' "${ROOT}/usr/lib/systemd/system/${unidad}.service.d/20-andromeda-estudio.conf"
+done
+if [[ -z "${ROOT}" ]]; then
+    compgen -G "/usr/lib*/qt6/plugins/imageformats/libqwebp.so" >/dev/null
+    compgen -G "/usr/lib*/qt6/qml/org/kde/plasma/private/mpris/qmldir" >/dev/null
+    [[ "$(HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)" andromeda-escenario estado --json | jq -c .)" == '{"activo":false}' ]]
 fi
 
 # Modo Estudio: su programa, su rack, sus permisos de tiempo real y los programas de audio.
@@ -372,6 +436,7 @@ if [[ -z "${ROOT}" ]] && command -v fc-list >/dev/null; then
     fc-list : family >"${familias}"
     grep -qx 'Syncopate' "${familias}"
     grep -q 'Tomorrow' "${familias}"
+    grep -qx 'Permanent Marker' "${familias}"
     rm -f "${familias}"
 fi
 if command -v kreadconfig6 >/dev/null; then

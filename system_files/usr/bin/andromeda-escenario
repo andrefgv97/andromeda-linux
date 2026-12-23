@@ -1,0 +1,178 @@
+#!/usr/bin/python3
+"""Modo Escenario: para tocar en vivo.
+
+Encendido, tu pantalla es un atril con la letra en grande (y los acordes, si los trae) y la
+segunda pantalla, visuales que se mueven con tu música. Mientras tanto nadie interrumpe: ni
+avisos, ni sus sonidos por las bocinas del lugar, ni actualizaciones, ni la pantalla que se
+apaga. Al salir, todo vuelve a como estaba.
+
+Las letras van en Música/Letras: .lrc (con la hora de cada verso), ChordPro (con acordes:
+[Am]Noche [G]clara) o .txt. El orden del concierto, en Música/Letras/Repertorio.txt.
+
+    andromeda escenario                cómo va
+    andromeda escenario on | off       salir a escena y volver
+    andromeda escenario repertorio     las canciones, en el orden en que las tocas
+    andromeda escenario letra CANCIÓN  leer una letra aquí mismo
+
+En escena: espacio, → o RePág/AvPág (los pedales de pasar página) avanzan; N y P cambian de
+canción; + y − el tamaño; 1, 2 y 3 el visual; B funde a negro; Esc dos veces, para salir.
+
+Opciones: --json, --sin-ventana (con on: solo el silencio, sin abrir nada).
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import comun, escenario, letras  # noqa: E402
+from andromeda.comun import Color, fila, t  # noqa: E402
+
+
+def sistema(*orden):
+    return subprocess.run(["systemctl", "--user", *orden], capture_output=True, text=True)
+
+
+def encender():
+    """Solo el servicio; la ventana lo llama antes de abrir el atril y los visuales."""
+    if not escenario.estado()["activo"]:
+        sistema("reset-failed", escenario.UNIDAD)
+        hecho = sistema("start", escenario.UNIDAD)
+        if hecho.returncode != 0:
+            return {"activo": False, "error": hecho.stderr.strip()[-200:]}
+        for _ in range(30):
+            if not escenario.estado().get("esperando"):
+                break
+            time.sleep(0.1)
+    return escenario.estado()
+
+
+def apagar():
+    sistema("stop", escenario.UNIDAD)
+    return escenario.estado()
+
+
+def decir(e):
+    comun.titulo(t("Modo Escenario", "Stage Mode"), t("para tocar en vivo", "for playing live"))
+    print()
+    if not e["activo"]:
+        fila(t("Estado", "Status"), t("apagado", "off"))
+        canciones = letras.repertorio()
+        fila(t("Repertorio", "Setlist"), comun.cuantos(len(canciones), t("canción", "song"), t("canciones", "songs")) if canciones
+             else t(f"vacío: pon tus letras en {letras.carpetas()[0]}", f"empty: put your lyrics in {letras.carpetas()[0]}"))
+        print(f"\n  {Color.tenue}{t('Salir a escena: andromeda escenario on', 'Go on stage: andromeda stage on')}{Color.fin}\n")
+        return
+    fila(t("Estado", "Status"), f"{Color.verde}{t('en escena', 'on stage')}{Color.fin} {Color.tenue}{comun.hace(e['desde'])}{Color.fin}")
+    p = e["puesto"]
+    for clave, bien_es, bien_en, mal_es, mal_en, es, en in (
+            ("avisos", "en silencio", "silenced", "siguen saliendo", "still showing", "Avisos", "Notifications"),
+            ("sonidos", "en silencio", "silenced", "pueden sonar", "may sound", "Sus sonidos", "Their sounds"),
+            ("bloqueo", "no se apaga ni se bloquea", "stays on and unlocked", "puede bloquearse", "may lock", "Pantalla", "Screen"),
+            ("suspension", "no se suspende solo", "does not sleep by itself", "puede suspenderse solo", "may sleep by itself", "Equipo", "Computer")):
+        fila(t(es, en), t(bien_es, bien_en) if p.get(clave) else f"{Color.amarillo}{t(mal_es, mal_en)}{Color.fin}")
+    fila(t("Actualizar", "Updates"), t("espera a que termines", "wait until you finish"))
+    print(f"\n  {Color.tenue}{t('Volver: andromeda escenario off', 'Come back: andromeda stage off')}{Color.fin}\n")
+
+
+def leer(archivo, titulo=""):
+    """La letra de un archivo del repertorio, para la ventana."""
+    try:
+        datos = letras.leer(archivo)
+    except OSError:
+        return {"titulo": titulo, "artista": "", "sincronizada": False, "lineas": []}
+    datos["titulo"] = datos["titulo"] or titulo
+    return datos
+
+
+def decir_letra(titulo):
+    archivo = next((a for a in letras.buscar(titulo) if a.is_file()), None)
+    if archivo is None:
+        comun.salir(f"No encontré «{titulo}» en {letras.carpetas()[0]}.", f"I could not find “{titulo}” in {letras.carpetas()[0]}.")
+    datos = letras.leer(archivo)
+    comun.titulo(datos["titulo"] or archivo.stem, datos["artista"])
+    print()
+    for linea in datos["lineas"]:
+        if linea.get("s"):
+            print(f"  {Color.violeta}{linea['x']}{Color.fin}")
+            continue
+        if linea.get("a"):
+            arriba = ""
+            for donde, acorde in linea["a"]:
+                arriba = arriba.ljust(donde) + acorde + " "
+            print(f"  {Color.cian}{arriba.rstrip()}{Color.fin}")
+        print(f"  {linea['x']}")
+    print()
+
+
+def main():
+    argumentos = sys.argv[1:]
+    en_json = "--json" in argumentos
+    sin_ventana = "--sin-ventana" in argumentos
+    argumentos = [a for a in argumentos if a not in ("--json", "--sin-ventana")]
+    orden = argumentos.pop(0) if argumentos else "estado"
+
+    if orden == "servir":
+        from andromeda import escenario_servicio
+        return escenario_servicio.servir()
+    if orden == "soltar":
+        from andromeda import escenario_servicio
+        return escenario_servicio.soltar()
+    if orden == "pulso":
+        from andromeda import pulso
+        return pulso.servir()
+    if orden in ("on", "encender"):
+        if not (en_json or sin_ventana):
+            os.execv("/usr/libexec/andromeda-ventana", ["andromeda-ventana", "escenario", "escena"])
+        e = encender()
+        if e.get("error") and not en_json:
+            comun.salir(f"No se pudo encender el Modo Escenario. ({e['error']})", f"Could not turn on Stage Mode. ({e['error']})")
+        print(json.dumps(e, ensure_ascii=False)) if en_json else decir(e)
+    elif orden in ("off", "apagar"):
+        e = apagar()
+        print(json.dumps(e, ensure_ascii=False) if en_json else t("De vuelta. Todo quedó como estaba.", "Back. Everything is as it was."))
+    elif orden in ("estado", "status"):
+        e = escenario.estado()
+        print(json.dumps(e, ensure_ascii=False)) if en_json else decir(e)
+    elif orden in ("repertorio", "setlist", "canciones"):
+        if en_json:
+            # Con canciones después: ese es el orden nuevo. Así lo guarda la ventana.
+            canciones = letras.guardar_repertorio(argumentos) if argumentos else letras.repertorio()
+            print(json.dumps({"canciones": canciones, "biblioteca": letras.biblioteca(), "archivo": str(letras.ruta_repertorio()), "propio": letras.ruta_repertorio().is_file(),
+                              "carpeta": str(letras.carpetas()[0]), "ajustes": escenario.ajustes()}, ensure_ascii=False))
+            return 0
+        for n, cancion in enumerate(letras.repertorio(), 1):
+            print(f"  {Color.cian}{n:>2}{Color.fin}  {cancion['titulo']}" + ("" if cancion["archivo"] else f"  {Color.tenue}{t('(sin letra)', '(no lyrics)')}{Color.fin}"))
+    elif orden in ("letra", "lyrics"):
+        if not argumentos:
+            comun.salir("¿De qué canción?", "Which song?", 2)
+        if en_json:
+            print(json.dumps(leer(argumentos[0], argumentos[1] if len(argumentos) > 1 else ""), ensure_ascii=False))
+        else:
+            decir_letra(" ".join(argumentos))
+    elif orden == "ajustes" and argumentos:
+        try:
+            cambios = json.loads(argumentos[0])
+        except ValueError:
+            cambios = None
+        if not isinstance(cambios, dict):
+            comun.salir("Los ajustes van en JSON.", "Settings go in JSON.", 2)
+        print(json.dumps(escenario.guardar(cambios), ensure_ascii=False))
+    elif orden in ("ayuda", "help", "--help", "-h"):
+        print(__doc__.split("\nSPDX")[0].strip())
+    else:
+        comun.salir(f"No conozco «{orden}». Mira: andromeda escenario ayuda", f"Unknown command “{orden}”. See: andromeda stage help", 2)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print()
+        sys.exit(130)

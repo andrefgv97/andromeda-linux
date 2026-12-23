@@ -1,0 +1,18 @@
+# Modo Escenario: mientras corre, nada interrumpe una presentación (ver «andromeda escenario
+# ayuda»). Viene apagado; lo encienden la ventana Modo Escenario y «andromeda escenario on».
+[Unit]
+Description=Modo Escenario
+Documentation=https://github.com/andrefgv97/andromeda-linux
+After=pipewire.service wireplumber.service
+
+[Service]
+Type=dbus
+BusName=org.andromedalinux.Escenario
+ExecStart=/usr/bin/andromeda-escenario servir
+# Devuelve el sonido de los avisos y suelta las actualizaciones, también si se cerró de golpe.
+ExecStopPost=/usr/bin/andromeda-escenario soltar
+RuntimeDirectory=andromeda-escenario
+RuntimeDirectoryMode=0700
+TimeoutStartSec=30
+TimeoutStopSec=10
+Slice=session.slice

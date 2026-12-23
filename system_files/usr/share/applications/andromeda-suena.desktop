@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Why Is There No Sound?
+Name[es]=¿Por qué no suena?
+GenericName=Follow the sound and fix it
+GenericName[es]=Sigue el sonido y arréglalo
+Comment=Follow the light from your instrument to the speakers: where it goes out is the problem
+Comment[es]=Sigue la luz desde tu instrumento hasta las bocinas: donde se apaga está el problema
+Keywords=sound;audio;no sound;mute;muted;speakers;headphones;volume;silent;guitar;microphone;fix;pipewire;
+Keywords[es]=sonido;audio;no suena;no se oye;no se escucha;sin sonido;silencio;mudo;bocinas;altavoces;audífonos;auriculares;volumen;guitarra;micrófono;arreglar;
+Exec=/usr/libexec/andromeda-ventana suena
+Icon=andromeda-suena
+Categories=AudioVideo;Audio;
+StartupNotify=true
+StartupWMClass=andromeda-suena
+SingleMainWindow=true
+Actions=instrumento;
+
+[Desktop Action instrumento]
+Name=Follow my instrument
+Name[es]=Seguir mi instrumento
+Exec=/usr/libexec/andromeda-ventana suena instrumento
+Icon=audio-input-microphone

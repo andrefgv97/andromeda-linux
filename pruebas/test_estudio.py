@@ -10,23 +10,16 @@ import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 import time
 import unittest
-from pathlib import Path
 from unittest import mock
 
 from apoyo import RAIZ, CasaDePrueba, cargar
+from escritorio import Escritorio, espera
 
 from andromeda import comun, estudio, estudio_prueba, ocupado
 
 programa = cargar("usr/bin/andromeda-estudio")
-
-try:
-    import dbus
-    from gi.repository import GLib  # noqa: F401
-except ImportError:
-    dbus = None
 
 ENCABEZADO = "S   ID  QUANT   RATE    WAIT    BUSY   W/Q   B/Q  ERR FORMAT           NAME "
 
@@ -216,39 +209,6 @@ class Ajustes(unittest.TestCase):
 
 
 # ── De punta a punta ─────────────────────────────────────────────────────────
-PLASMA = '''
-import sys, dbus, dbus.service
-from dbus.mainloop.glib import DBusGMainLoop
-from gi.repository import GLib
-DBusGMainLoop(set_as_default=True)
-bus = dbus.SessionBus()
-def anotar(que, nombre): print(que, nombre, flush=True)
-def pide(nombre, quien):
-    anotar("pide", nombre)
-    guarda = []
-    guarda.append(bus.watch_name_owner(quien, lambda d: None if d else (anotar("suelta", nombre), guarda[0].cancel())))
-    return dbus.UInt32(7)
-N, S, P, E = "org.freedesktop.Notifications", "org.freedesktop.ScreenSaver", "org.freedesktop.PowerManagement.Inhibit", "org.freedesktop.UPower.PowerProfiles"
-class Avisos(dbus.service.Object):
-    @dbus.service.method(N, in_signature="ssa{sv}", out_signature="u", sender_keyword="quien")
-    def Inhibit(self, app, motivo, datos, quien=None): return pide("avisos", quien)
-class Pantalla(dbus.service.Object):
-    @dbus.service.method(S, in_signature="ss", out_signature="u", sender_keyword="quien")
-    def Inhibit(self, app, motivo, quien=None): return pide("bloqueo", quien)
-class Suspension(dbus.service.Object):
-    @dbus.service.method(P, in_signature="ss", out_signature="u", sender_keyword="quien")
-    def Inhibit(self, app, motivo, quien=None): return pide("suspension", quien)
-class Energia(dbus.service.Object):
-    @dbus.service.method(E, in_signature="sss", out_signature="u", sender_keyword="quien")
-    def HoldProfile(self, perfil, motivo, app, quien=None):
-        assert perfil == "performance"
-        return pide("energia", quien)
-vivos = [Avisos(dbus.service.BusName(N, bus), "/org/freedesktop/Notifications"), Pantalla(dbus.service.BusName(S, bus), "/org/freedesktop/ScreenSaver"),
-         Suspension(dbus.service.BusName(P, bus), "/org/freedesktop/PowerManagement/Inhibit"), Energia(dbus.service.BusName(E, bus), "/org/freedesktop/UPower/PowerProfiles")]
-anotar("listo", "plasma")
-GLib.MainLoop().run()
-'''
-
 FINGIDOS = {
     # El ajuste vivo de PipeWire es un archivo.
     "pw-metadata": '''#!/bin/sh
@@ -269,54 +229,17 @@ done
     "pw-dump": '''#!/bin/sh
 echo '[{"id":1,"info":{"props":{"device.bus":"usb","device.description":"Scarlett 2i2 USB"}}},{"id":2,"info":{"props":{"media.class":"Audio/Source","device.id":1,"node.name":"alsa_input.usb"}}}]'
 ''',
-    # El actualizador está corriendo la primera vez que se pregunta.
-    "systemctl": '''#!/bin/sh
-echo "$*" >> "$FINGIDO/systemctl"
-case "$*" in *is-active*) cat "$FINGIDO/actualizador" ;; esac
-''',
     "pipewire": "#!/bin/sh\nexec sleep 60\n",
     "cyclictest": "#!/bin/sh\ntrap 'echo \"T: 0 Max:    41\"; echo \"T: 1 Max:    38\"; exit 0' INT\nwhile :; do sleep 0.1; done\n",
 }
 
 
-def espera(que, segundos=15):
-    limite = time.monotonic() + segundos
-    while time.monotonic() < limite:
-        valor = que()
-        if valor:
-            return valor
-        time.sleep(0.05)
-    raise AssertionError("se acabó el tiempo")
-
-
-@unittest.skipUnless(dbus and shutil.which("dbus-daemon") and shutil.which("stdbuf"), "hacen falta python3-dbus, dbus-daemon y stdbuf")
-class DePuntaAPunta(unittest.TestCase):
-    def setUp(self):
-        self.casa = CasaDePrueba()
-        self.casa.__enter__()
-        self.addCleanup(self.casa.__exit__)
-        carpeta = tempfile.TemporaryDirectory(prefix="andromeda-estudio-")
-        self.addCleanup(carpeta.cleanup)
-        self.fingido = Path(carpeta.name)
-        for nombre, guion in FINGIDOS.items():
-            (self.fingido / nombre).write_text(guion)
-            (self.fingido / nombre).chmod(0o755)
-        for nombre, valor in {"cuadro": "0", "aguanta": "64", "actualizador": "inactive"}.items():
-            (self.fingido / nombre).write_text(valor + "\n")
-        bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address=1"], stdout=subprocess.PIPE, text=True)
-        self.addCleanup(lambda: (bus.terminate(), bus.wait(), bus.stdout.close()))
-        direccion = bus.stdout.readline().strip()
-        self.marca = Path(os.environ["XDG_RUNTIME_DIR"]) / "andromeda-estudio"
-        self.entorno = mock.patch.dict(os.environ, {
-            "FINGIDO": str(self.fingido), "PATH": f"{self.fingido}:{os.environ['PATH']}", "ANDROMEDA_VIRTUAL": "0",
-            "DBUS_SESSION_BUS_ADDRESS": direccion, "DBUS_SYSTEM_BUS_ADDRESS": direccion, "RUNTIME_DIRECTORY": str(self.marca)})
-        self.entorno.start()
-        self.addCleanup(self.entorno.stop)
-        self.diario = self.fingido / "plasma"
-        with open(self.diario, "w") as salida:
-            plasma = subprocess.Popen([sys.executable, "-B", "-c", PLASMA], stdout=salida)
-        self.addCleanup(lambda: (plasma.terminate(), plasma.wait()))
-        espera(lambda: "listo" in self.diario.read_text())
+@unittest.skipUnless(shutil.which("stdbuf"), "hace falta stdbuf")
+class DePuntaAPunta(Escritorio):
+    PROGRAMA = "usr/bin/andromeda-estudio"
+    CARPETA = "andromeda-estudio"
+    FINGIDOS = FINGIDOS
+    ARCHIVOS = {"cuadro": "0", "aguanta": "64"}
 
     def cuadro(self):
         return (self.fingido / "cuadro").read_text().strip()
@@ -325,14 +248,9 @@ class DePuntaAPunta(unittest.TestCase):
         return comun.leer_json(estudio.ruta_estado()) or {}
 
     def encender(self):
-        servicio = subprocess.Popen([sys.executable, "-B", str(RAIZ / "usr/bin/andromeda-estudio"), "servir"], stderr=subprocess.DEVNULL)
-        self.addCleanup(lambda: servicio.poll() is None and (servicio.kill(), servicio.wait()))
+        servicio = self.servir()
         espera(lambda: self.estado().get("puesto") and all(v for k, v in self.estado()["puesto"].items() if k != "despierto"))
         return servicio
-
-    def soltar(self):
-        """Lo que systemd corre siempre al terminar el servicio (ExecStopPost)."""
-        subprocess.run([sys.executable, "-B", str(RAIZ / "usr/bin/andromeda-estudio"), "soltar"], check=True)
 
     def test_enciende_cuenta_y_lo_devuelve_todo(self):
         servicio = self.encender()
@@ -350,9 +268,9 @@ class DePuntaAPunta(unittest.TestCase):
         self.assertGreater(e["record"], 0)
 
         # Subir el buffer sin apagar: los cortes se acaban.
-        remoto = dbus.bus.BusConnection(os.environ["DBUS_SESSION_BUS_ADDRESS"]).get_object(estudio.NOMBRE_BUS, estudio.OBJETO)
-        self.assertEqual(json.loads(remoto.Buffer(256, dbus_interface=estudio.NOMBRE_BUS))["pedido"], 256)
-        remoto.Buffer(100, dbus_interface=estudio.NOMBRE_BUS)         # no existe ese tamaño: no hace nada
+        _, remoto = self.llamar(estudio.NOMBRE_BUS, estudio.OBJETO)
+        self.assertEqual(json.loads(remoto.Buffer(256))["pedido"], 256)
+        remoto.Buffer(100)                       # no existe ese tamaño: no hace nada
         self.assertEqual(self.cuadro(), "256")
         espera(lambda: self.estado().get("racha", 0) >= 2)
 
@@ -382,8 +300,7 @@ class DePuntaAPunta(unittest.TestCase):
         self.soltar()
         self.assertEqual(self.cuadro(), "2048")
         self.assertFalse(estudio.ruta_estado().exists() or (self.marca / "activo").exists())
-        espera(lambda: sorted(x.split()[1] for x in self.diario.read_text().splitlines() if x.startswith("suelta"))
-               == ["avisos", "bloqueo", "energia", "suspension"])
+        espera(lambda: self.diarios("suelta") == ["avisos", "bloqueo", "energia", "suspension"])
 
     def test_la_actualizacion_que_detuvo_la_retoma(self):
         (self.fingido / "actualizador").write_text("active\n")

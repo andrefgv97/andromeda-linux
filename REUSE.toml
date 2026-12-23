@@ -12,6 +12,7 @@ path = [
     "assets/sudo3d/Sudo.glb",
     "system_files/usr/share/plasma/plasmoids/org.andromeda.despegue/contents/images/sudo-*.png",
     "system_files/usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images/calcomania.png",
+    "system_files/usr/share/plasma/plasmoids/org.andromeda.suena/contents/images/sudo.png",
     "system_files/usr/share/andromeda/saludo/*.ansi",
     "system_files/usr/share/wallpapers/AndromedaMirador/**",
 ]

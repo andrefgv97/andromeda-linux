@@ -17,10 +17,11 @@ Rectangle {
     property string descripcion: texto
     property bool destacado: false
     property bool redondo: false
+    property int letra: 13                   // el tamaño del texto; el botón crece con él
     signal clicked()
     signal pressAndHold()
 
-    implicitWidth: redondo ? implicitHeight : Math.max(34, rotulo.implicitWidth + (icono ? 34 : 20))
+    implicitWidth: redondo ? implicitHeight : Math.max(34, rotulo.implicitWidth + (icono ? 34 : 20) + (letra - 13) * 4)
     implicitHeight: 32
     radius: redondo ? height / 2 : 9
     activeFocusOnTab: true
@@ -61,7 +62,7 @@ Rectangle {
             text: boton.texto
             color: Estilo.texto
             font.family: Estilo.letra
-            font.pixelSize: 13
+            font.pixelSize: boton.letra
             font.weight: Font.DemiBold
             anchors.verticalCenter: parent.verticalCenter
         }
