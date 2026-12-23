@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "",
+        "Description": "Thick glass with reflections and controls like water drops",
+        "Description[es]": "Vidrio grueso con reflejos y controles como gotas",
+        "Id": "org.andromeda.cristal.desktop",
+        "License": "Apache-2.0",
+        "Name": "Andromeda Bright Crystal",
+        "Name[es]": "Andromeda Cristal brillante",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    }
+}

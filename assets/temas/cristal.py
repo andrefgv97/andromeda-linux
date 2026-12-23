@@ -37,7 +37,7 @@ class Cristal(Vidrio):
                     foco="#67d8fb", activo="#8fe3ff", enlace="#8fd3ff", visitado="#cdbcff", mal="#ff9a9a", ojo="#ffd98a", bien="#8ff0b8")
 
     neutro = ("#ffffff", "#c4def4")
-    acento = ("#8fdcff", "#1b8bd6")
+    acento = ("#cdf3ff", "#6ac8f5")      # claro, porque lo escrito encima va en azul hondo
     metal = ("#ffffff", "#9cc6e8")
     rojo, ambar = ("#ff9a9a", "#c0141a"), ("#ffe08a", "#c58a00")
     verde = ("#9df5b4", "#138a36")
@@ -48,7 +48,7 @@ class Cristal(Vidrio):
     signo_color, signo_opacidad = "#2a0508", 0.62
     sombra_menu = ((3.6, 0.40, 3), (1.2, 0.26, 0.8))
     # En la barra, el vidrio de noche.
-    tonos_plasma = dict(neutro=("#5fa3da", "#14436f"), acento=("#9be4ff", "#1586cc"), marca="#8fe3ff", velo=("#bfe8ff", 0.16), raya=("#021326", 0.45), luz=0.16, borde="#021326", borde_op=0.78, fuerza=1.0, signo_color="#021326",
+    tonos_plasma = dict(neutro=("#5fa3da", "#14436f"), acento=("#c4f0ff", "#4fb9ee"), marca="#8fe3ff", velo=("#bfe8ff", 0.16), raya=("#021326", 0.45), luz=0.16, borde="#021326", borde_op=0.78, fuerza=1.0, signo_color="#021326",
                         sombra_menu=((3.4, 0.50, 2), (1.2, 0.35, 0)))
     secciones_apps = {"Window": {"interior.element": "ventana-cristal", "interior.x.patternsize": 160, "interior.y.patternsize": 160},
                       "TabFrame": {"interior.element": "panel-cristal", "interior.x.patternsize": 160, "interior.y.patternsize": 160},
@@ -119,6 +119,11 @@ class Cristal(Vidrio):
         return {"close": self.rojo, "maximize": self.verde, "restore": self.verde, "minimize": self.ambar}.get(que, ("#ffffff", "#8fbfe4"))
 
     # ── Tubos con agua ──────────────────────────────────────────────────────
+    def tubo(self, eje, r=3.4):
+        """Un tubo de vidrio vacío: sombra de un lado, luz del otro."""
+        p = [(0, MAR, .30), (.35, MAR, .10), (.62, BLANCO, .10), (.86, BLANCO, .75), (1, BLANCO, .30)]
+        return [Capa(0, r, (BLANCO, .30)), Capa(0, r, {"dir": "x", "p": p} if eje == "x" else p), corona(0, r, .9, (MAR, .42))]
+
     def surco(self):
         x = {"dir": "x", "p": [("2px", MAR, 0.26), ("5px", MAR, 0.05), ("-4px", MAR, 0.02), ("-2px", BLANCO, 0.55)]}
         return [Capa((2, 0, 2, 0), 4.5, (BLANCO, 0.28)), Capa((2, 0, 2, 0), 4.5, x), corona((2, 0, 2, 0), 4.5, 0.8, (MAR, 0.22))]
@@ -185,8 +190,16 @@ class Cristal(Vidrio):
             for e, op in (("pressed", .34), ("toggled", .22)):
                 h.marco(f"tbutton-{e}", self.hueco(5, [(0, "#5fb8ea", op + .12), (1, "#bfe8ff", op)]), 40, 28, 6, centro="")
             h.marco("tbutton-focus", self.aro(5), 40, 28, 6, centro="")
-        elif que == "boton":
-            super().pieza_apps(h, que)
+        elif que == "deslizador":
+            h.marco("slider-normal", self.tubo("x"), 7, 40, 3.4, centro="")
+            h.marco("slider-toggled", [Capa(0, 3.4, ("#0b5a94", .92)), Capa(.8, 2.7, {"dir": "x", "p": [(0, "#dff7ff"), (.45, "#7fd2f8"), (.55, "#2f9fe0"), (1, "#7fd8fb")]})], 7, 40, 3.4, centro="")
+            h.suelta("slider-tick-normal", 5, 1, f'<rect width="5" height="1" fill="{MAR}" fill-opacity=".5"/>')
+            for e in ("normal", "focused", "pressed", "disabled"):
+                h.suelta(f"slidercursor-{e}", 20, 20, self.pomo(20, e))
+        elif que == "avance":
+            h.marco("progress-normal", self.tubo("y", 6), 40, 14, 6, centro="")
+            for e, tono in (("normal", ("#a6ecff", "#1f9be4")), ("focused", ("#a6ecff", "#1f9be4")), ("disabled", ("#dfeaf3", "#a9bfd1"))):
+                h.marco(f"progress-pattern-{e}", self.lleno(tono), 40, 14, 6, centro="")
         elif que == "barra":
             h.marco("toolbar-normal", [Capa(0, 0, [(0, BLANCO, .55), (.48, BLANCO, .20), (.50, "#8fcaf2", .22), (1, "#cfeaff", .34)]), Capa(0, 0, [("-2px", MAR, 0.0), ("-1.95px", MAR, .22), ("-1px", MAR, .22), ("-0.95px", BLANCO, .8), (1, BLANCO, .8)])], 40, 40, (0, 0, 0, 2), centro="")
             h.suelta("toolbar-separator", 5, 24, f'<rect x="1.5" y="3" width="1" height="18" fill="{MAR}" fill-opacity=".22"/><rect x="2.5" y="3" width="1" height="18" fill="#fff" fill-opacity=".8"/>')

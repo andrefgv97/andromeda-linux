@@ -8,9 +8,13 @@
 import QtQuick
 
 Text {
+    // El tamaño en puntos de pantalla. Las letras no miden igual: las chicas de cuerpo van más grandes.
+    property real puntos: 16
+
     color: Estilo.numero
     style: Estilo.grabado(color)
     styleColor: Estilo.este.relieve || "transparent"
     font.family: Estilo.letraTitulos
+    font.pixelSize: Math.round(puntos * (Estilo.este.talla || 1))
     font.weight: Estilo.este.pesoTitulos || Font.Normal
 }

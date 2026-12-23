@@ -476,6 +476,28 @@ class Papel(Objetos):
         return h
 
 
+class Cristal(Objetos):
+    """Cristal azul, cromo y un disco de acrílico."""
+    metal = ("#ffffff", "#9fc3de", "#1c4568")
+    placa = ("#ffffff", "#cfe6f7")
+    tinta = tinta_caratula = "#0a2540"
+    disco = ("#0d5f9f", "#2f8fcc")
+    etiqueta = ("#f6fcff", "#b9dff6", "#0b4a80")
+    grabar_ = ("#ffb8b4", "#e3202e", "#6b0412")
+    noche = ("#03152e", "#0f5a96")
+    caratula = ("#ffffff", "#dbeaf6")
+    rojo = "#d11f2d"
+
+    def caja_metronomo(self):
+        """Vidrio macizo: hondo al centro, con vetas de luz que lo atraviesan."""
+        n = 512
+        y, x = np.mgrid[0:n, 0:n].astype(np.float32) / n
+        nube = m.ruido(n, 170, 41, 3)
+        vetas = np.clip(m.ruido(n, 260, 44, 1, celda_y=26) - .62, 0, 1) * 1.7
+        c = m.rgb("#0c5fa6") * (.70 + .75 * nube[..., None]) + m.rgb("#8fe6ff") * (.26 * vetas[..., None] + .10)
+        return np.clip(c, 0, 1)
+
+
 class Cosmico(Objetos):
     """Laca violeta con polvo de estrellas, cromo y vidrio."""
     metal = ("#d8d2f5", "#6e65a4", "#221c46")
@@ -497,7 +519,7 @@ class Cosmico(Objetos):
         return np.clip(c + polvo[..., None] * np.array([.55, .52, .75], np.float32), 0, 1)
 
 
-TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel, "cosmico": Cosmico}
+TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel, "cristal": Cristal, "cosmico": Cosmico}
 
 if __name__ == "__main__":
     TEMAS[sys.argv[1]]().todo(sys.argv[2])
