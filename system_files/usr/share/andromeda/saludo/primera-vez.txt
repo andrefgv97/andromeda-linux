@@ -1,0 +1,7 @@
+
+  Soy Sudo. Con tu contraseña puedo cambiar cualquier cosa de este sistema.
+  Si el comando lo copiaste de internet, léelo otra vez antes de dármela.
+
+  I'm Sudo. With your password I can change anything on this system.
+  If you copied that command from the web, read it again before you hand it over.
+

@@ -3,8 +3,8 @@
     y la galaxia de Despegue detrás, el tamaño ideal al abrirse y Esc para cerrar. Lo que se
     pone adentro ocupa toda la ventana.
 
-    También avisa con qué se abrió: andromeda-ventana deja un argumento (una carpeta, un
-    archivo) en la sesión, y «argumento» suena al abrirse y cada vez que llega otro.
+    También avisa con qué se abrió (ver Llamada.qml): «argumento» suena al abrirse y cada vez
+    que llega otra carpeta u otro archivo.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -22,7 +22,6 @@ Item {
     property string nombre: ""
     property int anchoIdeal: 1080
     property int altoIdeal: 700
-    property real cuando: 0
     default property alias contenido: sala.data
     // Sin animaciones que se repiten: con las de Plasma apagadas o dibujando sin tarjeta gráfica.
     readonly property bool calma: Kirigami.Units.longDuration < 1 || GraphicsInfo.api === GraphicsInfo.Software
@@ -64,43 +63,26 @@ Item {
         anchors.fill: parent
     }
 
-    Ordenes { id: ordenes }
-
-    function mirar() {
-        ordenes.correr("cat \"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/andromeda/ventana-" + nombre + ".json\" 2>/dev/null", (salida) => {
-            try {
-                const datos = JSON.parse(salida);
-                if (datos.cuando > escenario.cuando) {
-                    const primera = escenario.cuando === 0;
-                    escenario.cuando = datos.cuando;
-                    if (datos.argumento !== "" && (!primera || Date.now() / 1000 - datos.cuando < 30)) {
-                        escenario.argumento(datos.argumento);
-                    }
-                }
-            } catch (e) {
-                // Se abrió sin argumento.
-            }
-        });
-    }
-
-    Timer {
-        interval: 1200
-        repeat: true
-        triggeredOnStart: true
-        running: escenario.nombre !== ""
-        onTriggered: escenario.mirar()
+    Llamada {
+        nombre: escenario.nombre
+        ventana: escenario.ventanaQt
+        onArgumento: (valor) => escenario.argumento(valor)
     }
 
     // plasmawindowed abre la ventana del tamaño mínimo; si cabe, se agranda al ideal.
-    // Después recuerda el tamaño que le dejes.
+    // Después recuerda el tamaño que le dejes. En un equipo ocupado, Plasma la acomoda tarde y
+    // le devuelve el mínimo: por eso se pide unas cuantas veces.
     Timer {
-        interval: 60
+        property int veces: 0
+        interval: 60 + 240 * veces
+        repeat: veces < 4
         running: true
         onTriggered: {
             const w = escenario.Window.window;
             escenario.ventanaQt = w;
-            if (w && w.width < escenario.anchoIdeal && Screen.desktopAvailableWidth >= escenario.anchoIdeal + 100
-                    && Screen.desktopAvailableHeight >= escenario.altoIdeal + 100) {
+            veces += 1;
+            if (w && w.width <= Math.max(escenario.Layout.minimumWidth, w.minimumWidth) + 1 && w.width < escenario.anchoIdeal
+                    && Screen.desktopAvailableWidth >= escenario.anchoIdeal + 100 && Screen.desktopAvailableHeight >= escenario.altoIdeal + 100) {
                 w.width = escenario.anchoIdeal;
                 w.height = escenario.altoIdeal;
             }

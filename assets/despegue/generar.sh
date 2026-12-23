@@ -5,6 +5,7 @@
 #   contents/images/llama.png, brillo-*.png   la llama de la mochila y los brillos
 #   contents/images/destello.png, rotulo.png  destellos y el rótulo de la intro
 #   contents/sounds/despegue.oga              el sonido de la intro
+#   contents/sounds/fiesta.oga                la música de la fiesta escondida
 # Requiere python3 con numpy, scipy y pillow, rsvg-convert y ffmpeg (con libvorbis).
 #   assets/despegue/generar.sh
 set -euo pipefail
@@ -24,4 +25,5 @@ done
 
 python3 "${aqui}/luces.py" "${paquete}/images" "${raiz}/system_files/usr/share/fonts/andromeda"
 python3 "${aqui}/sonido.py" "${paquete}/sounds/despegue.oga"
+python3 "${aqui}/fiesta.py" "${paquete}/sounds/fiesta.oga"
 echo "Listo: ${paquete}"

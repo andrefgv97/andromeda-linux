@@ -33,7 +33,6 @@ SYSTEM_RELEASE="${ROOT}/etc/system-release"
 UBLUE_INFO="${ROOT}/usr/share/ublue-os/image-info.json"
 ANDROMEDA_INFO="${ROOT}/usr/share/andromeda/image-info.json"
 ABOUT_RC="${ROOT}/etc/xdg/kcm-about-distrorc"
-MOTD_TEMPLATE="${ROOT}/usr/share/ublue-os/motd/template.md"
 
 PRETTY="Andromeda Linux"
 case "${IMAGE_NAME}" in
@@ -241,8 +240,3 @@ Name=${PRETTY}
 Website=${REPO_URL}
 Variant=${EDITION}
 EOF
-
-# --- Mensaje de bienvenida de la terminal --------------------------------------
-if [[ -f "${MOTD_TEMPLATE}" ]]; then
-    sed -i "s|@REPO_URL@|${REPO_URL}|g" "${MOTD_TEMPLATE}"
-fi

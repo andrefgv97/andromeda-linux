@@ -13,6 +13,7 @@ estatico="${compartido}/wallpapers/AndromedaCosmico/contents"
 
 python3 "${aqui}/galaxia.py"
 cp "${SALIDA}"/{cielo.jpg,disco.png,m32.png,m110.png,estrellas-a.png,estrellas-b.png} "${fondo}/"
+python3 "${aqui}/fugaces.py" "${fondo}"
 
 python3 - "${aqui}" "${estatico}" "${lnf}/splash/images" <<'PY'
 import sys

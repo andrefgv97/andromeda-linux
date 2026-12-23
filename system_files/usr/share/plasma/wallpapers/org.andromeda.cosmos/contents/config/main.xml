@@ -10,6 +10,10 @@
       <label>Spin the galaxy and twinkle the stars</label>
       <default>true</default>
     </entry>
+    <entry name="Fugaces" type="Bool">
+      <label>Shooting stars at night, following the real meteor showers</label>
+      <default>true</default>
+    </entry>
     <entry name="PausarTapado" type="Bool">
       <label>Pause while a maximized or full-screen window covers the desktop</label>
       <default>true</default>

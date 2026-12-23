@@ -14,7 +14,7 @@ fi
 # Todo lo que las pruebas escriben (carpeta personal y de sesión) queda aquí y se borra al final.
 temporal="$(mktemp -d)"
 mkdir -m 700 "${temporal}/casa" "${temporal}/sesion"
-cp -r "${CTX}/pruebas" "${temporal}/pruebas"
+cp -R "${CTX}/pruebas" "${temporal}/pruebas"
 cd "${temporal}/pruebas"
 HOME="${temporal}/casa" XDG_RUNTIME_DIR="${temporal}/sesion" LANG=es_MX.UTF-8 ANDROMEDA_RAIZ=/ \
     timeout 900 python3 -B -W ignore::ResourceWarning -m unittest discover -p 'test_*.py' -v

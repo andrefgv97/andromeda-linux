@@ -1,0 +1,201 @@
+#!/usr/bin/bash
+# El saludo de la terminal: Sudo, la versión del sistema y un consejo distinto cada vez.
+#
+#   andromeda-saludo          lo que sale al abrir una terminal
+#   andromeda-saludo sudo     Sudo de cuerpo entero dice una de sus frases (andromeda sudo)
+#
+# Corre en cada terminal que se abre, así que casi todo se hace dentro de bash, sin
+# arrancar otros programas. Para no verlo: ujust toggle-user-motd (o crea el archivo
+# ~/.config/no-show-user-motd).
+#
+# Sudo cambia según lo que pase: el piloto recibe; con el Modo Estudio encendido, o el
+# viernes en la noche, sale el DJ; para lo serio (root o Modo Phantom), el superusuario.
+#
+# Los archivos .ansi son Sudo y llevan su propia licencia (ver MASCOTA.md).
+set -u
+
+DATOS="${ANDROMEDA_SALUDO:-/usr/share/andromeda/saludo}"
+INFO="${ANDROMEDA_INFO_FILE:-/usr/share/andromeda/image-info.json}"
+
+idioma="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
+if [[ "${idioma}" == es* ]]; then ES=1; lengua=es; else ES=0; lengua=en; fi
+# Que bash cuente letras y no bytes aunque el idioma del sistema no esté instalado.
+unset LC_ALL
+LC_CTYPE=C.UTF-8
+t() { if ((ES)); then T="$1"; else T="$2"; fi; }   # deja el texto en T, sin subproceso
+
+# Color de verdad (24 bits) solo donde la terminal dice que lo tiene: Konsole lo dice;
+# las consolas de texto (Ctrl+Alt+F3), no.
+color=0
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+    case "${COLORTERM:-}" in truecolor | 24bit) color=1 ;; esac
+fi
+if ((color)); then
+    N=$'\033[0m' FUERTE=$'\033[1;38;2;244;242;255m' SUAVE=$'\033[38;2;167;160;205m'
+    VIOLETA=$'\033[1;38;2;167;139;250m' CIAN=$'\033[38;2;34;211;238m' ROJO=$'\033[38;2;255;120;130m'
+elif [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+    N=$'\033[0m' FUERTE=$'\033[1m' SUAVE=$'\033[2m' VIOLETA=$'\033[1;35m' CIAN=$'\033[36m' ROJO=$'\033[31m'
+else
+    N='' FUERTE='' SUAVE='' VIOLETA='' CIAN='' ROJO=''
+fi
+
+# El ancho de la terminal: con checkwinsize, bash lo pone en COLUMNS al volver de un hijo.
+shopt -s checkwinsize
+(:)
+ancho="${COLUMNS:-80}"
+
+leer() { [[ -r "$1" ]] && mapfile -t "$2" <"$1"; }
+
+# Un campo de image-info.json: "version": "45.2026…" (una clave por renglón).
+campo() {
+    local patron="\"$1\": \"([^\"]*)\""
+    [[ "${datos:-}" =~ ${patron} ]] && T="${BASH_REMATCH[1]}" || T=""
+}
+
+# Parte un texto en renglones que quepan y los deja en RENGLONES. Lo que va entre
+# `acentos graves` es un comando y sale en cian.
+partir() {
+    local palabra renglon="" largo=0 limpio dentro=0
+    RENGLONES=()
+    for palabra in $1; do
+        limpio="${palabra//\`/}"
+        if ((largo > 0 && largo + 1 + ${#limpio} > $2)); then
+            ((dentro)) && renglon+="${N}"
+            RENGLONES+=("${renglon}")
+            renglon="" largo=0
+            ((dentro)) && renglon="${CIAN}"
+        fi
+        ((largo > 0)) && { renglon+=" "; largo=$((largo + 1)); }
+        while [[ "${palabra}" == *\`* ]]; do
+            renglon+="${palabra%%\`*}"
+            palabra="${palabra#*\`}"
+            if ((dentro)); then renglon+="${N}"; dentro=0; else renglon+="${CIAN}"; dentro=1; fi
+        done
+        renglon+="${palabra}"
+        largo=$((largo + ${#limpio}))
+    done
+    ((dentro)) && renglon+="${N}"
+    [[ -n "${renglon}" ]] && RENGLONES+=("${renglon}")
+}
+
+printf -v hora '%(%-H)T' -1
+printf -v dia '%(%u)T' -1
+
+pose=piloto
+if ((EUID == 0)) || [[ -e /run/andromeda-phantom/activo ]]; then
+    pose=superusuario
+elif compgen -G "/run/user/${UID}/andromeda-estudio/*" >/dev/null || ((dia == 5 && hora >= 18)); then
+    pose=dj
+fi
+
+# --- andromeda sudo ----------------------------------------------------------
+if [[ "${1:-}" == sudo ]]; then
+    frases=()
+    leer "${DATOS}/frases.${lengua}.txt" frases || exit 0
+    partir "${frases[RANDOM % ${#frases[@]}]}" 44
+    largo=0
+    for r in "${RENGLONES[@]}"; do ((${#r} > largo)) && largo=${#r}; done
+    ((largo < 8)) && largo=8
+    printf -v raya '%*s' $((largo + 2)) ''
+    printf -v cola '%*s' $((largo - 3)) ''
+    printf '\n  %s╭%s╮%s\n' "${VIOLETA}" "${raya// /─}" "${N}"
+    for r in "${RENGLONES[@]}"; do
+        # A mano, porque printf cuenta bytes y los acentos valen dos.
+        printf -v hueco '%*s' $((largo - ${#r})) ''
+        printf '  %s│%s %s%s%s%s %s│%s\n' "${VIOLETA}" "${N}" "${FUERTE}" "${r}" "${N}" "${hueco}" "${VIOLETA}" "${N}"
+    done
+    printf '  %s╰──╮ ╭%s╯%s\n' "${VIOLETA}" "${cola// /─}" "${N}"
+    printf '  %s   ╰─╯%s\n' "${VIOLETA}" "${N}"
+    if ((color)) && leer "${DATOS}/${pose}-entero.ansi" dibujo; then
+        for r in "${dibujo[@]}"; do printf '   %s\n' "${r}"; done
+    else
+        printf '     (o>\n     //\\   Sudo\n     V_/_\n'
+    fi
+    printf '\n'
+    exit 0
+fi
+
+# --- El saludo ---------------------------------------------------------------
+datos=""
+[[ -r "${INFO}" ]] && datos="$(<"${INFO}")"
+campo version; version="${T}"
+campo build-channel; canal="${T}"
+
+# El nombre como lo escribió la persona al crear su cuenta; si no, el de la cuenta.
+nombre=""
+if [[ -r /etc/passwd ]]; then
+    while IFS=: read -r cuenta _ numero _ completo _; do
+        if [[ "${numero}" == "${UID}" ]]; then
+            nombre="${completo%%,*}"
+            nombre="${nombre%% *}"
+            nombre="${nombre:-${cuenta}}"
+            break
+        fi
+    done </etc/passwd
+fi
+nombre="${nombre:-${USER:-}}"
+
+if ((EUID == 0)); then
+    t "Aquí mandas tú. Con cuidado." "You're in charge here. Careful."
+elif ((hora < 5)); then
+    t "Es tarde${nombre:+, ${nombre}}. A esta hora salen las mejores." "It's late${nombre:+, ${nombre}}. This is when the good ones come out."
+elif ((hora < 12)); then
+    t "Buenos días${nombre:+, ${nombre}}." "Good morning${nombre:+, ${nombre}}."
+elif ((hora < 19)); then
+    t "Buenas tardes${nombre:+, ${nombre}}." "Good afternoon${nombre:+, ${nombre}}."
+else
+    t "Buenas noches${nombre:+, ${nombre}}." "Good evening${nombre:+, ${nombre}}."
+fi
+saludo="${T}"
+
+dibujo=()
+margen=2
+if ((color && ancho >= 72)) && leer "${DATOS}/${pose}.ansi" dibujo; then
+    case "${pose}" in piloto) margen=34 ;; dj) margen=39 ;; *) margen=30 ;; esac
+    # En una terminal angosta el dibujo se quitaría el lugar con el texto.
+    if ((ancho - margen < 34)); then dibujo=() margen=2; fi
+fi
+hueco=$((ancho - margen - 2))
+((hueco > 64)) && hueco=64
+
+texto=("${VIOLETA}Andromeda Linux${N} ${FUERTE}${version}${N}${canal:+ ${SUAVE}· ${canal}${N}}" "${saludo}")
+
+# Si algo salió mal en el último arranque (greenboot), eso va primero.
+if [[ -r /etc/motd.d/boot-status ]]; then
+    arranque="$(</etc/motd.d/boot-status)"
+    if [[ "${arranque}" != *"status is GREEN"* && -n "${arranque//[$' \t\n']/}" ]]; then
+        partir "${arranque//$'\n'/ }" "${hueco}"
+        for r in "${RENGLONES[@]}"; do texto+=("${ROJO}${r}${N}"); done
+    fi
+fi
+
+# Un consejo al azar. Los que empiezan con [ujust] solo valen donde existe ese comando.
+consejos=()
+if leer "${DATOS}/consejos.${lengua}.txt" consejos; then
+    validos=()
+    for c in "${consejos[@]}"; do
+        case "${c}" in
+        '' | '#'*) ;;
+        '[ujust] '*) [[ -x /usr/bin/ujust ]] && validos+=("${c#'[ujust] '}") ;;
+        *) validos+=("${c}") ;;
+        esac
+    done
+    if ((${#validos[@]})); then
+        partir "${validos[RANDOM % ${#validos[@]}]}" "${hueco}"
+        texto+=("" "${RENGLONES[@]}")
+    fi
+fi
+
+# El texto va a media altura del dibujo.
+sobra=$(((${#dibujo[@]} - ${#texto[@]}) / 2))
+while ((sobra-- > 0)); do texto=("" "${texto[@]}"); done
+alto=$((${#dibujo[@]} > ${#texto[@]} ? ${#dibujo[@]} : ${#texto[@]}))
+printf '\n'
+for ((i = 0; i < alto; i++)); do
+    if ((i < ${#dibujo[@]})); then
+        printf '  %s\033[%dG%s\n' "${dibujo[i]}" "$((margen + 1))" "${texto[i]:-}"
+    else
+        printf '%*s%s\n' "${margen}" '' "${texto[i]:-}"
+    fi
+done
+printf '\n'

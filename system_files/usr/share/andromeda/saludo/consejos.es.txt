@@ -1,0 +1,22 @@
+# Consejos de Sudo para la terminal. Uno por renglón; `así` se marcan los comandos.
+# El renglón N de este archivo dice lo mismo que el renglón N de consejos.en.txt.
+`andromeda estudio on` dedica el equipo a grabar: menos latencia, sin avisos y sin actualizaciones a media toma.
+`andromeda estudio probar` encuentra el buffer más chico que aguanta tu equipo sin cortes.
+Meta+Mayús+E enciende el Modo Estudio desde donde estés.
+¿Tocaste algo bueno y no estabas grabando? Con «Se me fue» encendido, Meta+Mayús+G lo guarda.
+`andromeda ecos` guarda tu carpeta personal en un disco externo. Gira el disco y vuelves a cualquier fecha.
+¿Un programa te da mala espina? `andromeda cuarentena ARCHIVO` lo abre en una máquina desechable y te cuenta qué hizo.
+`andromeda cabina` le da a cada agente de IA su propio escritorio y su propio ratón. El tuyo no se mueve solo.
+`andromeda phantom on` manda todo el equipo por la red Tor. Si Tor se cae, nada sale.
+`andromeda tema fondo lluvia` cambia la galaxia por una lluvia de código con notas musicales.
+Las actualizaciones bajan solas y entran cuando reinicias. Nunca a media canción.
+Si una versión nueva sale mal, la anterior sigue ahí: elígela en el menú de arranque.
+Las noches de lluvia de estrellas, en el fondo también caen. Tantas como verías afuera.
+Las apps se instalan desde Bazaar o con `flatpak install`. El sistema de base no se toca: por eso no se descompone.
+[ujust] `ujust --choose` enseña todas las recetas del sistema.
+[ujust] ¿Vas a probar herramientas de programación? `distrobox create` te da un Linux aparte para ensuciarlo.
+Aquí nadie cuenta lo que haces: sin telemetría y sin acceso remoto encendido.
+Guarda la canción antes de mezclar. Y otra vez después.
+El metrónomo no te odia. Solo tiene razón.
+Cambia las cuerdas antes de culpar al micrófono.
+Sudo contesta: `andromeda sudo`.

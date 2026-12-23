@@ -24,7 +24,7 @@ PlasmoidItem {
     id: raiz
 
     readonly property string programa: "/usr/bin/andromeda-estudio"
-    readonly property bool enVentana: Qt.application.name === "plasmawindowed"
+    readonly property bool enVentana: Qt.application.name !== "plasmashell"
     readonly property bool enBarra: Plasmoid.formFactor === PlasmaCore.Types.Horizontal || Plasmoid.formFactor === PlasmaCore.Types.Vertical
     // El rack está a la vista: solo entonces vale la pena leer cómo va cada segundo.
     readonly property bool aLaVista: !enBarra || expanded

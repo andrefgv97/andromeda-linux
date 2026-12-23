@@ -142,6 +142,28 @@ en_sesion /usr/libexec/andromeda-ventana estudio
 sleep 14
 foto 6-ventana
 
+# ── Varias ventanas propias a la vez, cada una con su ícono en el dock ───────
+# La barra de tareas cuenta lo que ve por un plasmoide de prueba (org.prueba.tareas).
+tareas() {
+    en_sesion --pipe --wait --setenv=QT_FORCE_STDERR_LOGGING=1 timeout 15 plasmawindowed org.prueba.tareas 2>&1 |
+        tee /run/tareas.log | sed -n 's/.*TAREAS //p'
+}
+en_sesion /usr/libexec/andromeda-ventana ecos
+sleep 9
+en_sesion /usr/libexec/andromeda-ventana cabinas
+sleep 12
+dato ventanas "$(tareas)"
+dato ventanas_registro "$(tail -n 5 /run/tareas.log | cut -c1-300 | tr '\n' ' ')"
+foto 7-ventanas
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/'
+
+# ── La terminal: Sudo saluda ─────────────────────────────────────────────────
+en_sesion konsole
+sleep 9
+foto 8-terminal
+dato saludo "$(como bash -lic true 2>/dev/null | tr '\n' ' ')"
+pkill -u "${quien}" -x konsole
+
 # «Arreglar» pone en el arranque lo que falte (aquí, un argumento inventado) y no lo ofrece dos veces.
 echo 'kargs = ["andromeda.prueba=1"]' >/run/falta.toml
 arreglo="$(ANDROMEDA_KARGS=/run/falta.toml timeout 300 andromeda-estudio arreglar --json 2>&1)"

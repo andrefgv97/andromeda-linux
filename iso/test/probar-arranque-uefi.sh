@@ -40,7 +40,7 @@ if [[ -z "${arq}" ]]; then
         *x86_64*.iso) arq=x86_64 ;;
         *)
             command -v xorriso >/dev/null || falla "falta xorriso"
-            if xorriso -indev "${iso}" -find /EFI/BOOT -name 'BOOTAA64.EFI' 2>/dev/null | grep -q .; then
+            if [[ -n "$(xorriso -indev "${iso}" -find /EFI/BOOT -name 'BOOTAA64.EFI' 2>/dev/null)" ]]; then
                 arq=aarch64
             else
                 arq=x86_64

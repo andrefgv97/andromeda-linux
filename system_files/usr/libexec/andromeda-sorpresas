@@ -1,0 +1,219 @@
+#!/usr/bin/python3
+"""Lo que «andromeda» sabe hacer y no presume en su ayuda.
+
+    andromeda galaxia            la galaxia gira en la terminal (cualquier tecla la detiene)
+    andromeda la [HERTZ]         un La de 440 Hz para afinar de oído
+    andromeda hazme un sándwich  depende de cómo lo pidas
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import math
+import os
+import select
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+ES = next((v for v in (os.environ.get(k) for k in ("LC_ALL", "LC_MESSAGES", "LANG")) if v), "").startswith("es")
+
+
+def t(es, en):
+    return es if ES else en
+
+
+# --- El La -------------------------------------------------------------------
+
+def onda(hertz, segundos=2.5, ritmo=48000):
+    """Un La con un par de armónicos, que entra y sale sin chasquido: un WAV de 16 bits."""
+    muestras = []
+    total = int(segundos * ritmo)
+    for i in range(total):
+        s = i / ritmo
+        voz = math.sin(2 * math.pi * hertz * s) + 0.35 * math.sin(4 * math.pi * hertz * s) + 0.12 * math.sin(6 * math.pi * hertz * s)
+        orilla = min(1, i / (0.02 * ritmo), (total - i) / (0.4 * ritmo))
+        muestras.append(int(9000 * voz * orilla * (0.65 + 0.35 * math.exp(-1.2 * s))))
+    datos = struct.pack(f"<{total}h", *muestras)
+    cabeza = struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 36 + len(datos), b"WAVE", b"fmt ", 16, 1, 1, ritmo, 2 * ritmo, 2, 16, b"data", len(datos))
+    return cabeza + datos
+
+
+def la(argumentos):
+    try:
+        hertz = float(argumentos[0].lower().removesuffix("hz").strip()) if argumentos else 440.0
+    except ValueError:
+        hertz = 0
+    if not 20 <= hertz <= 5000:
+        print(t("Dime un La entre 20 y 5000 hertz. El de siempre es 440.", "Give me an A between 20 and 5000 hertz. The usual one is 440."), file=sys.stderr)
+        return 2
+    print(f"♪ La = {hertz:g} Hz" if ES else f"♪ A = {hertz:g} Hz")
+    with tempfile.NamedTemporaryFile(suffix=".wav") as archivo:
+        archivo.write(onda(hertz))
+        archivo.flush()
+        try:
+            return subprocess.run(["pw-play", archivo.name], check=False).returncode
+        except FileNotFoundError:
+            print(t("No encontré con qué tocarlo (pw-play).", "I found nothing to play it with (pw-play)."), file=sys.stderr)
+            return 1
+
+
+# --- El sándwich -------------------------------------------------------------
+
+SANDWICH = r"""
+        _.---------._
+      .'  '  .  '  . '.
+     /_________________\
+     (~^~^~^~^~^~^~^~^~)
+     [=================]
+     (_*_*_*_*_*_*_*_*_)
+      \_______________/
+"""
+
+
+def sandwich():
+    if os.geteuid() != 0:
+        print(t("Soy pingüino, no cocinero.", "I'm a penguin, not a cook."))
+        return 1
+    print(t("Ah, con sudo ya es otra cosa. Aquí tienes:", "Oh, with sudo that's different. Here you go:"))
+    print(SANDWICH)
+    return 0
+
+
+# --- La galaxia --------------------------------------------------------------
+
+class Galaxia:
+    """Andrómeda como en el fondo de pantalla: dos brazos, inclinada y con sus compañeras."""
+
+    INCLINACION = 0.44
+    GIRO = math.radians(-22)
+
+    def __init__(self, ancho, alto):
+        import numpy as np
+        self.np = np
+        self.ancho, self.alto = ancho, 2 * alto     # dos pixeles por renglón
+        y, x = np.mgrid[0:self.alto, 0:self.ancho].astype(np.float32)
+        radio = min(self.ancho / 2, self.alto / 2 / 0.62) * 0.92
+        x = (x - self.ancho / 2 + 0.5) / radio
+        y = (y - self.alto / 2 + 0.5) / radio
+        c, s = math.cos(self.GIRO), math.sin(self.GIRO)
+        u, v = x * c + y * s, (-x * s + y * c) / self.INCLINACION
+        self.r = np.sqrt(u * u + v * v) + 1e-4
+        self.angulo = np.arctan2(v, u)
+        self.brazo = 2 * (self.angulo - np.log(self.r) / math.tan(math.radians(17)))
+        azar = np.random.default_rng(31)
+        # Grumos de estrellas y polvo: ruido liso, en coordenadas que giran con el disco.
+        self.grumos = [(azar.uniform(2, 9), azar.integers(1, 7), azar.uniform(0, 6.3), azar.uniform(0.05, 0.16)) for _ in range(9)]
+        self.orilla = np.clip((1.02 - self.r) / 0.35, 0, 1)
+        self.nucleo = np.exp(-(self.r / 0.13) ** 1.3)
+        self.disco = np.exp(-self.r / 0.42) * self.orilla
+        self.cielo = np.zeros((self.alto, self.ancho), np.float32)
+        cuantas = self.alto * self.ancho // 60
+        self.estrellas = (azar.integers(0, self.alto, cuantas), azar.integers(0, self.ancho, cuantas), azar.uniform(0.08, 0.7, cuantas) ** 1.6, azar.uniform(0, 6.3, cuantas))
+
+    def cuadro(self, vuelta, segundo):
+        np = self.np
+        textura = np.ones_like(self.r)
+        for frecuencia, veces, fase, fuerza in self.grumos:
+            textura += fuerza * np.sin(frecuencia * 6 * self.r + veces * (self.angulo - vuelta) + fase)
+        brazos = 0.32 + 0.68 * (0.5 + 0.5 * np.cos(self.brazo - 2 * vuelta)) ** 2.2
+        luz = 1.35 * self.disco * brazos * textura
+        rosa = np.clip(1 - self.r / 0.5, 0, 1)
+        cuadro = np.empty((self.alto, self.ancho, 3), np.float32)
+        # Del centro crema al violeta y, en la orilla, cian: los colores de Andromeda.
+        for canal, (centro, medio, borde) in enumerate(((1.0, 0.66, 0.24), (0.86, 0.42, 0.72), (0.78, 1.0, 1.0))):
+            tono = medio * (1 - rosa) + centro * rosa
+            lejos = np.clip((self.r - 0.45) / 0.45, 0, 1)
+            cuadro[..., canal] = luz * (tono * (1 - lejos) + borde * lejos) + self.nucleo * (1.0, 0.93, 0.82)[canal]
+        fila, columna, brillo, fase = self.estrellas
+        titila = brillo * (0.65 + 0.35 * np.sin(segundo * 1.7 + fase))
+        cuadro[fila, columna] += titila[:, None] * np.clip(1 - 4 * luz[fila, columna], 0, 1)[:, None]
+        cuadro += np.array((0.043, 0.043, 0.118), np.float32)
+        return (np.clip(cuadro, 0, 1) ** 0.85 * 255).astype(np.uint8)
+
+
+def pintar(cuadro):
+    salida = ["\033[H"]
+    for y in range(0, cuadro.shape[0], 2):
+        if y:
+            salida.append("\r\n")
+        antes = None
+        for a, b in zip(cuadro[y].tolist(), cuadro[y + 1].tolist()):
+            color = (a[0] & 252, a[1] & 252, a[2] & 252, b[0] & 252, b[1] & 252, b[2] & 252)
+            if color != antes:
+                salida.append("\033[38;2;%d;%d;%d;48;2;%d;%d;%dm" % color)
+                antes = color
+            salida.append("▀")
+    salida.append("\033[0m")
+    return "".join(salida)
+
+
+def galaxia(argumentos):
+    cuadros = int(argumentos[0]) if argumentos and argumentos[0].isdigit() else 0   # para las pruebas
+    if not cuadros and not (sys.stdin.isatty() and sys.stdout.isatty()):
+        print(t("La galaxia necesita una terminal.", "The galaxy needs a terminal."), file=sys.stderr)
+        return 1
+    ancho, alto = shutil.get_terminal_size((80, 24))
+    letrero = t(" ANDRÓMEDA · M31 · a 2.5 millones de años luz ", " ANDROMEDA · M31 · 2.5 million light-years away ")
+    cielo = Galaxia(ancho, alto - 1)
+
+    def dibujar(n, segundo):
+        # Una vuelta cada 24 segundos: rápido para una galaxia, lento para un disco.
+        texto = pintar(cielo.cuadro(-2 * math.pi * segundo / 24, segundo))
+        pie = letrero[:ancho].center(ancho)
+        return texto + f"\r\n\033[38;2;196;181;253m\033[48;2;11;11;30m{pie}\033[0m"
+
+    if cuadros:
+        for n in range(cuadros):
+            sys.stdout.write(dibujar(n, n / 20))
+        return 0
+
+    import termios
+    import tty
+    entrada = sys.stdin.fileno()
+    antes = termios.tcgetattr(entrada)
+    sys.stdout.write("\033[?1049h\033[?25l")
+    try:
+        tty.setcbreak(entrada)
+        inicio = time.monotonic()
+        n = 0
+        while True:
+            if shutil.get_terminal_size() != (ancho, alto):
+                ancho, alto = shutil.get_terminal_size()
+                if ancho < 20 or alto < 8:
+                    break
+                cielo = Galaxia(ancho, alto - 1)
+            sys.stdout.write(dibujar(n, time.monotonic() - inicio))
+            sys.stdout.flush()
+            n += 1
+            espera = max(0.0, inicio + n / 20 - time.monotonic())
+            if select.select([entrada], [], [], espera)[0]:
+                break
+            if time.monotonic() - inicio > n / 20 + 1:       # un equipo lento: que no se acumule
+                inicio = time.monotonic() - n / 20
+    except KeyboardInterrupt:
+        pass
+    finally:
+        termios.tcsetattr(entrada, termios.TCSADRAIN, antes)
+        sys.stdout.write("\033[?25h\033[?1049l")
+        sys.stdout.flush()
+    return 0
+
+
+def main():
+    que, resto = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
+    if que == "galaxia":
+        return galaxia(resto)
+    if que == "la":
+        return la(resto)
+    if que == "sandwich":
+        return sandwich()
+    print("andromeda-sorpresas galaxia | la [HERTZ] | sandwich", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -13,7 +13,8 @@ ESQUEMA="${ROOT}/usr/share/color-schemes/AndromedaCosmico.colors"
 # Formato de letra de Qt 6: familia, puntos, píxeles, estilo, peso (400 normal, 600 seminegrita)…
 letra() { printf '%s,%s,-1,5,%s,0,0,0,0,0,0,0,0,0,0,1' "$1" "$2" "$3"; }
 
-export XDG_CONFIG_HOME="$(mktemp -d)"
+XDG_CONFIG_HOME="$(mktemp -d)"
+export XDG_CONFIG_HOME
 kw() { kwriteconfig6 --file "$@"; }
 
 chmod 0755 "${ROOT}/usr/libexec/andromeda-tema-usuario" "${ROOT}/usr/libexec/andromeda-aceleracion-grafica" \

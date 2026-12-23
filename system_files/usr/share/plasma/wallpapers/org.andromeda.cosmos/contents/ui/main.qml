@@ -1,7 +1,8 @@
 /*
     Andromeda cósmico: fondo animado de Andromeda Linux.
 
-    La galaxia de Andrómeda gira despacio, como un disco, y las estrellas titilan.
+    La galaxia de Andrómeda gira despacio, como un disco, y las estrellas titilan. De noche
+    cae alguna fugaz (ver Fugaces.qml).
     Para gastar poco dibuja a 20 cuadros por segundo, y se pausa sola cuando una
     ventana maximizada o un juego tapa el escritorio, con batería baja, con el Modo
     Estudio encendido o si el escritorio se dibuja sin aceleración gráfica (máquinas
@@ -122,6 +123,14 @@ WallpaperItem {
         rotation: -38
         source: Qt.resolvedUrl("../images/m110.png")
         smooth: true
+    }
+
+    // Por delante de todo: las fugaces caen en nuestro aire, no entre las estrellas. Solo
+    // existen mientras el fondo se mueve.
+    Loader {
+        anchors.fill: parent
+        active: fondo.animando && fondo.configuration.Fugaces
+        source: "Fugaces.qml"
     }
 
     // Una vuelta cada cinco minutos, a 20 cuadros por segundo.

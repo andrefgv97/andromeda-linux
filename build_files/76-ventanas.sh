@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Paso 76 — A cada ventana de Andromeda, su propio programa.
+#
+# Despegue, Ecos, Cabinas, Cuarentena y el Modo Estudio son plasmoides que se abren en su
+# propia ventana con plasmawindowed. Ese programa es de instancia única y siempre se
+# presenta con el mismo nombre: abrir Cabinas cerraba Ecos, y en el dock todas salían como
+# «Plasma en ventanas», con su ícono. Aquí cada una recibe una copia con su nombre
+# (80 KB; en ostree, archivos iguales ocupan una sola vez): la barra de tareas compara el
+# nombre del ejecutable con el StartupWMClass del acceso del menú y así sabe cuál es.
+#
+# Las abre /usr/libexec/andromeda-ventana. ROOT permite probar el script sobre una copia
+# del sistema (vacío = la imagen real).
+set -xeuo pipefail
+
+ROOT="${ROOT:-}"
+
+carpeta="${ROOT}/usr/libexec/andromeda-ventanas"
+install -d -m 0755 "${carpeta}"
+for ventana in despegue ecos cabinas cuarentena estudio; do
+    install -m 0755 "${ROOT}/usr/bin/plasmawindowed" "${carpeta}/andromeda-${ventana}"
+done

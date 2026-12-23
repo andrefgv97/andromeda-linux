@@ -362,6 +362,18 @@ cabina | cabinas | booth | booths) exec /usr/bin/andromeda-cabina "$@" ;;
 cuarentena | quarantine) exec /usr/bin/andromeda-cuarentena "$@" ;;
 tema | theme) cmd_theme "$@" ;;
 ayuda | help | -h | --help) usage ;;
+# Lo que sigue no sale en la ayuda. Sudo da las pistas.
+sudo) exec /usr/libexec/andromeda-saludo sudo ;;
+galaxia | galaxy | m31) exec /usr/libexec/andromeda-sorpresas galaxia ;;
+la | a440 | 440) exec /usr/libexec/andromeda-sorpresas la "$@" ;;
+sandwich | sándwich) exec /usr/libexec/andromeda-sorpresas sandwich ;;
+hazme | make)
+    if [[ "${*,,}" == *s[aá]ndwich* ]]; then
+        exec /usr/libexec/andromeda-sorpresas sandwich
+    fi
+    usage >&2
+    exit 2
+    ;;
 *)
     usage >&2
     exit 2

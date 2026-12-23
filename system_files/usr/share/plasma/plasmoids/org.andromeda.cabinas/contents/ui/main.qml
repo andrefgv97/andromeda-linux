@@ -380,9 +380,12 @@ PlasmoidItem {
                 }
             }
 
+            // En una ventana angosta las teclas se juntan, para que quepan todas.
             RowLayout {
-                anchors { fill: parent; leftMargin: 52; rightMargin: 52; topMargin: 18; bottomMargin: 12 }
-                spacing: 14
+                readonly property bool angosta: consola.width < 1060
+                readonly property int orilla: angosta ? 40 : 52
+                anchors { fill: parent; leftMargin: orilla; rightMargin: orilla; topMargin: 18; bottomMargin: 12 }
+                spacing: angosta ? 4 : 14
 
                 Tecla {
                     redonda: true
@@ -406,7 +409,7 @@ PlasmoidItem {
 
                 // La pantallita de la consola: cuántos cambios hay en tus carpetas.
                 Item {
-                    Layout.preferredWidth: 214
+                    Layout.preferredWidth: consola.width < 1060 ? 190 : 214
                     Layout.preferredHeight: 106
 
                     Rectangle {

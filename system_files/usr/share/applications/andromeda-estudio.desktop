@@ -12,4 +12,5 @@ Exec=/usr/libexec/andromeda-ventana estudio
 Icon=andromeda-estudio
 Categories=AudioVideo;Audio;
 StartupNotify=true
-StartupWMClass=org.andromeda.estudio
+StartupWMClass=andromeda-estudio
+SingleMainWindow=true

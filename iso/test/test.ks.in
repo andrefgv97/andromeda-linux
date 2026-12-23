@@ -89,7 +89,7 @@ if [[ -f ${autologin} ]]; then
     # Portal de Bazzite ni la bienvenida de KDE. Se avisa para la captura y se cierra.
     {
         echo "=== ANDROMEDA-PRUEBA DESPEGUE ==="
-        echo "despegue_ventana: $(pgrep -u prueba -f 'plasmawindowed org.andromeda.despegue' >/dev/null && echo si || echo no)"
+        echo "despegue_ventana: $(pgrep -u prueba -f 'andromeda-despegue org.andromeda.despegue' >/dev/null && echo si || echo no)"
         echo "despegue_visto: $(cat "${casa}/.local/state/andromeda/despegue" 2>/dev/null || echo nada)"
         echo "despegue_portal: $(pgrep -u prueba -f -i yafti >/dev/null && echo si || echo no)"
         echo "despegue_bienvenida_kde: $(pgrep -u prueba -x plasma-welcome >/dev/null && echo si || echo no)"
@@ -98,7 +98,7 @@ if [[ -f ${autologin} ]]; then
             sed 's/^/despegue_log: /'
     } 2>&1
     sleep 12
-    pkill -u prueba -f 'plasmawindowed org.andromeda.despegue' 2>/dev/null || true
+    pkill -u prueba -f 'andromeda-despegue org.andromeda.despegue' 2>/dev/null || true
     # Las ventanas de la primera sesión (la descarga de Steam) taparían la galaxia.
     pkill -u prueba -f -i 'steam|yafti' 2>/dev/null || true
     sleep 4

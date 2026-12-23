@@ -1,26 +1,42 @@
 #!/usr/bin/bash
-# Abre una de las ventanas de Andromeda: andromeda-ventana ecos|cabinas|cuarentena|estudio [ARGUMENTO]
+# Abre una de las ventanas de Andromeda:
 #
-# Cada una es un plasmoide oculto que corre en su propia ventana (plasmawindowed), como
-# Despegue. El argumento (una carpeta, un archivo) se deja en un archivo de la sesión, que
-# la ventana lee al abrirse o, si ya estaba abierta, al momento.
+#   andromeda-ventana despegue|ecos|cabinas|cuarentena|estudio [ARGUMENTO]
+#
+# Cada una es un plasmoide oculto que corre en su propia ventana, con su propio programa
+# (una copia de plasmawindowed que pone el paso 76): así el dock reconoce a cada una y
+# abrir una no cierra la otra. El argumento (una carpeta, un archivo) se deja en un archivo
+# de la sesión, que la ventana lee al abrirse o, si ya estaba abierta, al momento.
 set -uo pipefail
 
 ventana="${1:-}"
 case "${ventana}" in
-ecos | cabinas | cuarentena | estudio) ;;
+despegue | ecos | cabinas | cuarentena | estudio) ;;
 *)
-    echo "Uso: andromeda-ventana ecos|cabinas|cuarentena|estudio [ARGUMENTO]" >&2
+    echo "Uso: andromeda-ventana despegue|ecos|cabinas|cuarentena|estudio [ARGUMENTO]" >&2
     exit 2
     ;;
 esac
+argumento="${2:-}"
+programa="/usr/libexec/andromeda-ventanas/andromeda-${ventana}"
 
 sesion="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/andromeda"
 (umask 077 && mkdir -p "${sesion}")
-jq -n --arg a "${2:-}" --argjson c "$(date +%s)" '{argumento: $a, cuando: $c}' >"${sesion}/ventana-${ventana}.json"
 
-# Ya abierta: le basta con el archivo.
-if pgrep -u "$(id -u)" -f "^plasmawindowed org.andromeda.${ventana}$" >/dev/null; then
+# De un solo movimiento, para que la ventana nunca lea un archivo a medias.
+anotar() {
+    local nuevo
+    nuevo="$(mktemp "${sesion}/.ventana-XXXXXX")"
+    jq -n --arg a "${argumento}" --argjson c "$(date +%s.%N)" '{argumento: $a, cuando: $c}' >"${nuevo}"
+    mv -f "${nuevo}" "${sesion}/ventana-${ventana}.json"
+}
+
+# Ya abierta: el programa es de instancia única, así que esta corrida solo le entrega a la
+# ventana el permiso de ponerse al frente y termina. El archivo le dice que la llamaron.
+if pgrep -u "$(id -u)" -f "^${programa} " >/dev/null; then
+    timeout 5 "${programa}" "org.andromeda.${ventana}" >/dev/null 2>&1
+    anotar
     exit 0
 fi
-exec plasmawindowed "org.andromeda.${ventana}"
+anotar
+exec "${programa}" "org.andromeda.${ventana}"

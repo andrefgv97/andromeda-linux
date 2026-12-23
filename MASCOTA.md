@@ -13,6 +13,7 @@ Estos archivos son Sudo y llevan esa licencia:
 | `assets/despegue/sudo.py` | El dibujo de Sudo en 2D, escrito como código |
 | `system_files/usr/share/plasma/plasmoids/org.andromeda.despegue/contents/images/sudo-*.png` | Sudo en sus poses de Despegue |
 | `system_files/usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images/calcomania.png` | La calcomanía de Sudo en el Modo Estudio |
+| `assets/terminal/generar.py` y `system_files/usr/share/andromeda/saludo/*.ansi` | Sudo en pixeles, para la terminal |
 | `assets/sudo3d/original/` | El modelo 3D de Sudo |
 | `assets/sudo3d/Sudo.blend` y `assets/sudo3d/Sudo.glb` | Sudo en 3D, con su esqueleto y sus animaciones |
 

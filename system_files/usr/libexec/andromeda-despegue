@@ -53,7 +53,7 @@ es_bazzite() { [[ -d /usr/share/ublue-os ]] && grep -qi bazzite /etc/os-release 
 con_nvidia() { grep -qi nvidia /etc/os-release /usr/lib/os-release 2>/dev/null || [[ -e /proc/driver/nvidia/version ]]; }
 
 abrir() {
-    setsid -f plasmawindowed org.andromeda.despegue >/dev/null 2>&1 </dev/null
+    setsid -f /usr/libexec/andromeda-ventana despegue >/dev/null 2>&1 </dev/null
 }
 
 # El fondo de la primera pantalla, como lo cuenta Plasma: el plugin y sus ajustes.
@@ -174,7 +174,7 @@ instalar)
         exit 0
     fi
     # Flathub: en Fedora Kinoite puede venir apagado o sin agregar.
-    if ! flatpak remotes --system --columns=name 2>/dev/null | grep -qx flathub; then
+    if ! grep -qx flathub <<<"$(flatpak remotes --system --columns=name 2>/dev/null)"; then
         flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1
     fi
     flatpak remote-modify --system --enable flathub >/dev/null 2>&1 || true
