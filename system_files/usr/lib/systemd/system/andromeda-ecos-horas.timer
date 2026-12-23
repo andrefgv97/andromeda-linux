@@ -1,0 +1,10 @@
+[Unit]
+Description=Ecos: una copia de las carpetas personales cada hora, en este disco
+
+[Timer]
+OnCalendar=hourly
+AccuracySec=2min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -5,7 +5,11 @@ Cada vez que conectas el disco, Ecos guarda solo lo que cambió. Las copias van 
 en una carpeta propia («Andromeda Ecos»), sin formatear el disco ni tocar lo demás que
 tenga. Si conectas ese disco en otra computadora, la clave de recuperación las abre.
 
+Además puede guardar cada hora, en este mismo disco, cómo estaban tus carpetas: sirve para
+deshacer un error sin conectar nada, pero no es un respaldo (si el disco falla, se va con él).
+
     andromeda ecos                        cómo van tus copias
+    andromeda ecos horas [on|off]         las de cada hora, en este equipo (pide contraseña)
     andromeda ecos preparar [CARPETA]     elige el disco y da la clave de recuperación
     andromeda ecos copiar                 copia ahora
     andromeda ecos fechas [ARCHIVO]       las copias que hay, o las versiones de un archivo
@@ -40,7 +44,7 @@ import stat
 import subprocess
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
@@ -52,6 +56,8 @@ CARPETA = "Andromeda Ecos"
 EXCLUIR = Path(os.environ.get("ANDROMEDA_ECOS_EXCLUIR", "/usr/share/andromeda/ecos/excluir.txt"))
 ETIQUETA = "ecos"
 TEMPORIZADOR = "andromeda-ecos.timer"
+HORAS = os.environ.get("ANDROMEDA_ECOS_HORAS", "/usr/libexec/andromeda-ecos-horas")
+CASAS = Path(os.path.realpath(os.environ.get("ANDROMEDA_CASAS", "/var/home")))
 # Cuánto se guarda: todas las de los últimos dos días, una por día del último mes, una por
 # semana de dos años y una por mes para siempre (o hasta que falte espacio).
 GUARDAR = ["--keep-within", "2d", "--keep-daily", "30", "--keep-weekly", "104", "--keep-monthly", "unlimited"]
@@ -229,6 +235,92 @@ def exige_repositorio(conf):
         raise Fallo(f"Conecta el disco «{conf.get('nombre') or '?'}» para ver tus ecos.",
                     f"Connect the “{conf.get('nombre') or '?'}” disk to see your echoes.", "desconectado")
     return repo
+
+
+# ── Las de cada hora, en este mismo disco ────────────────────────────────────
+# Son instantáneas de btrfs que toma el sistema (ver /usr/libexec/andromeda-ecos-horas): carpetas
+# de solo lectura con su fecha por nombre. Aquí solo se leen; su identificador es «aqui-FECHA».
+def carpeta_horas():
+    return CASAS / ".ecos"
+
+
+def horas_encendidas():
+    return carpeta_horas().is_dir()
+
+
+def copias_de_aqui():
+    """Las de este equipo, de la más nueva a la más vieja."""
+    salida = []
+    casa = casa_real()
+    adentro = os.path.relpath(casa, CASAS)
+    if not horas_encendidas() or adentro.startswith(".."):       # una carpeta personal en otro lugar no entra
+        return salida
+    for d in sorted(carpeta_horas().glob("????-??-??T??????Z"), reverse=True):
+        try:
+            cuando = datetime.strptime(d.name, "%Y-%m-%dT%H%M%SZ").replace(tzinfo=timezone.utc).timestamp()
+        except ValueError:
+            continue
+        if (d / adentro).is_dir():                   # antes de que existiera esta cuenta no hay nada suyo
+            salida.append({"id": f"aqui-{d.name}", "cuando": cuando, "rutas": [casa], "donde": "aqui", "archivos": 0, "tamano": 0, "nuevo": 0})
+    return salida
+
+
+def es_de_aqui(ident):
+    return ident.startswith("aqui-")
+
+
+def dentro_de_aqui(ident, ruta):
+    """Una ruta de hoy, como está en una copia de este equipo; None si esa copia no la cubre."""
+    try:
+        return carpeta_horas() / ident.removeprefix("aqui-") / Path(ruta).relative_to(CASAS)
+    except ValueError:
+        return None
+
+
+def estado_horas():
+    try:
+        puede = subprocess.run([HORAS, "puede"], capture_output=True, text=True, timeout=10).stdout.strip() or "no"
+    except (OSError, subprocess.TimeoutExpired):
+        puede = "no"
+    lista = copias_de_aqui()
+    return {"puede": puede, "encendido": horas_encendidas(), "copias": len(lista), "ultima": lista[0]["cuando"] if lista else 0}
+
+
+NO_PUEDE = ("El disco de este equipo no sabe guardar copias de cada hora: hace falta btrfs, con las carpetas personales en su propio espacio, como lo deja el instalador de Andromeda.",
+            "This computer's disk cannot keep hourly copies: it needs btrfs, with the home folders in their own space, as the Andromeda installer sets it up.")
+
+
+def poner_horas(encender):
+    """Enciende o apaga las de cada hora. Apagarlas las borra: ocupan lugar en este disco."""
+    if encender and estado_horas()["puede"] != "si":
+        raise Fallo(*NO_PUEDE, "no-puede")
+    hecho = subprocess.run(["pkexec", HORAS, "encender" if encender else "apagar"], capture_output=True, text=True)
+    if hecho.returncode in (126, 127):
+        raise Fallo("Sin la contraseña no se puede cambiar.", "It cannot be changed without the password.", "permiso")
+    if hecho.returncode != 0 or horas_encendidas() != encender:
+        raise Fallo("No se pudo cambiar. El registro dice por qué: journalctl -b -t pkexec", "It could not be changed. The log says why: journalctl -b -t pkexec", "otro")
+
+
+def fuentes(hace_falta_alguna=True):
+    """(configuración, carpeta de copias del disco) con lo que haya ahora; None donde no hay."""
+    conf = config()
+    repo = repositorio(conf) if conf else None
+    if hace_falta_alguna and not repo and not copias_de_aqui():
+        exige_repositorio(conf)                      # dice qué falta: elegir un disco o conectarlo
+    return conf, repo
+
+
+def todas(conf, repo):
+    """Las del disco externo y las de este equipo, juntas, de la más nueva a la más vieja."""
+    del_disco = [{**c, "donde": "disco"} for c in copias(repo, conf)] if repo else []
+    return sorted(del_disco + copias_de_aqui(), key=lambda c: c["cuando"], reverse=True)
+
+
+def la_copia(conf, repo, ident):
+    """La copia con ese identificador (de las del disco basta con su principio)."""
+    if es_de_aqui(ident):
+        return next((c for c in copias_de_aqui() if c["id"] == ident), None)
+    return next((c for c in copias(repo, conf) if c["id"].startswith(ident[:12])), None) if repo else None
 
 
 # ── restic ───────────────────────────────────────────────────────────────────
@@ -499,11 +591,37 @@ def en_la_copia(ruta, copia):
     return texto
 
 
+def versiones_de_aqui(ruta):
+    halladas = {}
+    for copia in copias_de_aqui():
+        dentro = dentro_de_aqui(copia["id"], ruta)
+        try:
+            d = dentro.lstat() if dentro else None
+        except OSError:
+            continue
+        if d:
+            halladas[copia["id"]] = {"id": copia["id"], "copia": copia["cuando"], "ruta": str(dentro), "donde": "aqui",
+                                     "tipo": "dir" if stat.S_ISDIR(d.st_mode) else "file", "tamano": d.st_size, "cambio": d.st_mtime}
+    return halladas
+
+
 def versiones(repo, conf, ruta):
     """Las versiones distintas de un archivo o carpeta, de la más nueva a la más vieja."""
+    halladas = {**(versiones_del_disco(repo, conf, ruta) if repo else {}), **versiones_de_aqui(ruta)}
+    salida, vistas = [], set()
+    # Si la misma está en los dos lados, se queda la de este equipo: vuelve al instante.
+    for v in sorted(halladas.values(), key=lambda v: (v["donde"] != "aqui", v["copia"])):
+        huella = (v["tamano"], round(v["cambio"], 2)) if v["tipo"] == "file" else (v["copia"],)
+        if huella not in vistas:                     # la misma versión sale en muchas copias
+            vistas.add(huella)
+            salida.append(v)
+    return sorted(salida, key=lambda v: (v["cambio"] if v["tipo"] == "file" else 0, v["copia"]), reverse=True)
+
+
+def versiones_del_disco(repo, conf, ruta):
     lista = copias(repo, conf)
     if not lista:
-        return []
+        return {}
     por_id = {c["id"]: c for c in lista}
     buscadas = sorted({en_la_copia(ruta, c) for c in lista})
     halladas = {}
@@ -515,15 +633,9 @@ def versiones(repo, conf, ruta):
             for m in grupo.get("matches") or []:
                 if copia and m.get("path") == buscada:
                     halladas[copia["id"]] = {"id": copia["id"], "copia": copia["cuando"], "ruta": buscada,
-                                             "tipo": m.get("type", "file"), "tamano": m.get("size", 0),
+                                             "tipo": m.get("type", "file"), "tamano": m.get("size", 0), "donde": "disco",
                                              "cambio": momento(m["mtime"]) if m.get("mtime") else copia["cuando"]}
-    salida, vistas = [], set()
-    for v in sorted(halladas.values(), key=lambda v: v["copia"]):
-        huella = (v["tamano"], v["cambio"]) if v["tipo"] == "file" else (v["copia"],)
-        if huella not in vistas:                     # la misma versión sale en muchas copias
-            vistas.add(huella)
-            salida.append(v)
-    return sorted(salida, key=lambda v: v["copia"], reverse=True)
+    return halladas
 
 
 def nombre_de_eco(ruta, cuando):
@@ -545,9 +657,15 @@ def traer(repo, version, destino):
                                    text=True, check=True).stdout.strip())
     try:
         patron = "/" + re.sub(r"([\\*?\[\]])", r"\\\1", nombre)
-        restic(repo, "restore", "--no-lock", f"{version['id']}:{padre}", "--target", str(temporal), "--include", patron,
-               "--exclude-xattr", "security.*")
         hallado = temporal / nombre
+        if es_de_aqui(version["id"]):
+            # En el mismo disco no se duplica nada: el archivo comparte sus pedazos con la copia.
+            hecho = subprocess.run(["cp", "-a", "--reflink=auto", "--", origen, str(hallado)], capture_output=True, text=True)
+            if hecho.returncode != 0 and not hallado.exists():
+                raise Fallo("No se pudo traer de vuelta: " + hecho.stderr.strip()[-160:], "It could not be brought back: " + hecho.stderr.strip()[-160:])
+        else:
+            restic(repo, "restore", "--no-lock", f"{version['id']}:{padre}", "--target", str(temporal), "--include", patron,
+                   "--exclude-xattr", "security.*")
         if not hallado.exists() and not hallado.is_symlink():
             raise Fallo("Ese archivo no está en esa copia.", "That file is not in that copy.")
         os.rename(hallado, destino)
@@ -637,10 +755,13 @@ def asomarse(repo, conf, ruta, eco="", ocultos=False):
     """Una carpeta como estaba en una copia, comparada con la de hoy. Sin copia, la de hoy."""
     ruta, hoy, salida = Path(ruta), contenido(ruta, ocultos), {"ruta": str(ruta), "id": "", "dentro": str(ruta), "entradas": []}
     if eco:
-        copia = next((c for c in copias(repo, conf) if c["id"].startswith(eco[:12])), None)
+        copia = la_copia(conf, repo, eco)
         if not copia:
-            raise Fallo("Esa copia ya no está en el disco.", "That copy is no longer on the disk.", "nada")
-        dentro = montar_copias(repo) / ".ids" / copia["id"][:8] / en_la_copia(ruta, copia).lstrip("/")
+            raise Fallo("Esa copia ya no está.", "That copy is no longer there.", "nada")
+        if es_de_aqui(copia["id"]):
+            dentro = dentro_de_aqui(copia["id"], ruta) or carpeta_horas() / "nada"
+        else:
+            dentro = montar_copias(repo) / ".ids" / copia["id"][:8] / en_la_copia(ruta, copia).lstrip("/")
         entonces = contenido(dentro, ocultos)
         salida.update(id=copia["id"], cuando=copia["cuando"], dentro=str(dentro), estaba=dentro.is_dir())
     else:
@@ -926,7 +1047,7 @@ def resumen_json():
     """Todo lo que necesita la ventana de Ecos, en una línea."""
     conf = config()
     salida = {"configurado": bool(conf), "ahora": time.time(), "avance": avance_actual(), "estado": estado(),
-              "casa": casa_real(), "discos": []}
+              "casa": casa_real(), "discos": [], "horas": estado_horas()}
     if conf:
         repo = repositorio(conf, puede_montar=False)
         salida.update(conectado=bool(repo), nombre=conf.get("nombre", ""), equipo=conf.get("equipo", ""),
@@ -944,6 +1065,12 @@ def cmd_estado():
     conf = config()
     comun.titulo("Ecos", t("tu carpeta personal, en el tiempo", "your home folder, through time"))
     print()
+    horas = estado_horas()
+    if horas["encendido"]:
+        fila(t("Cada hora", "Hourly"), t(f"{comun.cuantos(horas['copias'], 'copia', 'copias')} en este equipo", f"{comun.cuantos(horas['copias'], 'copy', 'copies')} on this computer")
+             + (f"  {Color.tenue}{comun.hace(horas['ultima'])}{Color.fin}" if horas["ultima"] else ""))
+    elif horas["puede"] == "si":
+        fila(t("Cada hora", "Hourly"), f"{Color.tenue}{t('apagado · andromeda ecos horas on', 'off · andromeda ecos hourly on')}{Color.fin}")
     if not conf:
         print("  " + t("Todavía no hay un disco elegido.", "No disk chosen yet."))
         hay = [d for d in discos() if d["escribible"]]
@@ -1088,9 +1215,36 @@ def cmd_copiar(banderas):
         print(f"  {Color.amarillo}{t('Algunos archivos estaban en uso y no se pudieron leer.', 'Some files were in use and could not be read.')}{Color.fin}")
 
 
+def lugar(v):
+    return f"  {Color.violeta}{t('en este equipo', 'on this computer')}{Color.fin}" if v.get("donde") == "aqui" else ""
+
+
+def cmd_horas(argumentos, banderas):
+    que = {"on": True, "encender": True, "off": False, "apagar": False}.get(argumentos[0].lower()) if argumentos else None
+    if argumentos and que is None and argumentos[0] not in ("estado", "status"):
+        raise Fallo("Usa: andromeda ecos horas on|off", "Use: andromeda ecos hourly on|off")
+    if que is not None:
+        antes = estado_horas()
+        if que is False and antes["encendido"] and "--json" not in banderas and not comun.preguntar(
+                f"Apagarlas borra las {antes['copias']} que hay en este equipo. ¿Seguir?", f"Turning them off deletes the {antes['copias']} on this computer. Continue?"):
+            raise Fallo("Cancelado.", "Cancelled.")
+        poner_horas(que)
+    ahora = estado_horas()
+    if "--json" in banderas:
+        print(json.dumps({"listo": True, "horas": ahora}, ensure_ascii=False))
+    elif ahora["encendido"]:
+        print(f"{Color.verde}✓{Color.fin} " + t(f"Encendido: {comun.cuantos(ahora['copias'], 'copia', 'copias')} en este equipo. Se guardan las de un día y una diaria de la semana.",
+                                              f"On: {comun.cuantos(ahora['copias'], 'copy', 'copies')} on this computer. A day of them is kept, and one a day for the week."))
+        print(f"  {Color.tenue}" + t("Sirven para deshacer un error. Si este disco falla, se van con él: para eso es el disco externo.",
+                                     "They are for undoing a mistake. If this disk fails, they go with it: that is what the external disk is for.") + Color.fin)
+    elif ahora["puede"] != "si":
+        raise Fallo(*NO_PUEDE, "no-puede")
+    else:
+        print(t("Apagado. Para encenderlo: andromeda ecos horas on", "Off. To turn it on: andromeda ecos hourly on"))
+
+
 def cmd_fechas(argumentos, banderas):
-    conf = config()
-    repo = exige_repositorio(conf)
+    conf, repo = fuentes()
     if argumentos:
         ruta = ruta_absoluta(argumentos[0])
         lista = versiones(repo, conf, ruta)
@@ -1103,17 +1257,17 @@ def cmd_fechas(argumentos, banderas):
         print()
         for n, v in enumerate(lista, 1):
             detalle = comun.tamano(v["tamano"]) if v["tipo"] == "file" else t("carpeta", "folder")
-            print(f"  {Color.cian}{n:>3}{Color.fin}  {comun.fecha(v['cambio'] if v['tipo'] == 'file' else v['copia']):<22}  {Color.tenue}{detalle}{Color.fin}")
+            print(f"  {Color.cian}{n:>3}{Color.fin}  {comun.fecha(v['cambio'] if v['tipo'] == 'file' else v['copia']):<22}  {Color.tenue}{detalle}{Color.fin}{lugar(v)}")
         print(f"\n  {Color.tenue}{t(f'Traer una: andromeda ecos recuperar «{argumentos[0]}» 2', f'Bring one back: andromeda ecos recover “{argumentos[0]}” 2')}{Color.fin}\n")
         return
-    lista = copias(repo, conf)
+    lista = todas(conf, repo)
     if "--json" in banderas:
         print(json.dumps({"copias": lista}, ensure_ascii=False))
         return
     comun.titulo("Ecos", comun.cuantos(len(lista), t("copia", "copy"), t("copias", "copies")))
     print()
     for n, c in enumerate(lista[:40], 1):
-        print(f"  {Color.cian}{n:>3}{Color.fin}  {comun.fecha(c['cuando']):<22}  {Color.tenue}+{comun.tamano(c['nuevo'])}{Color.fin}")
+        print(f"  {Color.cian}{n:>3}{Color.fin}  {comun.fecha(c['cuando']):<22}" + (lugar(c) if c["donde"] == "aqui" else f"  {Color.tenue}+{comun.tamano(c['nuevo'])}{Color.fin}"))
     if len(lista) > 40:
         print(f"  {Color.tenue}… {len(lista) - 40} " + t("más viejas", "older") + Color.fin)
     print()
@@ -1123,8 +1277,7 @@ def cmd_recuperar(argumentos, banderas):
     if not argumentos:
         raise Fallo("Dime qué archivo: andromeda ecos recuperar ~/Música/canción.flac",
                     "Tell me which file: andromeda ecos recover ~/Music/song.flac")
-    conf = config()
-    repo = exige_repositorio(conf)
+    conf, repo = fuentes()
     ruta = ruta_absoluta(argumentos[0])
     lista = versiones(repo, conf, ruta)
     if not lista:
@@ -1134,9 +1287,10 @@ def cmd_recuperar(argumentos, banderas):
         version = lista[int(elegida) - 1]
     else:
         version = next((v for v in lista if v["id"].startswith(elegida)), None)
-        if not version and re.fullmatch(r"[0-9a-f]{8,64}", elegida):        # de cualquier copia, no solo de las que cambiaron
-            copia = next((c for c in copias(repo, conf) if c["id"].startswith(elegida[:12])), None)
-            version = copia and {"id": copia["id"], "ruta": en_la_copia(ruta, copia), "copia": copia["cuando"], "cambio": copia["cuando"], "tipo": "dir"}
+        if not version and re.fullmatch(r"[0-9a-f]{8,64}|aqui-[0-9TZ-]+", elegida):        # de cualquier copia, no solo de las que cambiaron
+            copia = la_copia(conf, repo, elegida)
+            dentro = copia and (dentro_de_aqui(copia["id"], ruta) if es_de_aqui(copia["id"]) else en_la_copia(ruta, copia))
+            version = copia and dentro and {"id": copia["id"], "ruta": str(dentro), "copia": copia["cuando"], "cambio": copia["cuando"], "tipo": "dir"}
         if not version:
             raise Fallo("No hay una versión con ese número.", "There is no version with that number.", "nada")
     ruta.parent.mkdir(parents=True, exist_ok=True)
@@ -1207,7 +1361,7 @@ def cmd_abrir(argumentos, banderas):
 
 SINONIMOS = {"status": "estado", "prepare": "preparar", "setup": "preparar", "copy": "copiar", "dates": "fechas", "recover": "recuperar",
              "restore": "recuperar", "recover-all": "recuperar-todo", "browse": "explorar", "check": "revisar", "eject": "expulsar",
-             "key": "clave", "open": "abrir", "leave": "dejar", "help": "ayuda", "usar": "preparar", "use": "preparar"}
+             "key": "clave", "open": "abrir", "leave": "dejar", "hourly": "horas", "hours": "horas", "help": "ayuda", "usar": "preparar", "use": "preparar"}
 
 
 def main():
@@ -1224,6 +1378,8 @@ def main():
             cmd_preparar(argumentos, banderas)
         elif orden == "copiar":
             cmd_copiar(banderas)
+        elif orden == "horas":
+            cmd_horas(argumentos, banderas)
         elif orden == "fechas":
             cmd_fechas(argumentos, banderas)
         elif orden == "recuperar":
@@ -1239,9 +1395,8 @@ def main():
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 print(t("Tus copias, como carpetas: ", "Your copies, as folders: ") + str(punto / t("fechas", "dates")))
         elif orden == "asomarse":                # para la ventana: una carpeta en una copia, comparada con hoy
-            conf = config()
             eco = argumentos[1] if len(argumentos) > 1 else ""
-            repo = exige_repositorio(conf) if eco else None
+            conf, repo = (config(), None) if not eco or es_de_aqui(eco) else fuentes()
             print(json.dumps(asomarse(repo, conf, ruta_absoluta(argumentos[0] if argumentos else casa_real()), eco, "--ocultos" in banderas), ensure_ascii=False))
         elif orden == "cerrar":
             desmontar_copias()

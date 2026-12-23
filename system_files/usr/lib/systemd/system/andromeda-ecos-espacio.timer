@@ -1,0 +1,10 @@
+[Unit]
+Description=Ecos: revisa cada diez minutos que las copias de cada hora no llenen el disco
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=10min
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

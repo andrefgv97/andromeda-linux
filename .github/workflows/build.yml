@@ -226,7 +226,7 @@ jobs:
             exit 0
           fi
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf netcat-openbsd python3-numpy python3-pil
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf btrfs-progs netcat-openbsd python3-numpy python3-pil
           df -h / /mnt 2>/dev/null || true
           RETRATOS_EN_EL_REGISTRO=1 pruebas/arranque/arrancar.sh "localhost/${IMAGE_NAME}:${CHANNEL}" "${TRABAJO}" \
             "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}:${CHANNEL}"

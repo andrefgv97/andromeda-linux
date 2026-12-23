@@ -159,6 +159,14 @@ def preparar_equipo(disco, destino, fase):
     with abierto(disco) as raiz:
         etc = next((raiz / "ostree/deploy/default/deploy").glob("*.0/etc"))
         var = raiz / "ostree/deploy/default/var"
+        # Las carpetas personales, en su propio espacio de btrfs, como las deja el instalador de la ISO:
+        # sin eso no hay copias de cada hora.
+        casas = var / "home"
+        if casas.is_dir():
+            casas.rmdir()
+        corre("btrfs", "subvolume", "create", casas)
+        casas.chmod(0o755)
+        etiquetar(casas, "home_root_t")
         escribir(etc / "locale.conf", "LANG=es_MX.UTF-8\n", "locale_t")
         # Un puente, solo para lo publicado antes del 23 dic 2026: en un disco como este, sin /boot en
         # fstab, esas versiones lo desmontaban antes de guardar la actualización y se perdía. Ya va

@@ -277,6 +277,14 @@ for unidad in andromeda-semefue.service andromeda-ecos.service andromeda-ecos.ti
 done
 [[ -s "${ROOT}/usr/lib/udev/rules.d/99-andromeda-ecos.rules" ]]
 [[ -s "${ROOT}/usr/share/andromeda/ecos/excluir.txt" ]]
+# Las copias de cada hora: su guion, sus temporizadores (apagados de fábrica) y su permiso, con contraseña.
+[[ -x "${ROOT}/usr/libexec/andromeda-ecos-horas" ]]
+bash -n "${ROOT}/usr/libexec/andromeda-ecos-horas"
+for unidad in andromeda-ecos-horas andromeda-ecos-espacio; do
+    [[ -s "${ROOT}/usr/lib/systemd/system/${unidad}.service" ]]
+    [[ "$(systemctl --root="${ROOT:-/}" is-enabled "${unidad}.timer" 2>/dev/null || true)" == disabled ]]
+done
+grep -q '<allow_active>auth_admin</allow_active>' "${ROOT}/usr/share/polkit-1/actions/org.andromedalinux.ecos-horas.policy"
 [[ -s "${ROOT}/usr/share/andromeda/cuarentena/sintetizador-gratis.py" ]]
 if [[ -z "${ROOT}" ]]; then
     for orden in kscreen-doctor restic flac fusermount3 bwrap pasta dbus-daemon kwin_wayland Xwayland auditctl nft ip ldd; do

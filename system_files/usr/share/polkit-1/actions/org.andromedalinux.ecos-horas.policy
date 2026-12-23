@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Andromeda Linux: las copias de cada hora son de las carpetas de todas las cuentas, así que
+     encenderlas o apagarlas (que las borra) pide la contraseña de un administrador. -->
+<policyconfig>
+  <vendor>Andromeda Linux</vendor>
+  <action id="org.andromedalinux.ecos-horas">
+    <description>Turn the hourly copies on this computer on or off</description>
+    <description xml:lang="es">Encender o apagar las copias de cada hora en este equipo</description>
+    <message>Authentication is required to turn the hourly copies of every account on or off</message>
+    <message xml:lang="es">Escribe tu contraseña para encender o apagar las copias de cada hora, que son de todas las cuentas</message>
+    <icon_name>andromeda-ecos</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/andromeda-ecos-horas</annotate>
+  </action>
+</policyconfig>

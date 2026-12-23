@@ -1,0 +1,13 @@
+# Lo que borras sigue ocupando lugar mientras una copia de cada hora lo recuerde. Si el disco se
+# está llenando, se van las copias más viejas; con espacio de sobra, esto no hace nada.
+[Unit]
+Description=Ecos: soltar las copias más viejas si falta espacio en el disco
+RequiresMountsFor=/var/home
+ConditionPathIsDirectory=/var/home/.ecos
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/andromeda-ecos-horas limpiar
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=5min

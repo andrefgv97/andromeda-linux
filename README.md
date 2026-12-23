@@ -302,6 +302,13 @@ Encendida, recuerda los últimos minutos de la entrada de audio en la memoria; c
 ### Ecos — tu carpeta personal, en el tiempo
 Copias cifradas en un disco externo: lo conectas y guarda solo lo que cambió, sin formatear el disco ni tocar lo demás que tenga. En la ventana, cada surco de un disco de vinilo es una copia: gíralo hacia atrás para ver tus carpetas como estaban, **escuchar una mezcla de antes y la de ahora** y traer de vuelta lo que quieras junto al archivo actual, sin pisarlo. Espera si estás grabando, jugando o con poca batería, y cada mes hace un simulacro de recuperación. El motor es [restic](https://restic.net): con tu clave de recuperación, las copias se abren en cualquier computadora aunque no tengas Andromeda. También `andromeda ecos ayuda`.
 
+**Y cada hora, en este mismo equipo.** Con el interruptor de abajo del disco (o `andromeda ecos horas on`), el sistema guarda cada hora cómo estaban tus carpetas, sin conectar nada: borras una toma por error y vuelve en un segundo. Son sus surcos color menta, junto a los violetas del disco externo.
+
+- No duplican nada: solo ocupan lo que después borres o cambies. Se guardan las de un día y una diaria de la última semana; si el disco se llena, se van las más viejas.
+- **No son un respaldo:** si este disco falla, se van con él. Para eso es el externo.
+- Son instantáneas de btrfs, de solo lectura, y cada cuenta ve nada más lo suyo. Necesitan el acomodo de disco que deja el instalador de Andromeda; si el tuyo es otro, la ventana no las ofrece.
+- Encenderlas y apagarlas (que las borra) pide la contraseña de un administrador, porque son de todas las cuentas. En Modo Estudio y en escena esperan.
+
 ### Cabinas — un escritorio, un ratón y un teclado para cada agente de IA
 Varios agentes y tú pueden trabajar a la vez: cada uno en su cabina, un escritorio aparte (KWin sin pantalla) que no mueve tu cursor ni tus ventanas y que **solo ve las carpetas que le compartas**. Desde la sala de control los miras en vivo, les abres apps, los pausas, tomas el control cuando quieras y deshaces lo que hicieron en tus archivos (lo que cambies tú después de cerrarla no se toca). Sirven las apps del sistema y las de Flatpak, y empiezan de cero: el navegador de una cabina no tiene tus sesiones ni tu historial. Mientras grabas audio se congelan solos. Hablan MCP, así que sirven con Claude Code y cualquier otro agente que use servidores MCP: `andromeda cabina conectar NOMBRE` da la orden exacta. Para verlo sin IA: `andromeda cabina demo`.
 
