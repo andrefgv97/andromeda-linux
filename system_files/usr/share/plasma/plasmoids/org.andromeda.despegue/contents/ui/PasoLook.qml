@@ -86,6 +86,7 @@ Item {
                     required property var modelData
                     readonly property bool elegido: paso.tema === modelData.id
                     readonly property bool espera: paso.poniendo === modelData.id
+                    readonly property var letra: Estilo.vestidos[modelData.id] || ({})
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 10
@@ -160,7 +161,8 @@ Item {
                             text: opcion.modelData.nombre[paso.lengua]
                             color: Estilo.texto
                             font.family: opcion.modelData.letras.titulos
-                            font.pixelSize: opcion.modelData.letras.titulos === "Syncopate" ? 12 : 15
+                            font.weight: opcion.letra.pesoTitulos || Font.Normal
+                            font.pixelSize: opcion.modelData.letras.titulos === "Syncopate" ? 12 : Math.round(15 * (opcion.letra.talla || 1))
                             elide: Text.ElideRight
                         }
 
