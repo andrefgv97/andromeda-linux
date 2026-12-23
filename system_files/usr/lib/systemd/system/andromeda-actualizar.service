@@ -1,0 +1,19 @@
+# «Actualizar ahora»: baja la versión nueva y la deja lista para el siguiente reinicio, sin
+# esperar a la actualización automática. La enciende el botón de la barra o «andromeda
+# actualizar»; una regla de polkit deja que lo haga quien esté frente al equipo, sin contraseña.
+[Unit]
+Description=Actualizar Andromeda ahora
+Documentation=https://github.com/andrefgv97/andromeda-linux
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+# Si la automática ya iba en camino, se sigue desde donde iba: lo bajado no se pierde.
+ExecStartPre=-/usr/bin/systemctl stop uupd.service uupd-manual.service rpm-ostreed-automatic.service
+ExecStart=/usr/libexec/andromeda-actualizar
+RuntimeDirectory=andromeda
+RuntimeDirectoryPreserve=yes
+TimeoutStopSec=30
+# bootc etiqueta los archivos de la versión nueva; es el mismo contexto que usa el actualizador de Bazzite.
+SELinuxContext=system_u:unconfined_r:unconfined_t:s0

@@ -1,0 +1,11 @@
+// «Actualizar ahora» sin contraseña, solo para quien está frente al equipo: enciende o detiene
+// un único servicio, que trae la versión publicada de Andromeda y nada más. Es la misma
+// confianza que ya dan Bazzite (uupd) y Fedora (rpm-ostree) a sus actualizadores.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") == "andromeda-actualizar.service" &&
+        (action.lookup("verb") == "start" || action.lookup("verb") == "stop") &&
+        subject.active && subject.local) {
+        return polkit.Result.YES;
+    }
+});
