@@ -1,0 +1,275 @@
+"""Los temas de Andromeda: cuáles hay, cuál está puesto y todo lo que cambia con cada uno.
+
+Un tema es un tema global de Plasma (Ajustes → Colores y temas → Tema global) y lo que esos temas no
+saben cambiar: el estilo de las apps, el fondo con su lámpara o su galaxia, la terminal, los
+sonidos, el grueso de los marcos y el alto del dock. De lo primero se encarga Plasma; de lo demás,
+seguir(), que corre sola cada vez que alguien elige un tema, desde donde sea
+(andromeda-tema.path vigila lo que Plasma anota).
+
+Lo que la persona haya puesto a su gusto no se toca: su foto de fondo, un dock de otro tamaño o un
+perfil de terminal propio se quedan como están.
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+
+from . import comun
+from .comun import t
+
+CARPETA = Path(os.environ.get("ANDROMEDA_TEMAS", "/usr/share/andromeda/temas"))
+DE_FABRICA = "cosmico"
+# Los fondos que son de Andromeda: solo esos se cambian solos.
+FONDO_NUESTRO = re.compile(r"^org\.andromeda\.")
+FOTO_NUESTRA = re.compile(r"/wallpapers/Andromeda[A-Za-z]*(/|$)")
+
+
+def config():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or comun.casa() / ".config")
+
+
+# ── Los temas ────────────────────────────────────────────────────────────────
+def lista():
+    """Todos, el de fábrica primero."""
+    temas = [comun.leer_json(f) for f in sorted(CARPETA.glob("*.json"))]
+    return sorted((x for x in temas if x), key=lambda x: (x["id"] != DE_FABRICA, x.get("orden", 50), x["id"]))
+
+
+def buscar(nombre):
+    """El tema que se pidió por su nombre, en español o inglés, aunque venga a medias."""
+    limpio = _llano(nombre)
+    todos = lista()
+    for tema in todos:
+        if limpio in (tema["id"], _llano(tema["nombre"]["es"]), _llano(tema["nombre"]["en"]), _llano(tema["global"])):
+            return tema
+    for tema in todos:
+        if limpio and any(p.startswith(limpio) for n in tema["nombre"].values() for p in _llano(n).split()):
+            return tema
+    return None
+
+
+def _llano(texto):
+    cambios = str.maketrans("áéíóúüñ", "aeiouun")
+    return re.sub(r"\s+", " ", str(texto).lower().translate(cambios).replace("andromeda ", "")).strip()
+
+
+def puesto():
+    """El id del tema global que Plasma tiene puesto si es de Andromeda; None si es de alguien más."""
+    paquete = ""
+    try:
+        paquete = (config() / "kdedefaults" / "package").read_text(encoding="utf-8").strip()
+    except OSError:
+        pass
+    paquete = paquete or _leer("kdeglobals", "KDE", "LookAndFeelPackage")
+    for tema in lista():
+        if tema["global"] == paquete:
+            return tema["id"]
+    return None
+
+
+# ── Los archivos de ajustes de Plasma ────────────────────────────────────────
+def _corre(*orden, espera=20):
+    try:
+        return subprocess.run([str(o) for o in orden], capture_output=True, text=True, timeout=espera, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def _grupos(grupo):
+    return [x for g in ([grupo] if isinstance(grupo, str) else grupo) for x in ("--group", g)]
+
+
+def _leer(archivo, grupo, clave):
+    r = _corre("kreadconfig6", "--file", archivo, *_grupos(grupo), "--key", clave)
+    return r.stdout.strip() if r and r.returncode == 0 else ""
+
+
+def _escribir(archivo, grupo, clave, valor, avisa=True):
+    """Pone un valor en los ajustes de la persona, o lo quita (None) para que mande el de fábrica."""
+    orden = ["kwriteconfig6", "--file", archivo, *_grupos(grupo), "--key", clave]
+    if avisa:
+        orden.append("--notify")
+    if valor is None:
+        orden.append("--delete")
+    else:
+        orden += ["--type", "bool", "true" if valor else "false"] if isinstance(valor, bool) else ["--", str(valor)]
+    return _corre(*orden)
+
+
+# ── Cambiar de tema ──────────────────────────────────────────────────────────
+def poner(tema, fondo=None):
+    """Pone un tema completo. `fondo`: True cambia el fondo aunque sea una foto propia; False no lo toca."""
+    r = _corre("plasma-apply-lookandfeel", "--apply", tema["global"], espera=60)
+    if not r or r.returncode != 0:
+        return False
+    return seguir(forzar=True, fondo=fondo)
+
+
+def seguir(forzar=False, fondo=None):
+    """Pone al día lo que Plasma no cambia por su cuenta. Si ya está al día, no hace nada."""
+    ident = puesto()
+    marca = comun.carpeta_estado() / "tema-puesto.json"
+    antes = comun.leer_json(marca, {})
+    if not forzar and antes.get("id", DE_FABRICA) == (ident or "otro"):
+        return True
+    tema = next((x for x in lista() if x["id"] == ident), None)
+    if not tema and antes.get("id", "otro") == "otro":
+        # Usa un tema ajeno y nunca tuvo uno nuestro: aquí no hay nada que deshacer.
+        comun.escribir_json(marca, {"id": "otro"})
+        return True
+    _apps(tema)
+    _marcos(tema)
+    _sonidos(tema)
+    _terminal(tema)
+    if tema:
+        _escritorio(tema, fondo)
+        _bloqueo(tema)
+    comun.escribir_json(marca, {"id": ident or "otro"})
+    return True
+
+
+def _apps(tema):
+    """El estilo de los botones, las listas y los menús de las apps (Kvantum)."""
+    if not tema or not tema.get("kvantum"):
+        return
+    ruta = config() / "Kvantum" / "kvantum.kvconfig"
+    texto = ""
+    try:
+        texto = ruta.read_text(encoding="utf-8")
+    except OSError:
+        pass
+    nuevo = f"theme={tema['kvantum']}"
+    if re.search(r"(?m)^theme=.*$", texto):
+        texto = re.sub(r"(?m)^theme=.*$", nuevo, texto)
+    elif "[General]" in texto:
+        texto = texto.replace("[General]", f"[General]\n{nuevo}", 1)
+    else:
+        texto = f"[General]\n{nuevo}\n" + texto
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(texto, encoding="utf-8")
+    # Las apps abiertas solo se vuelven a vestir si el estilo cambia de nombre. Kvantum responde a
+    # dos: con cambiar del uno al otro, todas estrenan el tema al momento.
+    actual = _leer("kdeglobals", "KDE", "widgetStyle").lower()
+    _escribir("kdeglobals", "KDE", "widgetStyle", "kvantum-dark" if actual == "kvantum" else "kvantum")
+    _corre("busctl", "--user", "--no-pager", "emit", "/KGlobalSettings", "org.kde.KGlobalSettings", "notifyChange", "ii", "2", "0")
+
+
+def _marcos(tema):
+    """El grueso del marco de las ventanas: el que pide el tema, o el de siempre."""
+    borde = tema["marco"].get("BorderSize") if tema and tema.get("marco") else None
+    grupo = "org.kde.kdecoration2"
+    if borde:
+        _escribir("kwinrc", grupo, "BorderSizeAuto", False)
+        _escribir("kwinrc", grupo, "BorderSize", borde)
+    else:
+        for clave in ("BorderSizeAuto", "BorderSize"):
+            _escribir("kwinrc", grupo, clave, None)
+        # Plasma guarda aparte lo que pidió el último tema, y un tema ajeno puede no decir nada del borde.
+        if not tema:
+            _corre("kwriteconfig6", "--file", config() / "kdedefaults" / "kwinrc", "--group", grupo, "--key", "BorderSize", "--delete")
+    _corre("busctl", "--user", "--no-pager", "call", "org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure")
+
+
+def _sonidos(tema):
+    actual = _leer("kdeglobals", "Sounds", "Theme")
+    nuestros = {x["sonidos"] for x in lista()} | {""}
+    if actual not in nuestros:
+        return                                  # eligió otros sonidos: son suyos
+    quiere = tema["sonidos"] if tema else None
+    if quiere == "andromeda-cosmico":
+        quiere = None                           # es el de fábrica
+    _escribir("kdeglobals", "Sounds", "Theme", quiere)
+
+
+def _terminal(tema):
+    """El perfil de Konsole, también en las ventanas abiertas."""
+    nuestros = {f"{x['terminal']}.profile" for x in lista() if x.get("terminal")} | {""}
+    actual = _leer("konsolerc", "Desktop Entry", "DefaultProfile")
+    if actual not in nuestros:
+        return
+    perfil = tema.get("terminal") if tema else None
+    if not perfil and not actual:
+        return
+    _escribir("konsolerc", "Desktop Entry", "DefaultProfile", f"{perfil}.profile" if perfil else None)
+    if not perfil:
+        return
+    r = _corre("busctl", "--user", "--no-pager", "--json=short", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames")
+    try:
+        nombres = json.loads(r.stdout)["data"][0]
+    except (AttributeError, ValueError, KeyError, IndexError):
+        return
+    for bus in (n for n in nombres if n.startswith("org.kde.konsole")):
+        arbol = _corre("busctl", "--user", "--no-pager", "--list", "tree", bus)
+        for sesion in re.findall(r"^/Sessions/\d+$", arbol.stdout if arbol else "", re.M):
+            _corre("busctl", "--user", "--no-pager", "call", bus, sesion, "org.kde.konsole.Session", "setProfile", "s", nombre_perfil(perfil))
+
+
+def nombre_perfil(archivo):
+    """AndromedaLino → «Andromeda Lino», como se llama adentro."""
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", archivo)
+
+
+GUION = """
+var tema = %s, forzar = %s, tocar = %s;
+var nuestro = /^org\\.andromeda\\./, foto = /\\/wallpapers\\/Andromeda[A-Za-z]*(\\/|$)/;
+var d = desktops();
+for (var i = 0; tocar && i < d.length; ++i) {
+    var p = d[i].wallpaperPlugin, suya = false;
+    if (!nuestro.test(p)) {
+        d[i].currentConfigGroup = ["Wallpaper", p, "General"];
+        var imagen = String(d[i].readConfig("Image", ""));
+        suya = p !== "org.kde.image" || (imagen !== "" && !foto.test(imagen));
+    }
+    if (suya && !forzar) continue;
+    d[i].wallpaperPlugin = tema.fondo.plugin;
+    d[i].currentConfigGroup = ["Wallpaper", tema.fondo.plugin, "General"];
+    for (var k in tema.fondo.ajustes) d[i].writeConfig(k, tema.fondo.ajustes[k]);
+    d[i].reloadConfig();
+}
+var b = panels();
+for (var j = 0; j < b.length; ++j) {
+    // El dock es el nuestro si flota abajo y mide lo que mide en alguno de los temas, o lo que le
+    // dio el diseño de Andromeda cósmico (3.4 unidades de Plasma, que salen del tamaño de la letra).
+    if (b[j].location !== "bottom" || !b[j].floating) continue;
+    var medida = false;
+    for (var u = 13; u <= 26; ++u) medida = medida || b[j].height === 2 * Math.round(u * 3.4 / 2);
+    for (var m = 0; m < tema.docks.length; ++m) medida = medida || b[j].height === alto(tema.docks[m]);
+    if (medida) b[j].height = alto(tema.dock);
+}
+// En puntos; crece si la letra del sistema es más grande que la de fábrica.
+function alto(n) { return 2 * Math.round(n * Math.max(1, gridUnit / 18) / 2); }
+"""
+
+
+def _escritorio(tema, fondo):
+    """El fondo y el alto del dock, si siguen siendo los nuestros."""
+    datos = {"fondo": tema["fondo"], "dock": tema["dock"], "docks": sorted({x["dock"] for x in lista()})}
+    guion = GUION % (json.dumps(datos), json.dumps(fondo is True), json.dumps(fondo is not False))
+    return _corre("busctl", "--user", "--no-pager", "call", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "s", guion)
+
+
+def _bloqueo(tema):
+    """La pantalla de bloqueo lleva el fondo fijo del tema, si no eligieron otro."""
+    grupo = ["Greeter", "Wallpaper", "org.kde.image", "General"]
+    actual = _leer("kscreenlockerrc", grupo, "Image")
+    if actual and not FOTO_NUESTRA.search(actual):
+        return
+    fijo = tema["fondo"].get("fijo")
+    de_fabrica = tema["id"] == DE_FABRICA or not fijo
+    _escribir("kscreenlockerrc", grupo, "Image", None if de_fabrica else f"file:///usr/share/wallpapers/{fijo}/", avisa=False)
+
+
+# ── En palabras ──────────────────────────────────────────────────────────────
+def nombre(tema):
+    return tema["nombre"][t("es", "en")]
+
+
+def resumen():
+    """Lo que necesitan Despegue y el comando: los temas y cuál está puesto."""
+    actual = puesto()
+    return {"puesto": actual, "temas": [{k: x.get(k) for k in ("id", "nombre", "descripcion", "global", "letras", "fondo")} | {"puesto": x["id"] == actual} for x in lista()]}

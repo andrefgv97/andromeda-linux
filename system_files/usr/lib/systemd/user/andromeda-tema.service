@@ -1,0 +1,11 @@
+# La corre andromeda-tema.path. Si el tema ya está al día, termina sin hacer nada.
+[Unit]
+Description=Poner al día lo que cambia con el tema
+Documentation=https://github.com/andrefgv97/andromeda-linux
+After=graphical-session.target plasma-plasmashell.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/andromeda-tema seguir
+Slice=background.slice
+TimeoutStartSec=90

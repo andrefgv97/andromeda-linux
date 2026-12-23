@@ -1,0 +1,57 @@
+#!/usr/bin/python3
+"""Los temas de Andromeda. Lo usan el comando «andromeda tema», Despegue y andromeda-tema.path.
+
+    andromeda-tema lista [--json]          los temas y cuál está puesto
+    andromeda-tema poner TEMA              con --con-fondo cambia también una foto propia;
+                                           con --sin-fondo no toca el fondo
+    andromeda-tema seguir                  pone al día lo que Plasma no cambia por su cuenta
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import comun, temas  # noqa: E402
+from andromeda.comun import Color, t  # noqa: E402
+
+
+def main():
+    opciones = {a for a in sys.argv[1:] if a.startswith("--")}
+    resto = [a for a in sys.argv[1:] if not a.startswith("--")]
+    accion = resto[0] if resto else "lista"
+    if accion == "lista":
+        r = temas.resumen()
+        if "--json" in opciones:
+            print(json.dumps(r, ensure_ascii=False))
+            return
+        comun.titulo(t("Temas", "Themes"))
+        for x in r["temas"]:
+            marca = f"{Color.cian}●{Color.fin}" if x["puesto"] else " "
+            lengua = t("es", "en")
+            print(f"  {marca} {Color.negrita}{x['id']:<9}{Color.fin} {x['nombre'][lengua]:<20} {Color.tenue}{x['descripcion'][lengua]}{Color.fin}")
+        print(f"\n  {Color.tenue}{t('Para cambiar: andromeda tema lino', 'To switch: andromeda theme lino')}{Color.fin}\n")
+    elif accion == "poner" and len(resto) > 1:
+        tema = temas.buscar(" ".join(resto[1:]))
+        if not tema:
+            comun.salir(f"No conozco el tema «{' '.join(resto[1:])}». Hay: " + ", ".join(x["id"] for x in temas.lista()) + ".",
+                        f"I do not know the theme “{' '.join(resto[1:])}”. There are: " + ", ".join(x["id"] for x in temas.lista()) + ".", 2)
+        if not temas.poner(tema, True if "--con-fondo" in opciones else False if "--sin-fondo" in opciones else None):
+            comun.salir("Plasma no pudo poner el tema.", "Plasma could not apply the theme.")
+        if "--json" in opciones:
+            print(json.dumps({"puesto": tema["id"]}))
+        else:
+            print(f"{Color.verde}{t('Listo: ', 'Done: ')}{temas.nombre(tema)}.{Color.fin}")
+    elif accion == "seguir":
+        temas.seguir()
+    else:
+        print(__doc__.split("\n\nSPDX")[0], file=sys.stderr)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()
