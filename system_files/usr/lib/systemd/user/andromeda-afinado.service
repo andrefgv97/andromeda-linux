@@ -1,0 +1,21 @@
+# Sistema afinado: los avisos suenan en la tonalidad de lo que suena (ver «andromeda afinado ayuda»).
+# Viene apagado; lo encienden «andromeda afinado on» y el widget Tonalidad.
+[Unit]
+Description=Sistema afinado
+Documentation=https://github.com/andrefgv97/andromeda-linux
+PartOf=graphical-session.target
+After=graphical-session.target pipewire.service wireplumber.service
+
+[Service]
+Type=dbus
+BusName=org.andromedalinux.Afinado
+ExecStart=/usr/bin/andromeda-afinado servir
+Restart=on-failure
+RestartSec=5
+# Oír la música nunca le quita tiempo a tocarla.
+Nice=10
+CPUWeight=20
+Slice=background.slice
+
+[Install]
+WantedBy=graphical-session.target

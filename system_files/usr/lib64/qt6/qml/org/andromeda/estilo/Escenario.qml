@@ -1,5 +1,5 @@
 /*
-    El escenario de las ventanas propias de Andromeda (Ecos, Cabinas y Cuarentena): el cielo
+    El escenario de las ventanas propias de Andromeda (Ecos, Cabinas, Cuarentena…): el cielo
     y la galaxia de Despegue detrás, el tamaño ideal al abrirse y Esc para cerrar. Lo que se
     pone adentro ocupa toda la ventana.
 
@@ -24,7 +24,10 @@ Item {
     property int altoIdeal: 700
     default property alias contenido: sala.data
     // Sin animaciones que se repiten: con las de Plasma apagadas o dibujando sin tarjeta gráfica.
-    readonly property bool calma: Kirigami.Units.longDuration < 1 || GraphicsInfo.api === GraphicsInfo.Software
+    // Sin animaciones que se repiten: con las animaciones de Plasma apagadas o donde el procesador
+    // dibuja todo (una máquina virtual sin aceleración gráfica).
+    readonly property bool calma: Kirigami.Units.longDuration < 1 || GraphicsInfo.api === GraphicsInfo.Software || sinAceleracion
+    property bool sinAceleracion: false
     property var ventanaQt: null
 
     signal argumento(string valor)
@@ -61,6 +64,11 @@ Item {
     Item {
         id: sala
         anchors.fill: parent
+    }
+
+    Ordenes {
+        id: ordenes
+        Component.onCompleted: correr("/usr/libexec/andromeda-aceleracion-grafica", (salida) => { escenario.sinAceleracion = salida === "no"; })
     }
 
     Llamada {

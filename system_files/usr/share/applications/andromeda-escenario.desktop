@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Stage Mode
+Name[es]=Modo Escenario
+GenericName=Lyrics and visuals for playing live
+GenericName[es]=Letra y visuales para tocar en vivo
+Comment=Your lyrics big, visuals that move with the music on the second screen, and nothing to interrupt
+Comment[es]=Tu letra en grande, visuales que se mueven con la música en la segunda pantalla y nada que interrumpa
+Keywords=stage;live;concert;gig;show;lyrics;chords;setlist;teleprompter;visuals;visualizer;projector;karaoke;vj;
+Keywords[es]=escenario;en vivo;concierto;tocada;toquín;presentación;letra;letras;acordes;repertorio;teleprompter;visuales;proyector;karaoke;
+Exec=/usr/libexec/andromeda-ventana escenario
+Icon=andromeda-escenario
+Categories=AudioVideo;Audio;Music;
+StartupNotify=true
+StartupWMClass=andromeda-escenario
+SingleMainWindow=true
+Actions=escena;
+
+[Desktop Action escena]
+Name=Go on stage
+Name[es]=Salir a escena
+Exec=/usr/libexec/andromeda-ventana escenario escena
+Icon=media-playback-start
