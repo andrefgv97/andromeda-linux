@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+  <kcfgfile name=""/>
+
+  <group name="General">
+    <entry name="Material" type="String">
+      <label>What the desk is made of: lino</label>
+      <default>lino</default>
+    </entry>
+    <entry name="Sigue" type="Bool">
+      <label>The lamp follows the pointer</label>
+      <default>true</default>
+    </entry>
+    <entry name="Noche" type="Bool">
+      <label>The light gets warmer at night</label>
+      <default>true</default>
+    </entry>
+  </group>
+
+</kcfg>

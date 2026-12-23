@@ -17,8 +17,8 @@ XDG_CONFIG_HOME="$(mktemp -d)"
 export XDG_CONFIG_HOME
 kw() { kwriteconfig6 --file "$@"; }
 
-chmod 0755 "${ROOT}/usr/libexec/andromeda-tema-usuario" "${ROOT}/usr/libexec/andromeda-aceleracion-grafica" \
-    "${ROOT}/usr/libexec/andromeda-metronomo"
+chmod 0755 "${ROOT}/usr/libexec/andromeda-tema-usuario" "${ROOT}/usr/libexec/andromeda-tema" \
+    "${ROOT}/usr/libexec/andromeda-aceleracion-grafica" "${ROOT}/usr/libexec/andromeda-metronomo"
 
 # Los valores de sistema van a /etc/xdg y, si existe, al perfil de kde-settings de
 # Fedora, que en algunas bases se lee antes que /etc/xdg.
@@ -33,7 +33,6 @@ for dir in "${destinos[@]}"; do
     kw "${globales}" --group KDE --key LookAndFeelPackage "${LNF}"
     kw "${globales}" --group KDE --key widgetStyle Breeze
     kw "${globales}" --group General --key ColorScheme AndromedaCosmico
-    kw "${globales}" --group General --key AccentColor "139,92,246"
     kw "${globales}" --group General --key font "$(letra Tomorrow 10 400)"
     kw "${globales}" --group General --key menuFont "$(letra Tomorrow 10 400)"
     kw "${globales}" --group General --key toolBarFont "$(letra Tomorrow 9 400)"
@@ -72,6 +71,20 @@ for dir in "${destinos[@]}"; do
     kw "${dir}/plasmarc" --group Theme --key name default
     kw "${dir}/ksplashrc" --group KSplash --key Engine KSplashQML
     kw "${dir}/ksplashrc" --group KSplash --key Theme "${LNF}"
+done
+
+# Los demás temas (Lino y cuero…) traen sus propias carpetas, de su material. En chico se leen
+# mejor las de línea de Breeze: ahí van enlaces a ellas.
+for tema in "${ROOT}"/usr/share/icons/Andromeda-*; do
+    for tam in 16 22 24; do
+        mkdir -p "${tema}/places/${tam}"
+        for carpeta in "${tema}"/places/64/*.png; do
+            nombre="$(basename "${carpeta}" .png)"
+            if [[ -e "${ROOT}/usr/share/icons/breeze-dark/places/${tam}/${nombre}.svg" ]]; then
+                ln -sfn "/usr/share/icons/breeze-dark/places/${tam}/${nombre}.svg" "${tema}/places/${tam}/${nombre}.svg"
+            fi
+        done
+    done
 done
 
 # Caché de letras, para que las apps encuentren Syncopate y Tomorrow desde el primer
