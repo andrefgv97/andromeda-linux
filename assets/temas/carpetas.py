@@ -17,7 +17,9 @@ import materiales as m
 import numpy as np
 from objetos import BLANCO, NEGRO, Lienzo, m_mezcla
 
-TAMANOS = (32, 48, 64, 96, 128, 256)
+# Carpeta de íconos → pixeles. Lo que falta de las de doble densidad son enlaces a las de otro tamaño.
+TAMANOS = {"16": 16, "22": 22, "24": 24, "32": 32, "22@2x": 44, "48": 48, "64": 64, "96": 96, "128": 128, "256": 256}
+ENLACES = {"16@2x": "32", "24@2x": "48", "32@2x": "64", "48@2x": "96", "64@2x": "128", "128@2x": "256"}
 
 
 # ── Los dibujos: trazos en un cuadro de 24 × 24, con el centro en (0, 0) ─────
@@ -468,33 +470,34 @@ class Carpetas:
 
     def todo(self, carpeta):
         d = Path(carpeta) / f"Andromeda-{self.nombre}"
-        for t in TAMANOS:
-            (d / "places" / str(t)).mkdir(parents=True, exist_ok=True)
+        for sitio, t in TAMANOS.items():
+            if (d / "places" / sitio).is_symlink():
+                (d / "places" / sitio).unlink()
+            (d / "places" / sitio).mkdir(parents=True, exist_ok=True)
             hojas = {"user-trash": self.papelera(t, False), "user-trash-full": self.papelera(t, True)}
             for n, (dibujo, _) in CARPETAS.items():
                 hojas[n] = self.dibuja(t, dibujo)
             for n, color in COLORES.items():
                 hojas[f"folder-{n}"] = self.dibuja(t, None, self.color_de(color))
             for n, h in hojas.items():
-                guarda(d / "places" / str(t) / f"{n}.png", h)
+                guarda(d / "places" / sitio / f"{n}.png", h)
             for n, (_, otros) in CARPETAS.items():
                 for o in otros.split():
-                    e = d / "places" / str(t) / f"{o}.png"
+                    e = d / "places" / sitio / f"{o}.png"
                     if not e.is_symlink():
                         e.symlink_to(f"{n}.png")
-        for a, b in ((16, 16), (22, 22), (24, 24), (32, 64), (48, 96), (64, 128), (128, 256)):
-            e = d / "places" / f"{a}@2x"
-            if not e.is_symlink():
-                e.symlink_to(str(b))
+        for a, b in ENLACES.items():
+            e = d / "places" / a
+            if not e.is_symlink() or str(e.readlink()) != b:
+                e.unlink(missing_ok=True)
+                e.symlink_to(b)
         self.indice(d)
 
     def color_de(self, color):
         return color
 
     def indice(self, d):
-        # En chico (la barra de lugares, los menús) se leen mejor las de línea de Breeze: el paso 75 de
-        # la compilación pone aquí enlaces a ellas.
-        dirs = [f"places/{t}" for t in (16, 22, 24, *TAMANOS)] + [f"places/{a}@2x" for a in (16, 22, 24, 32, 48, 64, 128)]
+        dirs = [f"places/{t}" for t in (*[t for t in TAMANOS if "@" not in t], *[t for t in TAMANOS if "@" in t], *ENLACES)]
         t = ["[Icon Theme]", f"Name=Andromeda {self.nombre}", f"Comment=Folders of the {self.nombre} theme; everything else comes from Breeze", "Inherits=" + self.hereda, "Example=folder", "FollowsColorScheme=true",
              "DisplayDepth=32", "Directories=" + ",".join(dirs), ""]
         for q in dirs:

@@ -83,20 +83,6 @@ if [[ -f "${ROOT}/usr/share/applications/kvantummanager.desktop" ]]; then
         "${ROOT}/usr/share/applications/kvantummanager.desktop"
 fi
 
-# Los demás temas (Lino y cuero…) traen sus propias carpetas, de su material. En chico se leen
-# mejor las de línea de Breeze: ahí van enlaces a ellas.
-for tema in "${ROOT}"/usr/share/icons/Andromeda-*; do
-    for tam in 16 22 24; do
-        mkdir -p "${tema}/places/${tam}"
-        for carpeta in "${tema}"/places/64/*.png; do
-            nombre="$(basename "${carpeta}" .png)"
-            if [[ -e "${ROOT}/usr/share/icons/breeze-dark/places/${tam}/${nombre}.svg" ]]; then
-                ln -sfn "/usr/share/icons/breeze-dark/places/${tam}/${nombre}.svg" "${tema}/places/${tam}/${nombre}.svg"
-            fi
-        done
-    done
-done
-
 # Caché de letras, para que las apps encuentren las de los temas desde el primer arranque.
 if command -v fc-cache >/dev/null; then
     fc-cache -f "${ROOT}/usr/share/fonts/andromeda" || true

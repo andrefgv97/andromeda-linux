@@ -5,7 +5,7 @@ Inherits=breeze-dark,breeze,hicolor
 Example=folder
 FollowsColorScheme=true
 DisplayDepth=32
-Directories=places/16,places/22,places/24,places/32,places/48,places/64,places/96,places/128,places/256,places/16@2x,places/22@2x,places/24@2x,places/32@2x,places/48@2x,places/64@2x,places/128@2x
+Directories=places/16,places/22,places/24,places/32,places/48,places/64,places/96,places/128,places/256,places/22@2x,places/16@2x,places/24@2x,places/32@2x,places/48@2x,places/64@2x,places/128@2x
 
 [places/16]
 Size=16
@@ -54,14 +54,14 @@ Type=Scalable
 MinSize=200
 MaxSize=512
 
-[places/16@2x]
-Size=16
+[places/22@2x]
+Size=22
 Scale=2
 Context=Places
 Type=Fixed
 
-[places/22@2x]
-Size=22
+[places/16@2x]
+Size=16
 Scale=2
 Context=Places
 Type=Fixed

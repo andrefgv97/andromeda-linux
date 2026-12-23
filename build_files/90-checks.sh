@@ -106,8 +106,8 @@ done
 [[ -L "${ROOT}/usr/lib/systemd/user/graphical-session.target.wants/andromeda-tema.path" ]]
 [[ -e "${ROOT}/usr/lib/systemd/user/graphical-session.target.wants/andromeda-tema.path" ]]
 for tema in "${ROOT}"/usr/share/icons/Andromeda-*; do
-    # En chico van las carpetas de línea de Breeze: los enlaces llegan a un archivo de verdad.
-    [[ "$(find "${tema}/places/16" "${tema}/places/22" -name '*.svg' | wc -l)" -ge 100 ]]
+    # Sus carpetas, también en chico y para pantallas de doble densidad, sin enlaces rotos.
+    [[ "$(find "${tema}/places/22/" "${tema}/places/22@2x/" "${tema}/places/16@2x/" -name '*.png' | wc -l)" -ge 200 ]]
     [[ -n "${ROOT}" || -z "$(find -L "${tema}" -type l)" ]]
 done
 if [[ -z "${ROOT}" ]]; then
