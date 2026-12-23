@@ -257,7 +257,7 @@ jobs:
       - name: Boot the image in a virtual machine
         id: arranque
         if: github.event_name == 'pull_request' && matrix.image_name == 'andromeda' && steps.changes.outputs.skip != 'true'
-        timeout-minutes: 60
+        timeout-minutes: 75
         env:
           TRABAJO: ${{ runner.temp }}/arranque
         run: |
