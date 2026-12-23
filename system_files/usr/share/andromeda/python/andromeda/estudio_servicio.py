@@ -9,10 +9,9 @@ Mientras corre, sostiene todo lo que hace falta para grabar sin interrupciones:
   pantalla    ni se apaga, ni se bloquea, ni se suspende el equipo
   actualizar  las actualizaciones automáticas esperan
 
-Nada se cambia de forma permanente: cada cosa se le pide prestada a quien la maneja y se
-devuelve al apagar. Si este programa se cierra de golpe, el sistema las recupera solo,
-porque van atadas a su conexión; el buffer lo regresa «andromeda-estudio soltar», que
-systemd corre siempre al final.
+Nada se cambia de forma permanente: cada cosa se pide prestada (ver prestado.py) y se
+devuelve al apagar, también si este programa se cierra de golpe. El buffer lo regresa
+«andromeda-estudio soltar», que systemd corre siempre al final.
 
 Además cuenta los cortes de audio (pw-top) y publica cómo va en la carpeta de la sesión.
 
@@ -25,64 +24,32 @@ import os
 import signal
 import struct
 import subprocess
-import sys
 import threading
 import time
-from pathlib import Path
 
 import dbus
 import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 
-from . import comun, estudio, ocupado
-from .comun import t
+from . import comun, estudio, ocupado, prestado
+from .prestado import metadatos
 
 # El procesador puede descansar, pero solo en los modos de los que despierta en menos de
 # esto. Con 0 no descansaría nunca: más calor y los ventiladores sonando en tu grabación.
 MICROSEGUNDOS = 20
-ACTUALIZADOR = "uupd.service"            # el de Bazzite; en ARM no existe y basta la condición
+CARPETA = "andromeda-estudio"
 
 
-def carpeta_marca():
-    """La carpeta que systemd crea al encender y borra al apagar (RuntimeDirectory)."""
-    ruta = os.environ.get("RUNTIME_DIRECTORY", "").split(":")[0]
-    return Path(ruta) if ruta else Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "andromeda-estudio"
+class Servicio(prestado.Prestamos, dbus.service.Object):
+    MODO = ("Modo Estudio", "Studio Mode")
+    QUIEN = "andromeda-estudio"
+    RAZON = ("Modo Estudio: para que no se corte tu toma", "Studio Mode: so your take is not interrupted")
 
-
-def metadatos(clave, valor=None):
-    """Lee o cambia un ajuste vivo de PipeWire. Al leer devuelve su valor como texto."""
-    orden = ["pw-metadata", "-n", "settings", "0", clave]
-    if valor is not None:
-        orden.append(str(valor))
-    try:
-        hecho = subprocess.run(orden, capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if valor is not None:
-        return hecho.returncode == 0 or None
-    for linea in hecho.stdout.splitlines():
-        if f"key:'{clave}'" in linea:
-            return linea.split("value:'", 1)[1].split("'", 1)[0]
-    return None
-
-
-def actualizador(*orden):
-    """systemctl con el actualizador de Bazzite. Su regla de polkit deja manejarlo sin contraseña."""
-    try:
-        return subprocess.run(["systemctl", "--no-ask-password", *orden, ACTUALIZADOR], capture_output=True,
-                              text=True, timeout=20)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-
-
-class Servicio(dbus.service.Object):
     def __init__(self):
+        self.preparar("buffer", "despierto")
         self.pedido = estudio.ajustes()["buffer"]
         self.desde = time.time()
-        self.puesto = {"buffer": False, "energia": False, "despierto": False, "avisos": False, "bloqueo": False, "suspension": False}
-        self.esperando = set()           # lo que se pidió y todavía no contestan
-        self.ficha = None                # el número del préstamo de energía
         self.candado = threading.Lock()
         self.cortes = estudio.Cortes()
         self.total = 0                   # cortes desde que se encendió
@@ -100,8 +67,6 @@ class Servicio(dbus.service.Object):
         self.cerrando = False
         self.manija = None
         self.bucle = GLib.MainLoop()
-        self.sesion = dbus.SessionBus()
-        self.sistema = None
 
     @staticmethod
     def _ruta_record():
@@ -118,59 +83,6 @@ class Servicio(dbus.service.Object):
             self.puesto["despierto"] = True
         except OSError:
             self.puesto["despierto"] = False     # sin permiso, o este equipo no lo tiene
-
-    def _pedir(self, clave, bus, nombre, objeto, metodo, *argumentos, al_lograr=None):
-        """Pide algo sin quedarse esperando: si un servicio tarda, el modo ya está encendido."""
-        def listo(respuesta=None):
-            self.puesto[clave] = True
-            self.esperando.discard(clave)
-            if al_lograr:
-                al_lograr(respuesta)
-
-        def fallo(error):
-            self.puesto[clave] = False
-            self.esperando.discard(clave)
-            print(f"{nombre}.{metodo}: {error}", file=sys.stderr, flush=True)
-        self.esperando.add(clave)
-        try:
-            remoto = bus.get_object(nombre, objeto, introspect=False, follow_name_owner_changes=True)
-            dbus.Interface(remoto, nombre).get_dbus_method(metodo)(*argumentos, reply_handler=listo, error_handler=fallo, timeout=20)
-        except dbus.DBusException as error:
-            fallo(error)
-
-    def pedir_energia(self):
-        nombre = "org.freedesktop.UPower.PowerProfiles"
-        self._pedir("energia", self.sistema, nombre, "/org/freedesktop/UPower/PowerProfiles", "HoldProfile",
-                    "performance", t("Modo Estudio", "Studio Mode"), "andromeda-estudio",
-                    al_lograr=lambda ficha: setattr(self, "ficha", int(ficha)))
-
-    def soltaron_energia(self, ficha):
-        """Alguien eligió otro modo de energía a mano mientras tanto: manda la persona."""
-        if self.ficha is not None and int(ficha) == self.ficha:
-            self.puesto["energia"] = False
-
-    def pedir_avisos(self):
-        self._pedir("avisos", self.sesion, "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "Inhibit",
-                    "andromeda-estudio", t("Modo Estudio", "Studio Mode"), dbus.Dictionary({}, signature="sv"))
-
-    def pedir_bloqueo(self):
-        self._pedir("bloqueo", self.sesion, "org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "Inhibit",
-                    "Andromeda", t("Modo Estudio: para que no se corte tu toma", "Studio Mode: so your take is not interrupted"))
-
-    def pedir_suspension(self):
-        self._pedir("suspension", self.sesion, "org.freedesktop.PowerManagement.Inhibit", "/org/freedesktop/PowerManagement/Inhibit",
-                    "Inhibit", "Andromeda", t("Modo Estudio: para que no se corte tu toma", "Studio Mode: so your take is not interrupted"))
-
-    def cuidar(self, bus, nombre, pedir):
-        """Lo pide ahora y otra vez si quien lo maneja se reinicia (Plasma, por ejemplo)."""
-        pedir()
-        visto = []
-
-        def cambio(dueno):
-            if visto and dueno and dueno != visto[-1]:
-                GLib.timeout_add(1500, lambda: pedir() and False)
-            visto.append(dueno)
-        bus.watch_name_owner(nombre, cambio)
 
     # ── Contar ───────────────────────────────────────────────────────────────
     def escuchar(self):
@@ -260,28 +172,14 @@ class Servicio(dbus.service.Object):
 
     # ── Vida ─────────────────────────────────────────────────────────────────
     def servir(self):
-        marca = carpeta_marca()
+        marca = prestado.carpeta_marca(CARPETA)
         marca.mkdir(mode=0o700, parents=True, exist_ok=True)
         # Lo que tuviera PipeWire antes (casi siempre 0: que cada app pida lo suyo).
         anterior = metadatos("clock.force-quantum") or "0"
         (marca / "anterior").write_text(anterior if anterior.isdigit() else "0")
-        # Con esta marca, las actualizaciones automáticas esperan (ConditionPathExistsGlob).
-        (marca / "activo").touch()
-        hecho = actualizador("is-active")
-        if hecho and hecho.stdout.strip() in ("active", "activating"):
-            (marca / "detenida").touch()
-            actualizador("stop", "--no-block")
-
-        try:
-            self.sistema = dbus.SystemBus()
-            self.cuidar(self.sistema, "org.freedesktop.UPower.PowerProfiles", self.pedir_energia)
-            self.sistema.add_signal_receiver(self.soltaron_energia, "ProfileReleased", "org.freedesktop.UPower.PowerProfiles")
-        except dbus.DBusException:
-            pass
+        prestado.apartar_actualizaciones(marca)
+        self.pedir_prestado()
         self.sostener_despierto()
-        self.cuidar(self.sesion, "org.freedesktop.Notifications", self.pedir_avisos)
-        self.cuidar(self.sesion, "org.freedesktop.ScreenSaver", self.pedir_bloqueo)
-        self.cuidar(self.sesion, "org.freedesktop.PowerManagement.Inhibit", self.pedir_suspension)
         self.escuchar()
         threading.Thread(target=self.asomarse, daemon=True).start()
         self.publicar()
@@ -304,30 +202,16 @@ class Servicio(dbus.service.Object):
             estudio.ruta_estado().unlink(missing_ok=True)
 
 
-def saltada(desde):
-    """¿Al actualizador le tocó correr mientras el modo estaba encendido y la condición lo detuvo?"""
-    hecho = actualizador("show", "--timestamp=unix", "--property=ConditionResult,ConditionTimestamp")
-    if not desde or hecho is None or hecho.returncode != 0:
-        return False
-    datos = dict(linea.split("=", 1) for linea in hecho.stdout.splitlines() if "=" in linea)
-    cuando = datos.get("ConditionTimestamp", "").lstrip("@").split(".")[0]
-    return datos.get("ConditionResult") == "no" and cuando.isdigit() and int(cuando) >= int(desde)
-
-
 def soltar():
     """Lo corre systemd al terminar el servicio, también si se cerró de golpe."""
-    marca = carpeta_marca()
+    marca = prestado.carpeta_marca(CARPETA)
     try:
         anterior = (marca / "anterior").read_text().strip()
-        desde = (marca / "activo").stat().st_mtime
     except OSError:
-        anterior, desde = "0", 0
+        anterior = "0"
     metadatos("clock.force-quantum", anterior if anterior.isdigit() else "0")
     estudio.ruta_estado().unlink(missing_ok=True)
-    (marca / "activo").unlink(missing_ok=True)
-    # Si por el Modo Estudio se detuvo o se saltó una actualización, se retoma.
-    if (marca / "detenida").exists() or saltada(desde):
-        actualizador("start", "--no-block")
+    prestado.retomar_actualizaciones(marca)
 
 
 def servir():

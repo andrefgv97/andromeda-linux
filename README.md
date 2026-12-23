@@ -223,7 +223,7 @@ Qué no es: no te vuelve invisible. Tu proveedor de internet puede ver que usas 
 El escritorio de fábrica: barra arriba con el menú de la app, dock flotante abajo y la galaxia de Andrómeda de fondo, girando despacio como un disco.
 
 - **Desde que enciende:** el disco-galaxia gira a 33⅓ revoluciones con el brazo levantado mientras arranca el equipo, y al entrar a tu sesión baja la aguja. Los puntos del plato son los del estroboscopio de un tocadiscos: a la velocidad justa se ven quietos. Si cifras el disco, cada letra de la contraseña es una estrella. Es un tema de Plymouth (`assets/arranque/generar.py`) y no aumenta lo que se descarga: su archivo toma el lugar del de Bazzite en vez de sumarse.
-- **Letras:** Syncopate para los títulos y el nombre, Tomorrow para el texto (licencias Apache 2.0 y SIL OFL, en `/usr/share/licenses/andromeda-fonts/`).
+- **Letras:** Syncopate para los títulos y el nombre, Tomorrow para el texto y Permanent Marker para lo escrito con plumón (licencias Apache 2.0 y SIL OFL, en `/usr/share/licenses/andromeda-fonts/`).
 - **Fondo animado:** dibuja a 20 cuadros por segundo y se pausa solo cuando una ventana maximizada o un juego tapa el escritorio, con batería baja, con el Modo Estudio encendido o si no hay aceleración gráfica (en máquinas virtuales como Andromeda Capsule el procesador dibuja todo y moverlo haría lento el escritorio). Se cambia en *Configurar escritorio y fondo* o con `andromeda tema animacion on|off|auto`. También hay una versión fija, «Andromeda cósmico», entre los fondos normales.
 - **Estrellas fugaces de verdad:** de noche, en el fondo de la galaxia caen tantas como verías afuera con el cielo oscuro: seis u ocho por hora una noche cualquiera, una cada medio minuto en las Gemínidas. Las fechas, las tasas y los radiantes salen del calendario de la [Organización Internacional de Meteoros](https://www.imo.net/resources/calendar/), y las de una misma lluvia nacen todas del mismo punto, como en el cielo. «Cielo de esta noche» avisa cuál cae y a qué hora. Nada se consulta en internet: el lugar sale de la zona horaria. Se apagan en *Configurar escritorio y fondo*.
 - **Lluvia de código y notas:** el segundo fondo animado. Caen columnas de código en cian con notas musicales en violeta y rosa; las lejanas, más chicas y tenues. Se elige en *Configurar escritorio y fondo* (tipo de fondo) o con `andromeda tema fondo lluvia` (y `andromeda tema fondo galaxia` para volver). Se pausa igual que la galaxia y también tiene versión fija. Sus imágenes salen de `assets/lluvia/generar.sh`, que baja la letra Martian Mono (licencia OFL).
@@ -271,6 +271,26 @@ Un correo que llega a media mezcla deja de ser un golpe desafinado: el sistema r
 - **Qué tan bien oye:** en un examen con 143 obras de Bach, Haydn, Mozart y Beethoven y 120 canciones armadas (sintetizadas, no grabaciones) acierta la tonalidad exacta en tres de cada cuatro, y en casi todas las demás da una vecina con seis o siete notas iguales, así que el aviso cae bien de todos modos. Tarda unos 10 segundos y no brinca por un acorde de paso.
 - **Oye tus bocinas, nunca el micrófono.** Son cuentas de toda la vida (las notas que más suenan y cuánto pesa cada grado), sin inteligencia artificial ni internet. No guarda nada de lo que oye, y sin música no trabaja.
 - **No cambia ningún ajuste:** los sonidos afinados van en tu carpeta personal, donde ganan sobre los de fábrica, y al apagarlo se borran. Si ahí ya tenías sonidos tuyos, no los toca. Funciona con los seis temas de sonidos de Andromeda.
+
+### Modo Escenario — para tocar en vivo
+
+Tu pantalla es un atril y la del público, un telón con visuales que se mueven con tu música. Está en el menú y en `andromeda escenario on`; al salir (Esc dos veces), todo vuelve a como estaba.
+
+- **El atril:** la letra en grande sobre negro, con el verso que toca encendido y los acordes encima de su sílaba. Avanza con el teclado o con un pedal de pasar página, y si la letra trae la hora de cada verso y la canción suena en el equipo, avanza sola. Arriba quedan la hora, los minutos que llevas y la batería; abajo, la que sigue.
+- **El telón:** una galaxia, una parrilla de luces con humo y un vinilo que se graba con lo que está sonando. Oyen las bocinas del equipo o la entrada de tu interfaz que elijas: el bombo, la tarola y ocho partes del sonido, 47 veces por segundo. Si la tarjeta gráfica no alcanza, bajan solos la resolución antes que trabarse. Encima puede ir tu nombre, o el verso, para que lo cante el público.
+- **Nada interrumpe:** ni avisos, ni sus sonidos por las bocinas del lugar, ni actualizaciones, ni la pantalla que se apaga. Todo es prestado, como en el Modo Estudio: si la ventana se cierra de golpe, el equipo lo recupera solo.
+- **El camerino:** antes de salir, el repertorio escrito con plumón (se arrastra para cambiar el orden), los tres visuales en miniatura y qué va en cada pantalla.
+
+| En escena | Tecla |
+|---|---|
+| Avanzar y regresar media página | espacio o →, ← (también AvPág y RePág, las de los pedales) |
+| Un renglón | ↓ y ↑ |
+| Otra canción | N y P |
+| El tamaño y el color de la letra | + y −, C |
+| El visual | 1, 2 y 3 |
+| Fundir a negro, tu nombre, el verso para el público | B, T, L |
+
+Las letras son archivos tuyos en `Música/Letras`: `.lrc` (con horas), ChordPro (con acordes: `[Am]Noche [G]clara`) o `.txt`. El orden del concierto va en `Repertorio.txt`, una canción por renglón. Nada se busca en internet.
 
 ## Cuatro herramientas propias
 
@@ -338,7 +358,7 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | `andromeda.env` | Nombres de la imagen y del repositorio |
 | `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`), revisión del arranque UEFI (`comprobar-uefi.sh`), pruebas en máquina virtual (`test/`) y publicación en Releases (`publicar/`: partes, manifiesto y comprobación de la descarga) |
 | `Justfile` | `just build`, `just iso`, `just lint`, `just pruebas`, `just pruebas-js`, `just logo` |
-| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/arranque/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/`, `assets/terminal/`, `assets/ventanas/`, `assets/estudio/`, `assets/suena/`, `assets/tono/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de la pantalla de arranque, de los widgets, de la lluvia de código, de Despegue (Sudo, sus luces y su sonido), de Sudo en pixeles para la terminal, de las ventanas de Ecos, Cabinas y Cuarentena, del rack del Modo Estudio, de la pedalera de ¿Por qué no suena?, de la rueda de tonalidades y de la marca del instalador (`iso/marca/`) |
+| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/arranque/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/`, `assets/terminal/`, `assets/ventanas/`, `assets/estudio/`, `assets/suena/`, `assets/tono/`, `assets/escenario/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de la pantalla de arranque, de los widgets, de la lluvia de código, de Despegue (Sudo, sus luces y su sonido), de Sudo en pixeles para la terminal, de las ventanas de Ecos, Cabinas y Cuarentena, del rack del Modo Estudio, de la pedalera de ¿Por qué no suena?, de la rueda de tonalidades, del camerino y los visuales del Modo Escenario (`generar.sh` compila los shaders) y de la marca del instalador (`iso/marca/`) |
 | `assets/sudo3d/` | Sudo en 3D: el modelo de Tripo, su esqueleto, sus animaciones y los guiones de Blender que los hacen |
 | `MASCOTA.md`, `LICENSES/`, `REUSE.toml` | Las licencias que no son Apache-2.0: la de Sudo, la mascota (CC BY-NC 4.0, con sus reglas en `MASCOTA.md`), y la GPL de los widgets; `REUSE.toml` dice qué archivos son Sudo |
 | `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub), `promote.yml` (testing → stable), `build-iso.yml` (generar y probar la ISO) y `publicar-iso.yml` (publicarla en Releases) |
@@ -352,7 +372,7 @@ Para compilar en un equipo con Linux y podman: `just build`, `just build androme
 - Basado en [ublue-os/image-template](https://github.com/ublue-os/image-template) de Universal Blue (Apache-2.0), con cambios para Andromeda Linux.
 - Construido sobre [Bazzite](https://github.com/ublue-os/bazzite) y [Fedora Kinoite](https://fedoraproject.org/atomic-desktops/kinoite/). Andromeda Linux no está afiliada a Universal Blue, Bazzite ni Fedora.
 - El Navegador Phantom es [Tor Browser](https://www.torproject.org/), del Proyecto Tor; la llave con la que se comprueba su firma viene de [torbrowser-launcher](https://gitlab.torproject.org/tpo/applications/torbrowser-launcher) (MIT). Andromeda Linux no está afiliada al Proyecto Tor.
-- Letras: [Syncopate](https://fonts.google.com/specimen/Syncopate) (Astigmatic, Apache 2.0) y [Tomorrow](https://github.com/MonicaRizzolli/Tomorrow) (Tony de Marco y Monica Rizzolli, SIL OFL 1.1), tomadas de google/fonts.
+- Letras: [Syncopate](https://fonts.google.com/specimen/Syncopate) (Astigmatic, Apache 2.0) y [Tomorrow](https://github.com/MonicaRizzolli/Tomorrow) (Tony de Marco y Monica Rizzolli, SIL OFL 1.1) y [Permanent Marker](https://fonts.google.com/specimen/Permanent+Marker) (Font Diner, Apache 2.0), tomadas de google/fonts.
 - La ISO usa el instalador de Fedora ([Anaconda](https://github.com/rhinstaller/anaconda)) y se arma con `mkksiso`, de [lorax](https://github.com/weldr/lorax).
 - Sudo en 3D: modelo de Andromeda Phantom hecho con [Tripo](https://www.tripo3d.ai/) (plan con uso comercial); esqueleto y animaciones hechos con [Blender](https://www.blender.org/).
 - Licencia: [Apache-2.0](LICENSE), salvo:

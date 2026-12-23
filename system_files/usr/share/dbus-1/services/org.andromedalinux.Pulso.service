@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.andromedalinux.Pulso
+Exec=/usr/bin/andromeda-escenario pulso

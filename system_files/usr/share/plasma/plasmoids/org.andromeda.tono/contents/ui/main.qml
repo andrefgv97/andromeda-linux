@@ -58,7 +58,7 @@ PlasmoidItem {
             member: que,
             arguments: argumentos,
             signature: firma
-        }, (r) => alTerminar && alTerminar(r), () => alTerminar && alTerminar(null));
+        }, (r) => alTerminar && alTerminar(r.value), () => alTerminar && alTerminar(null));
     }
 
     function recibir(texto) {

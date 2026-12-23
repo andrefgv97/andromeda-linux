@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Íconos de Ecos, Cabinas, Cuarentena, el Modo Estudio, ¿Por qué no suena? y el Sistema afinado.
+"""Íconos de Ecos, Cabinas, Cuarentena, el Modo Estudio, ¿Por qué no suena?, el Sistema afinado y el Modo Escenario.
 
 Como el emblema y los demás: solo degradados, elipses y trazos (sin filtros ni clipPath),
 para que el renderizador SVG de Qt los dibuje igual que un navegador.
@@ -162,6 +162,34 @@ def afinado():
           libre=lambda x, y: math.hypot(x - 256, y - 318) > 172 and not (110 < x < 402 and 60 < y < 240), semilla=31)
 
 
+def escenario():
+    """El telón se abre y dos haces caen sobre un micrófono de los de antes."""
+    def cortina(lado):
+        x = (lambda v: v) if lado < 0 else (lambda v: 512 - v)
+        orilla = f"M{x(20)} 150 C{x(60)} 60 {x(130)} 40 {x(196)} 34 C{x(190)} 150 {x(168)} 270 {x(104)} 330 C{x(120)} 380 {x(128)} 420 {x(128)} 462 C{x(60)} 410 {x(16)} 330 {x(14)} 250 Z"
+        pliegues = "".join(f'<path d="M{x(a)} {b} C{x(a - 6)} 170 {x(c_)} 260 {x(d)} 326" fill="none" stroke="{t}" stroke-width="{g}" opacity="{o}" stroke-linecap="round"/>'
+                           for a, b, c_, d, t, g, o in ((168, 46, 150, 96, "#5E0B34", 9, 0.7), (150, 52, 130, 88, "#F0689C", 5, 0.55), (128, 62, 106, 78, "#5E0B34", 9, 0.7), (108, 74, 88, 70, "#F0689C", 5, 0.5), (84, 92, 66, 60, "#5E0B34", 8, 0.65), (62, 116, 48, 50, "#F0689C", 4, 0.42)))
+        cordon = f'<path d="M{x(40)} 338 Q{x(76)} 350 {x(108)} 328" fill="none" stroke="#7A531A" stroke-width="15" stroke-linecap="round"/><path d="M{x(40)} 337 Q{x(76)} 348 {x(108)} 327" fill="none" stroke="url(#oro)" stroke-width="10" stroke-linecap="round"/>'
+        return f'<path d="{orilla}" fill="url(#tela{"i" if lado < 0 else "d"})"/>{pliegues}{cordon}'
+    ranuras = "".join(f'<path d="M{216 + q} {y} H{296 - q}" stroke="#1A1530" stroke-width="8" stroke-linecap="round"/><path d="M{216 + q} {y - 3} H{296 - q}" stroke="#FDF4FF" stroke-width="2" stroke-linecap="round" opacity="0.6"/>' for y, q in ((196, 12), (215, 4), (234, 2), (253, 2), (272, 6)))
+    icono("andromeda-escenario", f"""<path d="M168 44 L196 40 L340 452 L196 470 Z" fill="url(#hazc)"/><path d="M344 44 L316 40 L172 452 L316 470 Z" fill="url(#hazr)"/>
+  <ellipse cx="256" cy="442" rx="118" ry="26" fill="url(#cian)" opacity="0.55"/><ellipse cx="256" cy="442" rx="86" ry="18" fill="#C9B6FF" opacity="0.55"/>
+  <rect x="249" y="318" width="14" height="112" fill="url(#metal)"/><path d="M206 436 Q256 408 306 436 L306 442 Q256 456 206 442 Z" fill="url(#metalv)"/>
+  <path d="M196 176 C196 128 222 104 256 104 C290 104 316 128 316 176 V262 C316 298 292 322 256 322 C220 322 196 298 196 262 Z" fill="#0A0718" opacity="0.5" transform="translate(6 9)"/>
+  <path d="M196 176 C196 128 222 104 256 104 C290 104 316 128 316 176 V262 C316 298 292 322 256 322 C220 322 196 298 196 262 Z" fill="url(#cromo)" stroke="#241D44" stroke-width="3"/>
+  <path d="M212 178 C212 140 232 122 256 122 C280 122 300 140 300 178 V260 C300 288 280 304 256 304 C232 304 212 288 212 260 Z" fill="#3A3360"/>{ranuras}
+  <path d="M246 118 H266 V308 H246 Z" fill="url(#metal)"/><rect x="228" y="162" width="56" height="20" rx="5" fill="url(#metalv)" stroke="#241D44" stroke-width="2"/>
+  <path d="M208 150 C214 128 232 114 252 112" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity="0.8"/>
+  {cortina(-1)}{cortina(1)}""",
+          """<linearGradient id="hazc" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#A5F3FC" stop-opacity="0.95"/><stop offset="1" stop-color="#22D3EE" stop-opacity="0.12"/></linearGradient>
+    <linearGradient id="hazr" x1="1" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#E9D5FF" stop-opacity="0.95"/><stop offset="1" stop-color="#A855F7" stop-opacity="0.12"/></linearGradient>
+    <linearGradient id="telai" x1="0" y1="0" x2="1" y2="0.3"><stop offset="0" stop-color="#6D0E3C"/><stop offset="0.55" stop-color="#C41E68"/><stop offset="1" stop-color="#8E1450"/></linearGradient>
+    <linearGradient id="telad" x1="1" y1="0" x2="0" y2="0.3"><stop offset="0" stop-color="#560A2F"/><stop offset="0.55" stop-color="#A8195A"/><stop offset="1" stop-color="#7A1046"/></linearGradient>
+    <linearGradient id="oro" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#D4A548"/><stop offset="0.45" stop-color="#FFF0BF"/><stop offset="1" stop-color="#B98A35"/></linearGradient>
+    <linearGradient id="cromo" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6A638E"/><stop offset="0.2" stop-color="#F4F0FF"/><stop offset="0.5" stop-color="#B3ACCD"/><stop offset="0.8" stop-color="#5D567F"/><stop offset="1" stop-color="#A9A3C9"/></linearGradient>""",
+          libre=lambda x, y: 200 < x < 312 and y < 150 and math.hypot(x - 256, y - 176) > 80, semilla=47)
+
+
 if __name__ == "__main__":
     ecos()
     cabinas()
@@ -169,3 +197,4 @@ if __name__ == "__main__":
     estudio()
     suena()
     afinado()
+    escenario()

@@ -237,7 +237,7 @@ done
 bash -n "${ROOT}/usr/libexec/andromeda-ventana"
 # Cada ventana tiene su programa (paso 76), y su acceso del menú dice cuál es: por ahí la
 # reconoce el dock.
-for ventana in despegue ecos cabinas cuarentena estudio suena; do
+for ventana in despegue ecos cabinas cuarentena estudio suena escenario; do
     cmp -s "${ROOT}/usr/bin/plasmawindowed" "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}"
     [[ -x "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}" ]]
     acceso="${ROOT}/usr/share/applications/andromeda-${ventana}.desktop"
@@ -266,7 +266,7 @@ for ventana in ecos cabinas cuarentena suena; do
     grep -q "^Exec=/usr/libexec/andromeda-ventana ${ventana}" "${ROOT}/usr/share/applications/andromeda-${ventana}.desktop"
 done
 for unidad in andromeda-semefue.service andromeda-ecos.service andromeda-ecos.timer andromeda-ecos-conectado@.service \
-    andromeda-cabina@.service andromeda-cabinas.slice andromeda-afinado.service; do
+    andromeda-cabina@.service andromeda-cabinas.slice andromeda-afinado.service andromeda-escenario.service; do
     [[ -s "${ROOT}/usr/lib/systemd/user/${unidad}" ]]
     # Nada de esto arranca por su cuenta: ni escuchar, ni copiar, ni abrir cabinas.
     estado="$(systemctl --root="${ROOT:-/}" --global is-enabled "${unidad}" 2>/dev/null || true)"
@@ -325,6 +325,38 @@ if [[ -z "${ROOT}" ]]; then
     HOME="${prueba}" python3 -B -c 'import sys; sys.path.insert(0, "/usr/share/andromeda/python"); from andromeda import afinado, sonidos; sonidos.escribir_tema("cosmico", sys.argv[1], afinado.leer_tono("Fa# menor"))' "${prueba}"
     [[ -s "${prueba}/andromeda-cosmico/stereo/message-new-instant.oga" ]]
     rm -rf "${prueba}"
+fi
+
+# Modo Escenario: su programa, su camerino con todas sus imágenes, los tres visuales y lo que calla.
+[[ -x "${ROOT}/usr/bin/andromeda-escenario" ]]
+for archivo in /usr/bin/andromeda-escenario /usr/libexec/andromeda-letra /usr/share/andromeda/python/andromeda/{escenario,escenario_servicio,letras,prestado,pulso}.py; do
+    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${archivo}"
+done
+camerino=/usr/share/plasma/plasmoids/org.andromeda.escenario
+[[ "$(jq -r '.KPlugin.Id, .NoDisplay' "${ROOT}${camerino}/metadata.json" | paste -sd ' ')" == "org.andromeda.escenario true" ]]
+for archivo in main Camerino Atril Telon Reproductor; do
+    [[ -s "${ROOT}${camerino}/contents/ui/${archivo}.qml" ]]
+done
+for visual in galaxia luces surcos; do
+    [[ -s "${ROOT}${camerino}/contents/shaders/${visual}.frag.qsb" ]]
+done
+while read -r imagen; do
+    if [[ ! -s "${ROOT}${camerino}/contents/images/${imagen}" ]]; then
+        echo "::error::Al camerino del Modo Escenario le falta la imagen ${imagen}" >&2
+        exit 1
+    fi
+done < <(grep -oE 'img\("[a-z-]+\.(png|webp)"' "${ROOT}${camerino}/contents/ui/Camerino.qml" | cut -d'"' -f2 | sort -u
+    printf 'gobo-%s.png\n' {galaxia,luces,surcos}{,-luz})
+[[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-escenario.svg" ]]
+[[ -s "${ROOT}/usr/share/fonts/andromeda/PermanentMarker-Regular.ttf" && -s "${ROOT}/usr/share/licenses/andromeda-fonts/PermanentMarker-LICENSE.txt" ]]
+grep -qx 'Exec=/usr/bin/andromeda-escenario pulso' "${ROOT}/usr/share/dbus-1/services/org.andromedalinux.Pulso.service"
+for unidad in uupd rpm-ostreed-automatic; do
+    grep -qx 'ConditionPathExistsGlob=!/run/user/\*/andromeda-escenario/activo' "${ROOT}/usr/lib/systemd/system/${unidad}.service.d/20-andromeda-estudio.conf"
+done
+if [[ -z "${ROOT}" ]]; then
+    compgen -G "/usr/lib*/qt6/plugins/imageformats/libqwebp.so" >/dev/null
+    compgen -G "/usr/lib*/qt6/qml/org/kde/plasma/private/mpris/qmldir" >/dev/null
+    [[ "$(HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)" andromeda-escenario estado --json | jq -c .)" == '{"activo":false}' ]]
 fi
 
 # Modo Estudio: su programa, su rack, sus permisos de tiempo real y los programas de audio.
@@ -400,6 +432,7 @@ if [[ -z "${ROOT}" ]] && command -v fc-list >/dev/null; then
     fc-list : family >"${familias}"
     grep -qx 'Syncopate' "${familias}"
     grep -q 'Tomorrow' "${familias}"
+    grep -qx 'Permanent Marker' "${familias}"
     rm -f "${familias}"
 fi
 if command -v kreadconfig6 >/dev/null; then

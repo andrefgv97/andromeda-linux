@@ -1,0 +1,22 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "Multimedia",
+        "Description": "For playing live: your lyrics big, visuals that move with the music on the second screen, and nothing to interrupt",
+        "Description[es]": "Para tocar en vivo: tu letra en grande, visuales que se mueven con la música en la segunda pantalla y nada que interrumpa",
+        "Icon": "andromeda-escenario",
+        "Id": "org.andromeda.escenario",
+        "License": "GPL-2.0-or-later",
+        "Name": "Stage Mode",
+        "Name[es]": "Modo Escenario",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "NoDisplay": true,
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
