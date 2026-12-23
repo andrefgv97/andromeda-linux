@@ -7,6 +7,7 @@
 #   ANDROMEDA dato CLAVE VALOR      lo que encontró (probar.py decide si está bien)
 #   ANDROMEDA foto NOMBRE           pide un retrato de la pantalla
 #   ANDROMEDA luz                   pide un clic en la luz del Modo Estudio, en la barra
+#   ANDROMEDA tecla NOMBRE          pide un clic en una tecla del rack, que tiene que estar abierto
 #   ANDROMEDA fin                   terminó
 set -uo pipefail
 
@@ -114,9 +115,10 @@ sleep 3
 dato al_apagar "$(puesto)"
 
 # ── Los programas del estudio ────────────────────────────────────────────────
+# Con un clic en las teclas del rack, que sigue abierto desde el primer clic.
 como andromeda-estudio on >/dev/null 2>&1
-# Por el mismo camino que las teclas del rack.
-como kstart --application guitarix >/dev/null 2>&1
+sleep 2
+di tecla guitarix
 espera 60 bash -c "runuser -u ${quien} -- env XDG_RUNTIME_DIR=/run/user/${uid} pw-cli ls Node 2>/dev/null | grep -q gx_head"
 sleep 8
 dato guitarix "$(como pw-link -l 2>/dev/null | grep -c gx_head)"
@@ -125,7 +127,9 @@ dato guitarix_aviso "$(como busctl --user --no-pager --json=short call org.kde.K
 foto 4-guitarix
 pkill -u "${quien}" -x guitarix
 sleep 2
-como kstart --application ardour9 >/dev/null 2>&1
+di luz                                   # al abrir Guitarix el rack se guardó
+sleep 6
+di tecla ardour
 sleep 40
 dato ardour "$(pgrep -u "${quien}" -f ardour | wc -l)"
 foto 5-ardour

@@ -30,7 +30,9 @@ from PIL import Image
 
 AQUI = Path(__file__).resolve().parent
 REPO = AQUI.parent.parent
-LUZ = REPO / "system_files/usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images/joya-apagada.png"
+IMAGENES = REPO / "system_files/usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images"
+JOYA = (748, 78)                                 # la joya, dentro del rack (840 × 546; ver Rack.qml)
+TECLAS = {"ardour": (224, 515), "guitarix": (432, 515), "conexiones": (640, 515)}
 ANCHO, ALTO = 1920, 1080
 LIMITE = 30 * 60
 
@@ -113,24 +115,24 @@ class Maquina:
         self.proceso.wait()
 
 
-def buscar_luz(foto):
-    """El centro de la luz apagada en la barra de arriba: la busca por su dibujo, no por su lugar."""
-    barra = np.asarray(Image.open(foto).convert("RGB"), np.float32)[:44] / 255
+def buscar(foto, imagen, lados, arriba, abajo):
+    """El centro de un dibujo en la mitad derecha de la pantalla, entre dos alturas: por su forma, no por su lugar."""
+    franja = np.asarray(Image.open(foto).convert("RGB"), np.float32)[arriba:abajo] / 255
     mejor = (-1.0, 0, 0, 0)
-    for lado in range(22, 36, 2):
-        dibujo = np.asarray(Image.open(LUZ).convert("RGBA").resize((lado, lado), Image.LANCZOS), np.float32) / 255
+    for lado in lados:
+        dibujo = np.asarray(Image.open(IMAGENES / f"{imagen}.png").convert("RGBA").resize((lado, lado), Image.LANCZOS), np.float32) / 255
         dentro = dibujo[..., 3] > 0.95
         modelo = dibujo[..., :3][dentro]
         modelo = (modelo - modelo.mean()) / modelo.std()
-        for y in range(barra.shape[0] - lado + 1):
-            for x in range(barra.shape[1] // 2, barra.shape[1] - lado + 1):
-                zona = barra[y:y + lado, x:x + lado][dentro]
+        for y in range(franja.shape[0] - lado + 1):
+            for x in range(franja.shape[1] // 2, franja.shape[1] - lado + 1):
+                zona = franja[y:y + lado, x:x + lado][dentro]
                 desvio = zona.std()
                 if desvio > 0.05:
                     parecido = float(((zona - zona.mean()) / desvio * modelo).mean())
                     if parecido > mejor[0]:
-                        mejor = (parecido, x + lado // 2, y + lado // 2, lado)
-    print(f"   la luz: {mejor}", flush=True)
+                        mejor = (parecido, x + lado // 2, arriba + y + lado // 2, lado)
+    print(f"   {imagen}: {mejor}", flush=True)
     return mejor if mejor[0] > 0.6 else None
 
 
@@ -209,7 +211,7 @@ def main():
             corte = nuevo.rfind("\n") + 1
             leido = leido_antes + corte
             for renglon in nuevo[:corte].splitlines():
-                m = re.search(r"ANDROMEDA (dato|foto|luz|fin|reinicio) ?(.*)", renglon.rstrip())
+                m = re.search(r"ANDROMEDA (dato|foto|luz|tecla|fin|reinicio) ?(.*)", renglon.rstrip())
                 if not m:
                     continue
                 que, resto = m.groups()
@@ -220,9 +222,13 @@ def main():
                 elif que == "foto":
                     foto = maquina.foto(resto)
                     if resto.startswith("1-"):
-                        luz = buscar_luz(foto)
+                        luz = buscar(foto, "joya-apagada", range(22, 36, 2), 0, 44)
                 elif que == "luz" and luz:
                     maquina.clic(luz[1], luz[2])
+                elif que == "tecla":
+                    joya = buscar(maquina.foto("rack"), "joya-encendida", [52], 60, 170)
+                    if joya:
+                        maquina.clic(joya[1] - JOYA[0] + TECLAS[resto][0], joya[2] - JOYA[1] + TECLAS[resto][1])
                 elif que == "reinicio":
                     reinicios += 1
                     print("   se reinicia solo (Bazzite fija sus argumentos de arranque)", flush=True)
