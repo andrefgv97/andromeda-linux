@@ -172,12 +172,9 @@ PlasmoidItem {
                 RowLayout {
                     Layout.fillWidth: true
 
-                    Text {
+                    Etiqueta {
                         Layout.fillWidth: true
                         text: Estilo.t("Afinador", "Tuner")
-                        color: Estilo.textoSuave
-                        font.family: Estilo.letra
-                        font.pixelSize: 12
                     }
 
                     Text {
@@ -222,7 +219,7 @@ PlasmoidItem {
                             preferredRendererType: Shape.CurveRenderer
 
                             ShapePath {
-                                strokeColor: Qt.rgba(0.91, 0.90, 1, 0.14)
+                                strokeColor: Estilo.vestido ? Estilo.hueco : Estilo.velo(0.14)
                                 strokeWidth: 10
                                 fillColor: "transparent"
                                 capStyle: ShapePath.RoundCap
@@ -239,7 +236,7 @@ PlasmoidItem {
 
                             // Marcas cada 25 centésimas.
                             ShapePath {
-                                strokeColor: Qt.rgba(0.91, 0.90, 1, 0.45)
+                                strokeColor: Estilo.velo(0.45)
                                 strokeWidth: 2
                                 fillColor: "transparent"
                                 PathMove { x: 110; y: 2 }
@@ -279,7 +276,7 @@ PlasmoidItem {
                                 height: parent.height
                                 radius: 1.5
                                 antialiasing: true
-                                color: raiz.afinado ? Estilo.cian : "#F4F2FF"
+                                color: raiz.afinado ? Estilo.cian : Estilo.aguja
                                 Behavior on color { ColorAnimation { duration: 150 } }
                             }
                         }
@@ -291,8 +288,8 @@ PlasmoidItem {
                             height: 14
                             radius: 7
                             gradient: Gradient {
-                                GradientStop { position: 0; color: "#B49BFF" }
-                                GradientStop { position: 1; color: "#6D3FE0" }
+                                GradientStop { position: 0; color: Estilo.eje[0] }
+                                GradientStop { position: 1; color: Estilo.eje[1] }
                             }
                             border.color: Qt.rgba(1, 1, 1, 0.35)
                         }
@@ -303,13 +300,11 @@ PlasmoidItem {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 2
 
-                    Text {
+                    Numero {
                         id: letraNota
                         Layout.alignment: Qt.AlignBaseline
                         visible: raiz.hayNota
                         text: raiz.hayNota ? raiz.nombre(raiz.notaRedonda) : ""
-                        color: Estilo.texto
-                        font.family: Estilo.letraTitulos
                         font.pixelSize: 30
                         font.weight: Font.Bold
                     }
@@ -370,8 +365,8 @@ PlasmoidItem {
                             Layout.preferredWidth: Math.max(34, rotulo.implicitWidth + 12)
                             Layout.preferredHeight: 26
                             radius: 8
-                            color: cerca ? Qt.rgba(0.133, 0.827, 0.933, 0.22) : Qt.rgba(0.91, 0.90, 1, 0.06)
-                            border.color: cerca ? Qt.rgba(0.133, 0.827, 0.933, 0.7) : Qt.rgba(0.91, 0.90, 1, 0.12)
+                            color: cerca ? Estilo.conAlfa(Estilo.cian, 0.22) : Estilo.vestido ? Estilo.hueco : Estilo.velo(0.06)
+                            border.color: cerca ? Estilo.conAlfa(Estilo.cian, 0.7) : Estilo.filo
                             Behavior on color { ColorAnimation { duration: 120 } }
 
                             Text {

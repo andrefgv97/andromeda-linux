@@ -195,12 +195,9 @@ PlasmoidItem {
                 RowLayout {
                     Layout.fillWidth: true
 
-                    Text {
+                    Etiqueta {
                         Layout.fillWidth: true
                         text: raiz.anotando ? Estilo.t("Sesión nueva", "New session") : Estilo.t("Próximas sesiones", "Upcoming sessions")
-                        color: Estilo.textoSuave
-                        font.family: Estilo.letra
-                        font.pixelSize: 12
                     }
 
                     Boton {
@@ -230,7 +227,7 @@ PlasmoidItem {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 40
                         radius: 10
-                        color: zona.containsMouse || activeFocus ? Qt.rgba(0.91, 0.90, 1, 0.1) : Estilo.hueco
+                        color: zona.containsMouse || activeFocus ? Estilo.velo(0.1) : Estilo.hueco
                         border.width: activeFocus ? 2 : 0
                         border.color: Estilo.cian
                         activeFocusOnTab: true
@@ -252,7 +249,7 @@ PlasmoidItem {
                                         const n = raiz.nombreDia(fila.modelData.inicio);
                                         return n.indexOf(" ") > 0 ? n.split(" ")[0] : n;
                                     }
-                                    color: "#C4B5FD"
+                                    color: Estilo.vestido ? Estilo.cian : "#C4B5FD"
                                     font.family: Estilo.letra
                                     font.pixelSize: 10
                                 }

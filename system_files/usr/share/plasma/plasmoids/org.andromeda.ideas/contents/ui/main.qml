@@ -245,8 +245,8 @@ PlasmoidItem {
                             height: 22
                             radius: 5
                             visible: raiz.grabando
-                            color: "#FFF5FA"
-                            border.color: Qt.rgba(0.53, 0.07, 0.3, 0.35)
+                            color: "#FFF5F2"
+                            border.color: Qt.rgba(0.35, 0.04, 0.1, 0.4)
                         }
 
                         Rectangle {
@@ -307,16 +307,13 @@ PlasmoidItem {
                     RowLayout {
                         Layout.fillWidth: true
 
-                        Text {
+                        Etiqueta {
                             Layout.fillWidth: true
                             text: Estilo.t("Ideas recientes", "Recent ideas")
-                            color: Estilo.textoSuave
-                            font.family: Estilo.letra
-                            font.pixelSize: 12
                         }
 
                         Boton {
-                            icono: "folder-music"
+                            icono: "folder-music-symbolic"
                             descripcion: Estilo.t("Abrir la carpeta de ideas", "Open the ideas folder")
                             redondo: true
                             implicitHeight: 24
@@ -340,7 +337,7 @@ PlasmoidItem {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 30
                             radius: 10
-                            color: zona.containsMouse || activeFocus ? Qt.rgba(0.91, 0.90, 1, 0.11) : Estilo.hueco
+                            color: zona.containsMouse || activeFocus ? Estilo.velo(0.11) : Estilo.hueco
                             border.width: activeFocus ? 2 : 0
                             border.color: Estilo.cian
                             activeFocusOnTab: true

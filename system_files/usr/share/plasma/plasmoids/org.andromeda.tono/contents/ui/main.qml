@@ -172,11 +172,8 @@ PlasmoidItem {
                 anchors.rightMargin: 200
                 spacing: 0
 
-                Text {
+                Etiqueta {
                     text: Estilo.t("Tonalidad", "Key")
-                    color: Estilo.textoSuave
-                    font.family: Estilo.letra
-                    font.pixelSize: 12
                 }
 
                 // El nombre. Un clic toca el aviso como quedó.

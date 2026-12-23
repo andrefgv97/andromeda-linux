@@ -164,18 +164,15 @@ PlasmoidItem {
             Tarjeta {
                 anchors.fill: parent
                 relleno: 18
-                tinte: Qt.rgba(0.957, 0.447, 0.714, 0.16)
+                tinte: Estilo.conAlfa(Estilo.rosa, 0.16)
 
                 ColumnLayout {
                     anchors.fill: parent
                     spacing: 8
 
-                    Text {
+                    Etiqueta {
                         Layout.fillWidth: true
                         text: raiz.hay ? Estilo.t("Letra", "Lyrics") + " · " + raiz.titulo : Estilo.t("Letra", "Lyrics")
-                        color: Estilo.textoSuave
-                        font.family: Estilo.letra
-                        font.pixelSize: 12
                         elide: Text.ElideRight
                     }
 
@@ -237,8 +234,8 @@ PlasmoidItem {
                                     width: versos.width
                                     text: modelData.x === "" ? " " : modelData.x
                                     color: !raiz.sincronizada ? Estilo.texto
-                                         : cantando ? "#FFFFFF"
-                                         : index < raiz.actual ? Estilo.textoTenue : Qt.rgba(0.91, 0.90, 1, 0.62)
+                                         : cantando ? Estilo.numero
+                                         : index < raiz.actual ? Estilo.textoTenue : Estilo.velo(0.62)
                                     font.family: Estilo.letra
                                     font.pixelSize: 15
                                     font.italic: true
@@ -286,7 +283,7 @@ PlasmoidItem {
 
                         Boton {
                             visible: raiz.hay && !raiz.buscando
-                            icono: "folder-text"
+                            icono: "folder-text-symbolic"
                             texto: Estilo.t("Abrir Letras", "Open Lyrics")
                             onClicked: raiz.abrirCarpeta()
                         }

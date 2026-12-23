@@ -65,16 +65,15 @@ PlasmoidItem {
             anchors.margins: 12
             anchors.bottomMargin: 18
             relleno: 14
+            placa: true
 
             ColumnLayout {
                 anchors.fill: parent
                 spacing: 8
 
-                Text {
+                Etiqueta {
+                    enPlaca: true
                     text: Estilo.t("Sistema", "System")
-                    color: Estilo.textoSuave
-                    font.family: Estilo.letra
-                    font.pixelSize: 12
                 }
 
                 RowLayout {
@@ -84,6 +83,7 @@ PlasmoidItem {
 
                     Medidor {
                         Layout.fillWidth: true
+                        enPlaca: true
                         nombre: "CPU"
                         valor: raiz.cpuValor
                         lectura: Math.round(raiz.cpuValor) + " %"
@@ -91,6 +91,7 @@ PlasmoidItem {
 
                     Medidor {
                         Layout.fillWidth: true
+                        enPlaca: true
                         nombre: Estilo.t("Memoria", "Memory")
                         valor: raiz.memoriaValor
                         lectura: Math.round(raiz.memoriaValor) + " %"
@@ -98,6 +99,7 @@ PlasmoidItem {
 
                     Medidor {
                         Layout.fillWidth: true
+                        enPlaca: true
                         nombre: raiz.hayTemperatura ? Estilo.t("Temp.", "Temp.") : Estilo.t("Disco", "Disk")
                         valor: raiz.hayTemperatura ? raiz.temperaturaValor : raiz.discoValor
                         lectura: raiz.hayTemperatura ? Math.round(raiz.temperaturaValor) + " °C"
