@@ -191,6 +191,60 @@ def encender(nombre, espera=40):
     return estado(nombre)
 
 
+# ── Cuánto del equipo puede usar ─────────────────────────────────────────────
+FUERZA_MINIMA = 5
+
+
+def fuerza_de(conf):
+    """De 5 a 100, como el fader de una consola. Sin tope de fábrica: usa lo que tú no uses."""
+    try:
+        return max(FUERZA_MINIMA, min(100, round(float(conf.get("fuerza", 100)))))
+    except (TypeError, ValueError):
+        return 100
+
+
+def reparto(fuerza, nucleos=0):
+    """Lo que dice el fader, para systemd: su turno en el procesador y el disco, y su tope."""
+    nucleos = nucleos or os.cpu_count() or 1
+    tope = "" if fuerza >= 100 else f"{fuerza * nucleos}%"           # 100 % es un núcleo completo
+    return [f"CPUWeight={fuerza}", f"IOWeight={fuerza}", f"CPUQuota={tope}"]
+
+
+def cuadros_de(fuerza):
+    """Y para la tarjeta gráfica, que no se deja repartir: cuántas veces por segundo se dibuja su pantalla."""
+    return max(5, round(60 * fuerza / 100))
+
+
+def repartir(nombre, fuerza):
+    """Aplica el fader a la cabina abierta, sin guardarlo."""
+    for cual in (unidad(nombre), ambito(nombre)):
+        sistema("set-property", "--runtime", cual, *reparto(fuerza))
+
+
+def poner_fuerza(nombre, fuerza):
+    """Mueve el fader y lo guarda para la próxima vez."""
+    conf = existe(nombre)
+    conf["fuerza"] = fuerza_de({"fuerza": fuerza})
+    guardar(conf)
+    if estado(nombre):
+        hablar(nombre, {"hacer": "fuerza", "valor": conf["fuerza"]})
+    return conf["fuerza"]
+
+
+def solo(nombre):
+    """Deja trabajar nada más a esta; si ya estaba en solo, siguen todas. Contesta si quedó en solo."""
+    existe(nombre)
+    abiertas = {c["nombre"]: e for c in todas() if (e := estado(c["nombre"]))}
+    otras = [n for n in abiertas if n != nombre]
+    if nombre not in abiertas:
+        raise Fallo(f"La cabina «{nombre}» no está abierta.", f"The booth “{nombre}” is not open.", "cerrada")
+    ya = bool(otras) and not abiertas[nombre]["pausa"] and all(abiertas[n]["pausa"] == "persona" for n in otras)
+    hablar(nombre, {"hacer": "pausa", "valor": False})
+    for n in otras:
+        hablar(n, {"hacer": "pausa", "valor": not ya})
+    return not ya
+
+
 def cerrar(nombre):
     # Las apps congeladas no reciben la señal de cierre: primero se descongelan.
     sistema("thaw", ambito(nombre))

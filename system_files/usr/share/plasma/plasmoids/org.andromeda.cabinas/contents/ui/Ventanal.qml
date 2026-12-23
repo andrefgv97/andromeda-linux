@@ -265,6 +265,8 @@ Item {
         }
     }
     property real ultimoAviso: 0
+    property real uso: 0                         // lo que usa del procesador, de 0 a 100
+    onAbiertaChanged: uso = 0
 
     DBus.SignalWatcher {
         enabled: ventanal.abierta
@@ -291,6 +293,10 @@ Item {
 
         function dbusPulso(x, y, boton) {
             cursor.pulsar();
+        }
+
+        function dbusUso(cuanto) {
+            ventanal.uso = Number(cuanto);
         }
     }
 

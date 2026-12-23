@@ -1,14 +1,19 @@
 """Ecos de punta a punta, con una carpeta que hace de disco externo: preparar, copiar,
 ver versiones, recuperar, simulacro, clave nueva y abrir las copias en otra computadora."""
 
+import contextlib
+import io
+import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from apoyo import RAIZ, CasaDePrueba, cargar
 
@@ -28,6 +33,76 @@ class Claves(unittest.TestCase):
 
     def test_no_se_repiten(self):
         self.assertEqual(len({ecos.clave_nueva() for _ in range(200)}), 200)
+
+
+class CadaHora(unittest.TestCase):
+    """Las de este mismo disco, sin btrfs: para Ecos son carpetas de solo lectura con su fecha."""
+
+    def setUp(self):
+        self._casa = CasaDePrueba()
+        self.casa = Path(os.path.realpath(self._casa.__enter__()))
+        self.addCleanup(self._casa.__exit__)
+        self.casas = self.casa.parent / f"casas-{self.casa.name}"
+        self.addCleanup(shutil.rmtree, self.casas, True)
+        adentro = os.path.relpath(self.casa, self.casa.parent)
+        horas = self.casas / "horas"
+        horas.parent.mkdir()
+        horas.write_text("#!/bin/sh\necho si\n")
+        horas.chmod(0o755)
+        self.enterContext(mock.patch.object(ecos, "HORAS", str(horas)))
+        self.enterContext(mock.patch.object(ecos, "CASAS", self.casa.parent))
+        self.enterContext(mock.patch.object(ecos, "carpeta_horas", lambda: self.casas / ".ecos"))
+        self.letra = self.casa / "Letras" / "faro [demo].txt"
+        # Tres horas: la primera sin la letra, y luego dos versiones suyas.
+        for hora, texto in (("2026-12-22T150000Z", None), ("2026-12-22T160000Z", "prende la luz"), ("2026-12-22T170000Z", "prende la luz del faro")):
+            base = self.casas / ".ecos" / hora / adentro
+            (base / "Letras").mkdir(parents=True)
+            if texto:
+                DePuntaAPunta.escribir(base / "Letras" / self.letra.name, texto.encode(), f"2026-12-22 {int(hora[11:13]) - 1}:30")
+        shutil.copytree(self.casas / ".ecos/2026-12-22T170000Z" / adentro, self.casas / ".ecos/2026-12-22T180000Z" / adentro)
+        DePuntaAPunta.escribir(self.letra, b"lo borre todo", "2026-12-22 18:40")
+
+    def decir(self, *orden):
+        with mock.patch.object(sys, "argv", ["andromeda-ecos", *map(str, orden), "--json"]), mock.patch.object(ecos.os, "getuid", lambda: 1000), \
+                contextlib.redirect_stdout(io.StringIO()) as dicho, contextlib.suppress(SystemExit):
+            ecos.main()
+        return json.loads(dicho.getvalue())
+
+    def test_sirven_sin_disco_externo(self):
+        e = self.decir("estado")
+        self.assertEqual((e["configurado"], e["horas"]["encendido"], e["horas"]["puede"], e["horas"]["copias"]), (False, True, "si", 4))
+        fechas = self.decir("fechas")["copias"]
+        self.assertEqual([(c["id"], c["donde"]) for c in fechas], [(f"aqui-2026-12-22T{h}0000Z", "aqui") for h in (18, 17, 16, 15)])
+        self.assertGreater(fechas[0]["cuando"], fechas[1]["cuando"])
+
+    def test_versiones_y_de_vuelta(self):
+        lista = self.decir("fechas", self.letra)["versiones"]
+        self.assertEqual([v["tamano"] for v in lista], [22, 13])                 # la que se repite sale una vez
+        traida = self.decir("recuperar", self.letra, "2")
+        self.assertEqual(Path(traida["ruta"]).read_text(), "prende la luz")
+        self.assertRegex(Path(traida["ruta"]).name, r"^faro \[demo\] \(eco 22 dic 2026, 15\.30\)\.txt$")
+        self.assertEqual(self.letra.read_text(), "lo borre todo")                # la de hoy no se toca
+        self.letra.unlink()
+        self.assertEqual(self.decir("recuperar", self.letra, "aqui-2026-12-22T180000Z")["ruta"], str(self.letra))
+        self.assertEqual(self.letra.read_text(), "prende la luz del faro")
+
+    def test_asomarse_y_traer_una_carpeta(self):
+        a = self.decir("asomarse", self.casa / "Letras", "aqui-2026-12-22T160000Z")
+        self.assertEqual((a["estaba"], [(x["nombre"], x["estado"]) for x in a["entradas"]]), (True, [(self.letra.name, "cambio")]))
+        self.assertFalse(self.decir("asomarse", self.casa / "Otra", "aqui-2026-12-22T160000Z")["estaba"])
+        self.assertFalse(self.decir("asomarse", "/etc", "aqui-2026-12-22T160000Z")["estaba"])
+        self.assertEqual(self.decir("asomarse", self.casa, "aqui-2020-01-01T000000Z")["error"], "nada")
+        traida = Path(self.decir("recuperar", self.casa / "Letras", "aqui-2026-12-22T160000Z")["ruta"])
+        self.assertEqual((traida / self.letra.name).read_text(), "prende la luz")
+
+    def test_encender_y_apagar(self):
+        with mock.patch.object(ecos.subprocess, "run", side_effect=lambda orden, **k: subprocess.CompletedProcess(orden, 126 if orden[0] == "pkexec" else 0, "si\n", "")):
+            self.assertEqual(self.decir("horas", "off")["error"], "permiso")
+        with mock.patch.object(ecos, "HORAS", str(self.casas / "no-hay")):
+            self.assertEqual(self.decir("horas", "on")["error"], "no-puede")
+        shutil.rmtree(self.casas / ".ecos")
+        self.assertEqual(self.decir("fechas")["error"], "sin-disco")
+        self.assertFalse(self.decir("horas")["horas"]["encendido"])
 
 
 @unittest.skipUnless(shutil.which("restic"), "sin restic")

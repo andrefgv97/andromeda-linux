@@ -1,0 +1,17 @@
+# Ecos de cada hora: una instantánea de las carpetas personales en este mismo disco. Se enciende
+# en la ventana de Ecos o con «andromeda ecos horas on»; viene apagado de fábrica.
+[Unit]
+Description=Ecos: cómo están las carpetas personales a esta hora
+Documentation=https://github.com/andrefgv97/andromeda-linux
+RequiresMountsFor=/var/home
+ConditionPathIsDirectory=/var/home/.ecos
+# Hacerla detiene al disco un instante: grabando o en escena, espera a la siguiente.
+ConditionPathExistsGlob=!/run/user/*/andromeda-estudio/activo
+ConditionPathExistsGlob=!/run/user/*/andromeda-escenario/activo
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/andromeda-ecos-horas tomar
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=5min

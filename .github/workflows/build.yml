@@ -185,6 +185,47 @@ jobs:
           done
           exit 1
 
+      # Las listas de Agujero Negro se bajan una vez por semana y se guardan: todas las
+      # compilaciones de la semana salen con las mismas, y quien se actualiza no las vuelve a
+      # bajar. Si la fuente falla o algo no cuadra, siguen las de la semana pasada.
+      - name: Look for this week's blocklists
+        id: semana
+        if: steps.changes.outputs.skip != 'true'
+        env:
+          HECHAS_POR: ${{ hashFiles('build_files/listas.py', 'system_files/usr/share/andromeda/python/andromeda/agujero.py') }}
+        run: |
+          echo "de_siempre=agujero-${HECHAS_POR}-" >>"${GITHUB_OUTPUT}"
+          echo "esta=agujero-${HECHAS_POR}-$(date -u +%G-%V)" >>"${GITHUB_OUTPUT}"
+
+      - name: Restore blocklists
+        id: listas
+        if: steps.changes.outputs.skip != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: listas
+          key: ${{ steps.semana.outputs.esta }}
+          restore-keys: ${{ steps.semana.outputs.de_siempre }}
+
+      - name: Download blocklists
+        id: bajar
+        if: steps.changes.outputs.skip != 'true' && steps.listas.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          if python3 -B build_files/listas.py listas; then
+            echo "nuevas=true" >>"${GITHUB_OUTPUT}"
+          elif [[ -s listas/listas.json ]]; then
+            echo "::warning title=Agujero Negro con las listas de antes::No se pudieron renovar; van las de la última vez y mañana se intenta otra vez."
+          else
+            exit 1
+          fi
+
+      - name: Keep this week's blocklists
+        if: steps.bajar.outputs.nuevas == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: listas
+          key: ${{ steps.semana.outputs.esta }}
+
       - name: Build image
         if: steps.changes.outputs.skip != 'true'
         env:
@@ -226,7 +267,7 @@ jobs:
             exit 0
           fi
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf netcat-openbsd python3-numpy python3-pil
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf btrfs-progs netcat-openbsd python3-numpy python3-pil
           df -h / /mnt 2>/dev/null || true
           RETRATOS_EN_EL_REGISTRO=1 pruebas/arranque/arrancar.sh "localhost/${IMAGE_NAME}:${CHANNEL}" "${TRABAJO}" \
             "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}:${CHANNEL}"

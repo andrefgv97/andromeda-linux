@@ -1,0 +1,266 @@
+#!/usr/bin/python3
+"""Agujero Negro: se traga anuncios, rastreadores, virus y estafas en todo el equipo.
+
+Alcanza a todo lo que use internet: el navegador, las apps, los juegos y la terminal. Trabaja con
+los nombres de los servidores, aquí mismo: nadie más ve lo que visitas, y no guarda a dónde fuiste.
+
+    andromeda agujero                      cómo va, y cuánto se ha tragado hoy
+    andromeda agujero on | off             lo enciende o lo apaga (pide contraseña)
+    andromeda agujero pausa [MINUTOS]      lo detiene un rato (5 minutos si no dices cuántos)
+    andromeda agujero seguir               termina la pausa
+    andromeda agujero nivel suave|normal|estricta
+    andromeda agujero adultos|apuestas|social|malware|anuncios on|off
+    andromeda agujero permitir SITIO       deja pasar ese sitio y todo lo que cuelga de él
+    andromeda agujero quitar SITIO         se arrepiente
+    andromeda agujero probar SITIO         ¿se lo traga? ¿por qué?
+    andromeda agujero mirar                enseña en vivo lo que se va tragando
+    andromeda agujero navegador on|off     uBlock Origin en Firefox, para lo que un filtro de nombres no alcanza
+
+También con la app «Agujero Negro» y su widget. Opción: --json
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import agujero, comun  # noqa: E402
+from andromeda.comun import Color, fila, salir, t  # noqa: E402
+
+INTERRUPTOR = os.environ.get("ANDROMEDA_AGUJERO_INTERRUPTOR", "/usr/libexec/andromeda-agujero-interruptor")
+POLITICAS = Path(os.environ.get("ANDROMEDA_FIREFOX", "/var/lib/flatpak/extension/org.mozilla.firefox.systemconfig")) / os.uname().machine / "stable/policies/policies.json"
+UBLOCK = "uBlock0@raymondhill.net"
+NOMBRES = {"anuncios": ("Anuncios y rastreadores", "Ads and trackers"), "malware": ("Virus y estafas", "Viruses and scams"), "adultos": ("Contenido para adultos", "Adult content"),
+           "apuestas": ("Apuestas", "Gambling"), "social": ("Redes sociales", "Social networks")}
+NIVELES = {"suave": ("suave", "gentle"), "normal": ("normal", "normal"), "estricta": ("estricta", "strict")}
+MOTIVOS = {
+    "apagado": ("El Agujero Negro está apagado. Enciéndelo con: andromeda agujero on", "The Black Hole is off. Turn it on with: andromeda blackhole on"),
+    "permiso": ("Eso solo lo cambia quien está frente al equipo, con la sesión iniciada.", "Only the person at the computer, logged in, can change that."),
+    "administrador": ("Eso es para quien administra este equipo.", "That is for whoever administers this computer."),
+    "nombre": ("Eso no parece un sitio. Escríbelo así: ejemplo.com", "That does not look like a site. Write it like this: example.com"),
+    "pedido": ("No entendí. Mira: andromeda agujero ayuda", "I did not get that. See: andromeda blackhole help"),
+    "resolved": ("Este filtro trabaja con systemd-resolved, y en este equipo está apagado.", "This filter works with systemd-resolved, and it is off on this computer."),
+    "contraseña": ("Sin la contraseña no se puede cambiar.", "It cannot be changed without the password."),
+    "no-se-pudo": ("No se pudo cambiar. El registro dice por qué: journalctl -b -u andromeda-agujero", "It could not be changed. The log says why: journalctl -b -u andromeda-agujero"),
+}
+
+
+class Fallo(Exception):
+    def __init__(self, clave):
+        super().__init__(t(*MOTIVOS.get(clave, MOTIVOS["pedido"])))
+        self.clave = clave
+
+
+def abrir():
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(6)
+    try:
+        s.connect(str(agujero.VENTANILLA))
+    except OSError as e:
+        s.close()
+        raise Fallo("apagado") from e
+    return s
+
+
+def pedir(que, **datos):
+    """Una pregunta al servicio, y su respuesta."""
+    with abrir() as s:
+        s.sendall(json.dumps({"pide": que, **datos}).encode() + b"\n")
+        renglon = s.makefile("rb").readline()
+    try:
+        r = json.loads(renglon)
+    except ValueError as e:
+        raise Fallo("no-se-pudo") from e
+    if r.get("error"):
+        raise Fallo(r["error"])
+    return r
+
+
+def navegador():
+    """¿Firefox trae uBlock Origin por nosotros?"""
+    datos = comun.leer_json(POLITICAS)
+    try:
+        return UBLOCK in datos["policies"]["ExtensionSettings"]
+    except (KeyError, TypeError):
+        return False
+
+
+def estado():
+    try:
+        e = pedir("estado")
+    except Fallo:
+        e = {"encendido": False, **{k: agujero.ajustes()[k] for k in ("nivel", "categorias", "permitidos")}, "pausa_hasta": 0, "tragadas": 0, "preguntas": 0, "por": {}, "semana": []}
+    return {**e, "navegador": navegador()}
+
+
+def interruptor(*orden):
+    hecho = subprocess.run(["pkexec", INTERRUPTOR, *orden], capture_output=True, text=True)
+    if hecho.returncode in (126, 127):
+        raise Fallo("contraseña")
+    if hecho.returncode == 3:
+        raise Fallo("resolved")
+    if hecho.returncode != 0:
+        raise Fallo("no-se-pudo")
+
+
+def encender(valor):
+    interruptor("on" if valor else "off")
+    for _ in range(30):                          # el servicio avisa que está listo; esto es por si acaso
+        if agujero.VENTANILLA.exists() == valor:
+            break
+        time.sleep(0.1)
+
+
+def contar(e):
+    comun.titulo(t("Agujero Negro", "Black Hole"), t("anuncios, rastreadores y estafas", "ads, trackers and scams"))
+    print()
+    if not e["encendido"]:
+        print("  " + t("Apagado.", "Off.") + f"  {Color.tenue}{t('Encenderlo: andromeda agujero on', 'Turn it on: andromeda blackhole on')}{Color.fin}")
+    else:
+        if e["pausa_hasta"]:
+            fila(t("Ahora", "Now"), f"{Color.amarillo}{t('en pausa', 'paused')}{Color.fin}  {Color.tenue}{t('faltan', 'left:')} {comun.minutos(max(0, e['pausa_hasta'] - time.time()))}{Color.fin}")
+        else:
+            fila(t("Ahora", "Now"), f"{Color.verde}{t('encendido en todo el equipo', 'on for the whole computer')}{Color.fin}")
+        parte = f"  {Color.tenue}{t('de', 'of')} {e['preguntas']:,}{Color.fin}" if e["preguntas"] else ""
+        fila(t("Hoy se tragó", "Swallowed today"), f"{e['tragadas']:,}{parte}")
+        fila(t("Intensidad", "Strength"), t(*NIVELES[e["nivel"]]))
+        fila(t("Se traga", "It swallows"), ", ".join(t(*NOMBRES[c]).lower() for c in agujero.CATEGORIAS if e["categorias"][c]) or t("nada", "nothing"))
+        if e["permitidos"]:
+            fila(t("Deja pasar", "Lets through"), ", ".join(e["permitidos"][:6]) + (" …" if len(e["permitidos"]) > 6 else ""))
+    fila("Firefox", f"{Color.verde}uBlock Origin{Color.fin}" if e["navegador"] else f"{Color.tenue}{t('sin bloqueador nuestro · andromeda agujero navegador on', 'no blocker from us · andromeda blackhole browser on')}{Color.fin}")
+    print()
+
+
+def avisador():
+    """Para la ventana: cada nombre, como una señal en el bus de la sesión. Se va cuando ella se va."""
+    import ctypes
+    import signal
+
+    import dbus
+    import dbus.lowlevel
+    import dbus.service
+    ctypes.CDLL(None).prctl(1, signal.SIGTERM)   # PR_SET_PDEATHSIG
+    bus = dbus.SessionBus()
+    dueno = dbus.service.BusName("org.andromedalinux.Agujero", bus)
+
+    def avisar(nombre, cual):
+        senal = dbus.lowlevel.SignalMessage("/org/andromedalinux/Agujero", dueno.get_name(), "Tragado")
+        senal.append(nombre, cual, signature="ss")
+        bus.send_message(senal)
+        bus.flush()
+    return avisar
+
+
+def mirar(en_json, a_la_ventana=False):
+    avisar = avisador() if a_la_ventana else None
+    with abrir() as s:
+        s.sendall(b'{"pide": "mirar"}\n')
+        s.settimeout(None)
+        archivo = s.makefile("rb")
+        primera = json.loads(archivo.readline() or b"{}")
+        if primera.get("error"):
+            raise Fallo(primera["error"])
+        if not en_json and not avisar:
+            print(t("Abre una página y mira lo que se traga. Ctrl+C para salir.\n", "Open a page and watch what it swallows. Ctrl+C to leave.\n"))
+        for renglon in archivo:
+            if avisar:
+                r = json.loads(renglon)
+                avisar(r["nombre"], r["cual"])
+            elif en_json:
+                sys.stdout.write(renglon.decode())
+                sys.stdout.flush()
+            else:
+                r = json.loads(renglon)
+                print(f"  {Color.violeta}●{Color.fin} {r['nombre']}  {Color.tenue}{t(*NOMBRES[r['cual']]).lower()}{Color.fin}", flush=True)
+
+
+def si_o_no(texto):
+    valor = {"on": True, "encender": True, "si": True, "sí": True, "off": False, "apagar": False, "no": False}.get(str(texto).lower())
+    if valor is None:
+        raise Fallo("pedido")
+    return valor
+
+
+SINONIMOS = {"status": "estado", "encender": "on", "apagar": "off", "pause": "pausa", "resume": "seguir", "continuar": "seguir", "level": "nivel", "allow": "permitir", "remove": "quitar", "test": "probar",
+             "watch": "mirar", "browser": "navegador", "firefox": "navegador", "ads": "anuncios", "adult": "adultos", "gambling": "apuestas", "redes": "social", "virus": "malware",
+             "help": "ayuda", "--help": "ayuda", "-h": "ayuda"}
+EN_INGLES = {"gentle": "suave", "light": "suave", "strict": "estricta", "estricto": "estricta"}
+
+
+def main():
+    en_json = "--json" in sys.argv[1:]
+    argumentos = [a for a in sys.argv[1:] if a != "--json"]
+    orden = argumentos.pop(0).lower() if argumentos else "estado"
+    orden = SINONIMOS.get(orden, orden)
+    uno = argumentos[0] if argumentos else ""
+    try:
+        if orden == "ayuda":
+            print(__doc__.split("\nSPDX")[0].strip())
+            return 0
+        if orden == "mirar":
+            mirar(en_json, uno == "--senales")
+            return 0
+        if orden == "probar":
+            nombre = agujero.de_una_direccion(uno)
+            if not nombre:
+                raise Fallo("nombre")
+            try:
+                r = pedir("probar", nombre=nombre)
+            except Fallo:
+                filtro = agujero.Filtro()        # apagado también se puede preguntar: qué haría
+                r = {"nombre": nombre, "cual": filtro.decide(nombre), "permitido": any(n in filtro.permitidos for n in agujero.familia(nombre))}
+            if en_json:
+                print(json.dumps(r, ensure_ascii=False))
+            elif r["cual"] == "canario":
+                print(t(f"{nombre} es la señal con la que Firefox sabe que hay un filtro.", f"{nombre} is the signal that tells Firefox there is a filter."))
+            elif r["cual"]:
+                print(f"{Color.violeta}●{Color.fin} " + t(f"Se traga {nombre}: {t(*NOMBRES[r['cual']]).lower()}.", f"It swallows {nombre}: {t(*NOMBRES[r['cual']]).lower()}."))
+            else:
+                print(t(f"Deja pasar {nombre}" + (", porque tú lo permitiste." if r["permitido"] else "."), f"It lets {nombre} through" + (", because you allowed it." if r["permitido"] else ".")))
+            return 0
+        if orden in ("on", "off"):
+            encender(orden == "on")
+        elif orden == "navegador":
+            interruptor("navegador", "on" if si_o_no(uno) else "off")
+        elif orden == "pausa":
+            pedir("pausar", minutos=float(uno.replace(",", ".")) if uno.replace(".", "", 1).replace(",", "", 1).isdigit() else 5)
+        elif orden == "seguir":
+            pedir("seguir")
+        elif orden == "nivel":
+            pedir("nivel", valor=EN_INGLES.get(uno.lower(), uno.lower()))
+        elif orden in agujero.CATEGORIAS:
+            pedir("categoria", cual=orden, valor=si_o_no(uno))
+        elif orden in ("permitir", "quitar"):
+            pedir(orden, nombre=uno)
+        elif orden != "estado":
+            raise Fallo("pedido")
+        e = estado()
+        if en_json:
+            print(json.dumps(e, ensure_ascii=False))
+        else:
+            contar(e)
+            if orden == "navegador":
+                print("  " + t("Cierra Firefox y ábrelo otra vez para que lo note.", "Close Firefox and open it again so it notices.") + "\n")
+        return 0
+    except Fallo as f:
+        if en_json:
+            print(json.dumps({"error": f.clave, "mensaje": str(f)}, ensure_ascii=False))
+            return 1
+        salir(str(f), str(f))
+    return 1
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print()
+        sys.exit(130)

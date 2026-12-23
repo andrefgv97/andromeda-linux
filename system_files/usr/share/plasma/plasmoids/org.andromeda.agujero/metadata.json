@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Swallows ads, trackers and scams on the whole computer",
+        "Description[es]": "Se traga anuncios, rastreadores y estafas en todo el equipo",
+        "Icon": "andromeda-agujero",
+        "Id": "org.andromeda.agujero",
+        "License": "GPL-2.0-or-later",
+        "Name": "Black Hole",
+        "Name[es]": "Agujero Negro",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

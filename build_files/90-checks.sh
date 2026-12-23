@@ -241,7 +241,7 @@ done
 bash -n "${ROOT}/usr/libexec/andromeda-ventana"
 # Cada ventana tiene su programa (paso 76), y su acceso del menú dice cuál es: por ahí la
 # reconoce el dock.
-for ventana in despegue ecos cabinas cuarentena estudio suena escenario actualizar; do
+for ventana in despegue ecos cabinas cuarentena estudio suena escenario actualizar agujero; do
     cmp -s "${ROOT}/usr/bin/plasmawindowed" "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}"
     [[ -x "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}" ]]
     acceso="${ROOT}/usr/share/applications/andromeda-${ventana}.desktop"
@@ -250,9 +250,9 @@ for ventana in despegue ecos cabinas cuarentena estudio suena escenario actualiz
     grep -qx 'SingleMainWindow=true' "${acceso}"
 done
 [[ -s "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.ideas/contents/ui/SeMeFue.qml" ]]
-declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Cursor Letrero Etiqueta Tecla Nueva Cambios" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid"
+declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Canal Cursor Letrero Etiqueta Tecla Nueva Cambios" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid"
     [suena]="Pedalera Pedal Cable Bafle Letrero")
-declare -A dibujos=([ecos]="disco disco-luz brazo" [cabinas]="espuma marco vidrio consola tornillo letrero letrero-vidrio tecla tecla-luz boton-rojo"
+declare -A dibujos=([ecos]="disco disco-luz brazo" [cabinas]="espuma marco vidrio consola tornillo letrero letrero-vidrio tecla tecla-luz boton-rojo canal ranura fader"
     [cuarentena]="capsula-atras capsula-frente papel broche franjas sello-peligroso-es sello-sospechoso-es sello-nada-raro-es sello-sin-probar-es sello-peligroso-en"
     [suena]="tablero pedal-entrada pedal-programa pedal-suyo pedal-equipo perilla perilla-marca mirilla mirilla-vidrio aguja aguja-vidrio pisada pisada-abajo
         foco-apagado foco-encendido foco-ambar foco-rojo cinta-1 cinta-2 cinta-3 clavija clavija-suelta bafle cono cono-luz letrero sudo nota-1 nota-2")
@@ -281,9 +281,17 @@ for unidad in andromeda-semefue.service andromeda-ecos.service andromeda-ecos.ti
 done
 [[ -s "${ROOT}/usr/lib/udev/rules.d/99-andromeda-ecos.rules" ]]
 [[ -s "${ROOT}/usr/share/andromeda/ecos/excluir.txt" ]]
+# Las copias de cada hora: su guion, sus temporizadores (apagados de fábrica) y su permiso, con contraseña.
+[[ -x "${ROOT}/usr/libexec/andromeda-ecos-horas" ]]
+bash -n "${ROOT}/usr/libexec/andromeda-ecos-horas"
+for unidad in andromeda-ecos-horas andromeda-ecos-espacio; do
+    [[ -s "${ROOT}/usr/lib/systemd/system/${unidad}.service" ]]
+    [[ "$(systemctl --root="${ROOT:-/}" is-enabled "${unidad}.timer" 2>/dev/null || true)" == disabled ]]
+done
+grep -q '<allow_active>auth_admin</allow_active>' "${ROOT}/usr/share/polkit-1/actions/org.andromedalinux.ecos-horas.policy"
 [[ -s "${ROOT}/usr/share/andromeda/cuarentena/sintetizador-gratis.py" ]]
 if [[ -z "${ROOT}" ]]; then
-    for orden in restic flac fusermount3 bwrap pasta dbus-daemon kwin_wayland Xwayland auditctl nft ip ldd; do
+    for orden in kscreen-doctor restic flac fusermount3 bwrap pasta dbus-daemon kwin_wayland Xwayland auditctl nft ip ldd; do
         command -v "${orden}" >/dev/null
     done
     for modulo in org/kde/pipewire org/kde/plasma/workspace/dbus QtQuick/Dialogs; do
@@ -471,6 +479,61 @@ if [[ -z "${ROOT}" ]]; then
     [[ "$(andromeda-actualizar estado --json | jq -c '[.espera, .avance]')" == '[null,{}]' ]]
     # bootc cuenta su avance por un canal: de ahí salen el porcentaje y la velocidad.
     bootc upgrade --progress-fd=3 --help 3>/dev/null >/dev/null
+fi
+
+# Agujero Negro: el filtro, sus listas (que no tapen nada de lo que el sistema necesita), el
+# interruptor con contraseña, y la ventana y el widget con todas sus imágenes. Viene apagado.
+for archivo in /usr/bin/andromeda-agujero /usr/libexec/andromeda-agujero /usr/libexec/andromeda-agujero-interruptor; do
+    [[ -x "${ROOT}${archivo}" ]]
+    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${archivo}"
+done
+for lista in suave normal estricta malware adultos apuestas social; do
+    [[ -s "${ROOT}/usr/share/andromeda/agujero/${lista}.bin" ]]
+done
+[[ -s "${ROOT}/usr/share/licenses/hagezi-dns-blocklists/LICENSE" ]]
+ANDROMEDA_AGUJERO_LISTAS="${ROOT}/usr/share/andromeda/agujero" PYTHONPATH="${ROOT}/usr/share/andromeda/python:${CTX:-/ctx}" python3 -B - <<'FIN'
+import json
+from andromeda import agujero
+import listas
+
+ficha = json.loads((agujero.LISTAS / "listas.json").read_text())
+print(f"Listas de Agujero Negro: {ficha['version']}, {ficha['cuantas']}")
+todo = agujero.Filtro({**agujero.DE_FABRICA, "nivel": "estricta", "categorias": dict.fromkeys(agujero.CATEGORIAS, True)})
+tapados = [n for n in listas.NUNCA if todo.decide(n)]
+assert not tapados, f"Las listas tapan lo que el sistema necesita: {tapados}"
+fabrica = agujero.Filtro(agujero.DE_FABRICA)
+assert [fabrica.decide(n) for n in ("www.google-analytics.com", "pagead2.googlesyndication.com", agujero.CANARIO)] == ["anuncios", "anuncios", "canario"]
+assert not [n for n in listas.CONOCIDOS if fabrica.decide(n)]
+FIN
+unidad="${ROOT}/usr/lib/systemd/system/andromeda-agujero.service"
+for renglon in PrivateNetwork=yes CapabilityBoundingSet= NoNewPrivileges=yes ProtectHome=yes RestrictAddressFamilies=AF_UNIX; do
+    grep -qx "${renglon}" "${unidad}"
+done
+[[ "$(systemctl --root="${ROOT:-/}" is-enabled andromeda-agujero.service 2>/dev/null || true)" == disabled ]]
+grep -q '<allow_active>auth_admin</allow_active>' "${ROOT}/usr/share/polkit-1/actions/org.andromedalinux.agujero.policy"
+grep -q '>/usr/libexec/andromeda-agujero-interruptor</annotate>' "${ROOT}/usr/share/polkit-1/actions/org.andromedalinux.agujero.policy"
+hoyo=/usr/share/plasma/plasmoids/org.andromeda.agujero
+[[ "$(jq -r '.KPlugin.Id' "${ROOT}${hoyo}/metadata.json")" == org.andromeda.agujero ]]
+for archivo in main Ventana Widget Hoyo Placa Hueco Chapa Categoria Pesas Semana; do
+    [[ -s "${ROOT}${hoyo}/contents/ui/${archivo}.qml" ]]
+done
+for imagen in cielo.webp gas.webp caidos-{es,en}.webp placa.webp caras.webp hueco.webp chapa.webp luna.png quieto-{dormido,encendido,pausado}.webp \
+    tipo-{anuncios,malware,adultos,apuestas,social}.png pesa-{suave,normal,estricta}.png; do
+    [[ -s "${ROOT}${hoyo}/contents/images/${imagen}" ]]
+done
+for sombra in agujero placa; do
+    [[ "$(head -c 4 "${ROOT}${hoyo}/contents/shaders/${sombra}.frag.qsb" | wc -c)" -eq 4 ]]
+done
+[[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-agujero.svg" ]]
+if [[ -z "${ROOT}" ]]; then
+    # Resolved tiene que saber preguntar antes de buscar (io.systemd.Resolve.Hook).
+    grep -q 'io\.systemd\.Resolve\.Hook' /usr/lib/systemd/systemd-resolved
+    systemd-analyze verify /usr/lib/systemd/system/andromeda-agujero.service 2>&1 | tee /tmp/unidad-agujero
+    if grep -q 'andromeda-agujero' /tmp/unidad-agujero; then
+        exit 1
+    fi
+    rm -f /tmp/unidad-agujero
+    [[ "$(andromeda-agujero estado --json | jq -c '[.encendido, .nivel, .navegador]')" == '[false,"normal",false]' ]]
 fi
 
 # Los seis temas de sonido traen todos sus sonidos (y los enlaces apuntan a archivos reales).

@@ -16,6 +16,7 @@ material: grano, veta, fibra o rayas de cepillado. Todo va al doble de tamaño.
 import io
 import math
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -394,6 +395,51 @@ def franjas():
     guardar(color + grano(h, w, 0.02)[..., None], "cuarentena", "franjas", 64)
 
 
+# ── El fader de cada cabina ──────────────────────────────────────────────────
+def canal():
+    """La tira de un canal de consola, en nueve partes (borde de 30): metal cepillado a lo alto, con su ranura."""
+    w, h = 136, 400
+    x = np.linspace(0, 1, w, dtype=np.float32)[None, :]
+    rayas = ruido(h, w, (380, 1.4), 2) * 0.6 + ruido(h, w, (90, 1), 1) * 0.4
+    luz = (0.215 + 0.05 * np.exp(-((x - 0.22) / 0.20) ** 2) - 0.05 * x) * (0.76 + 0.48 * rayas) + grano(h, w, 0.007)
+    a = np.stack([luz * 0.86, luz * 0.78, luz * 1.42], -1)
+    forma = svg(w, h, f'<rect x="3" y="3" width="{w - 6}" height="{h - 6}" rx="13" fill="#fff"/>')[..., 3]
+    filo = svg(w, h, f'<rect x="4.500" y="4.500" width="{w - 9}" height="{h - 9}" rx="12" fill="none" stroke="url(#f)" stroke-width="2.200"/>',
+               '<linearGradient id="f" x1="0" y1="0" x2="0.15" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".25" stop-color="#C9BEFF" stop-opacity=".20"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient>')
+    a = a * (1 - filo[..., 3:]) + filo[..., :3] * filo[..., 3:]
+    guardar(np.dstack([np.clip(a, 0, 1), forma]), "cabinas", "canal")
+    # La ranura: un hueco con fondo negro, el filo de arriba en sombra y el de abajo con luz.
+    r = svg(36, 200, '<rect x="6" y="4" width="24" height="192" rx="12" fill="#fff" opacity=".22"/><rect x="6" y="2" width="24" height="192" rx="12" fill="#120E28"/><rect x="10" y="7" width="16" height="184" rx="8" fill="#020107"/><rect x="16.500" y="12" width="3" height="174" rx="1.500" fill="#4A4370"/>')
+    guardar(r, "cabinas", "ranura")
+
+
+def fader():
+    """La perilla del fader: plástico negro con el hueco para el dedo al centro, estrías y su raya blanca."""
+    w, h = 116, 76
+    a = np.zeros((h, w, 4), np.float32)
+    forma = svg(w, h, '<rect x="8" y="6" width="100" height="58" rx="9" fill="#fff"/>')[..., 3]
+    y = ((np.arange(h, dtype=np.float32) - 6) / 58)[:, None]
+    x = (np.arange(w, dtype=np.float32) / w)[None, :]
+    # El perfil, de lado: sube, baja al hueco del dedo y vuelve a subir. La luz viene de arriba.
+    perfil = np.interp(y, [0, 0.07, 0.16, 0.50, 0.84, 0.93, 1], [0, 0.78, 0.92, 0.42, 0.92, 0.78, 0]).astype(np.float32)
+    pendiente = np.gradient(perfil[:, 0])[:, None]
+    luz = 0.20 + 2.6 * pendiente + 0.05 * (1 - y)
+    luz = np.clip(luz, 0.035, 0.95) * np.ones((1, w), np.float32)
+    estrias = 0.5 + 0.5 * np.cos(y * 58 * 2 * math.pi / 4.2)
+    lados = escalon(0.60, 0.74, np.abs(x - 0.5) * 2) * (np.abs(y - 0.5) < 0.40)
+    luz = luz * (1 - 0.55 * lados * estrias) + 0.10 * lados * (1 - estrias)
+    luz *= 0.86 + 0.20 * np.exp(-((x - 0.34) / 0.24) ** 2)
+    color = np.dstack([luz * 0.98, luz * 0.94, luz * 1.22]) + grano(h, w, 0.012)[..., None]
+    raya = svg(w, h, '<rect x="8" y="33" width="100" height="4.400" fill="#fff"/><rect x="8" y="37.400" width="100" height="1.400" fill="#8F88B8"/>')
+    color = color * (1 - raya[..., 3:]) + raya[..., :3] * raya[..., 3:] * (0.90 + 0.10 * (1 - lados[..., None]))
+    sombra = svg(w, h, '<rect x="11" y="14" width="96" height="56" rx="12" fill="#000" filter="url(#s)"/>', '<filter id="s" x="-20%" y="-30%" width="140%" height="170%"><feGaussianBlur stdDeviation="4"/></filter>')[..., 3] * 0.75
+    alfa = forma + sombra * (1 - forma)
+    a[..., :3] = np.clip(color, 0, 1) * (forma / np.maximum(alfa, 1e-4))[..., None]
+    a[..., 3] = alfa
+    guardar(a, "cabinas", "fader")
+
+
 if __name__ == "__main__":
-    for hacer in (disco, disco_luz, brazo, espuma, marco, vidrio, consola, tornillo, letrero, teclas, capsula, papel, broche, sellos, franjas):
-        hacer()
+    todas = {f.__name__: f for f in (disco, disco_luz, brazo, espuma, marco, vidrio, consola, tornillo, letrero, teclas, capsula, papel, broche, sellos, franjas, canal, fader)}
+    for cual in sys.argv[1:] or todas:
+        todas[cual]()

@@ -1,7 +1,7 @@
 /*
     Estación 4, «Privacidad»: lo que Andromeda ya hace por ti (sin datos de uso, sin
-    acceso remoto encendido) y el Modo Phantom, con su navegador. Encender el Modo
-    Phantom pide la contraseña de administrador.
+    acceso remoto encendido), Agujero Negro contra los anuncios y el Modo Phantom, con su
+    navegador. Encender cualquiera de los dos pide la contraseña de administrador.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -16,12 +16,13 @@ Item {
 
     property var despegue
     readonly property bool phantom: despegue ? despegue.estado.phantom === true : false
-    property bool esperando: false
+    readonly property bool agujero: despegue ? despegue.estado.agujero === true : false
+    property string esperando: ""                // "phantom" o "agujero"
 
     Connections {
         target: paso.despegue
-        function onEstadoChanged() { paso.esperando = false; }
-        function onAvisoChanged() { paso.esperando = false; }
+        function onEstadoChanged() { paso.esperando = ""; }
+        function onAvisoChanged() { paso.esperando = ""; }
     }
 
     readonly property var hechos: [
@@ -39,7 +40,7 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 14
+        spacing: paso.height < 450 ? 6 : 11
 
         Encabezado {
             Layout.fillWidth: true
@@ -59,8 +60,10 @@ Item {
                 Hueco {
                     required property var modelData
                     Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: implicitHeight
                     Layout.preferredWidth: 1
-                    implicitHeight: Math.max(96, columna.implicitHeight + 28)
+                    implicitHeight: Math.max(88, columna.implicitHeight + 26)
 
                     Rectangle {
                         id: sello
@@ -110,10 +113,71 @@ Item {
             }
         }
 
+        // Agujero Negro, para todo el equipo.
+        Hueco {
+            Layout.fillWidth: true
+            implicitHeight: Math.max(78, textoAgujero.implicitHeight + 24)
+            resaltado: paso.agujero
+
+            Image {
+                id: iconoAgujero
+                x: 14
+                anchors.verticalCenter: parent.verticalCenter
+                width: 44
+                height: 44
+                sourceSize: Qt.size(88, 88)
+                source: "file:///usr/share/icons/hicolor/scalable/apps/andromeda-agujero.svg"
+            }
+
+            Column {
+                id: textoAgujero
+                anchors.left: iconoAgujero.right
+                anchors.leftMargin: 14
+                anchors.right: interruptorAgujero.left
+                anchors.rightMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 3
+
+                Text {
+                    text: Estilo.t("Agujero Negro", "Black Hole") + "  ·  "
+                        + (paso.esperando === "agujero" ? Estilo.t("un momento…", "one moment…")
+                                                        : (paso.agujero ? Estilo.t("encendido", "on") : Estilo.t("apagado", "off")))
+                    color: Estilo.texto
+                    font.family: Estilo.letra
+                    font.pixelSize: 15
+                    font.weight: Font.DemiBold
+                }
+
+                Text {
+                    width: parent.width
+                    text: Estilo.t("Se traga anuncios, rastreadores y estafas en el navegador, las apps y los juegos. En su ventana decides qué más, y qué dejas pasar.",
+                                   "Swallows ads, trackers and scams in the browser, apps and games. Its window lets you choose what else, and what to let through.")
+                    color: Estilo.textoSuave
+                    font.family: Estilo.letra
+                    font.pixelSize: 13
+                    wrapMode: Text.WordWrap
+                }
+            }
+
+            Interruptor {
+                id: interruptorAgujero
+                anchors.right: parent.right
+                anchors.rightMargin: 20
+                anchors.verticalCenter: parent.verticalCenter
+                encendido: paso.agujero
+                ocupado: paso.esperando === "agujero"
+                descripcion: Estilo.t("Agujero Negro", "Black Hole")
+                onCambiado: (valor) => {
+                    paso.esperando = "agujero";
+                    paso.despegue.pedir("agujero", valor ? "on" : "off");
+                }
+            }
+        }
+
         // El Navegador Phantom.
         Hueco {
             Layout.fillWidth: true
-            implicitHeight: 74
+            implicitHeight: 66
 
             Image {
                 id: iconoNavegador
@@ -168,7 +232,7 @@ Item {
         // El Modo Phantom, para todo el equipo.
         Hueco {
             Layout.fillWidth: true
-            implicitHeight: Math.max(92, textoPhantom.implicitHeight + 30)
+            implicitHeight: Math.max(88, textoPhantom.implicitHeight + 24)
             resaltado: paso.phantom
 
             Image {
@@ -192,8 +256,8 @@ Item {
 
                 Text {
                     text: Estilo.t("Modo Phantom", "Phantom Mode") + "  ·  "
-                        + (paso.esperando ? Estilo.t("un momento…", "one moment…")
-                                          : (paso.phantom ? Estilo.t("encendido", "on") : Estilo.t("apagado", "off")))
+                        + (paso.esperando === "phantom" ? Estilo.t("un momento…", "one moment…")
+                                                        : (paso.phantom ? Estilo.t("encendido", "on") : Estilo.t("apagado", "off")))
                     color: Estilo.texto
                     font.family: Estilo.letra
                     font.pixelSize: 15
@@ -217,10 +281,10 @@ Item {
                 anchors.rightMargin: 20
                 anchors.verticalCenter: parent.verticalCenter
                 encendido: paso.phantom
-                ocupado: paso.esperando
+                ocupado: paso.esperando === "phantom"
                 descripcion: Estilo.t("Modo Phantom", "Phantom Mode")
                 onCambiado: (valor) => {
-                    paso.esperando = true;
+                    paso.esperando = "phantom";
                     paso.despegue.pedir("phantom", valor ? "on" : "off");
                 }
             }

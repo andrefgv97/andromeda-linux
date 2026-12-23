@@ -1,6 +1,7 @@
 /*
     Ecos: tu carpeta personal, en el tiempo. El disco tiene un surco por cada copia: gíralo
-    hacia atrás, mira cómo estaban tus carpetas ese día y trae de vuelta lo que quieras. Se
+    hacia atrás, mira cómo estaban tus carpetas ese día y trae de vuelta lo que quieras. Las
+    copias pueden estar en un disco externo, en este mismo equipo (cada hora) o en los dos. Se
     abre en su propia ventana (andromeda-ventana ecos). El trabajo lo hace
     /usr/bin/andromeda-ecos.
 
@@ -34,8 +35,15 @@ PlasmoidItem {
     property string clave: ""
     property string hoja: ""
     property var otra: null                // unas copias de antes que se van a abrir con su clave
+    property bool anadiendo: false         // eligiendo un disco, con las de cada hora ya encendidas
+    property bool cambiando: false         // se está pidiendo la contraseña para las de cada hora
+    property bool preguntando: false       // apagarlas las borra: antes se pregunta
     readonly property bool configurado: estado.configurado === true
     readonly property bool conectado: configurado && estado.conectado === true
+    // Las de cada hora, en este mismo disco.
+    readonly property var horas: estado.horas || ({ encendido: false, puede: "no", copias: 0, ultima: 0 })
+    readonly property bool conHoras: horas.encendido === true
+    readonly property bool hayDonde: conectado || conHoras
     readonly property var avance: estado.avance || null
     readonly property bool copiando: !!avance
     readonly property var copia: elegida >= 0 && elegida < copias.length ? copias[elegida] : null
@@ -75,15 +83,20 @@ PlasmoidItem {
                 return;
             }
             const antes = copiando;
-            const estaba = conectado;
+            const estaba = conectado + ":" + horas.copias + ":" + horas.ultima;
             estado = d;
             cargado = true;
             if (ruta === "") {
                 ruta = d.casa;
                 asomarse();
             }
-            if (conectado && (!estaba || (antes && !copiando))) {
+            if (hayDonde && (estaba !== conectado + ":" + horas.copias + ":" + horas.ultima || (antes && !copiando))) {
                 traerFechas();
+            } else if (!hayDonde && copias.length > 0) {
+                copias = [];
+                if (elegida >= 0) {
+                    elegirFecha(-1);
+                }
             }
         });
     }
@@ -96,6 +109,25 @@ PlasmoidItem {
                 elegida = cual === "" ? -1 : copias.findIndex((c) => c.id === cual);
             }
         });
+    }
+
+    // Son de todas las cuentas, así que piden la contraseña de un administrador.
+    function ponerHoras(valor) {
+        preguntando = false;
+        cambiando = true;
+        aviso = "";
+        ordenes.leer([programa, "horas", valor ? "on" : "off", "--json"], (d) => {
+            cambiando = false;
+            if (d.error !== undefined && d.error !== "permiso") {
+                aviso = d.mensaje || d.error;
+            }
+            refrescar();
+        });
+    }
+
+    // De dónde es una copia, para decirlo junto a su hora.
+    function lugar(c) {
+        return c.donde === "aqui" ? Estilo.t("en este equipo", "on this computer") : Estilo.t("en «" + estado.nombre + "»", "on “" + estado.nombre + "”");
     }
 
     property int pedido: 0
@@ -174,6 +206,7 @@ PlasmoidItem {
         ordenes.leer([programa, "preparar", disco.punto !== "" ? disco.punto : "uuid:" + disco.uuid, "--json"], (d) => {
             ocupado = false;
             if (d.clave !== undefined) {
+                anadiendo = false;
                 clave = d.clave;
                 hoja = d.hoja || "";
                 refrescar();
@@ -270,21 +303,111 @@ PlasmoidItem {
 
         Disco {
             id: disco
-            readonly property real lado: Math.min(ventana.height - 178, ventana.width * 0.5)
+            readonly property real lado: Math.min(ventana.height - 178 - (cadaHora.visible ? 50 : 0), ventana.width * 0.5)
             x: 26
             y: 98
             width: lado
             height: lado
             calma: ventana.calma
-            cuantas: raiz.conectado ? raiz.copias.length : 0
+            cuantas: raiz.hayDonde ? raiz.copias.length : 0
+            lugares: raiz.copias.map((c) => c.donde)
             elegida: raiz.elegida
             copiando: raiz.copiando
-            disponible: raiz.conectado
-            opacity: raiz.configurado && !raiz.conectado ? 0.55 : 1
+            disponible: raiz.hayDonde
+            opacity: raiz.configurado && !raiz.hayDonde ? 0.55 : 1
             onElegir: (cual) => raiz.elegirFecha(cual)
         }
 
-        // ── Debajo del disco: cómo va el disco de verdad ──
+        // ── Debajo del disco: las de cada hora, en este equipo ──
+        RowLayout {
+            id: cadaHora
+            x: 40
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 74
+            width: disco.width - 10
+            spacing: 14
+            visible: raiz.cargado && (raiz.conHoras || raiz.horas.puede === "si")
+
+            Interruptor {
+                visible: !raiz.preguntando
+                encendido: raiz.conHoras
+                ocupado: raiz.cambiando
+                descripcion: Estilo.t("Copias de cada hora en este equipo", "Hourly copies on this computer")
+                onCambiado: (valor) => { if (valor) { raiz.ponerHoras(true); } else { raiz.preguntando = true; } }
+            }
+
+            Column {
+                Layout.fillWidth: true
+                spacing: 2
+
+                Text {
+                    width: parent.width
+                    text: raiz.preguntando ? raiz.horas.copias === 1 ? Estilo.t("¿Borrar la copia?", "Delete the copy?") : Estilo.t("¿Borrar las " + raiz.horas.copias + " copias?", "Delete the " + raiz.horas.copias + " copies?")
+                                           : Estilo.t("Cada hora, en este equipo", "Every hour, on this computer")
+                    color: Estilo.texto
+                    font.family: Estilo.letra
+                    font.pixelSize: 15
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    width: parent.width
+                    text: raiz.preguntando ? raiz.configurado ? Estilo.t("Las del disco externo se quedan.", "Those on the external disk stay.") : Estilo.t("Al apagarlas se van.", "Turning them off removes them.")
+                          : raiz.conHoras ? (raiz.horas.copias === 1 ? Estilo.t("1 copia", "1 copy") : raiz.horas.copias + Estilo.t(" copias", " copies")) + (raiz.horas.ultima ? " · " + raiz.hace(raiz.horas.ultima) : "")
+                          : Estilo.t("Para deshacer un error sin conectar nada.", "To undo a mistake without plugging anything in.")
+                    color: Estilo.textoSuave
+                    font.family: Estilo.letra
+                    font.pixelSize: 13
+                    elide: Text.ElideRight
+                }
+            }
+
+            Boton {
+                visible: raiz.preguntando
+                implicitHeight: 38
+                texto: Estilo.t("Dejarlas", "Keep them")
+                onClicked: raiz.preguntando = false
+            }
+
+            Boton {
+                visible: raiz.preguntando
+                implicitHeight: 38
+                destacado: true
+                texto: Estilo.t("Borrarlas", "Delete them")
+                onClicked: raiz.ponerHoras(false)
+            }
+        }
+
+        // Con las de cada hora pero sin disco: lo que falta para que sea un respaldo.
+        RowLayout {
+            x: 40
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 22
+            width: disco.width - 10
+            spacing: 10
+            visible: raiz.conHoras && !raiz.configurado
+
+            Text {
+                Layout.fillWidth: true
+                text: Estilo.t("Si este disco falla, se van con él: para eso es uno externo.", "If this disk fails, they go with it: that is what an external one is for.")
+                color: "#F5C56B"
+                font.family: Estilo.letra
+                font.pixelSize: 13
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+            }
+
+            Boton {
+                implicitHeight: 38
+                destacado: !raiz.anadiendo
+                texto: raiz.anadiendo ? Estilo.t("Ahora no", "Not now") : Estilo.t("Añadir un disco", "Add a disk")
+                onClicked: raiz.anadiendo = !raiz.anadiendo
+            }
+        }
+
+        // ── Y cómo va el disco de verdad ──
         RowLayout {
             x: 40
             anchors.bottom: parent.bottom
@@ -312,7 +435,8 @@ PlasmoidItem {
 
                 Text {
                     width: parent.width
-                    text: raiz.conectado ? raiz.tamano(raiz.estado.libre || 0) + Estilo.t(" libres", " free") + (raiz.copias.length > 0 ? " · " + raiz.copias.length + (raiz.copias.length === 1 ? Estilo.t(" copia", " copy") : Estilo.t(" copias", " copies")) : "")
+                    readonly property int suyas: raiz.copias.filter((c) => c.donde !== "aqui").length
+                    text: raiz.conectado ? raiz.tamano(raiz.estado.libre || 0) + Estilo.t(" libres", " free") + (suyas > 0 ? " · " + suyas + (suyas === 1 ? Estilo.t(" copia", " copy") : Estilo.t(" copias", " copies")) : "")
                           : raiz.estado.estado && raiz.estado.estado.ultima ? Estilo.t("Última copia: ", "Last copy: ") + raiz.hace(raiz.estado.estado.ultima.cuando) : Estilo.t("Conéctalo y la copia se hace sola.", "Connect it and the copy makes itself.")
                     color: Estilo.textoSuave
                     font.family: Estilo.letra
@@ -325,7 +449,7 @@ PlasmoidItem {
                 visible: raiz.conectado && raiz.estado.expulsable === true && !raiz.copiando
                 implicitHeight: 38
                 texto: Estilo.t("Expulsar", "Eject")
-                onClicked: ordenes.pedir([raiz.programa, "expulsar"], () => { raiz.copias = []; raiz.elegida = -1; raiz.refrescar(); raiz.asomarse(); })
+                onClicked: ordenes.pedir([raiz.programa, "expulsar"], () => { raiz.copias = []; raiz.elegida = -1; raiz.refrescar(); raiz.traerFechas(); raiz.asomarse(); })
             }
 
             Boton {
@@ -345,7 +469,7 @@ PlasmoidItem {
             width: parent.width - x - 32
             height: parent.height - y - 26
             relleno: 20
-            visible: raiz.configurado && raiz.clave === ""
+            visible: (raiz.configurado || raiz.conHoras) && raiz.clave === "" && !raiz.anadiendo
 
             ColumnLayout {
                 anchors.fill: parent
@@ -368,8 +492,8 @@ PlasmoidItem {
 
                     Text {
                         width: parent.width
-                        text: raiz.copia ? raiz.hora(raiz.copia.cuando) + " · " + raiz.hace(raiz.copia.cuando)
-                              : !raiz.conectado ? Estilo.t("Conecta «" + raiz.estado.nombre + "» para volver en el tiempo.", "Connect “" + raiz.estado.nombre + "” to go back in time.")
+                        text: raiz.copia ? raiz.hora(raiz.copia.cuando) + " · " + raiz.hace(raiz.copia.cuando) + " · " + raiz.lugar(raiz.copia)
+                              : !raiz.hayDonde ? Estilo.t("Conecta «" + raiz.estado.nombre + "» para volver en el tiempo.", "Connect “" + raiz.estado.nombre + "” to go back in time.")
                               : raiz.copias.length > 0 ? Estilo.t("Gira el disco hacia atrás para ver otra fecha.", "Spin the record back to see another date.") : Estilo.t("Todavía no hay copias.", "There are no copies yet.")
                         color: Estilo.textoSuave
                         font.family: Estilo.letra
@@ -606,7 +730,7 @@ PlasmoidItem {
             width: panel.width
             height: panel.height
             relleno: 24
-            visible: raiz.cargado && !raiz.configurado && raiz.clave === "" && raiz.otra === null
+            visible: raiz.cargado && !raiz.configurado && (!raiz.conHoras || raiz.anadiendo) && raiz.clave === "" && raiz.otra === null
 
             ColumnLayout {
                 anchors.fill: parent

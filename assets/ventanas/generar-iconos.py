@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Íconos de Ecos, Cabinas, Cuarentena, el Modo Estudio, ¿Por qué no suena?, el Sistema afinado,
+"""Íconos de Agujero Negro, Ecos, Cabinas, Cuarentena, el Modo Estudio, ¿Por qué no suena?, el Sistema afinado,
 el Modo Escenario y Actualizar ahora.
 
 Como el emblema y los demás: solo degradados, elipses y trazos (sin filtros ni clipPath),
@@ -207,6 +207,35 @@ def actualizar():
           libre=lambda x, y: math.hypot(x - 256, y - 256) > 214, semilla=61)
 
 
+def agujero():
+    """El disco del agujero, doblado por encima y por debajo de él; una oferta se le acerca."""
+    azar = random.Random(5)
+
+    def anillo(rx, ry, dentro_x, dentro_y, mitad=False):
+        if mitad:                                # solo lo que pasa por enfrente
+            return f"M{-rx} 0 A{rx} {ry} 0 0 0 {rx} 0 L{dentro_x} 0 A{dentro_x} {dentro_y} 0 0 1 {-dentro_x} 0 Z"
+        return f"M{-rx} 0 A{rx} {ry} 0 1 0 {rx} 0 A{rx} {ry} 0 1 0 {-rx} 0 Z M{-dentro_x} 0 A{dentro_x} {dentro_y} 0 1 1 {dentro_x} 0 A{dentro_x} {dentro_y} 0 1 1 {-dentro_x} 0 Z"
+    # Hebras de gas: óvalos finos, más claros del lado que viene hacia ti.
+    hebras = lambda mitad: "".join(f'<path d="M{-rx} 0 A{rx} {n(rx * 0.185)} 0 0 0 {rx} 0{"" if mitad else f" A{rx} {n(rx * 0.185)} 0 0 0 {-rx} 0"}" fill="none" stroke="{azar.choice(["#FFF4F0", "#FFD9C9", "#7C2A86", "#4B1D73"])}" stroke-width="{azar.choice([1.6, 2.2, 3])}" opacity="{n(azar.uniform(0.35, 0.8))}"/>' for rx in range(122, 214, 11))
+    arcos = "".join(f'<path d="M{-r} 6 A{r} {r} 0 0 1 {r} 6" fill="none" stroke="{azar.choice(["#FFF4F0", "#FFD9C9", "#7C2A86"])}" stroke-width="{azar.choice([1.6, 2.2])}" opacity="{n(azar.uniform(0.35, 0.8))}"/>' for r in range(108, 146, 7))
+    picos = " ".join(f"{n(398 + r * math.cos(a))},{n(148 + r * math.sin(a))}" for r, a in ((46 if i % 2 == 0 else 34, math.pi * i / 12) for i in range(24)))
+    icono("andromeda-agujero", f"""<ellipse cx="256" cy="262" rx="226" ry="150" fill="url(#halo)"/>
+  <g transform="rotate(-9 256 262) translate(256 262)">
+    <path d="{anillo(222, 42, 104, 17)}" fill="url(#gas)" fill-rule="evenodd"/>{hebras(False)}
+    <path d="M-150 8 A150 150 0 0 1 150 8 L100 8 A100 100 0 0 0 -100 8 Z" fill="url(#gas)"/>{arcos}
+    <path d="M-118 0 A118 118 0 0 0 118 0 L98 0 A98 98 0 0 1 -98 0 Z" fill="url(#gas)" opacity="0.85"/>
+    <circle r="97" fill="#000000"/><circle r="97" fill="url(#hondo)"/><circle r="98" fill="none" stroke="#FFF1F7" stroke-width="4.5"/>
+    <path d="{anillo(222, 42, 104, 15, True)}" fill="url(#gas)"/>{hebras(True)}
+  </g>
+  <g transform="rotate(12 398 148)"><polygon points="{picos}" fill="#C40F1C" transform="translate(4 7)" opacity="0.8"/><polygon points="{picos}" fill="url(#oferta)" stroke="#D3131B" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M385 162 L411 134" stroke="#C40F1C" stroke-width="7" stroke-linecap="round"/><circle cx="386" cy="138" r="7.500" fill="none" stroke="#C40F1C" stroke-width="6"/><circle cx="410" cy="158" r="7.500" fill="none" stroke="#C40F1C" stroke-width="6"/></g>""",
+          """<linearGradient id="gas" x1="0" y1="0" x2="1" y2="0.15"><stop offset="0" stop-color="#FFB59A"/><stop offset="0.22" stop-color="#FFF6F2"/><stop offset="0.42" stop-color="#FFC4B0"/><stop offset="0.66" stop-color="#F0569A"/><stop offset="1" stop-color="#7A2BC4"/></linearGradient>
+    <radialGradient id="halo"><stop offset="0" stop-color="#F472B6" stop-opacity="0.75"/><stop offset="0.6" stop-color="#8B5CF6" stop-opacity="0.32"/><stop offset="1" stop-color="#8B5CF6" stop-opacity="0"/></radialGradient>
+    <radialGradient id="hondo" cx="50%" cy="92%" r="70%"><stop offset="0" stop-color="#7A2A6A" stop-opacity="0.55"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient>
+    <radialGradient id="oferta" cx="42%" cy="34%" r="80%"><stop offset="0" stop-color="#FFF27A"/><stop offset="0.55" stop-color="#FFD21C"/><stop offset="1" stop-color="#F7A400"/></radialGradient>""",
+          libre=lambda x, y: math.hypot((x - 256) / 232, (y - 262) / 160) > 1 and math.hypot(x - 398, y - 148) > 62, semilla=140)
+
+
 if __name__ == "__main__":
     ecos()
     cabinas()
@@ -216,3 +245,4 @@ if __name__ == "__main__":
     afinado()
     escenario()
     actualizar()
+    agujero()

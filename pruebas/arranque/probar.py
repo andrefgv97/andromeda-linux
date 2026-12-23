@@ -196,6 +196,14 @@ def preparar_equipo(disco, destino, fase):
     with abierto(disco) as raiz:
         etc = next((raiz / "ostree/deploy/default/deploy").glob("*.0/etc"))
         var = raiz / "ostree/deploy/default/var"
+        # Las carpetas personales, en su propio espacio de btrfs, como las deja el instalador de la ISO:
+        # sin eso no hay copias de cada hora.
+        casas = var / "home"
+        if casas.is_dir():
+            casas.rmdir()
+        corre("btrfs", "subvolume", "create", casas)
+        casas.chmod(0o755)
+        etiquetar(casas, "home_root_t")
         escribir(etc / "locale.conf", "LANG=es_MX.UTF-8\n", "locale_t")
         # Un puente, solo para lo publicado antes del 23 dic 2026: en un disco como este, sin /boot en
         # fstab, esas versiones lo desmontaban antes de guardar la actualización y se perdía. Ya va
@@ -444,6 +452,43 @@ def juzgar_boton(datos, inventada, nueva):
     return fallos, [], notas
 
 
+def juzgar_proteccion(datos):
+    """Agujero Negro, las copias de cada hora y el fader de una cabina."""
+    fallos, notas = [], []
+
+    def uno(clave):
+        return datos.get(clave, ["(nada)"])[-1]
+
+    def pide(condicion, texto):
+        if not condicion:
+            fallos.append(texto)
+
+    # Apagado no se mete; encendido, los tres caminos (resolved, la biblioteca y el DNS local) contestan que no existe.
+    pide(uno("agujero_apagado") == "pasa pasa pasa false", f"Agujero Negro apagado: {uno('agujero_apagado')}")
+    pide(uno("agujero_encendido") == 'tragado tragado pasa [true,"normal",true,true]', f"Agujero Negro no se traga los anuncios: {uno('agujero_encendido')} · {uno('agujero_servicio')}")
+    pide(uno("agujero_programas") == "tragado tragado pasa", f"Agujero Negro no alcanza a los programas (biblioteca, DNS local): {uno('agujero_programas')}")
+    pide(uno("agujero_ajeno") == "permiso permiso", f"quien no está frente al equipo puede cambiar o mirar Agujero Negro: {uno('agujero_ajeno')}")
+    pide(uno("agujero_pausa") == "true pasa 0 tragado", f"la pausa de Agujero Negro: {uno('agujero_pausa')}")
+    pide(uno("agujero_permite") == '["www.google-analytics.com"] pasa []', f"dejar pasar un sitio: {uno('agujero_permite')}")
+    pide(re.fullmatch(r"agujero\.(\d+)\.(\d+)\.0 +\[\1,\2\]", uno("agujero_senal")), f"la señal de Agujero Negro no dice lo mismo que él: {uno('agujero_senal')}")
+    pide(uno("agujero_oidos") == "0", f"cerrada la ventana, algo sigue mirando los nombres: {uno('agujero_oidos')}")
+    pide(uno("agujero_golpe") == "pasa tragado", f"al caerse Agujero Negro: {uno('agujero_golpe')}")
+    pide(uno("agujero_luego") == "pasa pasa pasa disabled 0", f"al apagar Agujero Negro queda algo: {uno('agujero_luego')}")
+
+    pide(re.match(r"codigo=0 active copias=1 ", uno("horas_encender") + " "), f"no se encendieron las copias de cada hora: {uno('horas_encender')}")
+    vuelve = re.match(r"(\d+) ms (\w{12}) (\w{12}) ", uno("horas_vuelve"))
+    pide(vuelve and vuelve[2] == vuelve[3], f"la toma borrada no volvió igual: {uno('horas_vuelve')}")
+    pide(uno("horas_ajeno") == "0 1", f"las copias de cada hora se dejan ver por otros, o se dejan escribir: {uno('horas_ajeno')}")
+    pide(uno("horas_apagar") == "disabled copias=0", f"al apagar las copias de cada hora queda algo: {uno('horas_apagar')}")
+
+    fader = re.match(r"sin tope: (\d+) %, con el fader a 20: (\d+) %", uno("cabina_fader"))
+    # En la máquina virtual el escritorio se lleva casi todo: lo que importa es que el fader la baje.
+    pide(fader and 8 <= int(fader[2]) <= 25 and int(fader[1]) >= int(fader[2]) + 8, f"el fader de la cabina no limita: {uno('cabina_fader')} · {uno('cabina_nueva')}")
+    pide(uno("cabina_luego") == '{"cabinas": []} 0', f"al borrar la cabina queda algo: {uno('cabina_luego')}")
+    notas.append(f"una toma borrada volvió en {vuelve[1] if vuelve else '?'} ms; la cabina, {uno('cabina_fader')}; Agujero Negro: {uno('agujero_servicio')}")
+    return fallos, [], notas
+
+
 def juzgar(datos):
     fallos, avisos, notas = [], [], []
 
@@ -636,7 +681,7 @@ def main():
         maquina.apagar()
         disco.unlink(missing_ok=True)
 
-    fallos, avisos, notas = (a + b + c for a, b, c in zip(juzgar_cambio(datos, vieja, nueva), juzgar_boton(datos, inventada, nueva), juzgar(datos), strict=True))
+    fallos, avisos, notas = (sum(partes, []) for partes in zip(juzgar_cambio(datos, vieja, nueva), juzgar_boton(datos, inventada, nueva), juzgar_proteccion(datos), juzgar(datos), strict=True))
     if not fin:
         fallos.insert(0, "la máquina no terminó sus pruebas")
         print("── Final del puerto serie", flush=True)

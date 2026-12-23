@@ -158,7 +158,7 @@ El botoncito de esmalte de la barra, junto a la luz del Modo Estudio, abre el co
 
 En la terminal: `andromeda actualizar` (y `buscar`, `estado`, `detener` o `reiniciar`). En el menú es «Actualizar Andromeda», y toma el lugar del actualizador de Bazzite, que ofrece pasarse a imágenes sin nada de Andromeda.
 
-**Cuánto baja.** La imagen va en capas y el equipo solo descarga las que cambiaron. Lo de Andromeda va en cinco (el arranque, los programas del estudio, la lista de paquetes, el arte y lo propio), que salen idénticas mientras no cambien: un ajuste nuestro baja más o menos 1 MB, y una versión nueva de Ardour o de otro programa del estudio, unos 150 MB. Cuando Bazzite renueva su base, varias veces por semana, son entre 1 y 3 GB, igual que en Bazzite; el canal `stable` la renueva menos seguido.
+**Cuánto baja.** La imagen va en capas y el equipo solo descarga las que cambiaron. Lo de Andromeda va en seis (el arranque, los programas del estudio, la lista de paquetes, el arte, las listas de Agujero Negro y lo propio), que salen idénticas mientras no cambien: un ajuste nuestro baja más o menos 1 MB, y una versión nueva de Ardour o de otro programa del estudio, unos 150 MB. Cuando Bazzite renueva su base, varias veces por semana, son entre 1 y 3 GB, igual que en Bazzite; el canal `stable` la renueva menos seguido.
 
 Lo que no viaja en la imagen, y por eso una actualización no lo toca: tus archivos, tus ajustes y tus apps de Flatpak. Las apps se actualizan aparte (solas en las variantes x86; con «Actualizar ahora» o desde Discover en ARM).
 
@@ -227,6 +227,23 @@ Mientras está activo:
 - Para que tampoco quede historial, navega con el Navegador Phantom: tu navegador de siempre sigue guardando el suyo, y si entras a tus cuentas (correo, redes) esos sitios saben quién eres aunque no vean tu IP.
 
 Qué no es: no te vuelve invisible. Tu proveedor de internet puede ver que usas Tor (no qué haces), y el Modo Phantom no cambia lo que tú mismo escribes o inicias sesión. Para situaciones de riesgo real existe [Tails](https://tails.net/index.es.html), un sistema hecho solo para eso.
+
+## Agujero Negro
+
+Se traga anuncios, rastreadores, virus y estafas **en todo el equipo**: el navegador, las apps, los juegos y la terminal. Está en el menú, en `andromeda agujero` y como widget para el escritorio. Viene apagado; encenderlo pide tu contraseña porque trabaja para todas las cuentas.
+
+Cuando algo quiere cargar un anuncio, primero pregunta la dirección de un servidor. Aquí mismo se contesta que ese nombre no existe, y el anuncio nunca se pide. En la ventana lo ves caer: el disco del agujero brilla más mientras más se ha tragado en el día.
+
+- **Qué se traga:** anuncios y rastreadores, y virus y estafas. Si quieres, también contenido para adultos, apuestas y redes sociales.
+- **Qué tanto:** suave, normal o estricta. La estricta atrapa más, pero algún sitio podría fallar.
+- **Qué deja pasar:** los sitios que tú digas. En la segunda cara de la placa ves en vivo cada nombre que cae, con un botón para dejarlo pasar.
+- **¿Una página se ve rara?** Pausa 5 minutos y recárgala. Si se arregla, ahí ves qué le hacía falta.
+- **No le cuenta nada a nadie.** El filtro no tiene internet ni guarda a dónde fuiste: solo lleva la cuenta de los últimos siete días. Los nombres se ven nada más mientras tienes la ventana abierta, y solo si administras el equipo y estás frente a él.
+- **Si se cae, internet sigue:** el sistema deja de preguntarle y ya.
+
+**Lo que no alcanza.** Un filtro de nombres no distingue los anuncios que vienen del mismo servidor que el contenido, como los de YouTube, ni quita el hueco que dejan. Para eso está el otro interruptor, que le pide a Firefox usar [uBlock Origin](https://github.com/gorhill/uBlock) (lo baja Firefox de su propia tienda, y lo puedes quitar desde ahí). Tampoco ve lo que pide un programa con su propio DNS, como algunas VPN o un navegador al que le pusiste uno a mano. Con el Modo Phantom encendido sigue trabajando, salvo en el Navegador Phantom, que va sin bloqueador a propósito: lo haría reconocible.
+
+Las listas son las de [HaGeZi](https://github.com/hagezi/dns-blocklists), unas 480 mil direcciones de fábrica en 5 MB. Se renuevan una vez por semana con las actualizaciones del sistema. Antes de incluirlas se revisa que no tapen nada de lo que el sistema necesita para actualizarse. Todo en la terminal: `andromeda agujero ayuda`.
 
 ## Tema «Andromeda cósmico»
 
@@ -313,8 +330,17 @@ Encendida, recuerda los últimos minutos de la entrada de audio en la memoria; c
 ### Ecos — tu carpeta personal, en el tiempo
 Copias cifradas en un disco externo: lo conectas y guarda solo lo que cambió, sin formatear el disco ni tocar lo demás que tenga. En la ventana, cada surco de un disco de vinilo es una copia: gíralo hacia atrás para ver tus carpetas como estaban, **escuchar una mezcla de antes y la de ahora** y traer de vuelta lo que quieras junto al archivo actual, sin pisarlo. Espera si estás grabando, jugando o con poca batería, y cada mes hace un simulacro de recuperación. El motor es [restic](https://restic.net): con tu clave de recuperación, las copias se abren en cualquier computadora aunque no tengas Andromeda. También `andromeda ecos ayuda`.
 
+**Y cada hora, en este mismo equipo.** Con el interruptor de abajo del disco (o `andromeda ecos horas on`), el sistema guarda cada hora cómo estaban tus carpetas, sin conectar nada: borras una toma por error y vuelve en un segundo. Son sus surcos color menta, junto a los violetas del disco externo.
+
+- No duplican nada: solo ocupan lo que después borres o cambies. Se guardan las de un día y una diaria de la última semana; si el disco se llena, se van las más viejas.
+- **No son un respaldo:** si este disco falla, se van con él. Para eso es el externo.
+- Son instantáneas de btrfs, de solo lectura, y cada cuenta ve nada más lo suyo. Necesitan el acomodo de disco que deja el instalador de Andromeda; si el tuyo es otro, la ventana no las ofrece.
+- Encenderlas y apagarlas (que las borra) pide la contraseña de un administrador, porque son de todas las cuentas. En Modo Estudio y en escena esperan.
+
 ### Cabinas — un escritorio, un ratón y un teclado para cada agente de IA
 Varios agentes y tú pueden trabajar a la vez: cada uno en su cabina, un escritorio aparte (KWin sin pantalla) que no mueve tu cursor ni tus ventanas y que **solo ve las carpetas que le compartas**. Desde la sala de control los miras en vivo, les abres apps, los pausas, tomas el control cuando quieras y deshaces lo que hicieron en tus archivos (lo que cambies tú después de cerrarla no se toca). Sirven las apps del sistema y las de Flatpak, y empiezan de cero: el navegador de una cabina no tiene tus sesiones ni tu historial. Mientras grabas audio se congelan solos. Hablan MCP, así que sirven con Claude Code y cualquier otro agente que use servidores MCP: `andromeda cabina conectar NOMBRE` da la orden exacta. Para verlo sin IA: `andromeda cabina demo`.
+
+Cada cabina tiene su canal, como en una consola de mezcla: el **fader** dice cuánto del procesador puede usar y cuántas veces por segundo se dibuja su pantalla (eso es lo que le ahorra trabajo a la tarjeta gráfica), las luces de al lado enseñan lo que está usando y **Solo** pausa a las demás. Sin moverlo no hay tope, pero lo que haces tú va primero. También `andromeda cabina fuerza NOMBRE 40`.
 
 La cabina separa el escritorio, los archivos y los procesos, y su internet no llega a lo que escucha tu propio equipo. No es una máquina virtual: comparte el núcleo y la tarjeta gráfica. Para abrir algo en lo que no confías está la Cuarentena.
 
@@ -362,14 +388,14 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | Ruta | Qué es |
 |---|---|
 | `Containerfile` | Receta de la imagen: parte de Bazzite, corre los pasos de `build_files/` y publica el resultado en capas chicas (`partir.py`) |
-| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `42` saludo de la terminal, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `76` ventanas propias, `77` Despegue, `78` pantalla de arranque, `80` programas del estudio, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso. `partir.py` reparte lo construido en capas y comprueba que juntas sean lo mismo; `relevar.py`, al publicar, saca las capas de Bazzite que la nuestra reemplaza; `injertar.py` añade el tema al arranque |
+| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `42` saludo de la terminal, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `76` ventanas propias, `77` Despegue, `78` pantalla de arranque, `79` listas de Agujero Negro, `80` programas del estudio, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso. `partir.py` reparte lo construido en capas y comprueba que juntas sean lo mismo; `relevar.py`, al publicar, saca las capas de Bazzite que la nuestra reemplaza; `injertar.py` añade el tema al arranque; `listas.py` baja y compacta las listas de Agujero Negro (quedan en `listas/`, que no se sube) |
 | `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo y las frases del arranque. `maquina.sh` prueba la Cuarentena completa. `arranque/` instala en una máquina virtual la versión publicada, la actualiza a la nueva, revisa el escritorio, el Modo Estudio y «Actualizar ahora», y vuelve atrás (`arrancar.sh`). Las dos corren en los pull requests |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
 | `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`), revisión del arranque UEFI (`comprobar-uefi.sh`), pruebas en máquina virtual (`test/`) y publicación en Releases (`publicar/`: partes, manifiesto y comprobación de la descarga) |
 | `Justfile` | `just build`, `just iso`, `just lint`, `just pruebas`, `just pruebas-js`, `just logo` |
-| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/arranque/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/`, `assets/terminal/`, `assets/ventanas/`, `assets/estudio/`, `assets/suena/`, `assets/tono/`, `assets/escenario/`, `assets/actualizar/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de la pantalla de arranque, de los widgets, de la lluvia de código, de Despegue (sus luces y su sonido), de Sudo en pixeles para la terminal, de las ventanas de Ecos, Cabinas y Cuarentena, del rack del Modo Estudio, de la pedalera de ¿Por qué no suena?, de la rueda de tonalidades, del camerino y los visuales del Modo Escenario (`generar.sh` compila los shaders), del correo neumático de «Actualizar ahora» y de la marca del instalador (`iso/marca/`) |
+| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/arranque/`, `assets/widgets/`, `assets/lluvia/`, `assets/despegue/`, `assets/terminal/`, `assets/ventanas/`, `assets/estudio/`, `assets/suena/`, `assets/tono/`, `assets/escenario/`, `assets/actualizar/`, `assets/agujero/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de la pantalla de arranque, de los widgets, de la lluvia de código, de Despegue (sus luces y su sonido), de Sudo en pixeles para la terminal, de las ventanas de Ecos, Cabinas y Cuarentena, del rack del Modo Estudio, de la pedalera de ¿Por qué no suena?, de la rueda de tonalidades, del camerino y los visuales del Modo Escenario (`generar.sh` compila los shaders), del correo neumático de «Actualizar ahora», del agujero negro y su placa de meteorito (`sombras.sh` compila los shaders) y de la marca del instalador (`iso/marca/`) |
 | `assets/sudo3d/` | Sudo en 3D: el modelo de Tripo y los guiones que le ponen plumas, trajes y movimientos y hacen sus retratos |
 | `MASCOTA.md`, `LICENSES/`, `REUSE.toml` | Las licencias que no son Apache-2.0: la de Sudo, la mascota (CC BY-NC 4.0, con sus reglas en `MASCOTA.md`), y la GPL de los widgets; `REUSE.toml` dice qué archivos son Sudo |
 | `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub), `promote.yml` (testing → stable), `build-iso.yml` (generar y probar la ISO) y `publicar-iso.yml` (publicarla en Releases) |
@@ -384,6 +410,7 @@ Para compilar en un equipo con Linux y podman: `just build`, `just build androme
 - Construido sobre [Bazzite](https://github.com/ublue-os/bazzite) y [Fedora Kinoite](https://fedoraproject.org/atomic-desktops/kinoite/). Andromeda Linux no está afiliada a Universal Blue, Bazzite ni Fedora.
 - El Navegador Phantom es [Tor Browser](https://www.torproject.org/), del Proyecto Tor; la llave con la que se comprueba su firma viene de [torbrowser-launcher](https://gitlab.torproject.org/tpo/applications/torbrowser-launcher) (MIT). Andromeda Linux no está afiliada al Proyecto Tor.
 - Letras: [Syncopate](https://fonts.google.com/specimen/Syncopate) (Astigmatic, Apache 2.0), [Tomorrow](https://github.com/MonicaRizzolli/Tomorrow) (Tony de Marco y Monica Rizzolli, SIL OFL 1.1), [Permanent Marker](https://fonts.google.com/specimen/Permanent+Marker) (Font Diner, Apache 2.0) y [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime) (Alan Dague-Greene, SIL OFL 1.1), tomadas de google/fonts.
+- Las listas de Agujero Negro son las [DNS Blocklists de HaGeZi](https://github.com/hagezi/dns-blocklists) (GPL-3.0), compactadas por `build_files/listas.py`; su licencia va en `/usr/share/licenses/hagezi-dns-blocklists/`.
 - La ISO usa el instalador de Fedora ([Anaconda](https://github.com/rhinstaller/anaconda)) y se arma con `mkksiso`, de [lorax](https://github.com/weldr/lorax).
 - Sudo en 3D: modelo de Andromeda Phantom hecho con [Tripo](https://www.tripo3d.ai/) (plan con uso comercial); plumas, trajes, esqueleto, animaciones y retratos hechos con [Blender](https://www.blender.org/).
 - Licencia: [Apache-2.0](LICENSE), salvo:

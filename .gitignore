@@ -11,5 +11,9 @@ _build*
 # Python
 __pycache__/
 
+# Las listas de Agujero Negro, ya compactadas: se bajan al compilar (build_files/listas.py)
+listas/*
+!listas/.gitkeep
+
 # Lo que assets/sudo3d/generar.sh hace de paso
 assets/sudo3d/_cache/

@@ -1,6 +1,6 @@
 /*
     El disco de las fechas: cada surco de luz es una copia, la de hoy en la orilla y las más
-    viejas cerca del centro. Se gira con el ratón, con la rueda o con las flechas, y el brazo
+    viejas cerca del centro; en violeta las del disco externo y en menta las de este equipo. Se gira con el ratón, con la rueda o con las flechas, y el brazo
     se posa en la fecha elegida. Mientras se copia, gira solo y el brazo escribe en la orilla.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
@@ -14,6 +14,7 @@ Item {
     id: disco
 
     property int cuantas: 0            // cuántas copias hay
+    property var lugares: []           // «aqui» o «disco» para cada una: las de este equipo van en menta
     property int elegida: -1           // -1: hoy; 0: la copia más nueva; cuantas - 1: la más vieja
     property bool copiando: false
     property real porcentaje: 0
@@ -111,7 +112,8 @@ Item {
             radius: width / 2
             color: "transparent"
             border.width: puesta ? 3 : cerca ? 2.4 : disco.cuantas > 60 ? 0.8 : 1.4
-            border.color: puesta ? "#22D3EE" : cerca ? "#C4B5FD" : Qt.rgba(0.62, 0.47, 1, disco.cuantas > 60 ? 0.42 : 0.6)
+            border.color: puesta ? "#22D3EE" : cerca ? "#C4B5FD" : disco.lugares[index] === "aqui" ? Qt.rgba(0.45, 0.92, 0.76, disco.cuantas > 60 ? 0.34 : 0.48)
+                          : Qt.rgba(0.62, 0.47, 1, disco.cuantas > 60 ? 0.42 : 0.6)
         }
     }
 

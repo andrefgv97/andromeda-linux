@@ -7,6 +7,7 @@ import os
 import shutil
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from apoyo import RAIZ, CasaDePrueba, cargar
 
@@ -138,6 +139,39 @@ class Deshacer(ConCasa):
         conf = cabinas.nueva("Lectora", [(str(self.cancion), "ro")])
         cabinas.guardar_antes(conf)
         self.assertFalse((cabinas.carpeta("lectora") / "antes").exists())
+
+
+class Fader(ConCasa):
+    def test_lo_que_dice_el_fader(self):
+        self.assertEqual([cabinas.fuerza_de({"fuerza": f}) for f in (0, 5, 42.4, 100, 900, "x", None)], [5, 5, 42, 100, 100, 100, 100])
+        self.assertEqual(cabinas.fuerza_de({}), 100)
+        self.assertEqual(cabinas.reparto(100, 8), ["CPUWeight=100", "IOWeight=100", "CPUQuota="])        # sin tope
+        self.assertEqual(cabinas.reparto(25, 8), ["CPUWeight=25", "IOWeight=25", "CPUQuota=200%"])       # dos núcleos de ocho
+        self.assertEqual([cabinas.cuadros_de(f) for f in (5, 20, 50, 100)], [5, 12, 30, 60])
+
+    def test_se_guarda_aunque_este_cerrada(self):
+        cabinas.nueva("Mezcla")
+        with mock.patch.object(cabinas, "hablar") as hablar:
+            self.assertEqual(cabinas.poner_fuerza("mezcla", 35), 35)
+        hablar.assert_not_called()
+        self.assertEqual(cabinas.fuerza_de(cabinas.leer("mezcla")), 35)
+
+    def test_solo_pausa_a_las_demas_y_las_devuelve(self):
+        pausas = {"mezcla": "", "portada": "", "correos": ""}
+        for titulo in ("Mezcla", "Portada", "Correos", "Cerrada"):
+            cabinas.nueva(titulo)
+
+        def hablar(nombre, pedido):
+            pausas[nombre] = "persona" if pedido["valor"] else ""
+        with mock.patch.object(cabinas, "estado", lambda n: {"pausa": pausas[n]} if n in pausas else None), mock.patch.object(cabinas, "hablar", hablar):
+            self.assertTrue(cabinas.solo("portada"))
+            self.assertEqual(pausas, {"mezcla": "persona", "portada": "", "correos": "persona"})
+            self.assertTrue(cabinas.solo("mezcla"))                 # cambia a otra sin pasar por «todas»
+            self.assertEqual(pausas, {"mezcla": "", "portada": "persona", "correos": "persona"})
+            self.assertFalse(cabinas.solo("mezcla"))
+            self.assertEqual(set(pausas.values()), {""})
+            with self.assertRaises(cabinas.Fallo):
+                cabinas.solo("cerrada")
 
 
 class Teclas(unittest.TestCase):

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Parte lo que Andromeda añade a la base en cinco pedazos, para que actualizar baje poco.
+"""Parte lo que Andromeda añade a la base en seis pedazos, para que actualizar baje poco.
 
     partir.py BASE DESTINO          reparte lo que cambió (en la imagen recién construida)
     partir.py --revisar CONSTRUIDA  comprueba que la imagen armada con los pedazos quedó igual
@@ -12,6 +12,7 @@ base (montada en BASE) y lo que cambió se reparte en DESTINO, con los mismos pe
     programas   los paquetes que instala Andromeda; cambian cuando sale una versión nueva
     registro    la base de datos de paquetes; cambia con cada base nueva
     arte        imágenes, letras y sonidos propios; cambian poco
+    listas      los nombres que se traga Agujero Negro; cambian una vez por semana
     andromeda   los programas propios, los ajustes y los índices del sistema; unos megas
     quitar      la lista de lo que Andromeda borra de la base (rutas separadas por \\0)
 
@@ -39,8 +40,9 @@ APARTE = {"proc", "sys", "dev", "run", "tmp", "sysroot", "ostree", ".dockerenv",
 APARTE |= {f"usr/lib/sysimage/libdnf5/transaction_history.sqlite{fin}" for fin in ("", "-wal", "-shm")}
 ARRANQUE = re.compile(r"^usr/lib/modules/[^/]+/initramfs\.img$")
 REGISTRO = re.compile(r"^usr/(share/rpm|lib/sysimage)(/|$)")
+LISTAS = re.compile(r"^usr/share/andromeda/agujero(/|$)")
 ARTE = re.compile(r"\.(png|jpe?g|jxl|webp|svgz?|gif|ico|oga|ogg|flac|wav|ttf|otf|woff2?|glb|ansi)$", re.I)
-PARTES = ("arranque", "programas", "registro", "arte", "andromeda")
+PARTES = ("arranque", "programas", "registro", "arte", "listas", "andromeda")
 
 
 def datos(ruta):
@@ -123,6 +125,8 @@ def parte(ruta, de_paquetes):
         return "arranque"
     if REGISTRO.search(ruta):
         return "registro"
+    if LISTAS.search(ruta):
+        return "listas"
     if ruta in de_paquetes:
         return "programas"
     return "arte" if ARTE.search(ruta) else "andromeda"

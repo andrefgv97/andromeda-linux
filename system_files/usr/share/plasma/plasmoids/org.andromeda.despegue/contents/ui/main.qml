@@ -178,6 +178,9 @@ PlasmoidItem {
         if (datos.animacion !== undefined) {
             cambiar("animacion", datos.animacion);
         }
+        if (datos.agujero !== undefined) {
+            cambiar("agujero", datos.agujero);
+        }
         if (datos.phantom !== undefined) {
             cambiar("phantom", datos.phantom);
         }
