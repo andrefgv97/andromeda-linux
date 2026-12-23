@@ -53,6 +53,12 @@ INSTALADOR = "quay.io/fedora/fedora-bootc:45"
 REGISTRO = "127.0.0.1:5000"                      # el que levanta arrancar.sh
 POR_DENTRO = "10.0.2.100:5000"                   # el mismo, visto desde la máquina
 MANIFIESTO = "application/vnd.oci.image.manifest.v1+json"
+SIN_ESPERAR = """
+int fsync(int a) { return 0; }
+int fdatasync(int a) { return 0; }
+int syncfs(int a) { return 0; }
+void sync(void) {}
+"""
 
 
 def corre(*orden, **extra):
@@ -95,6 +101,10 @@ def instalar(repo, etiqueta, destino, carpeta):
     disco = carpeta / "disco.raw"
     disco.unlink(missing_ok=True)
     corre("truncate", "-s", "64G", disco)
+    # Cada una de las 260 capas pide esperar a que el disco termine de escribir. Es un archivo que se
+    # tira al final: si se va la luz a media prueba, no se pierde nada.
+    sin_esperar = carpeta / "sin-esperar.so"
+    corre("gcc", "-shared", "-fPIC", "-nostdlib", "-x", "c", "-o", sin_esperar, "-", input=SIN_ESPERAR.encode())
     registros = carpeta / "registro-de-aqui.conf"
     registros.write_text(f'[[registry]]\nlocation = "{REGISTRO}"\ninsecure = true\n')
     for intento in range(1, 5):
@@ -103,7 +113,7 @@ def instalar(repo, etiqueta, destino, carpeta):
         time.sleep(intento * 15)
     corre("podman", "run", "--rm", "--privileged", "--pid=host", "--network=host", "--security-opt", "label=disable",
           "-v", "/dev:/dev", "-v", f"{carpeta}:/salida", "-v", f"{registros}:/etc/containers/registries.conf.d/99-prueba.conf:ro",
-          INSTALADOR, "bootc", "install", "to-disk", "--generic-image", "--via-loopback", "--filesystem", "btrfs", "--skip-fetch-check",
+          "-e", "LD_PRELOAD=/salida/sin-esperar.so", INSTALADOR, "bootc", "install", "to-disk", "--generic-image", "--via-loopback", "--filesystem", "btrfs", "--skip-fetch-check",
           "--source-imgref", f"docker://{REGISTRO}/{repo}:{etiqueta}", "--target-imgref", destino,
           "--karg", "console=tty0", "--karg", "console=ttyS0,115200", "/salida/disco.raw")
     return disco
@@ -274,7 +284,7 @@ def juzgar_cambio(datos, vieja, nueva):
             fallos.append(texto)
 
     quedo = versiones("nueva_versiones")
-    pide(quedo.get("encendida") == nueva.huella, f"la versión encendida no es la nueva: {uno('nueva_versiones')}")
+    pide(quedo.get("encendida") == nueva.huella, f"la versión encendida no es la nueva: {uno('nueva_versiones')} · al apagar: {uno('cierre')} · /boot: {uno('montado')}")
     conservado = dict(re.findall(r"(\w+)=(\S*)", uno("conservado")))
     pide({"prueba", "wheel"} <= set(conservado.get("cuenta", "").split(",")) and conservado.get("ajuste") == "si" and conservado.get("idioma") == "es_MX.UTF-8",
          f"no se conservó lo de la persona: {uno('conservado')}")

@@ -126,6 +126,11 @@ sleep 45
 pkill -u "${quien}" -i -f 'steam|yafti|plasma-welcome|org.andromeda.despegue' 2>/dev/null
 sleep 5
 
+# Cómo le fue a ostree al guardar esta versión, en el apagado anterior: ahí es donde puede fallar
+# una actualización que ya decía «Lista».
+dato cierre "$(journalctl -b -1 -q --no-pager -o cat -u ostree-finalize-staged.service 2>/dev/null | grep -vE '^(Starting|Started|Stopping|Stopped|Finished) ' | tail -n 4 | tr '\n' ' ')"
+dato montado "$(findmnt -A -n -o SOURCE,FSTYPE,OPTIONS /boot | tr -s ' ' | tr '\n' ' ')"
+
 # ── Lo de la persona sigue ahí ───────────────────────────────────────────────
 dato nueva_versiones "$(versiones)"
 dato conservado "cuenta=$(id -nG "${quien}" | tr ' ' ,) ajuste=$([[ "$(cat /etc/andromeda-prueba.conf)" == 'esto lo escribió la persona' ]] && echo si || echo no) idioma=$(sed -n 's/^LANG=//p' /etc/locale.conf)"
