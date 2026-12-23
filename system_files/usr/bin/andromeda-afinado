@@ -1,0 +1,125 @@
+#!/usr/bin/python3
+"""Sistema afinado: los avisos suenan en la tonalidad de la canción en la que trabajas.
+
+Encendido, oye lo que suena por tus bocinas, reconoce la tonalidad (hasta las centésimas) y
+vuelve a hacer los sonidos del sistema en ella: que llegue un correo a media mezcla deja de
+ser un golpe desafinado. También se puede fijar a mano. Oye la salida, nunca el micrófono;
+no guarda nada y al apagarlo todo vuelve a como estaba. El metrónomo también se afina.
+
+Viene apagado. La rueda de tonalidades está entre los widgets (Tonalidad).
+
+    andromeda afinado                  en qué tonalidad está
+    andromeda afinado on | off         encender (de oído) y apagar
+    andromeda afinado La menor         fijarla a mano: también Am, fa# menor, Si bemol…
+    andromeda afinado oido             volver a reconocerla de oído
+    andromeda afinado probar           oír el aviso como quedó
+
+Opciones: --json.
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import afinado, afinado_servicio, comun  # noqa: E402
+from andromeda.comun import Color, fila, t  # noqa: E402
+
+
+def llamar(metodo, *argumentos):
+    """Le pide algo al servicio. Devuelve lo que contesta como texto, o None."""
+    try:
+        hecho = subprocess.run(["busctl", "--user", "--json=short", "--timeout=15", "call", afinado.NOMBRE_BUS, afinado.OBJETO, afinado.NOMBRE_BUS, metodo,
+                                *(["s", *argumentos] if argumentos else [])], capture_output=True, text=True, timeout=20)
+        datos = json.loads(hecho.stdout)["data"] if hecho.returncode == 0 and hecho.stdout.strip() else []
+        return str(datos[0]) if datos else "" if hecho.returncode == 0 else None
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+        return None
+
+
+def encender():
+    """Lo deja encendido, también para la próxima sesión."""
+    if llamar("Mirar") is not None:
+        return True
+    hecho = subprocess.run(["systemctl", "--user", "enable", "--now", afinado.UNIDAD], capture_output=True, text=True)
+    return hecho.returncode == 0 and llamar("Mirar") is not None
+
+
+def apagar():
+    subprocess.run(["systemctl", "--user", "disable", "--now", afinado.UNIDAD], capture_output=True, text=True)
+    comun.escribir_json(afinado.ruta_estado(), {"activo": False})
+    afinado_servicio.soltar()
+
+
+def mirar():
+    try:
+        return json.loads(llamar("Mirar") or "{}")
+    except ValueError:
+        return {}
+
+
+def decir(d):
+    comun.titulo(t("Sistema afinado", "Tuned System"), t("los avisos, en tu tonalidad", "notifications in your key"))
+    print()
+    if not d.get("activo"):
+        fila(t("Estado", "Status"), t("apagado", "off"))
+        print(f"\n  {Color.tenue}{t('Encender: andromeda afinado on · o a mano: andromeda afinado La menor', 'Turn on: andromeda tuned on · or by hand: andromeda tuned A minor')}{Color.fin}\n")
+        return
+    if d["nota"] >= 0:
+        tono = afinado.Tono(d["nota"], d["menor"], d["centesimas"])
+        fila(t("Tonalidad", "Key"), f"{Color.violeta}{Color.negrita}{tono.nombre}{Color.fin}  {Color.tenue}{afinado.explicar(tono)}{Color.fin}")
+        fila(t("Acordes", "Chords"), "  ".join(nombre for _, nombre in d["acordes"]))
+    else:
+        fila(t("Tonalidad", "Key"), t("todavía no la sé: pon la canción unos segundos", "not known yet: play the song for a few seconds"))
+    fila(t("Cómo", "How"), t("de oído, por lo que suena en tus bocinas", "by ear, from what your speakers play") if d["como"] == "oido" else t("fija, puesta a mano", "fixed by hand"))
+    if d.get("error"):
+        print(f"\n  {Color.amarillo}{d['error']}{Color.fin}")
+    print(f"\n  {Color.tenue}{t('Apagar: andromeda afinado off', 'Turn off: andromeda tuned off')}{Color.fin}\n")
+
+
+def main():
+    argumentos = [a for a in sys.argv[1:] if not a.startswith("--")]
+    en_json = "--json" in sys.argv[1:]
+    orden = " ".join(argumentos).strip()
+    if orden.lower() in ("ayuda", "help", "-h") or "--help" in sys.argv[1:]:
+        print(__doc__.split("\nSPDX")[0].strip())
+        return 0
+    if orden == "servir":
+        return afinado_servicio.servir()
+    if orden.lower() in ("off", "apagar", "no"):
+        apagar()
+    elif orden.lower() in ("on", "encender", "si", "sí", "oido", "oído", "de oido", "de oído", "by ear", "ear"):
+        if not encender():
+            comun.salir("No se pudo encender el Sistema afinado.", "Could not turn on the Tuned System.")
+        llamar("DeOido")
+    elif orden.lower() in ("probar", "test"):
+        if not afinado_servicio.probar():
+            comun.salir("No encontré el sonido de los avisos.", "I could not find the notification sound.")
+        return 0
+    elif orden:
+        if afinado.leer_tono(orden) is None:
+            comun.salir(f"No entiendo «{orden}». Prueba con La menor, Am, fa# menor, Si bemol mayor…", f"I do not understand “{orden}”. Try A minor, Am, F# minor, B flat major…")
+        if not encender():
+            comun.salir("No se pudo encender el Sistema afinado.", "Could not turn on the Tuned System.")
+        llamar("Fijar", orden)
+        time.sleep(0.8)
+    d = mirar() or {"activo": False}
+    if en_json:
+        print(json.dumps(d, ensure_ascii=False))
+    else:
+        decir(d)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print()
+        sys.exit(130)

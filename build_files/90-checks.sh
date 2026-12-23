@@ -125,7 +125,7 @@ for archivo in qmldir Estilo.qml Tarjeta.qml Boton.qml Medidor.qml Interruptor.q
     cielo.png cielo@2x.png; do
     [[ -s "${ROOT}${estilo}/${archivo}" ]]
 done
-for widget in metronomo sistema sonando ideas afinador cielo letra sesiones; do
+for widget in metronomo sistema sonando ideas afinador cielo letra sesiones tono; do
     paquete="/usr/share/plasma/plasmoids/org.andromeda.${widget}"
     [[ "$(jq -r '.KPlugin.Id' "${ROOT}${paquete}/metadata.json")" == "org.andromeda.${widget}" ]]
     [[ -s "${ROOT}${paquete}/contents/ui/main.qml" ]]
@@ -266,7 +266,7 @@ for ventana in ecos cabinas cuarentena suena; do
     grep -q "^Exec=/usr/libexec/andromeda-ventana ${ventana}" "${ROOT}/usr/share/applications/andromeda-${ventana}.desktop"
 done
 for unidad in andromeda-semefue.service andromeda-ecos.service andromeda-ecos.timer andromeda-ecos-conectado@.service \
-    andromeda-cabina@.service andromeda-cabinas.slice; do
+    andromeda-cabina@.service andromeda-cabinas.slice andromeda-afinado.service; do
     [[ -s "${ROOT}/usr/lib/systemd/user/${unidad}" ]]
     # Nada de esto arranca por su cuenta: ni escuchar, ni copiar, ni abrir cabinas.
     estado="$(systemctl --root="${ROOT:-/}" --global is-enabled "${unidad}" 2>/dev/null || true)"
@@ -307,6 +307,24 @@ if [[ -z "${ROOT}" ]]; then
     done
     # Sin sonido encendido (como aquí) también contesta, y dice qué falta.
     [[ "$(HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)" andromeda-suena --json | jq -r '.corte.arreglo[0]')" == reiniciar ]]
+fi
+
+# Sistema afinado: su programa, su rueda con todas sus imágenes, y que oiga y toque de verdad.
+[[ -x "${ROOT}/usr/bin/andromeda-afinado" ]]
+for archivo in /usr/bin/andromeda-afinado /usr/share/andromeda/python/andromeda/{afinado,afinado_servicio,oido,sonidos}.py; do
+    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${archivo}"
+done
+rueda=/usr/share/plasma/plasmoids/org.andromeda.tono
+[[ -s "${ROOT}${rueda}/contents/ui/Rueda.qml" && -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-afinado.svg" ]]
+for imagen in sombra rueda nombres-es nombres-en luz-fija aro remache chinche destello sostenido bemol; do
+    [[ -s "${ROOT}${rueda}/contents/images/${imagen}.png" ]]
+done
+if [[ -z "${ROOT}" ]]; then
+    prueba="$(mktemp -d)"
+    [[ "$(HOME="${prueba}" XDG_RUNTIME_DIR="${prueba}" andromeda-afinado --json | jq -c .)" == '{"activo":false}' ]]
+    HOME="${prueba}" python3 -B -c 'import sys; sys.path.insert(0, "/usr/share/andromeda/python"); from andromeda import afinado, sonidos; sonidos.escribir_tema("cosmico", sys.argv[1], afinado.leer_tono("Fa# menor"))' "${prueba}"
+    [[ -s "${prueba}/andromeda-cosmico/stereo/message-new-instant.oga" ]]
+    rm -rf "${prueba}"
 fi
 
 # Modo Estudio: su programa, su rack, sus permisos de tiempo real y los programas de audio.

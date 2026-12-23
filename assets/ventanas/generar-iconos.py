@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Íconos de Ecos, Cabinas, Cuarentena, el Modo Estudio y ¿Por qué no suena?
+"""Íconos de Ecos, Cabinas, Cuarentena, el Modo Estudio, ¿Por qué no suena? y el Sistema afinado.
 
 Como el emblema y los demás: solo degradados, elipses y trazos (sin filtros ni clipPath),
 para que el renderizador SVG de Qt los dibuje igual que un navegador.
@@ -138,9 +138,34 @@ def suena():
           libre=lambda x, y: math.hypot(x - 262, y - 180) > 128 and abs(x - 262) > 52, semilla=23)
 
 
+def afinado():
+    """Un diapasón de latón que vibra delante de la rueda de tonalidades."""
+    cx, cy = 256, 318
+    rayas = "".join(f'<path d="M{n(cx + 108 * math.sin(a))} {n(cy - 108 * math.cos(a))}L{n(cx + 158 * math.sin(a))} {n(cy - 158 * math.cos(a))}" stroke="#4A3B86" stroke-width="3" opacity="0.65"/>'
+                    for a in (math.radians(15 + 30 * k) for k in range(12)))
+    casillas = "".join(f'<path d="M{n(cx + 133 * math.sin(a - 0.2))} {n(cy - 133 * math.cos(a - 0.2))}A133 133 0 0 1 {n(cx + 133 * math.sin(a + 0.2))} {n(cy - 133 * math.cos(a + 0.2))}" fill="none" stroke="{t}" stroke-width="30" opacity="0.5"/>'
+                       for a, t in ((math.radians(30 * k), ("#8B6CF0", "#6C7FE0", "#4C9BC8", "#2FA3AE", "#3FA0A8", "#6A8FB4", "#A57FA8", "#D06A94", "#E0608C", "#D868A0", "#B86CC0", "#9A6CDC")[k]) for k in range(12)))
+    horquilla = "M206 96 V214 C206 252 226 268 256 268 C286 268 306 252 306 214 V96"
+    ondas = "".join(f'<path d="M{x} {112 - q} C{x + s * (16 + q)} {132 - q / 2} {x + s * (16 + q)} {176 + q / 2} {x} {196 + q}" fill="none" stroke="{t}" stroke-width="9" stroke-linecap="round" opacity="{o}"/>'
+                    for s, x0 in ((1, 336), (-1, 176)) for x, q, t, o in ((x0, 0, "#7DEBFA", 0.95), (x0 + s * 28, 14, "#A78BFA", 0.8), (x0 + s * 56, 28, "#F472B6", 0.55)))
+    icono("andromeda-afinado", f"""<circle cx="{cx + 4}" cy="{cy + 9}" r="162" fill="#05040F" opacity="0.45"/><circle cx="{cx}" cy="{cy}" r="160" fill="url(#papel)"/>{casillas}{rayas}<circle cx="{cx}" cy="{cy}" r="158" fill="none" stroke="#FFFBEF" stroke-width="2.500" opacity="0.7"/>
+  <circle cx="{cx + 2}" cy="{cy + 5}" r="109" fill="#05040F" opacity="0.4"/><circle cx="{cx}" cy="{cy}" r="107" fill="url(#violeta)"/><circle cx="{cx}" cy="{cy}" r="105" fill="none" stroke="#B9A2F6" stroke-width="2" opacity="0.6"/><circle cx="{cx}" cy="{cy}" r="66" fill="none" stroke="#E8C98A" stroke-width="2.500" opacity="0.55"/>
+  {ondas}
+  <path d="{horquilla}" fill="none" stroke="#05040F" stroke-width="42" stroke-linecap="round" opacity="0.5" transform="translate(6 10)"/><path d="M256 262 V408" stroke="#05040F" stroke-width="32" stroke-linecap="round" opacity="0.5" transform="translate(6 10)"/>
+  <path d="M256 262 V408" stroke="#5A3C10" stroke-width="32" stroke-linecap="round"/><path d="M256 262 V408" stroke="#D4A548" stroke-width="25" stroke-linecap="round"/><path d="M250 276 V406" stroke="#FFF3CC" stroke-width="7" stroke-linecap="round" opacity="0.85"/><path d="M264 276 V406" stroke="#7A531A" stroke-width="6" stroke-linecap="round" opacity="0.6"/>
+  <path d="{horquilla}" fill="none" stroke="#5A3C10" stroke-width="40" stroke-linecap="round"/><path d="{horquilla}" fill="none" stroke="#D4A548" stroke-width="33" stroke-linecap="round"/>
+  <path d="{horquilla}" fill="none" stroke="#7A531A" stroke-width="7" stroke-linecap="round" opacity="0.6" transform="translate(9 5)"/><path d="{horquilla}" fill="none" stroke="#FFF3CC" stroke-width="9" stroke-linecap="round" opacity="0.9" transform="translate(-7 -4)"/>
+  <circle cx="256" cy="418" r="24" fill="#5A3C10"/><circle cx="256" cy="418" r="21" fill="url(#bola)"/>""",
+          """<linearGradient id="papel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF8E6"/><stop offset="1" stop-color="#CDBF9E"/></linearGradient>
+    <linearGradient id="violeta" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5A44A8"/><stop offset="1" stop-color="#281B56"/></linearGradient>
+    <radialGradient id="bola" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#FFF8DC"/><stop offset="0.4" stop-color="#D4A548"/><stop offset="1" stop-color="#5A3C10"/></radialGradient>""",
+          libre=lambda x, y: math.hypot(x - 256, y - 318) > 172 and not (110 < x < 402 and 60 < y < 240), semilla=31)
+
+
 if __name__ == "__main__":
     ecos()
     cabinas()
     cuarentena()
     estudio()
     suena()
+    afinado()

@@ -5,7 +5,9 @@
 
 El widget Metrónomo lo reproduce en bucle: como todo el compás es un solo archivo,
 los clics caen siempre a la muestra exacta y el tempo no se desfasa, aunque el
-escritorio esté ocupado. El primer tiempo suena más agudo (el acento).
+escritorio esté ocupado. El primer tiempo suena una quinta más agudo (el acento).
+Con el Sistema afinado encendido, el clic suena en la tonalidad de la canción: los
+golpes en la tónica y el acento en la quinta.
 
 Los archivos quedan en $XDG_RUNTIME_DIR/andromeda (se borran al cerrar la sesión).
 """
@@ -14,6 +16,10 @@ import array
 import math
 import os
 import sys
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import afinado  # noqa: E402
 
 TASA = 48000
 
@@ -41,18 +47,21 @@ def main():
 
     carpeta = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/andromeda-{os.getuid()}", "andromeda")
     os.makedirs(carpeta, mode=0o700, exist_ok=True)
-    ruta = os.path.join(carpeta, f"metronomo-{bpm}-{tiempos}.wav")
+    golpe, clave = 1175.0, ""
+    if tono := afinado.tono_actual():
+        golpe = 440 * 2 ** ((12 + (tono.nota - 9) % 12 + tono.centesimas / 100) / 12)      # entre La5 y Sol♯6
+        clave = f"-{tono.clave}{tono.centesimas:+.0f}"
+    ruta = os.path.join(carpeta, f"metronomo-{bpm}-{tiempos}{clave}.wav")
 
     if not os.path.exists(ruta):
         por_tiempo = round(TASA * 60 / bpm)
         total = por_tiempo * tiempos
         mezcla = [0.0] * total
-        acento = clic(1760.0, 0.95)
-        normal = clic(1175.0, 0.7)
+        acento = clic(golpe * 2 ** (7 / 12), 0.95)
+        normal = clic(golpe, 0.7)
         for tiempo in range(tiempos):
-            golpe = acento if tiempo == 0 else normal
             inicio = tiempo * por_tiempo
-            for i, s in enumerate(golpe):
+            for i, s in enumerate(normal if tiempo else acento):
                 if inicio + i < total:
                     mezcla[inicio + i] += s
         datos = array.array("h", (int(max(-1.0, min(1.0, s)) * 32000) for s in mezcla))

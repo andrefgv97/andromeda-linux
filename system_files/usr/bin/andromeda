@@ -11,6 +11,7 @@
 #                                       andromeda-phantom)
 #   andromeda estudio [on|off|probar]   Modo Estudio: el equipo se dedica a grabar
 #   andromeda suena [instrumento]       ¿por qué no suena?: sigue el sonido y dice dónde se corta
+#   andromeda afinado [on|off|TONO]     Sistema afinado: los avisos, en la tonalidad de tu canción
 #   andromeda semefue [on|off|guardar]  guarda lo último que tocaste, aunque no grabaras
 #   andromeda ecos [...]                copias en un disco externo, para volver en el tiempo
 #   andromeda cabina [...]              un escritorio y un ratón para cada agente de IA
@@ -302,6 +303,8 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
                                       el equipo para grabar
   andromeda suena [instrumento]       ¿por qué no suena?: sigue el sonido hasta las
                                       bocinas y lo arregla donde se corta
+  andromeda afinado [on|off|La menor]  Sistema afinado: los avisos y el metrónomo suenan
+                                      en la tonalidad de tu canción, de oído o a mano
   andromeda semefue [on|off|guardar]  guarda lo último que tocaste, aunque no
                                       estuvieras grabando
   andromeda ecos [copiar|fechas|…]    tu carpeta personal, en el tiempo: copias en un
@@ -332,6 +335,8 @@ ${B}andromeda${N} — Andromeda Linux image info, updates and channels
                                       the whole computer for recording
   andromeda sound [instrument]        why is there no sound?: follows it to the
                                       speakers and fixes it where it stops
+  andromeda tuned [on|off|A minor]    Tuned System: notifications and the metronome in
+                                      the key of your song, by ear or by hand
   andromeda missed [on|off|save]      keep the last thing you played, even if you
                                       were not recording
   andromeda ecos [copy|dates|…]       your home folder through time: copies on an
@@ -362,6 +367,7 @@ base | back-to-base | bazzite | back-to-bazzite | volver) cmd_base "${1:-}" ;;
 phantom | fantasma) exec "${ANDROMEDA_PHANTOM:-/usr/bin/andromeda-phantom}" "$@" ;;
 estudio | studio) exec /usr/bin/andromeda-estudio "$@" ;;
 suena | no-suena | sound | sonido | porque-no-suena) exec /usr/bin/andromeda-suena "$@" ;;
+afinado | tuned | tono | key) exec /usr/bin/andromeda-afinado "$@" ;;
 semefue | se-me-fue | missed) exec /usr/bin/andromeda-semefue "$@" ;;
 ecos | eco | echoes) exec /usr/bin/andromeda-ecos "$@" ;;
 cabina | cabinas | booth | booths) exec /usr/bin/andromeda-cabina "$@" ;;

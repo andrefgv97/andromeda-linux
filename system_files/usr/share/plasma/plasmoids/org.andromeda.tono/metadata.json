@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "Multimedia",
+        "Description": "A cardboard wheel of keys: it finds the key of the song that is playing and tunes the system sounds to it",
+        "Description[es]": "Una rueda de tonalidades de cartulina: reconoce la de la canción que suena y afina en ella los sonidos del sistema",
+        "Icon": "andromeda-afinado",
+        "Id": "org.andromeda.tono",
+        "License": "GPL-2.0-or-later",
+        "Name": "Key",
+        "Name[es]": "Tonalidad",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
