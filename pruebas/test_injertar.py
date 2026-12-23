@@ -4,6 +4,7 @@ SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: Apache-2.0
 """
 
+import gzip
 import importlib.util
 import os
 import shutil
@@ -63,6 +64,17 @@ class Injertar(unittest.TestCase):
         self.assertTrue(stat.S_ISLNK(modo))
         self.assertEqual(bytes(destino), b"../otro/tecla.png")
         self.assertEqual((len(bytes(sistema["init"][1])), bytes(sistema["kernel/microcode.bin"][1])), (5000, b"mc"))
+
+    def test_el_de_fedora_termina_con_un_pedazo_en_gzip(self):
+        suelto = self.cpio([("usr", stat.S_IFDIR | 0o755, b""), ("usr/share", stat.S_IFDIR | 0o755, b""), ("init", stat.S_IFREG | 0o755, b"x")])
+        self.antes = suelto + gzip.compress(self.cpio([("dev/random", stat.S_IFCHR | 0o666, b"")]))
+        self.initramfs.write_bytes(self.antes)
+        salida = self.injertar("usr/share/defecto")
+        self.assertEqual(salida.returncode, 0, salida.stderr)
+        sistema = self.m.quedo(self.initramfs.read_bytes())
+        self.assertEqual({"init", "dev/random", "usr/share/defecto"} - set(sistema), set())
+        self.initramfs.write_bytes(self.antes[:-9])
+        self.assertNotEqual(self.injertar("usr/share/defecto").returncode, 0)
 
     def test_dos_veces_da_lo_mismo(self):
         self.injertar("usr/share/temas/andromeda")
