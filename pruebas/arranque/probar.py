@@ -124,7 +124,10 @@ class Version:
 
     def baja_sobre(self, otra):
         """Los bytes que descarga quien ya tiene la otra: las capas que no comparten."""
-        return sum(peso for capa, peso in self.capas.items() if capa not in otra.capas)
+        return sum(self.cambian(otra))
+
+    def cambian(self, otra):
+        return [peso for capa, peso in self.capas.items() if capa not in otra.capas]
 
     def misma_base(self, otra):
         base = "org.opencontainers.image.base.digest"
@@ -318,6 +321,9 @@ def buscar(foto, imagen, lados, arriba, abajo):
     return mejor if mejor[0] > 0.6 else None
 
 
+GIRA = 400          # puntos distintos entre dos retratos del arranque: el disco se movió
+
+
 class PantallaDeArranque:
     """Busca el nombre de Andromeda en la pantalla mientras el equipo enciende, antes de que cargue nada más."""
 
@@ -334,17 +340,29 @@ class PantallaDeArranque:
         self.hasta = time.monotonic() + 150
 
     def mirar(self, maquina):
-        """Un vistazo; si la reconoce, deja dos retratos para ver que el disco gira y deja de buscar."""
+        """Un vistazo; si la reconoce, espera a ver girar el disco, deja dos retratos y deja de buscar."""
         if time.monotonic() > self.hasta:
             return None
         parecido = self.parecido(maquina.foto("arranque", callada=True))
         if parecido < 0.8:
             return None
-        self.hasta = 0.0
-        time.sleep(0.4)
-        uno, otro = (np.asarray(Image.open(maquina.foto(n)).convert("RGB"), np.int16) for n in ("arranque-1", "arranque-2"))
-        giro = int((np.abs(uno - otro).max(-1) > 24).sum())
+        # Recién puesta, y otra vez justo antes de irse, el disco está quieto: se le dan unos
+        # segundos. Si se va sin haberlo visto girar, se sigue buscando por si vuelve a salir.
+        uno, giro = self.leer(maquina.foto("arranque-1")), 0
+        for _ in range(15):
+            time.sleep(0.4)
+            foto = maquina.foto("arranque-2", callada=True)
+            if self.parecido(foto) < 0.8:
+                break
+            giro = int((np.abs(uno - self.leer(foto)).max(-1) > 24).sum())
+            if giro > GIRA:
+                self.hasta = 0.0
+                break
         return f"parecido={parecido:.2f} giro={giro}"
+
+    @staticmethod
+    def leer(foto):
+        return np.asarray(Image.open(foto).convert("RGB"), np.int16)
 
     def parecido(self, foto):
         pantalla = np.asarray(Image.open(foto).convert("RGB"), np.float32).mean(-1) / 255
@@ -394,8 +412,8 @@ def juzgar_cambio(datos, vieja, nueva):
     capas = nueva.baja_sobre(vieja) / 1e6
     base = "misma base" if nueva.misma_base(vieja) else "la base también cambió"
     notas.append(f"actualizar bajó {int(medida.get('bytes', 0)) / 1e6:.0f} MB en {medida.get('segundos')} s; las capas que cambian suman {capas:.0f} MB ({base})")
-    if nueva.misma_base(vieja) and capas > 450:
-        avisos.append(f"con la misma base, actualizar no debería bajar {capas:.0f} MB: ¿alguna capa dejó de salir idéntica?")
+    if nueva.misma_base(vieja) and capas > 120:
+        avisos.append(f"con la misma base, actualizar debería bajar menos de {capas:.0f} MB: ¿cambió algún paquete, o una capa dejó de salir idéntica? Cambian: {', '.join(f'{p / 1e6:.1f}' for p in nueva.cambian(vieja))} MB")
     return fallos, avisos, notas
 
 
@@ -444,7 +462,7 @@ def juzgar(datos):
 
     pide(uno("nueva_escritorio") == "si", "no cargó el escritorio")
     arranque = dict(re.findall(r"(\w+)=([\d.]+)", uno("pantalla_de_arranque")))
-    pide(arranque and int(arranque["giro"]) > 400, f"no se vio girar el disco en la pantalla de arranque: «{uno('pantalla_de_arranque')}»")
+    pide(arranque and int(arranque["giro"]) > GIRA, f"no se vio girar el disco en la pantalla de arranque: «{uno('pantalla_de_arranque')}»")
     for argumento in ("preempt=full", "threadirqs"):
         pide(argumento in uno("arranque").split(), f"el arranque no trae «{argumento}»: {uno('arranque')}")
     pide("PREEMPT" in uno("preferencia") and "(full)" in uno("preferencia"), f"el núcleo no quedó en «full»: {uno('preferencia')}")
