@@ -36,11 +36,17 @@ azar = taller.azar = np.random.default_rng(20261223)
 E = 2
 ANCHO, ALTO = 960, 600
 MARGEN = 18 * E
+# La pared y el tubo siguen más allá del marco: así llenan una ventana de cualquier forma.
+PARED = (-160, -200, 1280, 1000)          # desde dónde y cuánto; la textura, a 1.5
+TUBO_DESDE = -320
 # El camino del tubo, por su centro: derecho hasta CODO_X, una curva de radio CODO y hacia abajo.
 TUBO_Y, CODO_X, CODO, GRUESO = 74, 770, 110, 56
 BAJADA_X = CODO_X + CODO
 RECEPTOR = (800, 206, 160 - 16, 170)     # dónde va y cuánto mide
 VENTANA = (822 - 800, 24, 100, 104)      # el hueco, dentro del receptor
+LETRERO = (540, 380, 390, 78)            # el letrero que dice cómo va
+CHAPA = (30, 7, 118, 25)                 # la plaquita de donde sale el tubo
+CUELLO = 44                              # lo que mide el tubito del que cuelga el manómetro
 
 LATON = """<linearGradient id="lv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B3A10"/><stop offset=".10" stop-color="#E9BE62"/><stop offset=".24" stop-color="#FFF3CC"/><stop offset=".40" stop-color="#D79E3C"/><stop offset=".66" stop-color="#8A5B1B"/><stop offset=".86" stop-color="#4A2D0B"/><stop offset="1" stop-color="#A9742A"/></linearGradient>
   <linearGradient id="lh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5B3A10"/><stop offset=".10" stop-color="#E9BE62"/><stop offset=".24" stop-color="#FFF3CC"/><stop offset=".40" stop-color="#D79E3C"/><stop offset=".66" stop-color="#8A5B1B"/><stop offset=".86" stop-color="#4A2D0B"/><stop offset="1" stop-color="#A9742A"/></linearGradient>
@@ -65,62 +71,88 @@ def tornillo(x, y, giro, r=9.5):
             f'<g transform="rotate({giro} {x} {y})"><path d="M{x - r * 0.72} {y} h{r * 1.44}" stroke="#2A1804" stroke-width="{r * 0.30}" stroke-linecap="round"/><path d="M{x - r * 0.72} {y + r * 0.2} h{r * 1.44}" stroke="#FFE9B0" stroke-opacity=".55" stroke-width="1"/></g>')
 
 
-def distancia(h, w):
+def distancia(x, y):
     """Para cada punto: a qué lado del centro del tubo queda (−1 en la orilla de afuera, 1 en la de adentro)."""
-    y, x = np.mgrid[0:h, 0:w].astype(np.float32) / E
     recto = y - TUBO_Y
     curva = CODO - np.hypot(x - CODO_X, y - (TUBO_Y + CODO))
     baja = BAJADA_X - x
     d = np.where(x < CODO_X, recto, np.where(y < TUBO_Y + CODO, curva, baja))
-    d = np.where((x < CODO_X) & (y > TUBO_Y + CODO), 999, d)
+    d = np.where(((x < CODO_X) & (y > TUBO_Y + CODO)) | (y > 215), 999, d)
     # Cuánto se ha recorrido, para las luces que siguen al tubo.
     angulo = np.arctan2(x - CODO_X, (TUBO_Y + CODO) - y)
     s = np.where(x < CODO_X, x, np.where(y < TUBO_Y + CODO, CODO_X + CODO * np.clip(angulo, 0, math.pi / 2), CODO_X + CODO * math.pi / 2 + y - (TUBO_Y + CODO)))
     return d / (GRUESO / 2), s
 
 
+def corre(a, dx, dy):
+    """Lo mismo, corrido: sin que lo que sale por un lado vuelva a entrar por el otro."""
+    return cv2.warpAffine(a, np.float32([[1, 0, dx], [0, 1, dy]]), a.shape[1::-1])
+
+
 def pared():
-    """Duela pintada de noche: tablas a lo alto con su junta, veta debajo de la pintura y golpes en las orillas."""
-    w, h = ANCHO * E, ALTO * E
-    tabla = 64 * E
-    x = np.arange(w)
-    cual, dentro = x // tabla, x % tabla
-    tono = azar.uniform(-0.045, 0.045, cual.max() + 1).astype(np.float32)[cual][None]
+    """Duela pintada de noche: tablas a lo alto con su junta y sus clavos, brochazos y pintura saltada."""
+    e = 1.5
+    x0, y0, ancho, alto = PARED
+    w, h = round(ancho * e), round(alto * e)
+    tabla = round(80 * e)
+    px = np.arange(w)
+    cual, dentro = px // tabla, (px % tabla)[None].astype(np.float32) / e
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    x, y = xx / e + x0, yy / e + y0                       # en las medidas de la ventana
+    tono = azar.permutation(np.linspace(-0.042, 0.040, cual.max() + 1)).astype(np.float32)[cual][None]
     veta = np.zeros((h, w), np.float32)
     for i in range(cual.max() + 1):
-        veta[:, i * tabla:(i + 1) * tabla] = (ruido(h, tabla, (420, 5), 3) * 0.6 + ruido(h, tabla, (150, 2), 2) * 0.4)[:, :min(tabla, w - i * tabla)]
-    gy, gx = np.gradient(suave(veta, 1.0))
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    lampara = 0.50 + 0.62 * np.exp(-(((xx / w - 0.30) / 0.62) ** 2 + ((yy / h - 0.12) / 0.80) ** 2))
-    luz = (0.285 + tono + 0.05 * (ruido(h, w, 240, 3) - 0.5)) * lampara + 1.7 * gx + grano(h, w, 0.0055)
-    # La junta: bisel con luz de un lado y sombra del otro.
-    orilla = np.minimum(dentro, tabla - 1 - dentro)[None] / E
-    luz *= 1 - 0.80 * np.exp(-(orilla / 1.3) ** 2)
-    luz += (0.085 * np.exp(-((dentro[None] / E - 3.6) / 1.5) ** 2) - 0.05 * np.exp(-(((tabla - 1 - dentro[None]) / E - 3.6) / 1.8) ** 2)) * lampara
-    color = luz[..., None] * tinta("#7A66D8") * np.array([0.92, 0.90, 1.08])
-    # Donde saltó la pintura se ve la madera.
-    roto = ruido(h, w, (60, 16), 4) * 0.60 + ruido(h, w, (22, 6), 2) * 0.40
-    falta = suave(escalon(0.775, 0.80, roto - np.clip(orilla - 1, 0, 26) / 90), 0.8)
-    madera = (0.34 + 0.30 * veta)[..., None] * tinta("#A9713C") * lampara[..., None] * 1.25
-    filo = np.clip(suave(falta, 2) - falta, 0, 1)
-    color = (color * (1 - falta[..., None]) + madera * falta[..., None]) * (1 - 0.65 * filo[..., None])
+        # La veta serpentea: cada tabla con la suya.
+        onda = 9 * e * (ruido(h, 1, (130 * e, 1), 2) - 0.5)
+        sobra = round(30 * e)
+        plano = ruido(h, tabla + 2 * sobra, (350 * e, 7.5 * e), 3) * 0.7 + ruido(h, tabla + 2 * sobra, (105 * e, 2 * e), 2) * 0.3
+        mapa = np.tile(np.arange(tabla, dtype=np.float32) + sobra, (h, 1)) + onda
+        veta[:, i * tabla:(i + 1) * tabla] = cv2.remap(plano, mapa, np.tile(np.arange(h, dtype=np.float32)[:, None], (1, tabla)), cv2.INTER_LINEAR)[:, :min(tabla, w - i * tabla)]
+    _, gx = np.gradient(suave(veta, 0.7 * e))
+    brocha = ruido(h, w, (165 * e, 1.2 * e), 2) - 0.5
+    lampara = 0.52 + 0.66 * np.exp(-(((x / 960 - 0.32) / 0.64) ** 2 + ((y / 600 - 0.10) / 0.82) ** 2))
+    luz = (0.255 + tono + 0.045 * (ruido(h, w, 130 * e, 3) - 0.5) + 0.030 * brocha + 0.45 * e * gx) * lampara + grano(h, w, 0.0050)
+    # La junta: machihembrada, con luz de un lado y sombra del otro.
+    izq, der = dentro, 80 - 1 / e - dentro
+    lejos = np.minimum(izq, der)
+    luz *= 1 - 0.90 * np.exp(-(lejos / 1.7) ** 2)
+    luz += (0.150 * np.exp(-((izq - 4.2) / 1.5) ** 2) - 0.075 * np.exp(-((der - 5.0) / 2.6) ** 2)) * lampara
+    color = luz[..., None] * tinta("#7D68DE") * np.array([0.94, 0.90, 1.10])
+    # Donde saltó la pintura se ve la madera, casi siempre junto a la orilla.
+    roto = ruido(h, w, (27 * e, 6.5 * e), 4) * 0.62 + ruido(h, w, (9.5 * e, 3 * e), 2) * 0.38
+    falta = suave(escalon(0.700, 0.720, roto - np.clip(lejos - 1, 0, 30) / 105 + 0.05 * np.clip(y / 600 - 0.4, -1, 0.6)), 0.4 * e) * (lejos > 1.2)
+    madera = (0.30 + 0.42 * veta)[..., None] * tinta("#B27A42") * lampara[..., None] * 1.15
+    filo = np.clip(corre(falta, e, 1.5 * e) - falta, 0, 1)
+    borde = np.clip(corre(falta, -e, -e) - falta, 0, 1)
+    color = color * (1 - falta[..., None]) + madera * falta[..., None] + (0.12 * borde * lampara)[..., None] - (0.10 * filo * lampara)[..., None]
+    # Dos clavos por tabla en cada travesaño, hundidos y pintados con todo lo demás.
+    for i in range(cual.max() + 1):
+        for cx, cy in ((18, 24), (62, 26), (18, 578), (62, 574)):
+            r = np.hypot(x - x0 - i * 80 - cx, y - cy)
+            color *= (1 - 0.55 * np.exp(-((r - 2.9) / 0.9) ** 2) - 0.18 * (r < 2.6))[..., None]
+            r = np.hypot(x - x0 - i * 80 - cx - 1.4, y - cy - 2.0)
+            color += (0.12 * np.exp(-((r - 3.0) / 0.8) ** 2) * lampara)[..., None] * np.array([0.8, 0.75, 1.0])
 
-    # Las sombras de lo que va encima: el tubo, el receptor, el aviso y el botón.
-    d, _ = distancia(h, w)
+    # Las sombras de lo que va encima: el tubo, el receptor, el manómetro, el letrero y el botón.
+    def bulto(bx, by, bw, bh, r):
+        return caja(h, w, round((bx - x0) * e), round((by - y0) * e), round(bw * e), round(bh * e), round(r * e))
+    d, _ = distancia(x, y)
     m = (np.abs(d) < 1).astype(np.float32)
-    rx, ry, rw, rh = (v * E for v in RECEPTOR)
-    m = np.maximum(m, caja(h, w, rx, ry, rw, rh, 20))
-    m = np.maximum(m, caja(h, w, 542 * E, 472 * E, 386 * E, 80 * E, 40 * E))
-    m = np.maximum(m, (np.hypot(xx - 600 * E, yy - 208 * E) < 54 * E).astype(np.float32))
-    for dx, dy, r, f in ((7, 12, 7, 0.40), (12, 26, 22, 0.42)):
-        color *= (1 - f * np.roll(np.roll(suave(m, r), dy, 0), dx, 1))[..., None]
+    m = np.maximum(m, bulto(*RECEPTOR, 10))
+    m = np.maximum(m, bulto(542, 472, 386, 80, 40))
+    m = np.maximum(m, bulto(*LETRERO, 9))
+    m = np.maximum(m, bulto(*CHAPA, 4))
+    m = np.maximum(m, (np.hypot(x - 600, y - 208) < 54).astype(np.float32))
+    for dx, dy, r, f in ((3.5, 6, 3.5, 0.42), (6, 13, 11, 0.44)):
+        color *= (1 - f * corre(suave(m, r * e), dx * e, dy * e))[..., None]
     guardar(np.clip(color, 0, 1), "pared", grande=True)
 
 
 def tubo():
     """El tubo de vidrio en dos capas: lo de atrás y el brillo de enfrente. La cápsula pasa en medio."""
-    w, h = ANCHO * E, 220 * E
-    d, s = distancia(h, w)
+    w, h = (ANCHO - TUBO_DESDE) * E, 220 * E
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32) / E
+    d, s = distancia(xx + TUBO_DESDE, yy)
     dentro = np.clip((1 - np.abs(d)) * GRUESO / 2 * E, 0, 1)
     hondo = np.sqrt(np.clip(1 - d * d, 0, 1))
     # Atrás: el vidrio oscurece más en las orillas, donde se ve de lado.
@@ -131,19 +163,19 @@ def tubo():
     raya = 0.90 * np.exp(-((d + 0.60) / 0.085) ** 2) + 0.30 * np.exp(-((d + 0.44) / 0.17) ** 2)
     rebote = 0.24 * np.exp(-((d - 0.76) / 0.10) ** 2)
     filo = 0.50 * escalon(0.90, 0.985, np.abs(d))
-    corre = 0.72 + 0.28 * np.sin(s * 0.021) * np.sin(s * 0.0071 + 1)
+    sigue = 0.72 + 0.28 * np.sin(s * 0.021) * np.sin(s * 0.0071 + 1)
     ventanas = 0.13 * np.clip(np.sin(s / 62) * 6 - 4.4, 0, 1) * np.exp(-((d + 0.10) / 0.38) ** 4)
-    brillo = np.clip(raya * corre + rebote + filo + ventanas, 0, 1) * dentro
+    brillo = np.clip(raya * sigue + rebote + filo + ventanas, 0, 1) * dentro
     a = np.dstack([np.full((h, w), 0.90), np.full((h, w), 0.96), np.ones((h, w)), brillo]).astype(np.float32)
     # Los aros de latón: donde se unen los tramos y donde el tubo entra a la pared.
     piezas = ""
-    for cx, ancho in ((14, 20), (168, 22), (600, 40)):
-        x, y0, alto = (cx - ancho / 2) * E, (TUBO_Y - 35) * E, 70 * E
+    for cx, ancho in ((-300, 22), (-146, 22), (14, 20), (168, 22), (600, 40)):
+        x, y0, alto = (cx - TUBO_DESDE - ancho / 2) * E, (TUBO_Y - 35) * E, 70 * E
         piezas += (f'<rect x="{x + 5}" y="{y0 + 9}" width="{ancho * E}" height="{alto}" rx="7" fill="#04020C" opacity=".55" filter="url(#b4)"/><rect x="{x}" y="{y0}" width="{ancho * E}" height="{alto}" rx="7" fill="url(#lv)"/>'
                    f'<rect x="{x + 5}" y="{y0 - 5}" width="9" height="{alto + 10}" rx="4" fill="url(#lv)"/><rect x="{x + ancho * E - 14}" y="{y0 - 5}" width="9" height="{alto + 10}" rx="4" fill="url(#lv)"/>'
                    f'<path d="M{x + 14.500} {y0 + 2} v{alto - 4} M{x + ancho * E - 14.500} {y0 + 2} v{alto - 4}" stroke="#2A1804" stroke-opacity=".7" stroke-width="1.600"/>')
-    for cy in (TUBO_Y + CODO + 8,):
-        y, x0, ancho = (cy - 10) * E, (BAJADA_X - 35) * E, 70 * E
+    for cy in (TUBO_Y + CODO + 13,):
+        y, x0, ancho = (cy - 10) * E, (BAJADA_X - TUBO_DESDE - 35) * E, 70 * E
         piezas += (f'<rect x="{x0 + 6}" y="{y + 8}" width="{ancho}" height="{20 * E}" rx="7" fill="#04020C" opacity=".55" filter="url(#b4)"/><rect x="{x0}" y="{y}" width="{ancho}" height="{20 * E}" rx="7" fill="url(#lh)"/>'
                    f'<rect x="{x0 - 5}" y="{y + 5}" width="{ancho + 10}" height="9" rx="4" fill="url(#lh)"/><rect x="{x0 - 5}" y="{y + 26}" width="{ancho + 10}" height="9" rx="4" fill="url(#lh)"/><path d="M{x0 + 2} {y + 15} h{ancho - 4} M{x0 + 2} {y + 25} h{ancho - 4}" stroke="#2A1804" stroke-opacity=".7" stroke-width="1.600"/>')
     encima(a, svg(w, h, piezas, LATON))
@@ -207,7 +239,7 @@ def receptor():
     piezas += f'<path d="M{vx - 7} {vy + vh + 4} V{vy + 62} A{vw / 2 + 7} 69 0 0 1 {vx + vw + 7} {vy + 62} V{vy + vh + 4}" fill="none" stroke="url(#ld)" stroke-width="7"/><path d="M{vx - 3.500} {vy + vh} V{vy + 62} A{vw / 2 + 3.5} 65.500 0 0 1 {vx + vw + 3.5} {vy + 62} V{vy + vh}" fill="none" stroke="#2A1804" stroke-opacity=".75" stroke-width="2"/>'
     piezas += f'<rect x="{vx - 16}" y="{vy + vh - 4}" width="{vw + 32}" height="15" rx="5" fill="url(#lv)"/>'
     # La plaquita para el nombre y el hueco de la luz.
-    piezas += f'<rect x="{k + 14 * E}" y="{k + 141 * E}" width="{86 * E}" height="{19 * E}" rx="5" fill="#1B1034"/><rect x="{k + 14 * E}" y="{k + 141 * E}" width="{86 * E}" height="{19 * E}" rx="5" fill="none" stroke="#FFE3A0" stroke-opacity=".5" stroke-width="1.500"/>'
+    piezas += f'<rect x="{k + 21 * E}" y="{k + 141 * E}" width="{82 * E}" height="{19 * E}" rx="5" fill="#1B1034"/><rect x="{k + 21 * E}" y="{k + 141 * E}" width="{82 * E}" height="{19 * E}" rx="5" fill="none" stroke="#FFE3A0" stroke-opacity=".5" stroke-width="1.500"/>'
     piezas += f'<circle cx="{k + 118 * E}" cy="{k + 150.5 * E}" r="{8.5 * E}" fill="url(#ld)"/><circle cx="{k + 118 * E}" cy="{k + 150.5 * E}" r="{6.6 * E}" fill="#0B0718"/>'
     # El vidrio de la ventanilla.
     piezas += f'<path d="M{vx} {vy + vh} V{vy + 62} A{vw / 2} 62 0 0 1 {vx + vw} {vy + 62} V{vy + vh} Z" fill="url(#cristal)"/><path d="M{vx + 18} {vy + vh - 16} V{vy + 66} Q{vx + 22} {vy + 30} {vx + 62} {vy + 16}" fill="none" stroke="#fff" stroke-opacity=".50" stroke-width="7" stroke-linecap="round" filter="url(#b1)"/>'
@@ -221,10 +253,10 @@ def receptor():
 def manometro():
     """El manómetro: carátula marfil, aro de latón y su tubito al tubo grande. La aguja va aparte."""
     lado = 124 * E
-    W, H = lado, lado + 26 * E
-    cx, cy = W / 2, 26 * E + lado / 2
+    W, H = lado, lado + CUELLO * E
+    cx, cy = W / 2, CUELLO * E + lado / 2
     r = 54 * E
-    piezas = f'<rect x="{cx - 13}" y="0" width="26" height="{36 * E}" fill="url(#lh)"/><rect x="{cx - 22}" y="{14 * E}" width="44" height="{9 * E}" rx="4" fill="url(#lh)"/><path d="M{cx - 22} {18.5 * E} h44" stroke="#2A1804" stroke-opacity=".5" stroke-width="1.500"/>'
+    piezas = f'<rect x="{cx - 13}" y="0" width="26" height="{(CUELLO + 10) * E}" fill="url(#lh)"/><rect x="{cx - 24}" y="{(CUELLO - 24) * E}" width="48" height="{11 * E}" rx="4" fill="url(#lh)"/><path d="M{cx - 24} {(CUELLO - 18.5) * E} h48" stroke="#2A1804" stroke-opacity=".5" stroke-width="1.500"/>'
     piezas += f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#ld)"/><circle cx="{cx}" cy="{cy}" r="{r - 3}" fill="none" stroke="#FFF3CC" stroke-opacity=".7" stroke-width="2"/><circle cx="{cx}" cy="{cy}" r="{r - 15}" fill="#2A1804"/><circle cx="{cx}" cy="{cy}" r="{r - 19}" fill="url(#cara)"/>'
     for i in range(26):
         a = math.radians(-220 + 260 * i / 25)
@@ -245,6 +277,42 @@ def manometro():
     n = 100 * E
     c = n / 2
     guardar(svg(n, n, f'<g transform="translate(3 5)" opacity=".35" filter="url(#b1)"><path d="M{c - 4} {c + 18} L{c - 1.500} {c - 66} h3 L{c + 4} {c + 18} Z" fill="#000"/></g><path d="M{c - 4.500} {c + 20} L{c - 1.500} {c - 68} h3 L{c + 4.500} {c + 20} Z" fill="#B3163F"/><path d="M{c} {c + 20} L{c + 1.500} {c - 68} L{c + 4.500} {c + 20} Z" fill="#6E0B26"/>', LATON), "aguja")
+
+
+def letrero():
+    """Donde se lee cómo va: lámina esmaltada de azul noche, con filete dorado y la orilla despostillada."""
+    w, h = LETRERO[2] * E, LETRERO[3] * E
+    W, H = w + 2 * MARGEN, h + 2 * MARGEN
+    y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+    m = caja(H, W, MARGEN, MARGEN, w, h, 18)
+    onda = suave(azar.random((H, W)), 16)
+    onda = (onda - onda.mean()) / onda.std()
+    luz = 0.215 - 0.075 * (y - MARGEN) / h + 0.010 * onda + 0.16 * canto(m, 12, 2.0) + grano(H, W, 0.0045)
+    luz += 0.11 * np.exp(-(((x - MARGEN) / w - 0.16 - 0.10 * (y - MARGEN) / h) / 0.055) ** 2) + 0.05 * np.exp(-(((x - MARGEN) / w - 0.27 - 0.10 * (y - MARGEN) / h) / 0.016) ** 2)
+    color = luz[..., None] * tinta("#5E63D6") * np.array([0.90, 0.95, 1.18]) * 1.15
+    # Los despostillados: se ve la lámina, y alrededor el óxido.
+    lejos = np.minimum(np.minimum(x - MARGEN, MARGEN + w - x), np.minimum(y - MARGEN, MARGEN + h - y))
+    roto = ruido(H, W, 21, 4) * 0.7 + ruido(H, W, 8, 2) * 0.3 - np.clip(lejos, 0, 60) / 84
+    oxido, lamina = escalon(0.58, 0.62, roto), escalon(0.63, 0.66, roto)
+    color = color * (1 - oxido[..., None]) + oxido[..., None] * tinta("#5A2E1C") * 0.75
+    color = color * (1 - lamina[..., None]) + lamina[..., None] * tinta("#8C8498") * (0.42 + 0.35 * ruido(H, W, 5, 2))[..., None]
+    a = np.dstack([np.clip(color, 0, 1), m]).astype(np.float32)
+    k = MARGEN
+    encima(a, svg(W, H, f'<rect x="{k + 12}" y="{k + 12}" width="{w - 24}" height="{h - 24}" rx="11" fill="none" stroke="#E9C46A" stroke-opacity=".72" stroke-width="2.400"/>'
+                  + "".join(tornillo(k + px, k + h / 2, g, 8.5) for px, g in ((24, 34), (w - 24, 118))), LATON))
+    guardar(a, "letrero")
+
+
+def chapa():
+    """La plaquita de latón que dice de dónde sale el tubo."""
+    w, h = CHAPA[2] * E, CHAPA[3] * E
+    m = caja(h, w, 1, 1, w - 2, h - 2, 8)
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    luz = 0.60 + 0.16 * np.exp(-((x / w - 0.3) / 0.22) ** 2) - 0.12 * y / h + 0.17 * (ruido(h, w, (1.4, 120), 2) - 0.5) + 0.34 * canto(m, 6) + grano(h, w, 0.008)
+    patina = escalon(0.5, 0.85, ruido(h, w, 46, 3))
+    a = np.dstack([np.clip(luz[..., None] * (tinta("#E5B253") * (1 - 0.35 * patina[..., None]) + tinta("#7A4A22") * 0.35 * patina[..., None]) * 1.28, 0, 1), m]).astype(np.float32)
+    encima(a, svg(w, h, tornillo(15, h / 2, 60, 5.5) + tornillo(w - 15, h / 2, 12, 5.5) + f'<rect x="4" y="4" width="{w - 8}" height="{h - 8}" rx="5" fill="none" stroke="#4A2D0B" stroke-opacity=".55" stroke-width="1.500"/>', LATON))
+    guardar(a, "chapa")
 
 
 def boton():
@@ -272,16 +340,16 @@ def boton():
     for nombre, prendido in (("boton-tapa", 0), ("boton-tapa-luz", 1)):
         if prendido:
             centro = np.exp(-(((x - W / 2) / (w * 0.42)) ** 2 + ((y - H / 2) / (h * 0.55)) ** 2))
-            luz = 0.60 + 0.52 * centro + 0.22 * borde
-            color = luz[..., None] * tinta("#17B9C4") * 1.08 + (0.20 * centro)[..., None] * np.array([0.6, 1.0, 0.95])
+            luz = 0.50 + 0.30 * centro - 0.10 * t + 0.34 * borde + 0.020 * onda
+            color = luz[..., None] * tinta("#12A9B6") * 1.02 + (0.10 * centro)[..., None] * np.array([0.5, 1.0, 0.95])
         else:
             luz = 0.63 - 0.26 * t + 0.34 * borde + 0.018 * onda
             color = luz[..., None] * tinta("#0E8C97")
         color = color + gloss[..., None] * np.array([0.92, 1.0, 1.0]) + grano(H, W, 0.005)[..., None]
         a = np.dstack([np.clip(color, 0, 1), tapa]).astype(np.float32)
         if prendido:
-            halo = suave(caja(H, W, MARGEN + 12, MARGEN + 12, w - 24, h - 24, R - 12), 15) * 0.55
-            a = np.where(a[..., 3:] > 0.5, a, np.dstack([np.broadcast_to(np.array([0.35, 0.95, 1.0], np.float32), (H, W, 3)), halo * (1 - m * 0.45)]))
+            halo = suave(caja(H, W, MARGEN + 12, MARGEN + 12, w - 24, h - 24, R - 12), 15) * 0.50
+            a = np.where(a[..., 3:] > 0.5, a, np.dstack([np.broadcast_to(np.array([0.35, 0.95, 1.0], np.float32), (H, W, 3)), halo * (1 - m * 0.62)]))
         guardar(a, nombre)
 
 
@@ -301,8 +369,6 @@ def papel():
         luz += np.where(d < 0, 0.050, -0.070) * np.exp(-np.abs(d) / 9) - 0.13 * np.exp(-(d / 0.75) ** 2)
     luz -= 0.10 * np.clip(suave(1 - m, 12), 0, 1)
     color = luz[..., None] * tinta("#FBF1D8")
-    mancha = np.exp(-((np.hypot(x - MARGEN - w * 0.80, y - MARGEN - h * 0.90) - 62) / 3.4) ** 2) * escalon(0.35, 0.8, ruido(H, W, 60, 2))
-    color *= 1 - 0.12 * mancha[..., None] * np.array([0.5, 0.9, 1.5])
     # El membrete: dos filetes y, entre ellos, la franja de correo aéreo.
     franja = (y > MARGEN + 12 * E) & (y < MARGEN + 19 * E) & (x > MARGEN + 16 * E) & (x < MARGEN + w - 16 * E)
     ciclo = ((x - y) / (15 * E)) % 3
@@ -388,6 +454,6 @@ def barra():
 
 
 if __name__ == "__main__":
-    todas = {f.__name__: f for f in (pared, tubo, capsula, receptor, manometro, boton, papel, sellos, estampilla, barra)}
+    todas = {f.__name__: f for f in (pared, tubo, capsula, receptor, manometro, letrero, chapa, boton, papel, sellos, estampilla, barra)}
     for cual in sys.argv[1:] or todas:
         todas[cual]()
