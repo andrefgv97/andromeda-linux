@@ -41,6 +41,7 @@ class Partir(unittest.TestCase):
             "usr/bin/cambia": "antes",
             "usr/share/mime/a.xml": "reescrito igual",
             "usr/share/era-carpeta/dentro": "x",
+            "usr/lib/modules/7.0/initramfs.img": "el de la base",
             "usr/share/rpm/rpmdb.sqlite": "uno",
             "usr/share/sobra/dentro": "x",
         }.items():
@@ -64,6 +65,7 @@ class Partir(unittest.TestCase):
         (o / "usr/bin/cambia").chmod(0o4711)
         (o / "usr/share/mime/a.xml").write_text("reescrito igual")
         os.utime(o / "usr/share/mime/a.xml", (5, 5))
+        (o / "usr/lib/modules/7.0/initramfs.img").write_text("el de la base, y algo más")
         (o / "usr/share/rpm/rpmdb.sqlite").write_text("dos")
         (o / "usr/lib/python").mkdir(parents=True)
         (o / "usr/lib/python/m.pyc").write_bytes(b"\x0f\x0e\r\n" + struct.pack("<III", 0, 1796731623, 7) + b"codigo")
@@ -94,6 +96,7 @@ class Partir(unittest.TestCase):
         partes = self.aqui / "partes"
         self.partir(partes)
         self.assertEqual(self.archivos(partes / "programas"), {"usr/share/programa/icono.png", "usr/lib/python/m.pyc", "usr/lib/python/m.opt-1.pyc"})
+        self.assertEqual(self.archivos(partes / "arranque"), {"usr/lib/modules/7.0/initramfs.img"})
         self.assertEqual(self.archivos(partes / "registro"), {"usr/share/rpm/rpmdb.sqlite"})
         self.assertEqual(self.archivos(partes / "arte"), {"usr/share/dibujo.png", "usr/share/enlace.png"})
         self.assertEqual(
