@@ -155,8 +155,10 @@ PlasmoidItem {
             conCielo: false
             anchoIdeal: 1120
             altoIdeal: 700
+            onArgumento: (que) => { if (que === "pasa") { cuerpo.cara = 1; } }     // andromeda-ventana agujero pasa
 
             Ventana {
+                id: cuerpo
                 anchors.fill: parent
                 calma: marco.calma
                 agujero: raiz

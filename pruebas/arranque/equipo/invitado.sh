@@ -316,6 +316,99 @@ foto 8-terminal
 dato saludo "$(como bash -lic true 2>/dev/null | tr '\n' ' ')"
 pkill -u "${quien}" -x konsole
 
+# ── Agujero Negro: el filtro de nombres, con SELinux puesto ──────────────────
+# Aquí no hay internet: un nombre que se deja pasar no llega a ningún lado, y uno tragado «no existe».
+agujero() { como andromeda-agujero "$@" --json 2>/dev/null; }
+nombre() { if [[ "$(LC_ALL=C timeout 15 resolvectl query "$1" 2>&1)" == *'not found' ]]; then echo tragado; else echo pasa; fi; }
+nombres() { printf '%s %s %s' "$(nombre www.google-analytics.com)" "$(nombre pagead2.googlesyndication.com)" "$(nombre ejemplo.com)"; }
+dato agujero_apagado "$(nombres) $(agujero estado | jq -c .encendido)"
+andromeda-agujero on --json >/run/agujero.txt 2>&1      # quien lo enciende desde la ventana da su contraseña
+sleep 2
+dato agujero_encendido "$(nombres) $(agujero estado | jq -c '[.encendido, .nivel, (.tragadas >= 2), (.listas.cuantas > 300000)]')"
+dato agujero_servicio "$(systemctl is-active andromeda-agujero.service) $(ps -o label= -p "$(systemctl show -P MainPID andromeda-agujero.service)") $(cat /run/agujero.txt | head -c 200)"
+# Por el camino de los programas de siempre: la biblioteca del sistema, y el DNS en 127.0.0.53.
+dato agujero_programas "$(como python3 - <<'FIN'
+import socket, struct
+def biblioteca(n):
+    try:
+        socket.getaddrinfo(n, 443)
+        return "pasa"
+    except socket.gaierror as e:
+        return "tragado" if e.errno == socket.EAI_NONAME else "pasa"
+def directo(n):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.settimeout(12)
+        s.sendto(struct.pack(">6H", 7, 0x100, 1, 0, 0, 0) + b"".join(bytes([len(p)]) + p.encode() for p in n.split(".")) + b"\0\0\1\0\1", ("127.0.0.53", 53))
+        try:
+            return "tragado" if s.recv(4096)[3] & 15 == 3 else "pasa"
+        except TimeoutError:
+            return "pasa"
+print(biblioteca("www.google-analytics.com"), directo("www.google-analytics.com"), directo("ejemplo.com"))
+FIN
+)"
+dato agujero_ajeno "$(runuser -u nobody -- env LANG=es_MX.UTF-8 andromeda-agujero pausa --json 2>/dev/null | jq -r .error) $(runuser -u nobody -- env LANG=es_MX.UTF-8 timeout 5 andromeda-agujero mirar --json 2>/dev/null | jq -r .error)"
+dato agujero_pausa "$(agujero pausa 5 | jq -c '.pausa_hasta > 0') $(nombre www.google-analytics.com) $(agujero seguir | jq -c .pausa_hasta) $(nombre www.google-analytics.com)"
+dato agujero_permite "$(agujero permitir https://www.google-analytics.com/algo | jq -c .permitidos) $(nombre www.google-analytics.com) $(agujero quitar www.google-analytics.com | jq -c .permitidos)"
+en_sesion /usr/libexec/andromeda-ventana agujero
+sleep 14
+foto 8f-agujero
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-agujero'
+sleep 2
+en_sesion /usr/libexec/andromeda-ventana agujero pasa
+sleep 12
+agujero permitir bandcamp.com >/dev/null
+for anuncio in stats.g.doubleclick.net static.hotjar.com cdn.taboola.com bat.bing.com www.google-analytics.com pagead2.googlesyndication.com www.google-analytics.com; do nombre "${anuncio}" >/dev/null; done
+sleep 5
+foto 8g-agujero-pasa
+dato agujero_senal "$(find /run/andromeda -name 'agujero.*' -printf '%f ') $(agujero estado | jq -c '[.tragadas, .preguntas]')"
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-agujero'
+sleep 2
+dato agujero_oidos "$(pgrep -u "${quien}" -fc 'andromeda-agujero mirar')"
+# Si se muere de golpe, internet sigue; y vuelve solo.
+systemctl kill --signal=KILL andromeda-agujero.service
+dato agujero_golpe "$(nombre ejemplo.com) $(espera 20 systemctl is-active --quiet andromeda-agujero.service && sleep 2; nombre www.google-analytics.com)"
+andromeda-agujero off --json >/dev/null 2>&1
+dato agujero_luego "$(nombres) $(systemctl is-enabled andromeda-agujero.service) $(find /run/andromeda /run/systemd/resolve.hook -name '*gujero*' | wc -l)"
+
+# ── Ecos, cada hora: una toma borrada vuelve en un segundo ───────────────────
+toma="/var/home/${quien}/Música/Toma/voz.flac"
+como sh -c 'mkdir -p "$(dirname "$1")" && head -c 4000000 /dev/urandom > "$1"' sh "${toma}"
+huella="$(sha256sum "${toma}" | cut -c1-12)"
+/usr/libexec/andromeda-ecos-horas encender >/run/horas.txt 2>&1
+dato horas_encender "codigo=$? $(systemctl is-active andromeda-ecos-horas.timer) copias=$(find /var/home/.ecos -mindepth 1 -maxdepth 1 -name '2*' | wc -l) $(head -c 200 /run/horas.txt)"
+como rm -f "${toma}"
+desde="$(date +%s%3N)"
+como andromeda-ecos recuperar "${toma}" --json >/run/vuelve.txt 2>&1
+dato horas_vuelve "$(($(date +%s%3N) - desde)) ms ${huella} $(find "$(dirname "${toma}")" -type f -exec sha256sum {} + | cut -c1-12 | tr '\n' ' ') $(head -c 300 /run/vuelve.txt)"
+dato horas_ajeno "$(runuser -u nobody -- find /var/home/.ecos -name voz.flac 2>/dev/null | wc -l) $(como touch "$(find /var/home/.ecos -mindepth 1 -maxdepth 1 -name '2*' | head -n 1)/${quien}/nuevo" 2>&1 | grep -c 'Read-only')"
+/usr/libexec/andromeda-ecos-horas apagar >/dev/null 2>&1
+dato horas_apagar "$(systemctl is-enabled andromeda-ecos-horas.timer 2>/dev/null) copias=$(find /var/home/.ecos -mindepth 1 -maxdepth 1 -name '2*' 2>/dev/null | wc -l)"
+
+# ── Una cabina y su fader ────────────────────────────────────────────────────
+como timeout 90 andromeda-cabina nueva prueba --sin-internet >/run/cabina.txt 2>&1
+dato cabina_nueva "$(como andromeda-cabina lista --json 2>/dev/null | head -c 400) $(tail -n 2 /run/cabina.txt | head -c 200)"
+# shellcheck disable=SC2016  # lo de adentro lo expande la cabina
+como timeout 60 andromeda-cabina abrir prueba sh -c 'for i in 1 2 3 4 5 6; do (while :; do :; done) & done; wait' >/dev/null 2>&1
+gasto() { # gasto SEGUNDOS: qué parte de todo el procesador usan las apps de la cabina
+    local sitio antes
+    sitio="/sys/fs/cgroup$(como systemctl --user show -P ControlGroup andromeda-cabina-prueba-apps.scope)/cpu.stat"
+    antes="$(sed -n 's/^usage_usec //p' "${sitio}")"
+    sleep "$1"
+    echo $((($(sed -n 's/^usage_usec //p' "${sitio}") - ${antes:-0}) / ($1 * 10000 * $(nproc))))
+}
+sleep 3
+libre="$(gasto 5)"
+como andromeda-cabina fuerza prueba 20 >/dev/null 2>&1
+sleep 1
+dato cabina_fader "sin tope: ${libre} %, con el fader a 20: $(gasto 5) %"
+en_sesion /usr/libexec/andromeda-ventana cabinas
+sleep 12
+foto 8h-cabina
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-cabinas'
+como andromeda-cabina cerrar prueba --json >/dev/null 2>&1
+como andromeda-cabina borrar prueba --json >/dev/null 2>&1
+dato cabina_luego "$(como andromeda-cabina lista --json 2>/dev/null | head -c 100) $(pgrep -u "${quien}" -fc 'while :; do :; done')"
+
 # ── Actualizar ahora: el botón grande, con una versión inventada en el canal ─
 boton() { como andromeda-actualizar "$@" --json 2>/dev/null; }
 # shellcheck disable=SC2329  # las llama espera
@@ -357,7 +450,7 @@ echo 'kargs = ["andromeda.prueba=1"]' >/run/falta.toml
 arreglo="$(ANDROMEDA_KARGS=/run/falta.toml timeout 300 andromeda-estudio arreglar --json 2>&1)"
 dato arreglar "${arreglo} · $(rpm-ostree kargs 2>/dev/null | tr ' ' '\n' | grep -c '^andromeda.prueba=1$') · $(ANDROMEDA_KARGS=/run/falta.toml andromeda-estudio revisar --json 2>/dev/null | jq -r '.puntos[0] | .texto + " [" + .arreglo + "]"')"
 
-journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.(estudio|suena|escenario|tono|actualizar)|andromeda-(estudio|suena|escenario|afinado|actualizar)|(estudio|escenario)\.json|(suena|pulso|prestado).*\.py' |
+journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.(estudio|suena|escenario|tono|actualizar|agujero|ecos|cabinas)|andromeda-(estudio|suena|escenario|afinado|actualizar|agujero|ecos|cabina)|(estudio|escenario)\.json|(suena|pulso|prestado).*\.py' |
     grep -vE '^(Starting|Started|Stopping|Stopped|Deactivated) |SIGKILL|status=9/KILL|Failed with result .signal' | sort | uniq -c | head -n 20 | while read -r renglon; do dato registro "${renglon}"; done
 dato avc "$(journalctl -b -q --no-pager -o cat --grep='avc:.*denied' 2>/dev/null | grep -E 'comm="(andromeda|bootc|ostree|skopeo|pipewire|wireplumber|pw-|guitarix|ardour|cyclictest)|cpu_dma_latency' | head -n 3 | tr '\n' ' ')"
 # Todo lo que SELinux detuvo en este arranque, junto por programa, para revisarlo a mano.

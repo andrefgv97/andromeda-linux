@@ -182,3 +182,17 @@ if [[ -f /usr/lib/systemd/system/plasma-setup.service ]] &&
 fi
 exit 0
 %end
+
+# 6) Firefox, sin anuncios desde el primer día: se le pide que use uBlock Origin (lo baja de
+#    su propia tienda la primera vez que se abre, y se puede quitar desde ahí). Solo en
+#    instalaciones nuevas; se cambia en la ventana «Agujero Negro» o con
+#    «andromeda agujero navegador off». El filtro para todo el equipo viene apagado.
+%post
+mkdir -p /var/lib/andromeda
+exec > >(tee -a /var/lib/andromeda/instalacion.log) 2>&1
+if [[ -x /usr/libexec/andromeda-agujero-interruptor ]] && /usr/libexec/andromeda-agujero-interruptor navegador on; then
+    restorecon -RF /var/lib/flatpak 2>/dev/null || :
+    echo "Andromeda: Firefox usará uBlock Origin"
+fi
+exit 0
+%end
