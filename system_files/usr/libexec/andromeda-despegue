@@ -13,6 +13,7 @@
 #   andromeda-despegue fondo galaxia|lluvia
 #   andromeda-despegue animacion on|auto|off
 #   andromeda-despegue phantom on|off
+#   andromeda-despegue agujero on|off
 #   andromeda-despegue navegador       abre el Navegador Phantom
 #
 # Lo que imprime para la app es JSON de una línea. Nada sale del equipo salvo las
@@ -127,6 +128,8 @@ estado)
     aceleracion="$(/usr/libexec/andromeda-aceleracion-grafica 2>/dev/null || echo desconocido)"
     phantom=false
     [[ -e /run/andromeda-phantom/activo ]] && phantom=true
+    agujero=false
+    [[ -e /run/andromeda-agujero/ventanilla ]] && agujero=true
     base=kinoite
     es_bazzite && base=bazzite
     nvidia=false
@@ -135,9 +138,9 @@ estado)
     json --argjson version "${VERSION}" --argjson vista "$(vista)" --arg arquitectura "$(uname -m)" \
         --arg base "${base}" --argjson nvidia "${nvidia}" --arg fondo "$(fondo_actual "${plasma}")" \
         --arg animacion "$(animacion_actual "${plasma}")" \
-        --argjson phantom "${phantom}" --arg aceleracion "${aceleracion}" \
+        --argjson phantom "${phantom}" --argjson agujero "${agujero}" --arg aceleracion "${aceleracion}" \
         '{version: $version, vista: $vista, arquitectura: $arquitectura, base: $base, nvidia: $nvidia,
-          fondo: $fondo, animacion: $animacion, phantom: $phantom, aceleracion: $aceleracion}'
+          fondo: $fondo, animacion: $animacion, phantom: $phantom, agujero: $agujero, aceleracion: $aceleracion}'
     ;;
 visto)
     mkdir -p "${estado_dir}"
@@ -227,12 +230,24 @@ phantom)
     *) json --arg error "$(t 'Valor desconocido.' 'Unknown value.')" '{error: $error}' ;;
     esac
     ;;
+agujero)
+    case "${2:-}" in
+    on | off)
+        # Pide la contraseña; si no la dan, se queda como estaba.
+        andromeda agujero "$2" >/dev/null 2>&1
+        activo=false
+        [[ -e /run/andromeda-agujero/ventanilla ]] && activo=true
+        json --argjson activo "${activo}" '{agujero: $activo}'
+        ;;
+    *) json --arg error "$(t 'Valor desconocido.' 'Unknown value.')" '{error: $error}' ;;
+    esac
+    ;;
 navegador)
     setsid -f andromeda-phantom-browser >/dev/null 2>&1 </dev/null
     json '{abierto: true}'
     ;;
 *)
-    echo "Uso: andromeda-despegue inicio|abrir|estado|visto|apps|instalar ID|waydroid|fondo F|animacion A|phantom on|off|navegador" >&2
+    echo "Uso: andromeda-despegue inicio|abrir|estado|visto|apps|instalar ID|waydroid|fondo F|animacion A|phantom on|off|agujero on|off|navegador" >&2
     exit 2
     ;;
 esac

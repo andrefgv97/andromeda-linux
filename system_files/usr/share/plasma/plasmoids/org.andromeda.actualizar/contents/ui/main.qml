@@ -380,6 +380,7 @@ PlasmoidItem {
             active: raiz.enVentana
             sourceComponent: Escenario {
                 nombre: "actualizar"
+                conCielo: false                  // la pared lo tapa
                 anchoIdeal: 1080
                 altoIdeal: 675
                 onArgumento: (que) => { if (que === "ya") { raiz.actualizar(); } }

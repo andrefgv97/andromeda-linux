@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Black Hole
+Name[es]=Agujero Negro
+GenericName=Ad and scam blocker for the whole computer
+GenericName[es]=Bloqueador de anuncios y estafas para todo el equipo
+Comment=Swallows ads, trackers and scams in the browser, apps, games and the terminal
+Comment[es]=Se traga anuncios, rastreadores y estafas en el navegador, las apps, los juegos y la terminal
+Keywords=ads;adblock;blocker;ad blocker;trackers;privacy;malware;phishing;scam;dns;parental;gambling;social;
+Keywords[es]=anuncios;publicidad;bloqueador;bloquear anuncios;rastreadores;privacidad;virus;estafas;phishing;dns;niños;apuestas;redes sociales;
+Exec=/usr/libexec/andromeda-ventana agujero
+Icon=andromeda-agujero
+Categories=System;Security;Settings;
+StartupNotify=true
+StartupWMClass=andromeda-agujero
+SingleMainWindow=true
+Actions=pausa;
+
+[Desktop Action pausa]
+Name=Pause for 5 minutes
+Name[es]=Pausar 5 minutos
+Exec=/usr/bin/andromeda-agujero pausa 5
+Icon=media-playback-pause

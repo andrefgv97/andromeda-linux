@@ -1,4 +1,7 @@
 [
+ {"id": "agujero", "es": "Agujero Negro: se traga anuncios, rastreadores y estafas en todo el equipo, no solo en el navegador", "en": "Black Hole: swallows ads, trackers and scams on the whole computer, not just in the browser"},
+ {"id": "ecos-horas", "es": "Ecos guarda una copia cada hora en este mismo equipo, para traer de vuelta lo que borraste hace un rato", "en": "Ecos keeps a copy every hour on this computer, to bring back what you deleted a while ago"},
+ {"id": "faders", "es": "Cabinas con faders: tú decides cuánta fuerza del equipo le toca a cada agente", "en": "Booths with faders: you decide how much of the computer each agent gets"},
  {"id": "actualizar", "es": "Un botón para actualizar ahora, sin esperar a la automática: dice qué trae la versión nueva y cuánto pesa", "en": "An update now button, so you do not wait for the automatic one: it says what the new version brings and how big it is"},
  {"id": "escenario", "es": "Modo Escenario: tu letra en grande, visuales para el público y nada que interrumpa", "en": "Stage Mode: your lyrics big, visuals for the audience and nothing to interrupt"},
  {"id": "afinado", "es": "Sistema afinado: los avisos y el metrónomo, en la tonalidad de tu canción", "en": "Tuned System: notifications and the metronome in the key of your song"},

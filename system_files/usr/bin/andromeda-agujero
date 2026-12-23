@@ -132,7 +132,7 @@ def contar(e):
         fila(t("Se traga", "It swallows"), ", ".join(t(*NOMBRES[c]).lower() for c in agujero.CATEGORIAS if e["categorias"][c]) or t("nada", "nothing"))
         if e["permitidos"]:
             fila(t("Deja pasar", "Lets through"), ", ".join(e["permitidos"][:6]) + (" …" if len(e["permitidos"]) > 6 else ""))
-    fila("Firefox", f"{Color.verde}uBlock Origin{Color.fin}" if e["navegador"] else f"{Color.tenue}{t('sin bloqueador nuestro', 'no blocker from us')} · andromeda agujero navegador on{Color.fin}")
+    fila("Firefox", f"{Color.verde}uBlock Origin{Color.fin}" if e["navegador"] else f"{Color.tenue}{t('sin bloqueador nuestro · andromeda agujero navegador on', 'no blocker from us · andromeda blackhole browser on')}{Color.fin}")
     print()
 
 
