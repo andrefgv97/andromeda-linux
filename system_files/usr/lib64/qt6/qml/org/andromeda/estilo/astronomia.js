@@ -1,7 +1,8 @@
 /*
-    Cuentas del cielo para «Cielo de esta noche»: dónde están Andrómeda, el Sol y la
-    Luna a una hora dada, vistos desde una latitud y longitud. Fórmulas de baja
-    precisión (del Almanaque Astronómico y de Meeus): sobra para un mapa de 130 px.
+    Cuentas del cielo para «Cielo de esta noche», las estrellas fugaces del fondo y las
+    frases del arranque: dónde están Andrómeda, el Sol y la Luna a una hora dada, vistos
+    desde una latitud y longitud. Fórmulas de baja precisión (del Almanaque Astronómico y de
+    Meeus): sobra para un mapa de 130 px.
     Ángulos en grados; azimut desde el norte hacia el este.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux

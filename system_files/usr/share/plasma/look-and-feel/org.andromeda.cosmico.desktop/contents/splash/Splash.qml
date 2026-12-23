@@ -7,6 +7,7 @@
 */
 
 import QtQuick
+import "file:///usr/lib64/qt6/qml/org/andromeda/estilo/frases.js" as Frases
 
 Rectangle {
     id: raiz
@@ -15,9 +16,8 @@ Rectangle {
     property int stage
 
     readonly property bool es: Qt.locale().name.startsWith("es")
-    readonly property var frases: es
-        ? ["Alineando constelaciones…", "Afinando el sistema a 440 Hz…", "Encendiendo el estudio…"]
-        : ["Aligning constellations…", "Tuning the system to 440 Hz…", "Warming up the studio…"]
+    // La primera mira la hora, el día y el cielo; las demás, al azar.
+    readonly property var frases: Frases.elegir(new Date(), es)
     property int frase: 0
 
     // Medidas del tocadiscos: el pivote del brazo está en (248, 60) de brazo.svg
@@ -143,7 +143,7 @@ Rectangle {
     }
 
     Timer {
-        interval: 1800
+        interval: 2100
         repeat: true
         running: raiz.stage >= 2
         onTriggered: raiz.frase = (raiz.frase + 1) % raiz.frases.length

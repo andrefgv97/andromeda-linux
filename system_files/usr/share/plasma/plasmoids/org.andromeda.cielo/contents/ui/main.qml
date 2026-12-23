@@ -1,8 +1,9 @@
 /*
     Cielo de esta noche: cuándo y hacia dónde mirar para ver la galaxia de Andrómeda,
     con un mapa del cielo (norte abajo, como se ve de frente al norte mirando hacia
-    arriba) y el camino de estrella en estrella hasta ella. El lugar sale de la zona
-    horaria del sistema o de los ajustes del widget; nada se consulta en internet.
+    arriba) y el camino de estrella en estrella hasta ella. Si esta noche hay lluvia de
+    estrellas, avisa cuál y a qué hora. El lugar sale de la zona horaria del sistema o de
+    los ajustes del widget; nada se consulta en internet.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -14,7 +15,8 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5Support
 import org.andromeda.estilo
-import "astronomia.js" as Astro
+import "file:///usr/lib64/qt6/qml/org/andromeda/estilo/astronomia.js" as Astro
+import "file:///usr/lib64/qt6/qml/org/andromeda/estilo/meteoros.js" as Meteoros
 
 PlasmoidItem {
     id: raiz
@@ -29,6 +31,7 @@ PlasmoidItem {
     property string titulo: ""
     property string detalle: ""
     property string luna: ""
+    property string lluvia: ""       // la lluvia de estrellas de esta noche, si la hay
     property var horaMapa: null      // la hora que dibuja el mapa
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
@@ -47,6 +50,11 @@ PlasmoidItem {
 
     function calcular() {
         const es = Estilo.espanol;
+        const caen = hayLugar ? Meteoros.estaNoche(ahora, lat, lon) : null;
+        const cuantas = !caen ? 0 : caen.n >= 20 ? 5 * Math.round(caen.n / 5) : Math.round(caen.n);
+        lluvia = !caen ? "" : es
+            ? "Caen las " + caen.lluvia.es + ": unas " + cuantas + " por hora a las " + hora(caen.t) + "."
+            : "The " + caen.lluvia.en + " fall: about " + cuantas + " an hour at " + hora(caen.t) + ".";
         if (!hayLugar) {
             titulo = es ? "¿Desde dónde miras?" : "Where are you looking from?";
             detalle = es ? "Pon tu latitud y longitud en los ajustes del widget." : "Set your latitude and longitude in the widget settings.";
@@ -362,7 +370,7 @@ PlasmoidItem {
                         text: raiz.titulo
                         color: Estilo.texto
                         font.family: Estilo.letra
-                        font.pixelSize: 16
+                        font.pixelSize: width < 160 ? 14 : 16
                         font.weight: Font.Medium
                         lineHeight: 1.1
                         wrapMode: Text.Wrap
@@ -377,11 +385,12 @@ PlasmoidItem {
                         wrapMode: Text.Wrap
                     }
 
+                    // La lluvia de estrellas le gana el lugar a la Luna: es de pocas noches.
                     Text {
                         Layout.fillWidth: true
-                        visible: raiz.luna !== ""
-                        text: raiz.luna
-                        color: Estilo.textoTenue
+                        visible: text !== ""
+                        text: raiz.lluvia !== "" ? raiz.lluvia : raiz.luna
+                        color: raiz.lluvia !== "" ? Estilo.cian : Estilo.textoTenue
                         font.family: Estilo.letra
                         font.pixelSize: 11
                         wrapMode: Text.Wrap

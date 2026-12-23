@@ -1,0 +1,2 @@
+# Lo que dice sudo la primera vez que alguien lo usa. No cambia ningún permiso.
+Defaults lecture_file = "/usr/share/andromeda/saludo/primera-vez.txt"

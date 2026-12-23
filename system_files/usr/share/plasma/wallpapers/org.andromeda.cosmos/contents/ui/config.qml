@@ -16,6 +16,7 @@ Kirigami.FormLayout {
 
     property alias formLayout: root
     property alias cfg_Animacion: animacion.checked
+    property alias cfg_Fugaces: fugaces.checked
     property alias cfg_PausarTapado: tapado.checked
     property alias cfg_PausarConBateria: bateria.checked
     property alias cfg_PausarSinAceleracion: aceleracion.checked
@@ -27,6 +28,12 @@ Kirigami.FormLayout {
         id: animacion
         Kirigami.FormData.label: root.es ? "Movimiento:" : "Motion:"
         text: root.es ? "La galaxia gira despacio y las estrellas titilan" : "The galaxy spins slowly and the stars twinkle"
+    }
+
+    QQC2.CheckBox {
+        id: fugaces
+        enabled: animacion.checked
+        text: root.es ? "Estrellas fugaces de noche, tantas como verías afuera" : "Shooting stars at night, as many as you would see outside"
     }
 
     QQC2.CheckBox {

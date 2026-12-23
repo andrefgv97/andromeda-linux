@@ -40,6 +40,23 @@ PlasmoidItem {
     // Plasma apagadas (Configuración del sistema → Velocidad de animación).
     readonly property bool calma: sinAceleracion || Kirigami.Units.longDuration < 1
     property bool despidiendo: false
+    // Hay una fiesta escondida (ver Fiesta.qml). «clave» es cuántas teclas van bien.
+    property bool fiesta: false
+    property int clave: 0
+    readonly property var pasosFiesta: [Qt.Key_Up, Qt.Key_Up, Qt.Key_Down, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right,
+                                        Qt.Key_Left, Qt.Key_Right, Qt.Key_B, Qt.Key_A]
+
+    function tecla(cual) {
+        clave = cual === pasosFiesta[clave] ? clave + 1 : cual === Qt.Key_Up ? (clave === 2 ? 2 : 1) : 0;
+        if (clave === pasosFiesta.length) {
+            clave = 0;
+            fiesta = !fiesta;
+            if (fiesta) {
+                sonido.stop();
+                paso = 1;
+            }
+        }
+    }
     // La ventana, para cerrarla.
     property var ventanaQt: null
 
@@ -273,16 +290,39 @@ PlasmoidItem {
             ventana: raiz.ventanaQt
         }
 
-        Keys.onRightPressed: raiz.siguiente()
-        Keys.onLeftPressed: raiz.atras()
-        Keys.onEscapePressed: raiz.cerrar()
-        Keys.onReturnPressed: raiz.paso === 4 ? raiz.despegar() : raiz.siguiente()
-        Keys.onEnterPressed: raiz.paso === 4 ? raiz.despegar() : raiz.siguiente()
+        Keys.onPressed: (evento) => {
+            raiz.tecla(evento.key);
+            switch (evento.key) {
+            case Qt.Key_Right:
+                raiz.siguiente();
+                break;
+            case Qt.Key_Left:
+                raiz.atras();
+                break;
+            case Qt.Key_Escape:
+                raiz.cerrar();
+                break;
+            case Qt.Key_Return:
+            case Qt.Key_Enter:
+                raiz.paso === 4 ? raiz.despegar() : raiz.siguiente();
+                break;
+            default:
+                return;
+            }
+            evento.accepted = true;
+        }
 
         Fondo {
             anchors.fill: parent
             quieto: raiz.calma
             recorrido: raiz.paso === -1 ? 0 : 1
+        }
+
+        Loader {
+            id: fiesta
+            anchors.fill: parent
+            active: raiz.fiesta
+            sourceComponent: Fiesta { quieto: raiz.calma }
         }
 
         Intro {
@@ -327,11 +367,12 @@ PlasmoidItem {
             Sudo {
                 id: sudo
                 x: 34
-                y: parent.height - height - 92
+                y: parent.height - height - 92 - (fiesta.item ? 16 * fiesta.item.golpe : 0)
                 width: ventana.width < 1040 ? 224 : 262
                 height: width * 320 / 260
-                pose: raiz.poses[Math.max(0, Math.min(4, raiz.paso))]
-                dicho: raiz.contando ? "" : raiz.dichos[Math.max(0, Math.min(4, raiz.paso))]
+                pose: raiz.fiesta && !raiz.contando ? "dj" : raiz.poses[Math.max(0, Math.min(4, raiz.paso))]
+                dicho: raiz.contando ? "" : raiz.fiesta ? Estilo.t("¡Se armó! Tú súbele, yo traigo los discos.", "It's on! You turn it up, I brought the records.")
+                    : raiz.dichos[Math.max(0, Math.min(4, raiz.paso))]
                 volando: raiz.contando && raiz.cuenta === 0
                 quieto: raiz.calma
             }

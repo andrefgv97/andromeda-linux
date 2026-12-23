@@ -168,8 +168,8 @@ def conclusion(resultados, virtual=False):
     if aguanta < estudio.BUFFER:
         return {"veredicto": "listo", "aguanta": aguanta, "recomendado": estudio.BUFFER,
                 "titulo": t("Listo para grabar", "Ready to record"),
-                "texto": t(f"Aguantó {aguanta} muestras ({ms(aguanta)} ms) sin cortes. Quédate en {estudio.BUFFER}: les deja aire a tus efectos.",
-                           f"It held {aguanta} samples ({ms(aguanta)} ms) with no dropouts. Stay at {estudio.BUFFER}: your effects need the room.")}
+                "texto": t(f"Aguantó {aguanta} muestras ({ms(aguanta)} ms) sin cortes: este equipo va al 11. Para grabar, quédate en {estudio.BUFFER}.",
+                           f"It held {aguanta} samples ({ms(aguanta)} ms) with no dropouts: this one goes to eleven. To record, stay at {estudio.BUFFER}.")}
     if aguanta == estudio.BUFFER:
         return {"veredicto": "listo", "aguanta": aguanta, "recomendado": aguanta,
                 "titulo": t("Listo para grabar", "Ready to record"),

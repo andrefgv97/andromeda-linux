@@ -1,0 +1,22 @@
+# Sudo's tips for the terminal. One per line; commands are marked `like this`.
+# Line N of this file says the same as line N of consejos.es.txt.
+`andromeda studio on` puts the whole computer to record: less latency, no notifications, no updates mid-take.
+`andromeda studio test` finds the smallest buffer your computer can take without dropouts.
+Meta+Shift+E turns Studio Mode on from anywhere.
+Played something great and you weren't recording? With “Got away” on, Meta+Shift+G saves it.
+`andromeda ecos` keeps your home folder on an external disk. Spin the record and go back to any date.
+A program looks fishy? `andromeda quarantine FILE` opens it in a disposable machine and tells you what it did.
+`andromeda booth` gives each AI agent its own desktop and its own mouse. Yours won't move on its own.
+`andromeda phantom on` sends the whole computer through the Tor network. If Tor goes down, nothing gets out.
+`andromeda theme wallpaper rain` swaps the galaxy for a rain of code and musical notes.
+Updates download on their own and go in when you reboot. Never mid-song.
+If a new version goes wrong, the previous one is still there: pick it in the boot menu.
+On meteor shower nights, they fall on the wallpaper too. As many as you would see outside.
+Apps come from Bazaar or `flatpak install`. The base system stays untouched: that's why it doesn't break.
+[ujust] `ujust --choose` shows every recipe in the system.
+[ujust] Trying out developer tools? `distrobox create` gives you a separate Linux to mess up.
+Nobody reports what you do here: no telemetry, no remote access turned on.
+Save the song before you mix. And again after.
+The metronome doesn't hate you. It's just right.
+Change the strings before you blame the microphone.
+Sudo answers back: `andromeda sudo`.

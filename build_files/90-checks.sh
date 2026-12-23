@@ -52,6 +52,22 @@ bash -n "${ROOT}/usr/bin/andromeda"
 [[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-logo.svg" ]]
 [[ -s "${ROOT}/etc/xdg/kcm-about-distrorc" ]]
 
+# El saludo de la terminal: lo llama el mensaje de Universal Blue o, sin él, uno propio; y
+# sudo se queda con sus reglas de siempre, solo con otro texto la primera vez.
+if [[ -e "${ROOT}/etc/profile.d/user-motd.sh" ]]; then
+    [[ "$(readlink "${ROOT}/usr/libexec/ublue-motd")" == andromeda-saludo ]]
+else
+    [[ -s "${ROOT}/etc/profile.d/andromeda-saludo.sh" ]]
+fi
+[[ -x "${ROOT}/usr/libexec/andromeda-saludo" && -x "${ROOT}/usr/libexec/andromeda-sorpresas" ]]
+[[ "$(stat -c %a "${ROOT}/etc/sudoers.d/andromeda")" == 440 ]]
+[[ "$(grep -cvE '^(#|$)' "${ROOT}/etc/sudoers.d/andromeda")" -eq 1 ]]
+[[ -s "${ROOT}/usr/share/andromeda/saludo/primera-vez.txt" ]]
+if [[ -z "${ROOT}" ]]; then
+    visudo -cq
+    [[ "$(LANG=es_MX.UTF-8 /usr/libexec/andromeda-saludo)" == *"Andromeda Linux"* ]]
+fi
+
 # ujust sigue pudiendo leer todos sus comandos (incluidos los de Andromeda).
 if [[ -z "${ROOT}" && -f /usr/share/ublue-os/justfile ]] && command -v just >/dev/null; then
     recipes="$(just --justfile /usr/share/ublue-os/justfile --summary)"
@@ -111,7 +127,15 @@ for widget in metronomo sistema sonando ideas afinador cielo letra sesiones; do
     [[ "$(jq -r '.KPlugin.Id' "${ROOT}${paquete}/metadata.json")" == "org.andromeda.${widget}" ]]
     [[ -s "${ROOT}${paquete}/contents/ui/main.qml" ]]
 done
-[[ -s "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.cielo/contents/ui/astronomia.js" ]]
+# Las cuentas del cielo las comparten el widget, las fugaces del fondo y el arranque.
+for archivo in astronomia.js meteoros.js frases.js Llamada.qml; do
+    [[ -s "${ROOT}${estilo}/${archivo}" ]]
+done
+for color in azul verde dorada; do
+    [[ -s "${ROOT}/usr/share/plasma/wallpapers/org.andromeda.cosmos/contents/images/fugaz-${color}.png" ]]
+    [[ -s "${ROOT}/usr/share/plasma/wallpapers/org.andromeda.cosmos/contents/images/fugaz-${color}-cabeza.png" ]]
+done
+grep -q '<entry name="Fugaces" type="Bool">' "${ROOT}/usr/share/plasma/wallpapers/org.andromeda.cosmos/contents/config/main.xml"
 for ayudante in metronomo ideas afinador cielo letra; do
     [[ -x "${ROOT}/usr/libexec/andromeda-${ayudante}" ]]
     python3 -m py_compile "${ROOT}/usr/libexec/andromeda-${ayudante}"
@@ -142,6 +166,7 @@ for archivo in /usr/share/wallpapers/AndromedaCosmico/contents/screenshot.png \
     /usr/share/applications/andromeda-despegue.desktop /etc/xdg/autostart/andromeda-despegue.desktop; do
     [[ -s "${ROOT}${archivo}" ]]
 done
+[[ -s "${ROOT}${despegue}/contents/sounds/fiesta.oga" && -s "${ROOT}${despegue}/contents/ui/Fiesta.qml" ]]
 [[ -x "${ROOT}/usr/libexec/andromeda-despegue" ]]
 bash -n "${ROOT}/usr/libexec/andromeda-despegue"
 [[ ! -e "${ROOT}/etc/skel/.config/autostart/bazzite-portal.desktop" ]]
