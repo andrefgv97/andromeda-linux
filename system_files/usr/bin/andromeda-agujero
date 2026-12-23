@@ -136,7 +136,28 @@ def contar(e):
     print()
 
 
-def mirar(en_json):
+def avisador():
+    """Para la ventana: cada nombre, como una señal en el bus de la sesión. Se va cuando ella se va."""
+    import ctypes
+    import signal
+
+    import dbus
+    import dbus.lowlevel
+    import dbus.service
+    ctypes.CDLL(None).prctl(1, signal.SIGTERM)   # PR_SET_PDEATHSIG
+    bus = dbus.SessionBus()
+    dueno = dbus.service.BusName("org.andromedalinux.Agujero", bus)
+
+    def avisar(nombre, cual):
+        senal = dbus.lowlevel.SignalMessage("/org/andromedalinux/Agujero", dueno.get_name(), "Tragado")
+        senal.append(nombre, cual, signature="ss")
+        bus.send_message(senal)
+        bus.flush()
+    return avisar
+
+
+def mirar(en_json, a_la_ventana=False):
+    avisar = avisador() if a_la_ventana else None
     with abrir() as s:
         s.sendall(b'{"pide": "mirar"}\n')
         s.settimeout(None)
@@ -144,10 +165,13 @@ def mirar(en_json):
         primera = json.loads(archivo.readline() or b"{}")
         if primera.get("error"):
             raise Fallo(primera["error"])
-        if not en_json:
+        if not en_json and not avisar:
             print(t("Abre una página y mira lo que se traga. Ctrl+C para salir.\n", "Open a page and watch what it swallows. Ctrl+C to leave.\n"))
         for renglon in archivo:
-            if en_json:
+            if avisar:
+                r = json.loads(renglon)
+                avisar(r["nombre"], r["cual"])
+            elif en_json:
                 sys.stdout.write(renglon.decode())
                 sys.stdout.flush()
             else:
@@ -179,7 +203,7 @@ def main():
             print(__doc__.split("\nSPDX")[0].strip())
             return 0
         if orden == "mirar":
-            mirar(en_json)
+            mirar(en_json, uno == "--senales")
             return 0
         if orden == "probar":
             nombre = agujero.de_una_direccion(uno)

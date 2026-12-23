@@ -148,7 +148,7 @@ Para no esperar: `andromeda actualizar` y reinicia (en las variantes x86 hace lo
 
 En las variantes x86 la descarga automática se pospone si la laptop va con menos de 20 % de batería, si la conexión es de datos medidos o si el equipo está muy ocupado; `andromeda actualizar` no hace esas pausas.
 
-**Cuánto baja.** La imagen va en capas y el equipo solo descarga las que cambiaron. Lo de Andromeda va en cinco (el arranque, los programas del estudio, la lista de paquetes, el arte y lo propio), que salen idénticas mientras no cambien: un ajuste nuestro baja más o menos 1 MB, y una versión nueva de Ardour o de otro programa del estudio, unos 150 MB. Cuando Bazzite renueva su base, varias veces por semana, son entre 1 y 3 GB, igual que en Bazzite; el canal `stable` la renueva menos seguido.
+**Cuánto baja.** La imagen va en capas y el equipo solo descarga las que cambiaron. Lo de Andromeda va en seis (el arranque, los programas del estudio, la lista de paquetes, el arte, las listas de Agujero Negro y lo propio), que salen idénticas mientras no cambien: un ajuste nuestro baja más o menos 1 MB, y una versión nueva de Ardour o de otro programa del estudio, unos 150 MB. Cuando Bazzite renueva su base, varias veces por semana, son entre 1 y 3 GB, igual que en Bazzite; el canal `stable` la renueva menos seguido.
 
 Lo que no viaja en la imagen, y por eso una actualización no lo toca: tus archivos, tus ajustes y tus apps de Flatpak. Las apps se actualizan aparte (solas en las variantes x86; desde Discover en ARM).
 

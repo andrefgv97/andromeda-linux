@@ -7,7 +7,9 @@ y el anuncio nunca se pide. Si este programa se cae, resolved sigue solo: intern
 
 No tiene red ni guarda nombres: lleva la cuenta del día y nada más. La ventana y la terminal
 hablan con él por /run/andromeda-agujero/ventanilla; cambiar algo o mirar en vivo qué se traga
-es solo para quien está frente al equipo.
+es solo para quien está frente al equipo. Los números del día van además en el nombre de un
+archivo vacío, /run/andromeda/agujero.TRAGADAS.PREGUNTAS.PAUSA: así el widget se entera cuando
+cambian, sin estar preguntando.
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
@@ -32,6 +34,7 @@ from andromeda import agujero  # noqa: E402
 
 GANCHO = Path(os.environ.get("ANDROMEDA_AGUJERO_GANCHO", "/run/systemd/resolve.hook/io.andromedalinux.Agujero"))
 MEMORIA = Path(os.environ.get("ANDROMEDA_AGUJERO_MEMORIA", "/var/lib/andromeda-agujero/cuenta.json"))
+SENAL = Path(os.environ.get("ANDROMEDA_AGUJERO_SENAL", "/run/andromeda"))
 ASIENTOS = Path(os.environ.get("ANDROMEDA_AGUJERO_ASIENTOS", "/run/systemd/seats"))
 NO_EXISTE = 3                                    # el código de DNS para «ese nombre no existe»
 DIAS = 7
@@ -78,6 +81,7 @@ class Agujero:
         self.mirones = set()                     # quien tiene la ventana abierta y pidió ver los nombres
         self.cambio = True
         self.fin_de_pausa = None
+        self.senal = None
 
     # ── La cuenta ────────────────────────────────────────────────────────────
     @staticmethod
@@ -117,16 +121,31 @@ class Agujero:
                 "listas": {"version": self.ficha.get("version", ""), "cuantas": sum(lista.cuantas for _, lista in self.filtro.en_uso)}}
 
     async def publicar(self):
-        """La cuenta, a la vista: a lo más una vez por segundo, y solo si cambió."""
-        guardado = time.monotonic()
+        """La cuenta, a la vista: a lo más una vez por segundo, y solo si cambió (o cambió el día)."""
+        guardado, dia = time.monotonic(), date.today()
         while True:
-            if self.cambio:
-                self.cambio = False
-                escribir(agujero.CORRE / "cuenta.json", self.resumen(), 0o644)
+            if self.cambio or date.today() != dia:
+                self.cambio, dia = False, date.today()
+                self.senalar()
             if time.monotonic() - guardado > 600:
                 guardado = time.monotonic()
                 self.guardar()
             await asyncio.sleep(1)
+
+    def senalar(self):
+        hoy = self.hoy()
+        nueva = SENAL / f"agujero.{sum(hoy['por'].values())}.{hoy['preguntas']}.{self.puestos['pausa_hasta'] if self.en_pausa() else 0}"
+        try:
+            if self.senal is None:
+                for vieja in SENAL.glob("agujero.*"):
+                    vieja.unlink(missing_ok=True)
+                nueva.touch(0o644)
+            elif nueva != self.senal:
+                os.replace(self.senal, nueva)
+            self.senal = nueva
+        except OSError as e:
+            self.senal = None
+            print(f"no pude poner la señal: {e}", file=sys.stderr)
 
     # ── Ajustes ──────────────────────────────────────────────────────────────
     def en_pausa(self):
@@ -272,7 +291,7 @@ class Agujero:
         print(f"listo: {self.resumen()['listas']}", flush=True)
         await fin.wait()
         publica.cancel()
-        for ruta in (GANCHO, agujero.VENTANILLA, agujero.CORRE / "cuenta.json"):
+        for ruta in (GANCHO, agujero.VENTANILLA, *SENAL.glob("agujero.*")):
             ruta.unlink(missing_ok=True)
         for servidor in servidores:
             servidor.close()

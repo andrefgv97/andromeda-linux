@@ -15,6 +15,7 @@ COPY build_files /
 COPY system_files /system_files
 COPY pruebas /pruebas
 COPY keys /keys
+COPY listas /listas
 
 FROM ${BASE_IMAGE} AS base
 
@@ -55,6 +56,7 @@ COPY --from=construida /partes/arranque/ /
 COPY --from=construida /partes/programas/ /
 COPY --from=construida /partes/registro/ /
 COPY --from=construida /partes/arte/ /
+COPY --from=construida /partes/listas/ /
 COPY --from=construida /partes/andromeda/ /
 
 # Revisa que los pedazos juntos sean exactamente lo que se construyó y se probó, y que la

@@ -22,8 +22,8 @@ Item {
     property string nombre: ""
     property int anchoIdeal: 1080
     property int altoIdeal: 700
+    property bool conCielo: true                 // las que traen su propio fondo lo apagan
     default property alias contenido: sala.data
-    // Sin animaciones que se repiten: con las de Plasma apagadas o dibujando sin tarjeta gráfica.
     // Sin animaciones que se repiten: con las animaciones de Plasma apagadas o donde el procesador
     // dibuja todo (una máquina virtual sin aceleración gráfica).
     readonly property bool calma: Kirigami.Units.longDuration < 1 || GraphicsInfo.api === GraphicsInfo.Software || sinAceleracion
@@ -49,16 +49,22 @@ Item {
 
     Keys.onEscapePressed: cerrar()
 
-    Despegue.Fondo {
+    Loader {
         anchors.fill: parent
-        quieto: escenario.calma
-        recorrido: 1
-    }
+        active: escenario.conCielo
+        sourceComponent: Item {
+            Despegue.Fondo {
+                anchors.fill: parent
+                quieto: escenario.calma
+                recorrido: 1
+            }
 
-    // Un velo más: aquí el cielo es el fondo del trabajo, no el protagonista.
-    Rectangle {
-        anchors.fill: parent
-        color: Qt.rgba(0.03, 0.025, 0.09, 0.34)
+            // Un velo más: aquí el cielo es el fondo del trabajo, no el protagonista.
+            Rectangle {
+                anchors.fill: parent
+                color: Qt.rgba(0.03, 0.025, 0.09, 0.34)
+            }
+        }
     }
 
     Item {

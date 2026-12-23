@@ -72,6 +72,8 @@ class Partir(unittest.TestCase):
         os.link(o / "usr/lib/python/m.pyc", o / "usr/lib/python/m.opt-1.pyc")
         (o / "usr/lib/python/huella.pyc").write_bytes(b"\x0f\x0e\r\n" + struct.pack("<III", 1, 111, 222) + b"codigo")
         (o / "usr/share/dibujo.png").write_text("png")
+        (o / "usr/share/andromeda/agujero").mkdir(parents=True)
+        (o / "usr/share/andromeda/agujero/suave.bin").write_text("huellas")
         (o / "usr/share/enlace.png").symlink_to("dibujo.png")
         os.chown(o / "usr/share/dibujo.png", 5, 6)
         (o / "usr/share/programa").mkdir(mode=0o750)
@@ -99,6 +101,7 @@ class Partir(unittest.TestCase):
         self.assertEqual(self.archivos(partes / "arranque"), {"usr/lib/modules/7.0/initramfs.img"})
         self.assertEqual(self.archivos(partes / "registro"), {"usr/share/rpm/rpmdb.sqlite"})
         self.assertEqual(self.archivos(partes / "arte"), {"usr/share/dibujo.png", "usr/share/enlace.png"})
+        self.assertEqual(self.archivos(partes / "listas"), {"usr/share/andromeda/agujero/suave.bin"})
         self.assertEqual(
             self.archivos(partes / "andromeda"),
             {"usr/bin/cambia", "usr/share/era-carpeta", "usr/share/era-enlace/nuevo", "usr/lib/python/huella.pyc", "usr/share/con espacio\ny salto"},

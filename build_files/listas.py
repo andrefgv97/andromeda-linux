@@ -84,7 +84,9 @@ def quitar_lo_intocable(lista, clave):
 def main():
     destino = Path(sys.argv[1])
     destino.mkdir(parents=True, exist_ok=True)
-    listas, version = {}, ""
+    # Primero se baja y se revisa todo; hasta el final se escribe. Si algo falla, lo que hubiera
+    # en la carpeta (las de la semana pasada) sigue completo.
+    listas, version, licencia = {}, "", bajar("LICENSE")
     for clave, (suya, menos, mas) in CUALES.items():
         texto = bajar(f"adblock/{suya}.txt")
         lista = nombres(texto)
@@ -102,7 +104,7 @@ def main():
     for clave, lista in listas.items():
         (destino / f"{clave}.bin").write_bytes(agujero.armar(lista))
         ficha["cuantas"][clave] = agujero.Lista(destino / f"{clave}.bin").cuantas
-    (destino / "LICENCIA.txt").write_text(bajar("LICENSE"), encoding="utf-8")
+    (destino / "LICENCIA.txt").write_text(licencia, encoding="utf-8")
     # Al final: si esto existe, todo lo demás está completo.
     (destino / "listas.json").write_text(json.dumps(ficha, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(ficha, ensure_ascii=False))

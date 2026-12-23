@@ -8,11 +8,13 @@ Documentation=https://github.com/andrefgv97/andromeda-linux
 [Service]
 Type=notify
 ExecStart=/usr/libexec/andromeda-agujero
+ExecStopPost=-/usr/bin/find /run/andromeda -maxdepth 1 -name agujero.* -delete
 Restart=on-failure
 RestartSec=2
 # Resolved busca aquí a quién preguntarle.
 RuntimeDirectory=systemd/resolve.hook andromeda-agujero
 RuntimeDirectoryPreserve=yes
+ReadWritePaths=-/run/andromeda
 StateDirectory=andromeda-agujero
 StateDirectoryMode=0700
 ConfigurationDirectory=andromeda

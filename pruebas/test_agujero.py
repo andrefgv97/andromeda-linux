@@ -119,11 +119,13 @@ class DePuntaAPunta(unittest.TestCase):
         c = self.c = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (c / "listas").mkdir()
         (c / "corre").mkdir()
+        (c / "senal").mkdir()
+        (c / "senal/agujero.9.9.0").touch()      # la que dejó uno que se cayó
         con_listas(c / "listas")
         ayer = (date.today() - timedelta(days=1)).isoformat()
         (c / "cuenta.json").write_text(json.dumps({"dias": {ayer: {"preguntas": 40, "por": {"anuncios": 12, "rara": 3}}, "2020-01-01": {"preguntas": 1, "por": {}}}}))
         self.entorno = {**os.environ, "ANDROMEDA_PYTHON": str(PYTHON), "ANDROMEDA_AGUJERO_LISTAS": str(c / "listas"), "ANDROMEDA_AGUJERO_AJUSTES": str(c / "etc/agujero.json"),
-                        "ANDROMEDA_AGUJERO_CORRE": str(c / "corre"), "ANDROMEDA_AGUJERO_GANCHO": str(c / "gancho"), "ANDROMEDA_AGUJERO_MEMORIA": str(c / "cuenta.json")}
+                        "ANDROMEDA_AGUJERO_CORRE": str(c / "corre"), "ANDROMEDA_AGUJERO_GANCHO": str(c / "gancho"), "ANDROMEDA_AGUJERO_SENAL": str(c / "senal"), "ANDROMEDA_AGUJERO_MEMORIA": str(c / "cuenta.json")}
         self.proceso = subprocess.Popen([sys.executable, "-B", str(RAIZ / "usr/libexec/andromeda-agujero")], env=self.entorno, stdout=subprocess.PIPE, text=True)
         self.addCleanup(self.proceso.stdout.close)
         self.addCleanup(self.proceso.wait)
@@ -196,12 +198,14 @@ class DePuntaAPunta(unittest.TestCase):
         # Todo quedó escrito, y ningún nombre de los que se preguntaron.
         self.assertEqual(json.loads((self.c / "etc/agujero.json").read_text())["nivel"], "suave")
         time.sleep(1.2)
-        self.assertGreater(json.loads((self.c / "corre/cuenta.json").read_text())["tragadas"], 3)
+        senal, = (self.c / "senal").iterdir()    # siempre una sola
+        _, tragadas, preguntas, pausa = senal.name.split(".")
+        self.assertEqual((int(tragadas), int(preguntas), int(pausa)), (5, 10, 0))
         self.proceso.terminate()
         self.assertEqual(self.proceso.wait(5), 0)
         guardado = (self.c / "cuenta.json").read_text()
         self.assertNotRegex(guardado, r"\.(com|top|red|net)")
-        self.assertFalse((self.c / "gancho").exists() or (self.c / "corre/ventanilla").exists())
+        self.assertFalse((self.c / "gancho").exists() or (self.c / "corre/ventanilla").exists() or list((self.c / "senal").iterdir()))
 
     def test_aguanta_basura(self):
         for basura in (b"hola\0", b"[]\0", b'{"method": 7}\0', b"x" * 70000):
