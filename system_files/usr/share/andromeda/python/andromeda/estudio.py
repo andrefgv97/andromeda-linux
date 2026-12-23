@@ -52,6 +52,11 @@ def ruta_resultado():
     return comun.carpeta_estado() / "estudio-prueba.json"
 
 
+def ruta_reinicio():
+    """Marca de que el arranque ya se arregló y falta reiniciar. Vive en la sesión: al reiniciar se va sola."""
+    return comun.carpeta_sesion() / "estudio-reinicia"
+
+
 def _guardado(ruta):
     datos = comun.leer_json(ruta)
     return datos if isinstance(datos, dict) else {}
@@ -287,6 +292,8 @@ def revisar(activo=None, lista=None):
                                            "In a virtual machine the clock belongs to the computer running it."))
     elif not argumentos_que_faltan():
         punto("nucleo", nombre, "bien", t("Le da paso al audio de inmediato.", "It lets audio through right away."))
+    elif ruta_reinicio().exists():
+        punto("nucleo", nombre, "aviso", t("Ya quedó: entra al reiniciar el equipo.", "All set: it takes effect after a restart."))
     else:
         punto("nucleo", nombre, "aviso", t("Todavía arranca sin la baja latencia.", "It still boots without low latency."), "arranque")
 
@@ -331,7 +338,7 @@ def revisar(activo=None, lista=None):
         punto("interfaz", nombre, "aviso", t("No hay ninguna entrada de audio conectada.", "No audio input is connected."))
 
     if virtual:
-        punto("virtual", t("Máquina virtual", "Virtual machine"), "aviso",
-              t(f"Aquí el buffer se queda en {BUFFER_VIRTUAL}. Para grabar de verdad hace falta un equipo real.",
-                f"Here the buffer stays at {BUFFER_VIRTUAL}. To really record you need a real computer."))
+        punto("virtual", t("Virtual", "Virtual"), "aviso",
+              t(f"En una máquina virtual el buffer se queda en {BUFFER_VIRTUAL}. Para grabar hace falta un equipo real.",
+                f"In a virtual machine the buffer stays at {BUFFER_VIRTUAL}. To record you need a real computer."))
     return puntos

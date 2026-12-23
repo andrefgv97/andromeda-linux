@@ -30,22 +30,30 @@ Item {
                      color: a.cortes > 0 ? alerta : fosforo, parte: a.total ? a.segundo / a.total : 0 };
         }
         if (r.leyendo) {
-            return { titulo: r.leyendo.nombre, texto: r.leyendo.texto, color: r.leyendo.como === "aviso" || r.leyendo.como === "mal" ? alerta : fosforo };
+            return { titulo: r.leyendo.nombre, texto: r.leyendo.texto + (r.leyendo.arreglo ? Estilo.t(" Toca la luz para arreglarlo.", " Click the light to fix it.") : ""), color: r.leyendo.como === "aviso" || r.leyendo.como === "mal" ? alerta : fosforo };
         }
         if (r.cambiando === "on") {
             return { titulo: Estilo.t("Calentando…", "Warming up…"), texto: Estilo.t("Avisos callados, procesador al máximo.", "Notifications off, processor at full speed."), color: fosforo };
         }
         if (r.encendido && r.corteReciente) {
+            const quien = e.culpable ? e.culpable + Estilo.t(" llegó tarde. ", " was late. ") : "";
             return { titulo: Estilo.t("Hubo un corte", "There was a dropout"), color: alerta,
-                     texto: e.culpable ? e.culpable + Estilo.t(" llegó tarde. Si se repite, sube el buffer.", " was late. If it happens again, raise the buffer.")
-                                       : Estilo.t("Si se repite, sube el buffer un tope.", "If it happens again, raise the buffer one step.") };
+                     texto: quien + (e.virtual || r.pedido >= r.topes[r.topes.length - 1]
+                                     ? Estilo.t("Si se repite, cierra lo que no uses.", "If it happens again, close what you are not using.")
+                                     : Estilo.t("Si se repite, sube el buffer un tope.", "If it happens again, raise the buffer one step.")) };
         }
         if (r.encendido && e.virtual) {
             return { titulo: Estilo.t("Encendido", "On"), texto: Estilo.t("Máquina virtual: aquí el buffer se queda en 1024.", "Virtual machine: here the buffer stays at 1024."), color: fosforo };
         }
+        const falla = r.puntos.find((p) => p.como === "mal");
+        if (r.encendido && falla) {
+            return { titulo: Estilo.t("Encendido, pero falta algo", "On, but something is off"), texto: falla.texto, color: alerta };
+        }
         if (r.encendido) {
             return { titulo: e.graba ? Estilo.t("Grabando", "Recording") : Estilo.t("Listo para grabar", "Ready to record"),
-                     texto: Estilo.t("Sin avisos ni actualizaciones; la pantalla no se apaga.", "No notifications or updates; the screen stays on."), color: fosforo };
+                     texto: !e.cortes ? Estilo.t("Sin avisos, sin actualizaciones y sin bloqueo.", "No notifications, no updates, no screen lock.")
+                          : e.cortes === 1 ? Estilo.t("Hubo 1 corte desde que lo encendiste.", "There was 1 dropout since you turned it on.")
+                          : Estilo.t("Van ", "") + e.cortes + Estilo.t(" cortes desde que lo encendiste.", " dropouts since you turned it on."), color: fosforo };
         }
         if (r.resultado && r.resultado.titulo) {
             return { titulo: r.resultado.titulo, texto: r.resultado.texto, color: r.resultado.veredicto === "cortes" ? alerta : fosforo };
@@ -86,7 +94,6 @@ Item {
         font { family: Estilo.letra; pixelSize: 13; weight: Font.Medium }
         lineHeight: 1.02
         wrapMode: Text.WordWrap
-        maximumLineCount: 2
         elide: Text.ElideRight
         fontSizeMode: Text.Fit
         minimumPixelSize: 11

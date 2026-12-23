@@ -15,6 +15,8 @@ menu.writeConfig("global", "Alt+F1");
 
 barra.addWidget("org.kde.plasma.appmenu");
 barra.addWidget("org.kde.plasma.panelspacer");
+// La luz del Modo Estudio: un clic y el equipo se dedica a grabar.
+barra.addWidget("org.andromeda.estudio");
 barra.addWidget("org.kde.plasma.systemtray");
 
 const reloj = barra.addWidget("org.kde.plasma.digitalclock");

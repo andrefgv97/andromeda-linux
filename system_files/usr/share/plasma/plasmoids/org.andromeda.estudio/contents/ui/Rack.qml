@@ -25,12 +25,15 @@ Item {
     signal alternar(bool valor)
     signal elegir(int buffer)
     signal probar()
+    signal arreglar()
     signal abrir(string programa)
 
     // La palanca responde al dedo; los bulbos y la joya, al equipo.
     readonly property bool arriba: cambiando === "on" || (encendido && cambiando !== "off")
     readonly property var topes: [64, 128, 256, 512]
     readonly property int pedido: estado.pedido || 128
+    // Durante la prueba la perilla gira sola a cada tamaño.
+    readonly property int marcado: avance && topes.includes(avance.buffer) ? avance.buffer : pedido
     readonly property color crema: "#F1EBDA"
     property var leyendo: null               // la luz de la revisión que se está mirando
 
@@ -125,9 +128,7 @@ Item {
     Text {
         x: 326; y: 259; width: 210
         horizontalAlignment: Text.AlignHCenter
-        text: rack.encendido && rack.estado.cortes > 0
-              ? (rack.estado.cortes === 1 ? Estilo.t("MIN SIN CORTES · HUBO 1", "CLEAN MIN · 1 DROPOUT") : Estilo.t("MIN SIN CORTES · HUBO ", "CLEAN MIN · ") + rack.estado.cortes + Estilo.t("", " DROPOUTS"))
-              : Estilo.t("MINUTOS SIN CORTES", "MINUTES WITHOUT DROPOUTS")
+        text: Estilo.t("MINUTOS SIN CORTES", "MINUTES WITHOUT DROPOUTS")
         color: rack.crema
         font.family: Estilo.letra
         font.pixelSize: 11
@@ -140,11 +141,11 @@ Item {
         id: perilla
         x: 548; y: 46; width: 160; height: 216
         activeFocusOnTab: true
-        readonly property int tope: Math.max(0, rack.topes.indexOf(rack.pedido))
+        readonly property int tope: Math.max(0, rack.topes.indexOf(rack.marcado))
 
         function mover(pasos) {
             const nuevo = Math.max(0, Math.min(rack.topes.length - 1, tope + pasos));
-            if (nuevo !== tope) {
+            if (nuevo !== tope && !rack.avance) {
                 rack.elegir(rack.topes[nuevo]);
             }
         }
@@ -177,7 +178,7 @@ Item {
             cursorShape: Qt.PointingHandCursor
             property real acumulado: 0
             // Un clic a la derecha de la perilla sube un tope; a la izquierda, lo baja.
-            onClicked: (m) => { perilla.forceActiveFocus(); perilla.mover(m.x > width / 2 ? 1 : -1); }
+            onClicked: (m) => perilla.mover(m.x > width / 2 ? 1 : -1)
             onWheel: (r) => {
                 acumulado += r.angleDelta.y;
                 if (Math.abs(acumulado) >= 120) {
@@ -194,8 +195,8 @@ Item {
                 required property int index
                 required property int modelData
                 readonly property real angulo: (-66 + 44 * index) * Math.PI / 180
-                x: 80 + 74 * Math.sin(angulo) - width / 2
-                y: 80 - 74 * Math.cos(angulo) - height / 2
+                x: 80 + 77 * Math.sin(angulo) - width / 2
+                y: 80 - 75 * Math.cos(angulo) - height / 2
                 text: modelData
                 color: index === perilla.tope ? "#FFFFFF" : rack.crema
                 opacity: index === perilla.tope ? 1 : 0.8
@@ -207,7 +208,7 @@ Item {
                     anchors.fill: parent
                     anchors.margins: -9
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: rack.elegir(numero.modelData)
+                    onClicked: if (!rack.avance) rack.elegir(numero.modelData)
                 }
             }
         }
@@ -226,7 +227,7 @@ Item {
         Text {
             y: 174; width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            readonly property int real: rack.encendido ? (rack.estado.buffer || rack.pedido) : rack.pedido
+            readonly property int real: rack.avance ? rack.avance.buffer : rack.encendido ? (rack.estado.buffer || rack.pedido) : rack.pedido
             text: real + " · " + (Math.round(10000 * real / (rack.estado.tasa || 48000)) / 10) + " ms"
             color: "#FFFFFF"
             font.family: Estilo.letra
@@ -256,7 +257,7 @@ Item {
         activeFocusOnTab: true
 
         Rectangle {
-            x: 6; y: 12; width: 68; height: 120; radius: 12
+            x: 6; y: 18; width: 68; height: 112; radius: 12
             color: "transparent"
             border.width: palanca.activeFocus ? 2 : 0
             border.color: Estilo.cian
@@ -267,7 +268,7 @@ Item {
         Text {
             width: parent.width; y: 2
             horizontalAlignment: Text.AlignHCenter
-            text: Estilo.t("GRABAR", "RECORD")
+            text: Estilo.t("ENCENDIDO", "ON")
             color: rack.arriba ? "#FFFFFF" : rack.crema
             opacity: rack.arriba ? 1 : 0.75
             font { family: Estilo.letra; pixelSize: 11; weight: Font.DemiBold; letterSpacing: 1 }
@@ -284,7 +285,7 @@ Item {
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
-            onClicked: { palanca.forceActiveFocus(); rack.alternar(!rack.encendido); }
+            onClicked: rack.alternar(!rack.encendido)
         }
 
         Keys.onSpacePressed: rack.alternar(!rack.encendido)
@@ -303,7 +304,9 @@ Item {
         readonly property bool hay: !!punto && punto.como === "bien"
         readonly property string nombre: hay ? punto.texto : (rack.encendido && rack.estado.interfaz ? rack.estado.interfaz : Estilo.t("Sin interfaz", "No interface"))
 
+        // El cable cuelga por enfrente y se sale de la ventana, mida lo que mida.
         Image { x: 58; y: 332; width: 76; height: 226; source: rack.imagen("enchufe"); visible: parent.hay }
+        Image { x: 78; y: 558; width: 40; height: 1600; source: rack.imagen("cable"); fillMode: Image.TileVertically; visible: parent.hay }
 
         Image {
             x: 126; y: 341; width: 150; height: 30
@@ -345,6 +348,7 @@ Item {
                 id: luz
                 required property var modelData
                 readonly property var archivos: ({ bien: "luz-verde", aviso: "luz-ambar", mal: "luz-roja", igual: "luz-apagada" })
+                readonly property bool arreglable: modelData.arreglo !== ""
                 width: 350 / Math.max(1, Math.min(5, rack.puntos.length))
                 height: 62
                 activeFocusOnTab: true
@@ -366,12 +370,17 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     hoverEnabled: true
+                    cursorShape: luz.arreglable ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onEntered: rack.leyendo = luz.modelData
                     onExited: rack.leyendo = null
+                    onClicked: if (luz.arreglable) rack.arreglar()
                 }
 
-                Accessible.role: Accessible.StaticText
+                Keys.onSpacePressed: if (arreglable) rack.arreglar()
+                Keys.onReturnPressed: if (arreglable) rack.arreglar()
+                Accessible.role: arreglable ? Accessible.Button : Accessible.StaticText
                 Accessible.name: modelData.nombre + ": " + modelData.texto
+                Accessible.onPressAction: if (arreglable) rack.arreglar()
             }
         }
     }
@@ -398,7 +407,7 @@ Item {
             font { family: Estilo.letra; pixelSize: 18; weight: Font.DemiBold }
         }
         Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 9; color: "transparent"; border.width: pulsador.activeFocus ? 2 : 0; border.color: Estilo.cian }
-        MouseArea { id: toque; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { pulsador.forceActiveFocus(); rack.probar(); } }
+        MouseArea { id: toque; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: rack.probar() }
 
         Keys.onSpacePressed: rack.probar()
         Keys.onReturnPressed: rack.probar()
@@ -425,7 +434,7 @@ Item {
 
     // ── Los programas ──
     Row {
-        x: 174; y: 493
+        x: 126; y: 493
         spacing: 12
 
         Repeater {

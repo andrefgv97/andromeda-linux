@@ -22,6 +22,10 @@
       <label>Stay still when the desktop is drawn without graphics acceleration (virtual machines)</label>
       <default>true</default>
     </entry>
+    <entry name="PausarEnEstudio" type="Bool">
+      <label>Stay still while Studio Mode is on</label>
+      <default>true</default>
+    </entry>
   </group>
 
 </kcfg>

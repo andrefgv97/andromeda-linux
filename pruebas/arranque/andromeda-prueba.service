@@ -1,0 +1,14 @@
+[Unit]
+Description=Prueba de arranque de Andromeda
+After=systemd-user-sessions.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/bash /usr/libexec/andromeda-prueba
+# Directo al puerto serie, con escrituras que esperan: por el diario las líneas largas se cortan.
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/ttyS0
+
+[Install]
+WantedBy=multi-user.target

@@ -136,17 +136,29 @@ def cmd_revisar(banderas):
     print()
 
 
-def cmd_arreglar():
+def cmd_arreglar(banderas):
     """Los argumentos de arranque llegan solos con la imagen; esto es para equipos donde no entraron."""
+    en_json = "--json" in banderas
     faltan = estudio.argumentos_que_faltan()
     if not faltan:
-        print(t("No falta nada: el arranque ya trae la baja latencia.", "Nothing is missing: it already boots with low latency."))
+        texto = t("No falta nada: el arranque ya trae la baja latencia.", "Nothing is missing: it already boots with low latency.")
+        print(json.dumps({"listo": True, "texto": texto}, ensure_ascii=False) if en_json else texto)
         return
-    print(t(f"Falta en el arranque: {' '.join(faltan)}", f"Missing at boot: {' '.join(faltan)}"))
-    hecho = subprocess.run(["rpm-ostree", "kargs", *(f"--append-if-missing={a}" for a in faltan)])
-    if hecho.returncode != 0:
-        comun.salir("No se pudo cambiar el arranque.", "Could not change the boot settings.")
-    print(f"{Color.verde}{t('Listo. Reinicia para que entre.', 'Done. Restart to apply it.')}{Color.fin}")
+    if not en_json:
+        print(t(f"Falta en el arranque: {' '.join(faltan)}", f"Missing at boot: {' '.join(faltan)}"))
+    try:
+        hecho = subprocess.run(["rpm-ostree", "kargs", *(f"--append-if-missing={a}" for a in faltan)], capture_output=en_json).returncode == 0
+    except OSError:
+        hecho = False
+    if not hecho:
+        texto = t("No se pudo cambiar el arranque.", "Could not change the boot settings.")
+        if en_json:
+            print(json.dumps({"listo": False, "error": texto}, ensure_ascii=False))
+            return
+        comun.salir(texto, texto)
+    estudio.ruta_reinicio().touch()
+    texto = t("Listo. Reinicia para que entre.", "Done. Restart to apply it.")
+    print(json.dumps({"listo": True, "texto": texto}, ensure_ascii=False) if en_json else f"{Color.verde}{texto}{Color.fin}")
 
 
 # ── La prueba de sonido ──────────────────────────────────────────────────────
@@ -199,7 +211,8 @@ def cmd_probar(banderas, segundos):
     if en_json:
         print(json.dumps(resultado, ensure_ascii=False))
         return
-    print("\r" + " " * 60 + "\r", end="")
+    if sys.stdout.isatty():
+        print("\r" + " " * 60 + "\r", end="")
     if "error" in resultado:
         comun.salir(resultado["error"], resultado["error"])
     for paso in resultado["escalones"]:
@@ -270,7 +283,7 @@ def main():
     elif orden in ("revisar", "check"):
         cmd_revisar(banderas)
     elif orden in ("arreglar", "fix"):
-        cmd_arreglar()
+        cmd_arreglar(banderas)
     elif orden == "servir":
         from andromeda import estudio_servicio
         estudio_servicio.servir()

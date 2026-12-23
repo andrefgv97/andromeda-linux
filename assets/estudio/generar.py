@@ -351,7 +351,7 @@ def enchufe():
     """El plug de la guitarra, en ángulo: tapa la entrada y el cable cuelga hacia abajo."""
     w, h = 76 * E, 226 * E
     cx = w / 2
-    cable = f"M{cx} 92 C{cx} 190 {cx - 26} 230 {cx - 14} 330 C{cx - 8} 380 {cx + 4} 410 {cx + 2} 460"
+    cable = f"M{cx} 92 C{cx} 190 {cx - 26} 230 {cx - 14} 330 C{cx - 6} 372 {cx + 2} 400 {cx + 2} 460"
     a = svg(w, h, f"""<path d="{cable}" stroke="#000" stroke-width="24" fill="none" opacity=".55" filter="url(#b5)" transform="translate(9 8)"/>
       <path d="{cable}" stroke="#1B1230" stroke-width="21" fill="none"/><path d="{cable}" stroke="#3E2D66" stroke-width="13" fill="none"/>
       <path d="{cable}" stroke="#8C74C8" stroke-width="3.500" fill="none" opacity=".8" transform="translate(-4 0)"/>
@@ -359,6 +359,9 @@ def enchufe():
       <rect x="{cx - 38}" y="8" width="76" height="84" rx="22" fill="url(#cromo)"/><rect x="{cx - 37}" y="9" width="74" height="82" rx="21" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.600"/><circle cx="{cx}" cy="48" r="17" fill="url(#cromoh)"/><circle cx="{cx}" cy="48" r="16.500" fill="none" stroke="#1E1936" stroke-opacity=".6"/>
       <path d="M{cx - 10} 48 h20" stroke="#1A1532" stroke-width="4.500" stroke-linecap="round" transform="rotate(-28 {cx} 48)"/>""", CROMO + metal("hule", "#4A4360", "#1C1828", "#0A0812", 0, 0, 1, 0))
     guardar(a, "enchufe")
+    # Lo que sigue del cable, recto, para repetirlo hacia abajo: el último renglón de la imagen.
+    franja = np.repeat(a[-6:-5, 20 * E:60 * E], 16, axis=0)
+    guardar(franja, "cable")
 
 
 def cinta():

@@ -10,6 +10,7 @@ path = [
     "assets/sudo3d/Sudo.blend",
     "assets/sudo3d/Sudo.glb",
     "system_files/usr/share/plasma/plasmoids/org.andromeda.despegue/contents/images/sudo-*.png",
+    "system_files/usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images/calcomania.png",
 ]
 SPDX-FileCopyrightText = "2026 Andromeda Phantom"
 SPDX-License-Identifier = "CC-BY-NC-4.0"

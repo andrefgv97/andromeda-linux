@@ -36,8 +36,7 @@ PlasmoidItem {
     property var resultado: null                 // la última prueba
     property var puntos: []                      // la revisión del equipo
     property string aviso: ""
-    property int cortesVistos: 0
-    property real corteReciente: 0
+    property bool corteReciente: false           // hubo un corte hace menos de nueve segundos
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     Plasmoid.icon: "andromeda-estudio"
@@ -72,11 +71,12 @@ PlasmoidItem {
         if (d.activo === undefined) {
             return;
         }
-        if (d.activo && d.cortes > cortesVistos) {
-            corteReciente = Date.now();
+        const falta = d.activo && d.ultimo ? 9000 - (Date.now() - 1000 * d.ultimo) : 0;
+        corteReciente = falta > 0;
+        if (corteReciente) {
+            olvidarCorte.interval = falta;
             olvidarCorte.restart();
         }
-        cortesVistos = d.activo ? d.cortes : 0;
         estado = d;
     }
 
@@ -132,6 +132,14 @@ PlasmoidItem {
                 puntos = d.puntos || puntos;
             }
             leer();
+        });
+    }
+
+    // Las luces que se pueden arreglar desde aquí (por ahora, el arranque) se arreglan con un clic.
+    function arreglar() {
+        ordenes.leer([programa, "arreglar", "--json"], (d) => {
+            avisar(d.texto || d.error || Estilo.t("No se pudo arreglar.", "It could not be fixed."));
+            revisar();
         });
     }
 
@@ -201,7 +209,7 @@ PlasmoidItem {
     }
 
     Timer { id: olvidarAviso; interval: 7000; onTriggered: raiz.aviso = "" }
-    Timer { id: olvidarCorte; interval: 9000; onTriggered: raiz.corteReciente = 0 }
+    Timer { id: olvidarCorte; onTriggered: raiz.corteReciente = false }
 
     compactRepresentation: MouseArea {
         id: piloto
@@ -250,7 +258,7 @@ PlasmoidItem {
             height: width
             radius: width / 2
             color: "#FF4D6D"
-            opacity: raiz.encendido && raiz.corteReciente > 0 ? 0.78 : 0
+            opacity: raiz.encendido && raiz.corteReciente ? 0.78 : 0
             Behavior on opacity { NumberAnimation { duration: 300 } }
         }
 
@@ -293,10 +301,11 @@ PlasmoidItem {
             resultado: raiz.resultado
             puntos: raiz.puntos
             aviso: raiz.aviso
-            corteReciente: raiz.corteReciente > 0
+            corteReciente: raiz.corteReciente
             onAlternar: (valor) => raiz.encender(valor)
             onElegir: (buffer) => raiz.elegir(buffer)
             onProbar: raiz.probar()
+            onArreglar: raiz.arreglar()
             onAbrir: (programa) => raiz.abrir(programa)
         }
     }

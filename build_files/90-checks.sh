@@ -248,6 +248,64 @@ if [[ -z "${ROOT}" ]]; then
     [[ "$(systemctl is-enabled auditd.service 2>/dev/null || true)" != "enabled" ]] || echo "auditd viene encendido de la base"
 fi
 
+# Modo Estudio: su programa, su rack, sus permisos de tiempo real y los programas de audio.
+[[ -x "${ROOT}/usr/bin/andromeda-estudio" ]]
+for archivo in /usr/bin/andromeda-estudio /usr/share/andromeda/python/andromeda/estudio{,_servicio,_prueba}.py; do
+    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${archivo}"
+done
+rack=/usr/share/plasma/plasmoids/org.andromeda.estudio
+[[ "$(jq -r '.KPlugin.Id' "${ROOT}${rack}/metadata.json")" == org.andromeda.estudio ]]
+for archivo in main Rack Rueda Pantalla Tecla; do
+    [[ -s "${ROOT}${rack}/contents/ui/${archivo}.qml" ]]
+done
+# Todas las imágenes que nombra el rack están (y las que se arman con un nombre).
+while read -r imagen; do
+    if [[ ! -s "${ROOT}${rack}/contents/images/${imagen}.png" ]]; then
+        echo "::error::Al rack del Modo Estudio le falta la imagen ${imagen}.png" >&2
+        exit 1
+    fi
+done < <(grep -hoE '(imagen\("|images/)[a-z-]+' "${ROOT}${rack}"/contents/ui/*.qml | sed -E 's/^(imagen\("|images\/)//' | sort -u
+    printf '%s\n' luz-verde luz-ambar luz-roja luz-apagada joya-encendida palanca-arriba probar-encendido rueda-segundos)
+[[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-estudio.svg" ]]
+grep -q '^Exec=/usr/libexec/andromeda-ventana estudio' "${ROOT}/usr/share/applications/andromeda-estudio.desktop"
+grep -q '^Exec=/usr/bin/andromeda-estudio alternar --aviso' "${ROOT}/usr/share/kglobalaccel/org.andromeda.estudio.desktop"
+grep -q 'addWidget("org.andromeda.estudio")' "${ROOT}${lnf}/contents/layouts/org.kde.plasma.desktop-layout.js"
+for plano in "${fondo}" "${lluvia}"; do
+    [[ -s "${ROOT}${plano}/contents/ui/Estudio.qml" ]]
+    grep -q '<entry name="PausarEnEstudio" type="Bool">' "${ROOT}${plano}/contents/config/main.xml"
+done
+# El modo lo enciende la persona: su servicio viene apagado.
+estado="$(systemctl --root="${ROOT:-/}" --global is-enabled andromeda-estudio.service 2>/dev/null || true)"
+if [[ "${estado}" =~ ^(enabled|enabled-runtime|linked)$ ]]; then
+    echo "andromeda-estudio.service quedó encendido y debe venir apagado" >&2
+    exit 1
+fi
+# La baja latencia de fábrica: el arranque, los permisos y que las actualizaciones esperen.
+python3 -c 'import sys, tomllib; d = tomllib.load(open(sys.argv[1], "rb")); assert d["kargs"] == ["preempt=full", "threadirqs"] and d["match-architectures"] == ["x86_64"]' \
+    "${ROOT}/usr/lib/bootc/kargs.d/20-andromeda-estudio.toml"
+grep -Eq '^1000:60000\s+-\s+rtprio\s+70$' "${ROOT}/etc/security/limits.d/26-andromeda-estudio.conf"
+grep -q 'cpu_dma_latency.*uaccess' "${ROOT}/usr/lib/udev/rules.d/70-andromeda-estudio.rules"
+for unidad in uupd rpm-ostreed-automatic; do
+    grep -qx 'ConditionPathExistsGlob=!/run/user/\*/andromeda-estudio/activo' "${ROOT}/usr/lib/systemd/system/${unidad}.service.d/20-andromeda-estudio.conf"
+done
+if [[ -z "${ROOT}" ]]; then
+    for orden in ardour9 guitarix qpwgraph cyclictest pw-top pw-dump pw-metadata pipewire stdbuf kstart tuned-ppd; do
+        command -v "${orden}" >/dev/null || [[ -x "/usr/sbin/${orden}" ]]
+    done
+    # Lo que abren las teclas del rack.
+    for programa in ardour9 guitarix org.rncbc.qpwgraph; do
+        [[ -s "/usr/share/applications/${programa}.desktop" ]]
+    done
+    # Los programas de audio encuentran el JACK de PipeWire, no otro.
+    jack="$(ldconfig -p | awk '/libjack\.so\.0 \(libc6,(x86-64|AArch64)\)/ && !camino { camino = $NF } END { print camino }')"
+    [[ "${jack}" == */pipewire-*/jack/* ]]
+    # El núcleo acepta los argumentos de arranque (solo se ponen en x86_64).
+    if [[ "$(uname -m)" == x86_64 && -s "${nucleo%/vmlinuz}/config" ]]; then
+        grep -qx 'CONFIG_PREEMPT_DYNAMIC=y' "${nucleo%/vmlinuz}/config"
+        grep -qx 'CONFIG_IRQ_FORCED_THREADING=y' "${nucleo%/vmlinuz}/config"
+    fi
+fi
+
 # Los seis temas de sonido traen todos sus sonidos (y los enlaces apuntan a archivos reales).
 for tema in cosmico cristal metal papel lino consola; do
     [[ -s "${ROOT}/usr/share/sounds/andromeda-${tema}/index.theme" ]]

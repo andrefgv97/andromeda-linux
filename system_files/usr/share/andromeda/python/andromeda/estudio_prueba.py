@@ -156,20 +156,20 @@ def conclusion(resultados, virtual=False):
     if virtual:
         cortes = sum(resultados.values())
         return {"veredicto": "virtual", "aguanta": 0, "recomendado": estudio.BUFFER,
-                "titulo": t("Funciona, pero aquí no se puede medir", "It works, but it cannot be measured here"),
-                "texto": t(f"Esto es una máquina virtual: el sonido pasa por la otra computadora ({cortes} cortes en la prueba). Repítela en tu PC.",
-                           f"This is a virtual machine: sound goes through the other computer ({cortes} dropouts in the test). Try again on your PC.")}
+                "titulo": t("Aquí no se puede medir", "Cannot be measured here"), "cortes": cortes,
+                "texto": t("En una máquina virtual el sonido pasa por la otra computadora. Repítela en un equipo real.",
+                           "In a virtual machine, sound goes through the other computer. Try again on a real one.")}
     if not limpios:
         return {"veredicto": "cortes", "aguanta": 0, "recomendado": estudio.BUFFERS[-1],
-                "titulo": t("Hay cortes en todos los tamaños", "Dropouts at every size"),
-                "texto": t("Revisa los puntos en amarillo o rojo, cierra lo que no uses y vuelve a probar.",
+                "titulo": t("Cortes en todos los tamaños", "Dropouts at every size"),
+                "texto": t("Revisa las luces en amarillo o rojo, cierra lo que no uses y vuelve a probar.",
                            "Check the yellow or red lights, close what you are not using and try again.")}
     aguanta = limpios[0]
     if aguanta < estudio.BUFFER:
         return {"veredicto": "listo", "aguanta": aguanta, "recomendado": estudio.BUFFER,
                 "titulo": t("Listo para grabar", "Ready to record"),
-                "texto": t(f"Aguantó {aguanta} muestras ({ms(aguanta)} ms) sin un solo corte. Quédate en {estudio.BUFFER}: así les dejas aire a tus efectos.",
-                           f"It held {aguanta} samples ({ms(aguanta)} ms) without a single dropout. Stay at {estudio.BUFFER}: it leaves room for your effects.")}
+                "texto": t(f"Aguantó {aguanta} muestras ({ms(aguanta)} ms) sin cortes. Quédate en {estudio.BUFFER}: les deja aire a tus efectos.",
+                           f"It held {aguanta} samples ({ms(aguanta)} ms) with no dropouts. Stay at {estudio.BUFFER}: your effects need the room.")}
     if aguanta == estudio.BUFFER:
         return {"veredicto": "listo", "aguanta": aguanta, "recomendado": aguanta,
                 "titulo": t("Listo para grabar", "Ready to record"),
@@ -177,8 +177,8 @@ def conclusion(resultados, virtual=False):
                            f"{aguanta} samples ({ms(aguanta)} ms) without a single dropout. Any lower and it breaks up.")}
     return {"veredicto": "holgado", "aguanta": aguanta, "recomendado": aguanta,
             "titulo": t(f"Mejor con {aguanta}", f"Better at {aguanta}"),
-            "texto": t(f"Con {aguanta} muestras ({ms(aguanta)} ms) no hubo cortes; con menos, sí. Sirve para grabar, con un poco más de retraso al tocar.",
-                       f"At {aguanta} samples ({ms(aguanta)} ms) there were no dropouts; with fewer there were. It works for recording, with a bit more delay while playing.")}
+            "texto": t(f"Sin cortes a {aguanta} muestras ({ms(aguanta)} ms); con menos, sí. Sirve, con algo más de retraso al tocar.",
+                       f"No dropouts at {aguanta} samples ({ms(aguanta)} ms); below that, yes. It works, with a bit more delay.")}
 
 
 def probar(poner, segundos=SEGUNDOS, avisar=lambda datos: None):

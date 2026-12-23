@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Íconos de Ecos, Cabinas, Cuarentena y «Se me fue».
+"""Íconos de Ecos, Cabinas, Cuarentena y el Modo Estudio.
 
 Como el emblema y los demás: solo degradados, elipses y trazos (sin filtros ni clipPath),
 para que el renderizador SVG de Qt los dibuje igual que un navegador.
@@ -100,7 +100,27 @@ def cuarentena():
           lambda x, y: not (130 < x < 382 and 80 < y < 452), 12)
 
 
+def estudio():
+    """Un bulbo encendido: al prender el Modo Estudio, el equipo se calienta para grabar."""
+    vidrio = "M176 356 V186 C176 134 212 112 240 104 C248 100 246 84 256 76 C266 84 264 100 272 104 C300 112 336 134 336 186 V356 Z"
+    varillas = "".join(f'<rect x="{x}" y="196" width="7" height="140" fill="#0B0713" opacity="0.6"/><rect x="{x + 7}" y="196" width="2.5" height="140" fill="#FFD9A0" opacity="0.5"/>' for x in (212, 230, 275, 293))
+    icono("andromeda-estudio", f"""<circle cx="256" cy="270" r="196" fill="url(#aura)"/><ellipse cx="256" cy="440" rx="116" ry="14" fill="#05040F" opacity="0.6"/>
+  <path d="{vidrio}" fill="#150D24" opacity="0.82"/><path d="{vidrio}" fill="url(#brasa)"/>
+  <rect x="204" y="190" width="104" height="152" rx="8" fill="url(#placa)"/>{varillas}<rect x="243" y="200" width="26" height="132" rx="11" fill="#FF8A2A"/><rect x="249" y="204" width="14" height="124" rx="7" fill="#FFF4D8"/>
+  <ellipse cx="256" cy="188" rx="62" ry="11" fill="#E9E2F5"/><ellipse cx="256" cy="186" rx="50" ry="7" fill="#8A83B0"/><ellipse cx="256" cy="344" rx="62" ry="11" fill="#FFC27A"/><path d="M228 176 V150 M284 176 V150 M256 150 V128" stroke="#C9C4DC" stroke-width="6" stroke-linecap="round"/>
+  <path d="M178 172 C182 134 214 114 240 106 C248 102 246 86 256 78 C266 86 264 102 272 106 C298 114 330 134 334 172 C300 152 212 152 178 172 Z" fill="url(#plata)"/>
+  <path d="{vidrio}" fill="none" stroke="#FDF4FF" stroke-width="4" opacity="0.6"/><path d="M192 196 V340" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" opacity="0.42"/><path d="M323 200 V330" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
+  <rect x="164" y="350" width="184" height="28" rx="9" fill="url(#metal)"/><path d="M172 378 H340 L332 424 Q330 432 320 432 H192 Q182 432 180 424 Z" fill="url(#baquelita)"/><path d="M174 384 H338" stroke="#FFFFFF" stroke-width="3" opacity="0.3"/>""",
+          """<radialGradient id="aura"><stop offset="0" stop-color="#FF9A3C" stop-opacity="0.75"/><stop offset="0.5" stop-color="#FF6A1F" stop-opacity="0.26"/><stop offset="1" stop-color="#FF4A10" stop-opacity="0"/></radialGradient>
+    <radialGradient id="brasa" cx="50%" cy="58%" r="62%"><stop offset="0" stop-color="#FFA24A" stop-opacity="0.85"/><stop offset="0.6" stop-color="#FF7A1E" stop-opacity="0.35"/><stop offset="1" stop-color="#8B5CF6" stop-opacity="0.12"/></radialGradient>
+    <linearGradient id="placa" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8A7480"/><stop offset="0.5" stop-color="#5A4448"/><stop offset="1" stop-color="#2A1C28"/></linearGradient>
+    <linearGradient id="plata" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.45" stop-color="#A9A3C9"/><stop offset="1" stop-color="#4A4372"/></linearGradient>
+    <linearGradient id="baquelita" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5A4C7C"/><stop offset="0.4" stop-color="#2E2450"/><stop offset="1" stop-color="#120D26"/></linearGradient>""",
+          lambda x, y: math.hypot(x - 256, y - 270) > 150 and not (158 < x < 354 and y > 60), 7)
+
+
 if __name__ == "__main__":
     ecos()
     cabinas()
     cuarentena()
+    estudio()
