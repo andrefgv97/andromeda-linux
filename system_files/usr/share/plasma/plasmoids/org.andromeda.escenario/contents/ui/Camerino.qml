@@ -29,6 +29,14 @@ Item {
 
     width: 1080
     height: 700
+    focus: true
+
+    // En escena, esta ventana también obedece las teclas del atril.
+    Keys.onPressed: (e) => { if (modo.enEscena && !agregando) { modo.tecla(e); } }
+    Connections {
+        target: camerino.modo
+        function onEnEscenaChanged() { if (camerino.modo.enEscena) { camerino.forceActiveFocus(); } }
+    }
 
     function img(nombre) {
         return Qt.resolvedUrl("../images/" + nombre);
@@ -331,6 +339,7 @@ Item {
     }
 
     // ── El escenario en miniatura ────────────────────────────────────────────
+    // En escena, si esta ventana sigue a la vista, muestra lo mismo que ve el público.
     Telon {
         x: 474 + 13
         y: 146 + 13
@@ -340,9 +349,11 @@ Item {
         pulso: camerino.modo.pulso
         onda: camerino.modo.onda
         nombre: camerino.modo.ajustes.nombre
-        muestraNombre: false
+        muestraNombre: camerino.modo.enEscena && camerino.modo.muestraNombre
+        verso: camerino.modo.verso
+        negro: camerino.modo.enEscena && camerino.modo.negro
         calma: camerino.modo.calma
-        visible: !camerino.modo.enEscena
+        visible: !camerino.modo.enEscena || (camerino.modo.ventana !== null && camerino.modo.papelDe(camerino.modo.ventana.screen, camerino.pantallas) === "nada")
     }
     Image {
         x: 474 - 18

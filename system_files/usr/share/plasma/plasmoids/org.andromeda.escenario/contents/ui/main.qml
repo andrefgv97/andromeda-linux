@@ -354,6 +354,9 @@ PlasmoidItem {
     // ── Las pantallas ────────────────────────────────────────────────────────
     // Con una sola, la letra. Con más, la letra donde está esta ventana y los visuales en las otras.
     function papelDe(pantalla, lista) {
+        if (!pantalla) {
+            return "nada";                       // una que se acaba de desconectar
+        }
         const guardado = ajustes.pantallas[pantalla.name];
         if (guardado) {
             return guardado;

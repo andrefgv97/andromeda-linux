@@ -243,10 +243,50 @@ pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-suena'
 sleep 4
 # Al cerrar la ventana, el servicio que escuchaba se apaga solo y no deja a nadie oyendo.
 dato suena_cerrado "servicio=$(pgrep -u "${quien}" -fc 'andromeda-suena servir') oidos=$(como pw-dump | jq '[.[] | select(.info.props["node.name"]? // "" | startswith("andromeda-suena"))] | length')"
+como andromeda-estudio off >/dev/null 2>&1
+sleep 3
+
+# ── Modo Escenario: la letra a toda la pantalla, los visuales y nadie interrumpe ─
+escenario() { como andromeda-escenario "$@" --json 2>/dev/null; }
+en_escena() { [[ "$(escenario estado | jq -r '.activo and (.esperando | length == 0)' 2>/dev/null)" == "$1" ]]; }
+# El silencio de los sonidos de aviso, como lo tiene PipeWire.
+callado() { como pw-metadata -n route-settings 0 'restore.stream.Output/Audio.media.role:Notification' 2>/dev/null | sed -n 's/.*"mute": *\([a-z]*\).*/\1/p'; }
+fuera() { printf '%s sonidos=%s' "$(puesto | sed -E 's/^cuadro=[0-9]* //; s/ marca=.*//')" "$(callado)"; }
+como sh -c 'mkdir -p "$1"; printf "{title: Faro}\n{start_of_verse}\n[Am]Prende la luz del [G]faro otra vez\nque [F]vengo sin mapa, con [C]sal en los pies\n{end_of_verse}\n{start_of_chorus}\n[F]Guíame, [G]guíame\n{end_of_chorus}\n" > "$1/Faro.cho"; printf "33 vueltas\nFaro\n" > "$1/Repertorio.txt"' sh "/var/home/${quien}/Música/Letras"
+como andromeda-escenario ajustes '{"nombre":"Andromeda Phantom","escena":"galaxia"}' >/dev/null
+dato escenario_antes "$(fuera)"
+en_sesion /usr/bin/andromeda escenario on
+espera 40 en_escena true
+sleep 9
+dato escenario_puesto "$(escenario estado | jq -c .puesto)"
+dato escenario_con "$(fuera)"
+di clic 1200 640                         # con un clic avanza, y la ventana se queda con el teclado
+sleep 4
+di pulsa down
+sleep 4
+foto 6c-escenario-atril
+di pulsa esc
+sleep 1
+di pulsa esc
+espera 20 en_escena false
+dato escenario_salir "$(escenario estado | jq -c .activo)"
+sleep 3
+dato escenario_luego "$(fuera)"
+# Lo mismo, con los visuales en la pantalla; y se cierra de golpe.
+pantalla="$(como kscreen-doctor --json 2>/dev/null | jq -r '[.outputs[] | select(.enabled)][0].name')"
+como andromeda-escenario ajustes "{\"pantallas\":{\"${pantalla}\":\"telon\"}}" >/dev/null
+en_sesion /usr/libexec/andromeda-ventana escenario escena
+espera 40 en_escena true
+sleep 10
+dato escenario_pulso "$(como timeout 4 busctl --user --match="type='signal',interface='org.andromedalinux.Pulso'" monitor 2>/dev/null | grep -c 'Member=Cuadro')"
+foto 6d-escenario-telon
+pkill -KILL -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-escenario'
+espera 20 en_escena false
+sleep 5
+dato escenario_golpe "$(fuera) servicio=$(pgrep -u "${quien}" -fc 'andromeda-escenario (servir|pulso)') oidos=$(como pw-dump | jq '[.[] | select(.info.props["node.name"]? // "" | startswith("andromeda-pulso"))] | length')"
 pkill -u "${quien}" -x pw-play
 
 # El rack en su propia ventana.
-como andromeda-estudio off >/dev/null 2>&1
 en_sesion /usr/libexec/andromeda-ventana estudio
 sleep 14
 foto 6-ventana
@@ -278,7 +318,7 @@ echo 'kargs = ["andromeda.prueba=1"]' >/run/falta.toml
 arreglo="$(ANDROMEDA_KARGS=/run/falta.toml timeout 300 andromeda-estudio arreglar --json 2>&1)"
 dato arreglar "${arreglo} · $(rpm-ostree kargs 2>/dev/null | tr ' ' '\n' | grep -c '^andromeda.prueba=1$') · $(ANDROMEDA_KARGS=/run/falta.toml andromeda-estudio revisar --json 2>/dev/null | jq -r '.puntos[0] | .texto + " [" + .arreglo + "]"')"
 
-journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.(estudio|suena)|andromeda-(estudio|suena)|estudio\.json|suena.*\.py' |
+journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.(estudio|suena|escenario|tono)|andromeda-(estudio|suena|escenario|afinado)|(estudio|escenario)\.json|(suena|pulso|prestado).*\.py' |
     grep -vE '^(Starting|Started|Stopping|Stopped|Deactivated) |SIGKILL|status=9/KILL|Failed with result .signal' | sort | uniq -c | head -n 20 | while read -r renglon; do dato registro "${renglon}"; done
 dato avc "$(journalctl -b -q --no-pager -o cat --grep='avc:.*denied' 2>/dev/null | grep -E 'comm="(andromeda|pipewire|wireplumber|pw-|guitarix|ardour|cyclictest)|cpu_dma_latency' | head -n 3 | tr '\n' ' ')"
 # Todo lo que SELinux detuvo en este arranque, junto por programa, para revisarlo a mano.

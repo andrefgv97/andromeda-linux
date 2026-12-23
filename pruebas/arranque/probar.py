@@ -9,8 +9,8 @@ actualizar», se reinicia en la nueva y al final vuelve atrás. En la nueva se r
 traiga la baja latencia, que el audio vaya en tiempo real, que un clic en la luz de la barra
 encienda el modo, que Plasma calle los avisos y no suspenda, que todo vuelva si el servicio se
 muere de golpe, que Guitarix y Ardour abran, que «¿Por qué no suena?» encuentre y arregle lo que
-se corta, que el dock reconozca las ventanas propias y que
-la terminal salude. La máquina tiene UEFI y una tarjeta de audio con entrada y salida (muda); de
+se corta, que el Modo Escenario ponga la letra y los visuales y calle todo lo demás, que el dock
+reconozca las ventanas propias y que la terminal salude. La máquina tiene UEFI y una tarjeta de audio con entrada y salida (muda); de
 la red solo ve el registro con las dos versiones.
 
 Las imágenes no se tocan: lo que la prueba necesita por dentro (pruebas/arranque/equipo) se escribe
@@ -252,6 +252,11 @@ class Maquina:
             raton({"type": "btn", "data": {"button": "left", "down": abajo}})
             time.sleep(0.1)
 
+    def pulsa(self, *teclas):
+        for tecla in teclas:
+            self.orden("send-key", keys=[{"type": "qcode", "data": tecla}])
+            time.sleep(0.3)
+
     def apagar(self):
         if self.proceso.poll() is None:
             self.proceso.kill()
@@ -426,6 +431,18 @@ def juzgar(datos):
     pide(corta.get("corte") == "equipo" and corta.get("arreglo") == "mudo" and corta.get("luces") == [True, True, False, False], f"no encontró el silencio del equipo: {uno('suena_corte')}")
     pide(arregla.get("arreglado") is True and luego.get("corte") is None and "MUTED" not in uno("suena_luego"), f"no lo arregló: {uno('suena_arreglo')} → {uno('suena_luego')}")
     pide(uno("suena_cerrado") == "servicio=0 oidos=0", f"al cerrar «¿Por qué no suena?» alguien siguió oyendo: {uno('suena_cerrado')}")
+    antes, con, luego, golpe = (puesto(f"escenario_{c}") for c in ("antes", "con", "luego", "golpe"))
+    for clave, valor in (como_json("escenario_puesto") or {"todo": False}).items():
+        pide(valor, f"en el Modo Escenario no quedó puesto: {clave}")
+    pide((con.get("avisos"), con.get("suspension"), con.get("sonidos")) == ("true", "true", "true") and "throughput-performance" in con.get("perfil", ""),
+         f"en escena, el sistema dice: {uno('escenario_con')}")
+    pide(uno("escenario_salir") == "false", "con Esc dos veces no se salió del escenario")
+    for nombre, despues in (("al salir de escena", luego), ("al cerrarse de golpe", golpe)):
+        # Los sonidos de aviso, si nadie los había tocado, no tenían nada anotado: queda que sí suenan.
+        pide(all(despues.get(k) == antes.get(k) for k in ("avisos", "suspension", "perfil")) and despues.get("sonidos") == "false",
+             f"{nombre} no volvió todo: antes «{uno('escenario_antes')}», después «{despues}»")
+    pide(uno("escenario_pulso").isdigit() and int(uno("escenario_pulso")) > 60, f"los visuales no oyen la música: {uno('escenario_pulso')} cuadros en 4 segundos")
+    pide(golpe.get("servicio") == "0" and golpe.get("oidos") == "0", f"al cerrarse el escenario, algo siguió corriendo: {uno('escenario_golpe')}")
     notas.append(f"la tarjeta de sonido, según PipeWire: {uno('tarjeta')}")
     pide('"listo": true' in uno("arreglar") and "· 1 ·" in uno("arreglar") and uno("arreglar").endswith("[]"), f"no se pudo arreglar el arranque: {uno('arreglar')}")
     pide(uno("ardour").isdigit() and int(uno("ardour")) > 0, "Ardour no abrió")
@@ -491,7 +508,7 @@ def main():
             corte = nuevo.rfind("\n") + 1
             leido = leido_antes + corte
             for renglon in nuevo[:corte].splitlines():
-                m = re.search(r"ANDROMEDA (dato|foto|luz|tecla|fin|fase|reinicio) ?(.*)", renglon.rstrip())
+                m = re.search(r"ANDROMEDA (dato|foto|luz|tecla|clic|pulsa|fin|fase|reinicio) ?(.*)", renglon.rstrip())
                 if not m:
                     continue
                 que, resto = m.groups()
@@ -509,6 +526,10 @@ def main():
                     joya = buscar(maquina.foto("rack"), "joya-encendida", [52], 60, 170)
                     if joya:
                         maquina.clic(joya[1] - JOYA[0] + TECLAS[resto][0], joya[2] - JOYA[1] + TECLAS[resto][1])
+                elif que == "clic":
+                    maquina.clic(*map(int, resto.split()))
+                elif que == "pulsa":
+                    maquina.pulsa(*resto.split())
                 elif que == "fase":
                     print(f"── se reinicia: {resto}", flush=True)
                     if resto == "nueva":
