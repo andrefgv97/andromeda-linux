@@ -1,0 +1,147 @@
+#!/usr/bin/bash
+# Andromeda Linux — Ecos de cada hora: cómo estaban las carpetas personales, en el mismo disco.
+#
+#   andromeda-ecos-horas encender | apagar     (administrador: org.andromedalinux.ecos-horas.policy)
+#   andromeda-ecos-horas tomar | limpiar       (los corren sus temporizadores)
+#   andromeda-ecos-horas puede                 ¿este disco sabe hacerlo? si no, dice por qué
+#
+# Cada copia es una instantánea de btrfs: se hace en un segundo y no duplica nada; solo ocupa
+# lo que después se borre o cambie. Es de solo lectura y conserva los permisos: cada quien ve
+# nada más lo suyo. No es un respaldo (si muere el disco, se va con él): para eso está el
+# disco externo.
+#
+# Se guardan las de las últimas 24 horas y una por día de la última semana. Si falta espacio,
+# se van las más viejas.
+#
+# SPDX-FileCopyrightText: 2026 Andromeda Linux
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -euo pipefail
+export LC_ALL=C PATH=/usr/sbin:/usr/bin
+
+CASAS="${ANDROMEDA_CASAS:-/var/home}"
+LUGAR="${CASAS}/.ecos"
+TEMPORIZADORES=(andromeda-ecos-horas.timer andromeda-ecos-espacio.timer)
+AHORA="${ANDROMEDA_AHORA:-$(date +%s)}"
+LARGO=$((24 * 3600))                     # hasta aquí se guardan todas
+DIAS=7
+CADA=$((50 * 60))
+GIB=$((1024 * 1024 * 1024))
+
+puede() {
+    if [[ "$(stat -f -c %T "${CASAS}" 2>/dev/null)" != btrfs ]]; then
+        echo no-btrfs
+        return 1
+    fi
+    # La raíz de un subvolumen siempre es el inodo 256; las instantáneas son de subvolúmenes.
+    if [[ "$(stat -c %i "${CASAS}")" != 256 ]]; then
+        echo no-subvolumen
+        return 1
+    fi
+    echo si
+}
+
+# Las copias que hay, de la más vieja a la más nueva. El nombre es su fecha, en UTC.
+todas() {
+    local d
+    for d in "${LUGAR}"/????-??-??T??????Z; do
+        [[ -d "${d}" ]] && basename "${d}"
+    done
+    return 0
+}
+
+cuando() { date -u -d "${1:0:10} ${1:11:2}:${1:13:2}:${1:15:2}" +%s; }
+
+quitar() {
+    btrfs subvolume delete "${LUGAR}/$1" >/dev/null
+    echo "se va $1"
+}
+
+libre() { df -B1 --output=avail "${CASAS}" | tail -n 1 | tr -d ' '; }
+
+# Lo que debe quedar libre: 5 % del disco, entre 5 y 40 GB.
+hace_falta() {
+    if [[ -n "${ANDROMEDA_LIBRE_MINIMO:-}" ]]; then
+        echo "${ANDROMEDA_LIBRE_MINIMO}"
+        return
+    fi
+    local total
+    total="$(df -B1 --output=size "${CASAS}" | tail -n 1 | tr -d ' ')"
+    total=$((total / 20))
+    echo $((total < 5 * GIB ? 5 * GIB : total > 40 * GIB ? 40 * GIB : total))
+}
+
+limpiar() {
+    local copias copia edad dia ultimo_dia="" minimo
+    mapfile -t copias < <(todas | sort -r)
+    for copia in "${copias[@]}"; do
+        edad=$((AHORA - $(cuando "${copia}")))
+        if ((edad <= LARGO)); then
+            continue
+        fi
+        # Más viejas: la última de cada día, y nada después de una semana.
+        dia="$(date -d "@$(cuando "${copia}")" +%F)"
+        if ((edad > DIAS * 86400)) || [[ "${dia}" == "${ultimo_dia}" ]]; then
+            quitar "${copia}"
+        else
+            ultimo_dia="${dia}"
+        fi
+    done
+    minimo="$(hace_falta)"
+    while (($(libre) < minimo)); do
+        copia="$(todas | sort | head -n 1)"
+        [[ -n "${copia}" ]] || break
+        quitar "${copia}"
+        # El espacio vuelve cuando el disco termina de soltarla.
+        timeout 120 btrfs subvolume sync "${CASAS}" >/dev/null 2>&1 || true
+    done
+}
+
+tomar() {
+    local ultima
+    ultima="$(todas | sort | tail -n 1)"
+    if [[ "${1:-}" != ya && -n "${ultima}" ]] && ((AHORA - $(cuando "${ultima}") < CADA)); then
+        return 0
+    fi
+    btrfs subvolume snapshot -r "${CASAS}" "${LUGAR}/$(date -u -d "@${AHORA}" +%Y-%m-%dT%H%M%SZ)" >/dev/null
+    limpiar
+}
+
+accion="${1:-}"
+if [[ "${accion}" == puede ]]; then
+    puede
+    exit
+fi
+if ((EUID != 0)); then
+    echo "Hace falta ser administrador." >&2
+    exit 1
+fi
+# Uno a la vez: encender, tomar y limpiar tocan las mismas copias.
+exec 9>/run/andromeda-ecos-horas.lock
+flock 9
+case "${accion}" in
+    encender)
+        if ! puede; then
+            exit 3
+        fi
+        install -d -m 0755 -o root -g root "${LUGAR}"
+        [[ -n "${ANDROMEDA_CASAS:-}" ]] || systemctl enable --now "${TEMPORIZADORES[@]}"
+        tomar ya
+        ;;
+    apagar)
+        [[ -n "${ANDROMEDA_CASAS:-}" ]] || systemctl disable --now "${TEMPORIZADORES[@]}"
+        while read -r copia; do quitar "${copia}"; done < <(todas)
+        rmdir "${LUGAR}" 2>/dev/null || true
+        ;;
+    tomar)
+        [[ -d "${LUGAR}" ]] || exit 0
+        tomar "${2:-}"
+        ;;
+    limpiar)
+        [[ -d "${LUGAR}" ]] || exit 0
+        limpiar
+        ;;
+    *)
+        echo "uso: $(basename "$0") encender|apagar|tomar|limpiar|puede" >&2
+        exit 2
+        ;;
+esac
