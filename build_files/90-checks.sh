@@ -372,6 +372,7 @@ done
 [[ -s "${ROOT}/usr/share/andromeda/phantom/phantom.nft" ]]
 [[ -s "${ROOT}/usr/share/andromeda/phantom/tor-browser-developers.asc" ]]
 [[ -s "${ROOT}/etc/tor/andromeda-phantom.torrc" ]]
+grep -q '^d /var/lib/tor ' "${ROOT}/usr/lib/tmpfiles.d/andromeda.conf"
 # Con NoNewPrivileges, SELinux no deja a Tor entrar en su dominio y no arranca.
 if grep -Eq '^\s*NoNewPrivileges\s*=\s*(yes|true|on|1)' "${ROOT}/usr/lib/systemd/system/andromeda-phantom-tor.service"; then
     echo "andromeda-phantom-tor.service no puede usar NoNewPrivileges (SELinux)" >&2
