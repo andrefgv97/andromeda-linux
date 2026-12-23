@@ -121,8 +121,8 @@ class Tema:
         return self.c[que + "_osc"] if luminancia(self.c[fondo]) > 0.3 and que + "_osc" in self.c else self.c[que]
 
     # ── Colores de las apps ─────────────────────────────────────────────────
-    def colores(self):
-        c = self.c
+    def esquema_de(self, c):
+        """Un esquema de color de KDE con esos colores."""
         fondo = {"Complementary": c["ventana"], "Header": c["cabeza"], "Selection": c["seleccion"], "Tooltip": c["globo"], "View": c["vista"], "Window": c["ventana"], "Button": c["boton"]}
         alterno = {"View": c["vista2"], "Button": c["boton2"], "Selection": c["seleccion2"], "Window": c["ventana2"], "Header": c["cabeza2"], "Tooltip": c["globo2"], "Complementary": c["ventana2"]}
         texto = {k: c["texto"] for k in fondo} | {"Selection": c["sobre_seleccion"], "Tooltip": c["sobre_globo"], "Button": c["sobre_boton"]}
@@ -143,8 +143,15 @@ class Tema:
         marco, marco2 = c.get("marco", c["cabeza"]), c.get("marco2", c["cabeza2"])
         s["WM"] = {"activeBackground": rgb255(marco), "activeBlend": rgb255(c["texto"]), "activeForeground": rgb255(c["titulo"]),
                    "inactiveBackground": rgb255(marco2), "inactiveBlend": rgb255(c["texto2"]), "inactiveForeground": rgb255(mezcla(c["titulo"], marco2, 0.42) if "marco" in c else c["texto2"])}
-        self.esquema = ini(s)
+        return ini(s)
+
+    def colores(self):
+        c = self.c
+        self.esquema = self.esquema_de(c)
         self.escribe(f"color-schemes/{self.Nombre}.colors", self.esquema)
+        self.contrastes(c)
+
+    def contrastes(self, c):
         for a, b, minimo in (("texto", "ventana", 7), ("texto", "vista", 7), ("texto2", "ventana", 4.5), ("sobre_seleccion", "seleccion", 4.5), ("sobre_boton", "boton", 4.5),
                              ("sobre_globo", "globo", 7), ("titulo", "marco" if "marco" in c else "cabeza", 4.5), ("texto", "cabeza", 4.5)):
             if contraste(c[a], c[b]) < minimo:
