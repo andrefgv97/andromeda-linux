@@ -13,6 +13,9 @@ XDG_RUNTIME_DIR="$(mktemp -d)"
 export XDG_RUNTIME_DIR
 trap 'rm -rf "${XDG_RUNTIME_DIR}"' EXIT
 
+# Nada se le atraviesa a ostree en /boot al apagar (ver el paso 50).
+[[ "$(readlink "${ROOT}/usr/lib/systemd/system/boot.automount")" == /dev/null ]]
+
 # os-release se puede leer y dice Andromeda.
 (
     set +u
