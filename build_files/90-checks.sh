@@ -13,6 +13,9 @@ XDG_RUNTIME_DIR="$(mktemp -d)"
 export XDG_RUNTIME_DIR
 trap 'rm -rf "${XDG_RUNTIME_DIR}"' EXIT
 
+# Nada se le atraviesa a ostree en /boot al apagar (ver el paso 50).
+[[ "$(readlink "${ROOT}/usr/lib/systemd/system/boot.automount")" == /dev/null ]]
+
 # os-release se puede leer y dice Andromeda.
 (
     set +u
@@ -138,7 +141,7 @@ done
 grep -q '<entry name="Fugaces" type="Bool">' "${ROOT}/usr/share/plasma/wallpapers/org.andromeda.cosmos/contents/config/main.xml"
 for ayudante in metronomo ideas afinador cielo letra; do
     [[ -x "${ROOT}/usr/libexec/andromeda-${ayudante}" ]]
-    python3 -m py_compile "${ROOT}/usr/libexec/andromeda-${ayudante}"
+    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}/usr/libexec/andromeda-${ayudante}"
 done
 # Despegue, la bienvenida: su plasmoide (oculto en «Añadir widgets»), sus imágenes y
 # su sonido, el ayudante, la entrada del menú y el autoinicio; lo que usa de otros
@@ -372,6 +375,7 @@ done
 [[ -s "${ROOT}/usr/share/andromeda/phantom/phantom.nft" ]]
 [[ -s "${ROOT}/usr/share/andromeda/phantom/tor-browser-developers.asc" ]]
 [[ -s "${ROOT}/etc/tor/andromeda-phantom.torrc" ]]
+grep -q '^d /var/lib/tor ' "${ROOT}/usr/lib/tmpfiles.d/andromeda.conf"
 # Con NoNewPrivileges, SELinux no deja a Tor entrar en su dominio y no arranca.
 if grep -Eq '^\s*NoNewPrivileges\s*=\s*(yes|true|on|1)' "${ROOT}/usr/lib/systemd/system/andromeda-phantom-tor.service"; then
     echo "andromeda-phantom-tor.service no puede usar NoNewPrivileges (SELinux)" >&2
