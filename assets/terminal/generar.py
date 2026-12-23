@@ -67,8 +67,21 @@ VINILO = ["...rrrr...",
           ".rtooooor.",
           ".rrtooorr.",
           "...rrrr..."]
+# Sus audífonos: azul sobre azul no se verían, así que van más claros que las plumas.
+AUDIFONOS = ["....aa.......aa....",
+             "...a...........a...",
+             "..a.............a..",
+             ".a...............a.",
+             ".a...............a.",
+             "zz..............kz.",
+             "zk..............kzz",
+             "zk..............kyz",
+             "zk..............kyz",
+             "zk..............kzz",
+             ".z...............z."]
 TINTA = {"n": BORDE, "p": PUPILA, "b": BRILLO, "i": IRIS, "l": CLARO, "c": CEJA, "h": PICO_CLARO, "s": PICO, "m": BOCA, "w": BLANCO,
-         "r": (92, 116, 214), "o": (20, 20, 40), "t": (188, 200, 246), "e": (104, 84, 214), "v": (196, 172, 255)}
+         "r": (92, 116, 214), "o": (20, 20, 40), "t": (188, 200, 246), "e": (104, 84, 214), "v": (196, 172, 255),
+         "a": (150, 134, 255), "z": (112, 90, 240), "k": (70, 208, 226), "y": (186, 244, 255)}
 
 # pose, alto en pixeles, recorte (izq, arriba, der, abajo), ojos (izq y der) y pico
 DIBUJOS = {
@@ -145,6 +158,7 @@ def main():
         if nombre == "dj":
             im.paste((0, 0, 0, 0), (0, 3, 8, 16))
             dibuja(im, (0, 4), VINILO)
+            dibuja(im, (12, 2), AUDIFONOS)
         busto = im.crop((corte[0], corte[1], min(corte[2], im.width), corte[3]))
         (DESTINO / f"{nombre}.ansi").write_text(ansi(busto), encoding="utf-8")
         (DESTINO / f"{nombre}-entero.ansi").write_text(ansi(im), encoding="utf-8")

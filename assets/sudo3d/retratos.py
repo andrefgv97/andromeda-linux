@@ -75,7 +75,6 @@ class Sudo:
 
     def pose(self, nombre, segundo, cara=None, traje=None, sin=(), cambia=None):
         """traje: piloto, super, dj o navidad; sin: piezas que no salen; cambia(pose) para retocarla."""
-        cresta = ("#ff3f9a", "#ffc2e2") if traje == "dj" else None
         mov = self.po["mov"][nombre]; p = mov["cuadros"][min(len(mov["cuadros"]) - 1, int(round(segundo * self.po["fps"])))]; p = {**p, "q": dict(p["q"]), "s": dict(p["s"]), "t": dict(p["t"]), "c": {**p["c"], **(cara or {})}}
         if cambia:
             cambia(p)
@@ -102,13 +101,12 @@ class Sudo:
                 ponlas(self.pl[g], None, None, self.mat["pluma"], "pelusa_" + k).matrix_world = Matrix(m["cabeza"].tolist())
         if self.ob:
             bpy.data.objects.remove(self.ob, do_unlink=True)
-        k = str(cresta)
-        if k not in self.pl:
-            self.pl[k] = self._nacen(cresta)
-        self.ob = ponlas(self.pl[k], self.nom, m, self.mat["pluma"]); return m
+        if "cuerpo" not in self.pl:
+            self.pl["cuerpo"] = self._nacen()
+        self.ob = ponlas(self.pl["cuerpo"], self.nom, m, self.mat["pluma"]); return m
 
-    def _nacen(self, cresta):
-        cu = bpy.data.objects["cuerpo"]; ahora = coord(cu); pon_coord(cu, self.fab["cuerpo"]); r = nacen(cu, self.pesos["cuerpo"], self.campos, self.n, tinte_cresta=cresta); pon_coord(cu, ahora); return r
+    def _nacen(self):
+        cu = bpy.data.objects["cuerpo"]; ahora = coord(cu); pon_coord(cu, self.fab["cuerpo"]); r = nacen(cu, self.pesos["cuerpo"], self.campos, self.n); pon_coord(cu, ahora); return r
 
     def gesto(self, c, m):
         """Párpados, mirada y pico."""

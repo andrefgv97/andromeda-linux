@@ -10,7 +10,7 @@ from taller import normal, srgb, suave01
 PTS = 6  # puntos por pluma
 
 
-def nacen(ob, pesos, campos, n, semilla=5, tinte_cresta=None, grosor=1.):
+def nacen(ob, pesos, campos, n, semilla=5, grosor=1.):
     me = ob.data; me.calc_loop_triangles(); t = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get("vertices", t); t = t.reshape(-1, 3)
     v = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3)
     d = np.load(__import__("forma").CACHE + "/piel.npz"); arb = cKDTree(d["v"]); no = d["n"][arb.query(v)[1]]
@@ -29,7 +29,7 @@ def nacen(ob, pesos, campos, n, semilla=5, tinte_cresta=None, grosor=1.):
     for q in range(PTS):
         h = q / (PTS - 1); sube = h * .86 - h * h * .30; va = (h * .28 + h * h * .62) * acuesta
         pts.append(P + N * (L * sube)[:, None] + F * (L * va)[:, None] + hacia * (np.minimum(L / .016, 1) * h ** 1.6 * .26)[:, None])
-    X = np.stack(pts, 1); col = campos.color(P, N, tinte_cresta); es = np.maximum(campos.estrellas(X.reshape(-1, 3)).reshape(m, PTS), campos.polvo(P)[:, None] * np.linspace(0, 1, PTS) ** .8); vari = rng.normal(1, .085, m)[:, None]
+    X = np.stack(pts, 1); col = campos.color(P, N); es = np.maximum(campos.estrellas(X.reshape(-1, 3)).reshape(m, PTS), campos.polvo(P)[:, None] * np.linspace(0, 1, PTS) ** .8); vari = rng.normal(1, .085, m)[:, None]
     rad = np.where(pelusa, .45, 1.) * rng.uniform(.8, 1.15, m) * (.55 + .45 * np.minimum(L / .012, 1)) * grosor
     return dict(x=X.astype(np.float32), w=W, col=np.clip(col * vari, 0, 1).astype(np.float32), es=es.astype(np.float32), rad=rad.astype(np.float32))
 
