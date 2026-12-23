@@ -238,7 +238,7 @@ Cuando algo quiere cargar un anuncio, primero pregunta la dirección de un servi
 - **Qué tanto:** suave, normal o estricta. La estricta atrapa más, pero algún sitio podría fallar.
 - **Qué deja pasar:** los sitios que tú digas. En la segunda cara de la placa ves en vivo cada nombre que cae, con un botón para dejarlo pasar.
 - **¿Una página se ve rara?** Pausa 5 minutos y recárgala. Si se arregla, ahí ves qué le hacía falta.
-- **No le cuenta nada a nadie.** El filtro no tiene internet ni guarda a dónde fuiste: solo lleva la cuenta de los últimos siete días. Los nombres se ven nada más mientras tienes la ventana abierta, y solo si estás frente al equipo.
+- **No le cuenta nada a nadie.** El filtro no tiene internet ni guarda a dónde fuiste: solo lleva la cuenta de los últimos siete días. Los nombres se ven nada más mientras tienes la ventana abierta, y solo si administras el equipo y estás frente a él.
 - **Si se cae, internet sigue:** el sistema deja de preguntarle y ya.
 
 **Lo que no alcanza.** Un filtro de nombres no distingue los anuncios que vienen del mismo servidor que el contenido, como los de YouTube, ni quita el hueco que dejan. Para eso está el otro interruptor, que le pide a Firefox usar [uBlock Origin](https://github.com/gorhill/uBlock) (lo baja Firefox de su propia tienda, y lo puedes quitar desde ahí). Tampoco ve lo que pide un programa con su propio DNS, como algunas VPN o un navegador al que le pusiste uno a mano. Con el Modo Phantom encendido sigue trabajando, salvo en el Navegador Phantom, que va sin bloqueador a propósito: lo haría reconocible.

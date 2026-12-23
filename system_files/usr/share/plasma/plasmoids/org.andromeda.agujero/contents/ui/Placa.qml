@@ -31,8 +31,8 @@ Item {
         }
     }
 
-    Image { id: foto; source: Qt.resolvedUrl("../images/placa.webp"); visible: false; mipmap: true }
-    Image { id: familias; source: Qt.resolvedUrl("../images/caras.webp"); visible: false; mipmap: true }
+    Image { id: foto; source: Qt.resolvedUrl("../images/placa.webp"); visible: false }
+    Image { id: familias; source: Qt.resolvedUrl("../images/caras.webp"); visible: false }
 
     Loader {
         anchors.fill: parent

@@ -7,7 +7,7 @@ y el anuncio nunca se pide. Si este programa se cae, resolved sigue solo: intern
 
 No tiene red ni guarda nombres: lleva la cuenta del día y nada más. La ventana y la terminal
 hablan con él por /run/andromeda-agujero/ventanilla; cambiar algo o mirar en vivo qué se traga
-es solo para quien está frente al equipo. Los números del día van además en el nombre de un
+es solo para quien administra el equipo y está frente a él. Los números del día van además en el nombre de un
 archivo vacío, /run/andromeda/agujero.TRAGADAS.PREGUNTAS.PAUSA: así el widget se entera cuando
 cambian, sin estar preguntando.
 
@@ -238,11 +238,11 @@ class Agujero:
                     decir(nombre=nombre, cual=self.filtro.decide(nombre), permitido=any(n in self.filtro.permitidos for n in agujero.familia(nombre)))
                 elif uid != 0 and not frente_al_equipo(uid):
                     decir(error="permiso")
-                elif que == "mirar":
-                    self.mirones.add(salida)
-                    decir(listo=True)
                 elif uid != 0 and not administra(uid):
                     decir(error="administrador")
+                elif que == "mirar":             # ahí salen los nombres que pide todo el equipo, no solo su cuenta
+                    self.mirones.add(salida)
+                    decir(listo=True)
                 else:
                     decir(**self.cambiar(que, pedido))
                 await salida.drain()

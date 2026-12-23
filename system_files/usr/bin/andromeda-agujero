@@ -44,9 +44,10 @@ NIVELES = {"suave": ("suave", "gentle"), "normal": ("normal", "normal"), "estric
 MOTIVOS = {
     "apagado": ("El Agujero Negro está apagado. Enciéndelo con: andromeda agujero on", "The Black Hole is off. Turn it on with: andromeda blackhole on"),
     "permiso": ("Eso solo lo cambia quien está frente al equipo, con la sesión iniciada.", "Only the person at the computer, logged in, can change that."),
-    "administrador": ("Eso lo cambia un administrador de este equipo.", "An administrator of this computer has to change that."),
+    "administrador": ("Eso es para quien administra este equipo.", "That is for whoever administers this computer."),
     "nombre": ("Eso no parece un sitio. Escríbelo así: ejemplo.com", "That does not look like a site. Write it like this: example.com"),
     "pedido": ("No entendí. Mira: andromeda agujero ayuda", "I did not get that. See: andromeda blackhole help"),
+    "resolved": ("Este filtro trabaja con systemd-resolved, y en este equipo está apagado.", "This filter works with systemd-resolved, and it is off on this computer."),
     "contraseña": ("Sin la contraseña no se puede cambiar.", "It cannot be changed without the password."),
     "no-se-pudo": ("No se pudo cambiar. El registro dice por qué: journalctl -b -u andromeda-agujero", "It could not be changed. The log says why: journalctl -b -u andromeda-agujero"),
 }
@@ -104,6 +105,8 @@ def interruptor(*orden):
     hecho = subprocess.run(["pkexec", INTERRUPTOR, *orden], capture_output=True, text=True)
     if hecho.returncode in (126, 127):
         raise Fallo("contraseña")
+    if hecho.returncode == 3:
+        raise Fallo("resolved")
     if hecho.returncode != 0:
         raise Fallo("no-se-pudo")
 

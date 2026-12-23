@@ -166,7 +166,7 @@ Item {
         }
     }
 
-    Image { id: fotoCielo; source: hoyo.calma ? "" : Qt.resolvedUrl("../images/cielo.webp"); visible: false; mipmap: true }
+    Image { id: fotoCielo; source: hoyo.calma ? "" : Qt.resolvedUrl("../images/cielo.webp"); visible: false }
     Image { id: fotoGas; source: hoyo.calma ? "" : Qt.resolvedUrl("../images/gas.webp"); visible: false }
     Image { id: fotoCaidos; source: hoyo.calma ? "" : Qt.resolvedUrl("../images/caidos-" + (Estilo.espanol ? "es" : "en") + ".webp"); visible: false }
 

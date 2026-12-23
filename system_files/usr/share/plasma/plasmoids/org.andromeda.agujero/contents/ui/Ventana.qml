@@ -58,8 +58,20 @@ Item {
             }
         });
     }
+    // Quien no puede ver los nombres, al menos ve caer lo que dice la cuenta.
+    property int antes: -1
+    Connections {
+        target: ventana.agujero
+        function onTragadasChanged() {
+            const nuevas = Math.min(4, ventana.agujero.tragadas - ventana.antes);
+            ventana.antes = ventana.agujero.tragadas;
+            for (let i = 0; i < nuevas && !ventana.mirando; ++i) {
+                hoyo.tragar(Math.floor(Math.random() * 4));
+            }
+        }
+    }
     onEncendidoChanged: despues.start()
-    Component.onCompleted: mirar()
+    Component.onCompleted: { antes = agujero.tragadas; mirar(); }
     Timer { id: despues; interval: 900; onTriggered: ventana.mirar() }
 
     Ordenes { id: ordenes }
@@ -86,6 +98,7 @@ Item {
         brillo: ventana.agujero.brillo
         calma: ventana.calma
         corre: ventana.Window.visibility !== Window.Minimized && ventana.Window.visibility !== Window.Hidden
+        cuadros: ventana.Window.active || cayendo ? 30 : 12        // si estás en otra cosa, que no le quite nada
         centro: Qt.point(ventana.libre * 0.505, ventana.height * 0.445)
         escala: Math.min(ventana.libre / 21.8, ventana.height / 21.5) * ventana.masa
         altura: 0.21 + (ventana.calma || !puntero.hovered ? 0 : 0.10 * (puntero.point.position.y / ventana.height - 0.5))
@@ -134,7 +147,6 @@ Item {
                 width: 18 * (1 - 0.26 * luna.fondo)
                 height: width
                 source: Qt.resolvedUrl("../images/luna.png")
-                mipmap: true
             }
             Text {
                 // El nombre va del lado del agujero: así no se sale ni se mete debajo de la placa.
