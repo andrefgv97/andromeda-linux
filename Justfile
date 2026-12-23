@@ -106,7 +106,7 @@ iso $variant=image_name $channel=default_tag:
 lint:
     shellcheck -x -P build_files build_files/*.sh system_files/usr/bin/andromeda \
         system_files/usr/libexec/andromeda-{ventana,saludo}
-    shellcheck iso/*.sh iso/test/*.sh pruebas/arranque/*.sh
+    shellcheck iso/*.sh iso/test/*.sh pruebas/arranque/*.sh pruebas/arranque/equipo/*.sh
 
 # Corre las pruebas de los programas propios (necesita restic, flac y los paquetes de Python que usan)
 [group('Utility')]

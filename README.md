@@ -148,6 +148,8 @@ Para no esperar: `andromeda actualizar` y reinicia (en las variantes x86 hace lo
 
 En las variantes x86 la descarga automática se pospone si la laptop va con menos de 20 % de batería, si la conexión es de datos medidos o si el equipo está muy ocupado; `andromeda actualizar` no hace esas pausas.
 
+**Cuánto baja.** La imagen va en capas y el equipo solo descarga las que cambiaron. Lo de Andromeda va en cuatro (los programas del estudio, la lista de paquetes, el arte y lo propio), que salen idénticas mientras no cambien: un ajuste nuestro baja más o menos 1 MB, y una versión nueva de Ardour o de otro programa del estudio, unos 150 MB. Cuando Bazzite renueva su base, varias veces por semana, son entre 1 y 3 GB, igual que en Bazzite; el canal `stable` la renueva menos seguido.
+
 Lo que no viaja en la imagen, y por eso una actualización no lo toca: tus archivos, tus ajustes y tus apps de Flatpak. Las apps se actualizan aparte (solas en las variantes x86; desde Discover en ARM).
 
 ## Privacidad y seguridad
@@ -307,9 +309,9 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 
 | Ruta | Qué es |
 |---|---|
-| `Containerfile` | Receta de la imagen: parte de Bazzite y corre los pasos de `build_files/` |
-| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `77` Despegue, `80` programas del estudio, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso |
-| `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo y las frases del arranque. `maquina.sh` prueba la Cuarentena completa y `arranque/` enciende la imagen en una máquina virtual y revisa el Modo Estudio; las dos corren en los pull requests |
+| `Containerfile` | Receta de la imagen: parte de Bazzite, corre los pasos de `build_files/` y publica el resultado en capas chicas (`partir.py`) |
+| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `42` saludo de la terminal, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `76` ventanas propias, `77` Despegue, `80` programas del estudio, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso. `partir.py` reparte lo construido en capas y comprueba que juntas sean lo mismo |
+| `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo y las frases del arranque. `maquina.sh` prueba la Cuarentena completa. `arranque/` instala en una máquina virtual la versión publicada, la actualiza a la nueva, revisa el escritorio y el Modo Estudio, y vuelve atrás (`arrancar.sh`). Las dos corren en los pull requests |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |

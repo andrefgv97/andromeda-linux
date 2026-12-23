@@ -1,10 +1,10 @@
 [Unit]
 Description=Prueba de arranque de Andromeda
-After=systemd-user-sessions.service
+After=systemd-user-sessions.service andromeda-preparar.service
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/bash /usr/libexec/andromeda-prueba
+ExecStart=/usr/bin/bash /var/lib/andromeda-prueba/invitado.sh
 # Directo al puerto serie, con escrituras que esperan: por el diario las líneas largas se cortan.
 StandardOutput=tty
 StandardError=journal

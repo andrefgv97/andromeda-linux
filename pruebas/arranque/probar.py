@@ -1,24 +1,31 @@
 #!/usr/bin/env python3
-"""Arranca una imagen de Andromeda en una máquina virtual y la revisa encendida.
+"""Enciende una imagen de Andromeda en una máquina virtual y la revisa por dentro.
 
-    sudo pruebas/arranque/probar.py IMAGEN CARPETA
+    pruebas/arranque/arrancar.sh IMAGEN CARPETA [PUBLICADA]      (prepara todo y llama a este)
 
-Lo que no se puede probar al compilar porque hace falta un equipo encendido: que el arranque
+Lo que no se puede probar al compilar porque hace falta un equipo encendido. Le pasa lo mismo que
+a un equipo de verdad: se instala la versión PUBLICADA, la persona se actualiza con «andromeda
+actualizar», se reinicia en la nueva y al final vuelve atrás. En la nueva se revisa que el arranque
 traiga la baja latencia, que el audio vaya en tiempo real, que un clic en la luz de la barra
 encienda el modo, que Plasma calle los avisos y no suspenda, que todo vuelva si el servicio se
 muere de golpe, que Guitarix y Ardour abran, que el dock reconozca las ventanas propias y que
-la terminal salude. La máquina tiene UEFI, una tarjeta de audio con entrada y salida (muda) y
-no tiene red.
+la terminal salude. La máquina tiene UEFI y una tarjeta de audio con entrada y salida (muda); de
+la red solo ve el registro con las dos versiones.
+
+Las imágenes no se tocan: lo que la prueba necesita por dentro (pruebas/arranque/equipo) se escribe
+en el disco ya instalado, donde van las cosas de cada equipo.
 
 Deja en CARPETA los retratos (PNG), el puerto serie y resultado.json; con
-RETRATOS_EN_EL_REGISTRO=1 también los escribe en base64 en la salida. IMAGEN tiene que estar en
-el almacén de podman de root. Necesita KVM, qemu-system-x86, ovmf, python3-numpy y python3-pil.
+RETRATOS_EN_EL_REGISTRO=1 también los escribe en base64 en la salida. Necesita root, KVM,
+qemu-system-x86, ovmf, python3-numpy y python3-pil.
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
 """
 
+import argparse
 import base64
+import contextlib
 import io
 import json
 import os
@@ -28,6 +35,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -39,7 +47,12 @@ IMAGENES = REPO / "system_files/usr/share/plasma/plasmoids/org.andromeda.estudio
 JOYA = (748, 78)                                 # la joya, dentro del rack (840 × 546; ver Rack.qml)
 TECLAS = {"ardour": (224, 515), "guitarix": (432, 515), "conexiones": (640, 515)}
 ANCHO, ALTO = 1920, 1080
-LIMITE = 30 * 60
+LIMITE = 45 * 60
+# Trae el mismo bootc que la imagen; la que se instala viene del registro.
+INSTALADOR = "quay.io/fedora/fedora-bootc:45"
+REGISTRO = "127.0.0.1:5000"                      # el que levanta arrancar.sh
+POR_DENTRO = "10.0.2.100:5000"                   # el mismo, visto desde la máquina
+MANIFIESTO = "application/vnd.oci.image.manifest.v1+json"
 
 
 def corre(*orden, **extra):
@@ -47,18 +60,117 @@ def corre(*orden, **extra):
     return subprocess.run([str(x) for x in orden], check=True, **extra)
 
 
+# ── El registro ──────────────────────────────────────────────────────────────
+class Version:
+    """Una imagen del registro local, por su etiqueta."""
+
+    def __init__(self, repo, etiqueta):
+        self.repo = repo
+        self.crudo, cabeza = self._pide("manifests", etiqueta, Accept=MANIFIESTO)
+        self.huella = cabeza["Docker-Content-Digest"]
+        self.capas = {c["digest"]: c["size"] for c in json.loads(self.crudo)["layers"]}
+        ajustes = json.loads(self._pide("blobs", json.loads(self.crudo)["config"]["digest"])[0])
+        self.letreros = ajustes.get("config", {}).get("Labels") or {}
+
+    def _pide(self, que, cual, datos=None, metodo="GET", **cabezas):
+        pedido = urllib.request.Request(f"http://{REGISTRO}/v2/{self.repo}/{que}/{cual}", datos, cabezas, method=metodo)
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(pedido) as respuesta:
+            return respuesta.read(), respuesta.headers
+
+    def etiquetar(self, etiqueta):
+        self._pide("manifests", etiqueta, self.crudo, "PUT", **{"Content-Type": MANIFIESTO})
+
+    def baja_sobre(self, otra):
+        """Los bytes que descarga quien ya tiene la otra: las capas que no comparten."""
+        return sum(peso for capa, peso in self.capas.items() if capa not in otra.capas)
+
+    def misma_base(self, otra):
+        base = "org.opencontainers.image.base.digest"
+        return self.letreros.get(base) is not None and self.letreros.get(base) == otra.letreros.get(base)
+
+
 # ── El disco ─────────────────────────────────────────────────────────────────
-def instalar(imagen, carpeta):
+def instalar(repo, etiqueta, destino, carpeta):
     """Lo mismo que hace un equipo de verdad: bootc instala la imagen en un disco vacío."""
-    corre("podman", "build", "-q", "--build-arg", f"IMAGEN={imagen}", "-t", "localhost/andromeda-arranque", AQUI)
     disco = carpeta / "disco.raw"
     disco.unlink(missing_ok=True)
-    corre("truncate", "-s", "48G", disco)
-    corre("podman", "run", "--rm", "--privileged", "--pid=host", "--security-opt", "label=disable", "-v", "/dev:/dev",
-          "-v", "/var/lib/containers:/var/lib/containers", "-v", f"{carpeta}:/salida", "localhost/andromeda-arranque",
-          "bootc", "install", "to-disk", "--generic-image", "--via-loopback", "--filesystem", "btrfs", "--skip-fetch-check",
+    corre("truncate", "-s", "64G", disco)
+    registros = carpeta / "registro-de-aqui.conf"
+    registros.write_text(f'[[registry]]\nlocation = "{REGISTRO}"\ninsecure = true\n')
+    for intento in range(1, 5):
+        if subprocess.run(["podman", "pull", "-q", INSTALADOR], check=False).returncode == 0:
+            break
+        time.sleep(intento * 15)
+    corre("podman", "run", "--rm", "--privileged", "--pid=host", "--network=host", "--security-opt", "label=disable",
+          "-v", "/dev:/dev", "-v", f"{carpeta}:/salida", "-v", f"{registros}:/etc/containers/registries.conf.d/99-prueba.conf:ro",
+          INSTALADOR, "bootc", "install", "to-disk", "--generic-image", "--via-loopback", "--filesystem", "btrfs", "--skip-fetch-check",
+          "--source-imgref", f"docker://{REGISTRO}/{repo}:{etiqueta}", "--target-imgref", destino,
           "--karg", "console=tty0", "--karg", "console=ttyS0,115200", "/salida/disco.raw")
     return disco
+
+
+@contextlib.contextmanager
+def abierto(disco):
+    """La raíz del disco instalado, montada."""
+    bucle = subprocess.run(["losetup", "--find", "--show", "--partscan", disco], check=True, capture_output=True, text=True).stdout.strip()
+    punto = disco.with_name("raiz")
+    punto.mkdir(exist_ok=True)
+    try:
+        subprocess.run(["udevadm", "settle"], check=False)
+        partes = json.loads(subprocess.run(["lsblk", "-J", "-b", "-o", "PATH,SIZE,TYPE", bucle], check=True, capture_output=True, text=True).stdout)
+        raiz = max((p for p in partes["blockdevices"] if p["type"] == "part"), key=lambda p: int(p["size"]))
+        corre("mount", raiz["path"], punto)
+        try:
+            yield punto
+        finally:
+            corre("umount", punto)
+    finally:
+        corre("losetup", "--detach", bucle)
+
+
+def escribir(archivo, texto, etiqueta, modo=0o644):
+    """Un archivo del equipo, con su etiqueta de SELinux: quien lo escribe aquí no la sabe poner."""
+    archivo.parent.mkdir(parents=True, exist_ok=True)
+    archivo.write_text(texto)
+    archivo.chmod(modo)
+    etiquetar(archivo, etiqueta)
+
+
+def etiquetar(ruta, etiqueta):
+    os.setxattr(ruta, "security.selinux", f"system_u:object_r:{etiqueta}:s0\0".encode(), follow_symlinks=False)
+
+
+def preparar_equipo(disco, destino, fase):
+    """Lo que la prueba necesita por dentro, donde van las cosas de cada equipo: /etc y /var."""
+    with abierto(disco) as raiz:
+        etc = next((raiz / "ostree/deploy/default/deploy").glob("*.0/etc"))
+        var = raiz / "ostree/deploy/default/var"
+        escribir(etc / "locale.conf", "LANG=es_MX.UTF-8\n", "locale_t")
+        # La actualización se busca donde siempre, pero ese lugar es el registro de aquí al lado.
+        servidor = destino.rsplit("/", 1)[0]
+        escribir(etc / "containers/registries.conf.d/99-prueba.conf",
+                 f'[[registry]]\nprefix = "{servidor}"\nlocation = "{POR_DENTRO}/{servidor.split("/", 1)[1]}"\ninsecure = true\n', "etc_t")
+        # Sin internet, la pregunta «¿hay internet?» diría que no y la actualización ni empezaría.
+        escribir(etc / "NetworkManager/conf.d/99-prueba.conf", "[connectivity]\nenabled=false\n", "NetworkManager_etc_t")
+        casa = var / "lib/andromeda-prueba"
+        for archivo in sorted((AQUI / "equipo").iterdir()):
+            if archivo.suffix == ".service":
+                unidades = etc / "systemd/system"
+                escribir(unidades / archivo.name, archivo.read_text(), "systemd_unit_file_t")
+                enlace = unidades / "multi-user.target.wants" / archivo.name
+                enlace.parent.mkdir(exist_ok=True)
+                enlace.symlink_to(f"/etc/systemd/system/{archivo.name}")
+                etiquetar(enlace, "systemd_unit_file_t")
+            else:
+                escribir(casa / archivo.name, archivo.read_text(), "bin_t", 0o755)
+        consola = etc / "systemd/system/serial-getty@ttyS0.service"
+        consola.symlink_to("/dev/null")
+        etiquetar(consola, "systemd_unit_file_t")
+        shutil.copytree(AQUI / "org.prueba.tareas", casa / "share/plasma/plasmoids/org.prueba.tareas")
+        (casa / "fase").write_text(f"{fase}\n")
+        for ruta in (casa, *casa.rglob("*")):
+            if ruta.suffix != ".sh":
+                etiquetar(ruta, "var_lib_t")
 
 
 # ── La máquina ───────────────────────────────────────────────────────────────
@@ -80,7 +192,9 @@ class Maquina:
             "-vga", "none", "-device", f"virtio-vga,xres={ANCHO},yres={ALTO}",
             "-audiodev", "none,id=mudo", "-device", "ich9-intel-hda", "-device", "hda-duplex,audiodev=mudo",
             "-device", "qemu-xhci", "-device", "usb-kbd", "-device", "usb-tablet", "-device", "virtio-rng-pci",
-            "-nic", "none", "-rtc", "base=utc", "-serial", f"file:{self.serie}", "-qmp", f"unix:{enchufe},server=on,wait=off"])
+            # Sin red, salvo un cable directo al registro.
+            "-netdev", f"user,id=red,restrict=on,guestfwd=tcp:{POR_DENTRO}-cmd:nc {REGISTRO.replace(':', ' ')}",
+            "-device", "virtio-net-pci,netdev=red", "-rtc", "base=utc", "-serial", f"file:{self.serie}", "-qmp", f"unix:{enchufe},server=on,wait=off"])
         for _ in range(100):
             if enchufe.exists() or self.proceso.poll() is not None:
                 break
@@ -142,6 +256,47 @@ def buscar(foto, imagen, lados, arriba, abajo):
 
 
 # ── Lo que tiene que cumplirse ───────────────────────────────────────────────
+def juzgar_cambio(datos, vieja, nueva):
+    """La actualización y el regreso, por huellas: qué versión quedó encendida en cada arranque."""
+    fallos, avisos, notas = [], [], []
+
+    def uno(clave):
+        return datos.get(clave, [""])[-1]
+
+    def versiones(clave):
+        try:
+            return dict(zip(("encendida", "espera", "anterior"), json.loads(uno(clave)), strict=True))
+        except ValueError:
+            return {}
+
+    def pide(condicion, texto):
+        if not condicion:
+            fallos.append(texto)
+
+    quedo = versiones("nueva_versiones")
+    pide(quedo.get("encendida") == nueva.huella, f"la versión encendida no es la nueva: {uno('nueva_versiones')}")
+    conservado = dict(re.findall(r"(\w+)=(\S*)", uno("conservado")))
+    pide({"prueba", "wheel"} <= set(conservado.get("cuenta", "").split(",")) and conservado.get("ajuste") == "si" and conservado.get("idioma") == "es_MX.UTF-8",
+         f"no se conservó lo de la persona: {uno('conservado')}")
+    if not vieja:
+        return fallos, avisos, notas
+
+    pide(uno("vieja_escritorio") == "si", "la versión publicada no cargó el escritorio")
+    pide(versiones("vieja_versiones").get("encendida") == vieja.huella, f"no se instaló la versión publicada: {uno('vieja_versiones')}")
+    medida = dict(re.findall(r"(\w+)=(\d+)", uno("actualizar")))
+    pide(versiones("vieja_despues").get("espera") == nueva.huella and uno("actualizar_dice").startswith("Lista."),
+         f"«andromeda actualizar» no dejó lista la versión nueva: {uno('actualizar')} · {uno('actualizar_dice')} · {datos.get('actualizar_registro')}")
+    pide(quedo.get("anterior") == vieja.huella, f"no quedó guardada la versión anterior: {uno('nueva_versiones')}")
+    pide(uno("regreso_escritorio") == "si" and versiones("regreso_versiones").get("encendida") == vieja.huella,
+         f"no se pudo volver a la versión anterior: {uno('volver')} · {uno('regreso_versiones')}")
+    capas = nueva.baja_sobre(vieja) / 1e6
+    base = "misma base" if nueva.misma_base(vieja) else "la base también cambió"
+    notas.append(f"actualizar bajó {int(medida.get('bytes', 0)) / 1e6:.0f} MB en {medida.get('segundos')} s; las capas que cambian suman {capas:.0f} MB ({base})")
+    if nueva.misma_base(vieja) and capas > 450:
+        avisos.append(f"con la misma base, actualizar no debería bajar {capas:.0f} MB: ¿alguna capa dejó de salir idéntica?")
+    return fallos, avisos, notas
+
+
 def juzgar(datos):
     fallos, avisos, notas = [], [], []
 
@@ -158,7 +313,7 @@ def juzgar(datos):
         except ValueError:
             return {}
 
-    pide(uno("escritorio") == "si", "no cargó el escritorio")
+    pide(uno("nueva_escritorio") == "si", "no cargó el escritorio")
     for argumento in ("preempt=full", "threadirqs"):
         pide(argumento in uno("arranque").split(), f"el arranque no trae «{argumento}»: {uno('arranque')}")
     pide("PREEMPT" in uno("preferencia") and "(full)" in uno("preferencia"), f"el núcleo no quedó en «full»: {uno('preferencia')}")
@@ -200,6 +355,7 @@ def juzgar(datos):
     avisos += [f"el registro dice: {r}" for r in datos.get("registro", [])]
     avisos += [f"servicio con fallas: {f}" for f in datos.get("falla", [])]
     pide(not uno("avc"), f"SELinux detuvo algo del audio: {uno('avc')}")
+    notas += [f"SELinux: {renglon}" for renglon in datos.get("selinux", [])]
     return fallos, avisos, notas
 
 
@@ -217,9 +373,24 @@ def al_registro(carpeta):
 
 
 def main():
-    imagen, carpeta = sys.argv[1], Path(sys.argv[2]).resolve()
+    entrada = argparse.ArgumentParser(description="Enciende Andromeda en una máquina virtual y la revisa (ver arrancar.sh).")
+    entrada.add_argument("carpeta", type=Path, help="donde deja los retratos y el resultado")
+    entrada.add_argument("--destino", default="ghcr.io/andrefgv97/andromeda:testing", help="el nombre con que queda instalada, y de donde se actualiza")
+    entrada.add_argument("--actualizar", action="store_true", help="instala la etiqueta «vieja» del registro local y se actualiza a la «nueva»")
+    pedido = entrada.parse_args()
+    carpeta = pedido.carpeta.resolve()
     carpeta.mkdir(parents=True, exist_ok=True)
-    disco = instalar(imagen, carpeta)
+    repo, etiqueta = pedido.destino.split("/", 1)[1].rsplit(":", 1)
+    nueva = Version(repo, "nueva")
+    vieja = Version(repo, "vieja") if pedido.actualizar else None
+    print(f"   nueva: {nueva.huella} {nueva.letreros.get('org.opencontainers.image.version')}", flush=True)
+    if vieja:
+        print(f"   vieja: {vieja.huella} {vieja.letreros.get('org.opencontainers.image.version')}", flush=True)
+    disco = instalar(repo, "vieja" if vieja else "nueva", pedido.destino, carpeta)
+    preparar_equipo(disco, pedido.destino, "vieja" if vieja else "nueva")
+    # Ya instalada la anterior, el canal pasa a tener la nueva: lo que encontrará al actualizarse.
+    nueva.etiquetar(etiqueta)
+
     datos, luz, fin = {}, None, False
     maquina = Maquina(disco, carpeta)
     leido = 0
@@ -233,7 +404,7 @@ def main():
             corte = nuevo.rfind("\n") + 1
             leido = leido_antes + corte
             for renglon in nuevo[:corte].splitlines():
-                m = re.search(r"ANDROMEDA (dato|foto|luz|tecla|fin|reinicio) ?(.*)", renglon.rstrip())
+                m = re.search(r"ANDROMEDA (dato|foto|luz|tecla|fin|fase|reinicio) ?(.*)", renglon.rstrip())
                 if not m:
                     continue
                 que, resto = m.groups()
@@ -251,6 +422,8 @@ def main():
                     joya = buscar(maquina.foto("rack"), "joya-encendida", [52], 60, 170)
                     if joya:
                         maquina.clic(joya[1] - JOYA[0] + TECLAS[resto][0], joya[2] - JOYA[1] + TECLAS[resto][1])
+                elif que == "fase":
+                    print(f"── se reinicia: {resto}", flush=True)
                 elif que == "reinicio":
                     reinicios += 1
                     print("   se reinicia solo (Bazzite fija sus argumentos de arranque)", flush=True)
@@ -267,7 +440,7 @@ def main():
         maquina.apagar()
         disco.unlink(missing_ok=True)
 
-    fallos, avisos, notas = juzgar(datos)
+    fallos, avisos, notas = (a + b for a, b in zip(juzgar_cambio(datos, vieja, nueva), juzgar(datos), strict=True))
     if not fin:
         fallos.insert(0, "la máquina no terminó sus pruebas")
         print("── Final del puerto serie", flush=True)
