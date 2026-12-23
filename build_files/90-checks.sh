@@ -108,7 +108,7 @@ done
 for tema in "${ROOT}"/usr/share/icons/Andromeda-*; do
     # Sus carpetas, también en chico y para pantallas de doble densidad, sin enlaces rotos.
     [[ "$(find "${tema}/places/22/" "${tema}/places/22@2x/" "${tema}/places/16@2x/" -name '*.png' | wc -l)" -ge 200 ]]
-    [[ -n "${ROOT}" || "$(readlink -f "${tema}/places/22/folder-music-symbolic.svg")" == /usr/share/icons/breeze*/folder-music-symbolic.svg ]]
+    [[ -n "${ROOT}" || "$(readlink -f "${tema}/places/22/folder-music-symbolic.svg")" == /usr/share/icons/breeze*/places/22/*.svg ]]
     [[ -n "${ROOT}" || -z "$(find -L "${tema}" -type l)" ]]
 done
 if [[ -z "${ROOT}" ]]; then
