@@ -18,6 +18,7 @@ SPDX-License-Identifier: Apache-2.0
 import os
 import stat
 import sys
+import zlib
 from compression import zstd
 
 FIN = "TRAILER!!!"
@@ -73,6 +74,14 @@ def abrir(datos):
             aqui += largo
         elif bytes(datos[aqui:aqui + 4]) == b"\x28\xb5\x2f\xfd":
             marco = zstd.ZstdDecompressor()
+            suelto = marco.decompress(datos[aqui:])
+            if not marco.eof:
+                raise ValueError("el cpio comprimido está cortado")
+            aqui = len(datos) - len(marco.unused_data)
+            yield memoryview(suelto)
+        elif bytes(datos[aqui:aqui + 2]) == b"\x1f\x8b":
+            # El de Fedora Kinoite termina con uno así, chiquito: /dev/random y /dev/urandom, que añade rpm-ostree.
+            marco = zlib.decompressobj(31)
             suelto = marco.decompress(datos[aqui:])
             if not marco.eof:
                 raise ValueError("el cpio comprimido está cortado")
