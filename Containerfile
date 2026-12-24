@@ -30,7 +30,7 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
-    bash /ctx/forro/taller.sh /hecho && bash /ctx/mac/taller.sh /hecho
+    bash /ctx/forro/taller.sh /hecho && bash /ctx/cubo/taller.sh /hecho && bash /ctx/mac/taller.sh /hecho
 
 # --- Aquí se construye todo, sobre la base -----------------------------------------
 FROM base AS construida

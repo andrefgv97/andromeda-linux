@@ -1,6 +1,6 @@
 """Lo que los modos le piden prestado al sistema mientras están encendidos.
 
-Lo usan el Modo Estudio y el Modo Escenario. Nada se cambia de forma permanente: cada cosa se
+Lo usan el Modo Estudio, el Modo Escenario y las caras del Cubo. Nada se cambia de forma permanente: cada cosa se
 le pide a quien la maneja y va atada a la conexión de este programa, así que si se cierra de
 golpe el sistema la recupera solo. Lo que no se puede atar (el buffer, las actualizaciones, el
 silencio de los avisos) lo devuelve «soltar», que systemd corre siempre al final.
@@ -58,6 +58,7 @@ class Prestamos:
     MODO = ("", "")
     QUIEN = ""
     RAZON = ("", "")
+    PERFIL = "performance"               # o «power-saver», para las caras tranquilas del Cubo
 
     def preparar(self, *mas):
         self.puesto = dict.fromkeys(("energia", "avisos", "bloqueo", "suspension", *mas), False)
@@ -97,7 +98,7 @@ class Prestamos:
             fallo(error)
 
     def pedir_energia(self):
-        self._pedir("energia", self.sistema, ENERGIA, "/org/freedesktop/UPower/PowerProfiles", "HoldProfile", "performance", t(*self.MODO), self.QUIEN,
+        self._pedir("energia", self.sistema, ENERGIA, "/org/freedesktop/UPower/PowerProfiles", "HoldProfile", self.PERFIL, t(*self.MODO), self.QUIEN,
                     al_lograr=lambda ficha: setattr(self, "ficha", int(ficha)))
 
     def soltaron_energia(self, ficha):

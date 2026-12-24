@@ -309,8 +309,40 @@ for ventana in ecos cabinas cuarentena suena constelaciones; do
     [[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-${ventana}.svg" ]]
     grep -q "^Exec=/usr/libexec/andromeda-ventana ${ventana}" "${ROOT}/usr/share/applications/andromeda-${ventana}.desktop"
 done
+# El Cubo: el servicio, y cada cara con su ventana, su acceso y su ícono. Si el taller no pudo hacer
+# el programa que las abre, no debe quedar ninguna a medias.
+[[ -x "${ROOT}/usr/bin/andromeda-cubo" ]]
+python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}/usr/bin/andromeda-cubo"
+if [[ -x "${ROOT}/usr/libexec/andromeda-cara" ]]; then
+    caras="${ROOT}/usr/share/andromeda/caras"
+    ventanas=(papel)
+    for cara in "${ventanas[@]}"; do
+        [[ -s "${caras}/${cara}/main.qml" && -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-${cara}.svg" ]]
+        acceso="${ROOT}/usr/share/applications/andromeda-${cara}.desktop"
+        grep -qx "Exec=/usr/libexec/andromeda-cara ${cara}" "${acceso}"
+        grep -qx "StartupWMClass=andromeda-${cara}" "${acceso}"
+        # Cada imagen y cada sonido que se nombra, está.
+        while read -r archivo; do
+            [[ -s "${caras}/${cara}/${archivo}" ]]
+        done < <(grep -ohE '"(imagenes|sonidos)/[a-z0-9-]+\.(webp|wav)"' "${caras}/${cara}"/*.qml | tr -d '"' | sort -u)
+    done
+    # Lo que solo el sistema puede cerrar: su ventanilla está encendida, y el servicio despierta con ella.
+    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}/usr/libexec/andromeda-cerrojos"
+    [[ -x "${ROOT}/usr/libexec/andromeda-cerrojos" && -s "${ROOT}/usr/lib/systemd/system/andromeda-cerrojos.service" ]]
+    [[ "$(systemctl --root="${ROOT:-/}" is-enabled andromeda-cerrojos.socket)" == enabled ]]
+    if [[ -z "${ROOT}" ]]; then
+        command -v nft >/dev/null
+        # Que encuentre sus bibliotecas: si no, ninguna cara abre.
+        [[ "$(ldd /usr/libexec/andromeda-cara)" != *"not found"* ]]
+        grep -q 'no-existe' <<<"$(QT_QPA_PLATFORM=offscreen timeout 20 /usr/libexec/andromeda-cara no-existe 2>&1 || true)"
+    fi
+else
+    [[ ! -e "${ROOT}/usr/share/andromeda/caras" && ! -e "${ROOT}/usr/share/applications/andromeda-papel.desktop" ]]
+    [[ ! -e "${ROOT}/usr/lib/systemd/system/andromeda-cerrojos.socket" ]]
+fi
+grep -qx 'SystemdService=andromeda-cubo.service' "${ROOT}/usr/share/dbus-1/services/org.andromedalinux.Cubo.service"
 for unidad in andromeda-semefue.service andromeda-ecos.service andromeda-ecos.timer andromeda-ecos-conectado@.service \
-    andromeda-cabina@.service andromeda-cabinas.slice andromeda-afinado.service andromeda-escenario.service andromeda-constelacion.service; do
+    andromeda-cabina@.service andromeda-cabinas.slice andromeda-afinado.service andromeda-escenario.service andromeda-constelacion.service andromeda-cubo.service; do
     [[ -s "${ROOT}/usr/lib/systemd/user/${unidad}" ]]
     # Nada de esto arranca por su cuenta: ni escuchar, ni copiar, ni abrir cabinas.
     estado="$(systemctl --root="${ROOT:-/}" --global is-enabled "${unidad}" 2>/dev/null || true)"

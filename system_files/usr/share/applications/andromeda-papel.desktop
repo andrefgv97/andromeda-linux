@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Paper
+Name[es]=Papel
+GenericName=A sheet, a pencil and a coffee
+GenericName[es]=Una hoja, un lápiz y un café
+Comment=Write with nothing around: no notifications and no internet while you are there. It counts syllables and rhymes (in Spanish)
+Comment[es]=Para escribir sin nada alrededor: ni avisos ni internet mientras estás ahí. Cuenta las sílabas y las rimas
+Keywords=paper;write;writing;lyrics;poem;verse;syllables;rhyme;notes;focus;distraction;typewriter;coffee;cube;
+Keywords[es]=papel;hoja;escribir;letra;letras;canción;poema;verso;sílabas;rima;métrica;notas;concentrarse;máquina de escribir;café;cubo;
+Exec=/usr/libexec/andromeda-cara papel
+Icon=andromeda-papel
+Categories=Office;WordProcessor;AudioVideo;
+StartupNotify=true
+StartupWMClass=andromeda-papel
+SingleMainWindow=true

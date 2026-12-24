@@ -47,7 +47,7 @@ class Suspension(dbus.service.Object):
 class Energia(dbus.service.Object):
     @dbus.service.method(E, in_signature="sss", out_signature="u", sender_keyword="quien")
     def HoldProfile(self, perfil, motivo, app, quien=None):
-        assert perfil == "performance"
+        anotar("perfil", perfil)
         return pide("energia", quien)
 class Corriente(dbus.service.Object):
     @dbus.service.method("org.freedesktop.DBus.Properties", in_signature="ss", out_signature="v")

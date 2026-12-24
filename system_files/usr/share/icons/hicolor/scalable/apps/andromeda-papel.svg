@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="fondo" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#2A1F63"/><stop offset="0.55" stop-color="#1B1440"/><stop offset="1" stop-color="#0B0B1E"/></radialGradient>
+    <linearGradient id="linea" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="0.55" stop-color="#8B5CF6"/><stop offset="1" stop-color="#F472B6"/></linearGradient>
+    <linearGradient id="hoja" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF9E8"/><stop offset="0.5" stop-color="#F6EEDA"/><stop offset="1" stop-color="#DDCFB2"/></linearGradient>
+    <linearGradient id="abajo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E6DBC2"/><stop offset="1" stop-color="#B9AA8C"/></linearGradient>
+    <linearGradient id="laca" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6D46DB"/><stop offset="0.30" stop-color="#6D46DB"/><stop offset="0.32" stop-color="#9A78FF"/><stop offset="0.62" stop-color="#7C55EA"/><stop offset="0.66" stop-color="#3B2196"/><stop offset="1" stop-color="#2C1675"/></linearGradient>
+    <linearGradient id="ferula" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8A6426"/><stop offset="0.3" stop-color="#FFF0BF"/><stop offset="0.6" stop-color="#C9993F"/><stop offset="1" stop-color="#5D3E12"/></linearGradient>
+    <linearGradient id="goma" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2A79C"/><stop offset="0.45" stop-color="#E88578"/><stop offset="1" stop-color="#9C443C"/></linearGradient>
+    <linearGradient id="madera" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D9A868"/><stop offset="0.4" stop-color="#F3CF98"/><stop offset="1" stop-color="#8E5F2C"/></linearGradient>
+    <linearGradient id="grafito" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55535F"/><stop offset="0.4" stop-color="#8B8996"/><stop offset="1" stop-color="#1A1920"/></linearGradient>
+    <clipPath id="disco"><circle cx="256" cy="256" r="240"/></clipPath>
+  </defs>
+  <circle cx="256" cy="256" r="244" fill="url(#fondo)"/>
+  <g clip-path="url(#disco)">
+    <g transform="rotate(4 256 256)"><rect x="134.0" y="88.0" width="258" height="354" rx="14.0" fill="#05030F" opacity="0.13"/><rect x="139.0" y="93.0" width="248" height="344" rx="9.0" fill="#05030F" opacity="0.17"/><rect x="144.0" y="98.0" width="238" height="334" rx="4.0" fill="#05030F" opacity="0.24"/><rect x="138" y="86" width="236" height="332" rx="3" fill="url(#abajo)"/></g>
+    <g transform="rotate(-6 256 256)">
+      <rect x="128.0" y="84.0" width="260" height="358" rx="14.0" fill="#05030F" opacity="0.13"/><rect x="133.0" y="89.0" width="250" height="348" rx="9.0" fill="#05030F" opacity="0.17"/><rect x="138.0" y="94.0" width="240" height="338" rx="4.0" fill="#05030F" opacity="0.24"/>
+      <rect x="132" y="82" width="238" height="336" rx="3" fill="url(#hoja)"/>
+      <path d="M190 122q9 -4 13 -1M333 342q13 -3 20 -3M176 123q7 5 24 4M308 151q8 2 22 5M325 117q11 2 19 -5M239 118q15 4 20 -3M331 270q15 4 19 -1M266 226q6 -2 23 -6M150 287q7 0 19 -2M349 152q9 -4 21 -3M215 325q8 1 25 -6M153 162q13 1 15 -2M177 235q5 2 25 6M294 392q4 -3 26 4M226 387q11 4 16 -4M233 133q9 6 17 -7M149 143q13 -2 16 -6M346 224q6 -5 13 -5M282 137q4 -0 15 7M166 257q13 -1 26 -0M191 219q4 -1 15 5M315 247q4 -3 15 -4M189 364q6 -5 25 1M348 217q15 2 23 3M244 119q7 4 25 6M211 297q14 2 23 0M277 306q7 5 25 -6M344 393q12 -5 25 -5M343 300q5 -4 21 1M297 382q7 -6 25 -7M324 127q14 3 24 1M325 154q12 -2 24 4M239 256q4 -6 20 -0M322 282q6 -2 23 0M142 354q14 -5 20 -2M305 188q7 -0 26 -6M164 286q15 0 18 5M303 111q15 -4 16 5M229 341q6 4 14 -5M244 197q11 5 22 -7M205 262q10 3 19 -6M192 357q8 3 26 2M282 282q8 5 19 6M204 363q13 1 18 -5M302 204q12 -4 13 -5M310 146q15 -2 20 -2" fill="none" stroke="#A8895C" stroke-width="1.600" opacity="0.26"/><path d="M270 119q9 5 15 2M209 185q4 -6 25 5M308 344q15 -4 20 -0M261 385q13 6 14 2M282 325q11 4 16 6M225 279q15 2 16 -4M209 287q16 5 18 -1M312 179q9 -6 15 1M286 284q8 5 21 -5M154 397q16 5 20 -3M159 171q7 5 24 4M171 165q8 5 14 4M283 262q16 -3 19 -5M160 100q8 -5 13 7M201 370q12 3 21 6M324 317q11 2 22 1M246 139q14 -0 13 -5M324 171q9 2 24 -2M221 223q4 5 12 6M172 139q14 4 15 1M240 316q6 4 26 3M333 385q9 4 24 1M163 285q15 -2 21 6M266 102q12 -3 24 2M205 372q12 -2 24 5M328 368q12 2 20 0M347 201q5 3 19 1M266 169q6 -5 23 6M286 127q16 4 19 -7M317 286q11 -6 22 -7M240 136q8 5 22 4M203 212q11 -6 18 7M298 362q8 2 23 3M232 145q4 5 25 -3M299 218q12 4 16 2M194 251q4 -3 16 6M168 329q5 6 14 -6M184 384q12 5 19 -5M212 234q16 -4 15 5M164 396q8 1 21 6" fill="none" stroke="#FFFFFF" stroke-width="1.800" opacity="0.55"/>
+      <g stroke="#3A2C20" stroke-linecap="round" fill="none">
+        <path d="M160 122h96" stroke-width="13"/>
+        <g stroke-width="6.500" opacity="0.82"><path d="M160 168h128M160 196h112M160 224h134M160 252h104M160 300h98M160 328h120M160 356h86"/></g>
+      </g>
+      <g stroke-linecap="round" fill="none" stroke-width="5.500">
+        <path d="M322 172l8-14 8 14M325 167h10M322 228l8-14 8 14M325 223h10" stroke="#C0392B"/>
+        <path d="M324 186v16q12 0 11-5t-11-3q9-1 9-5t-9-3M324 242v16q12 0 11-5t-11-3q9-1 9-5t-9-3" stroke="#2C62B4"/>
+      </g>
+    </g>
+    <g transform="translate(262 330) rotate(-38)">
+      <path d="M-158 -4H112L186 16L112 40H-158Q-172 40 -172 18T-158 -4Z" fill="#05030F" opacity="0.18"/><path d="M-156 2H112L184 14L112 32H-156Q-166 32 -166 17T-156 2Z" fill="#05030F" opacity="0.28"/>
+      <rect x="-168" y="-20" width="34" height="40" rx="11" fill="url(#goma)"/>
+      <rect x="-142" y="-22" width="44" height="44" rx="3" fill="url(#ferula)"/>
+      <path d="M-134 -22v44M-126 -22v44M-114 -22v44M-106 -22v44" stroke="#5D3E12" stroke-width="2.200" opacity="0.7"/>
+      <rect x="-99" y="-20" width="214" height="40" fill="url(#laca)"/>
+      <path d="M113 -20L174 -5Q180 0 174 5L113 20Q104 13 113 7Q100 0 113 -7Q104 -13 113 -20Z" fill="url(#madera)"/>
+      <path d="M160 -8.500L186 0 160 8.500Q155 0 160 -8.500Z" fill="url(#grafito)"/>
+    </g>
+  </g>
+  <circle cx="256" cy="256" r="241" fill="none" stroke="url(#linea)" stroke-width="6"/>
+</svg>

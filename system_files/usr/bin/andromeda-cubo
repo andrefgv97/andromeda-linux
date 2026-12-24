@@ -1,0 +1,129 @@
+#!/usr/bin/python3
+"""El Cubo: seis escritorios muy distintos en uno.
+
+Cada cara es otra interfaz, y al entrar cambia lo que haga falta para eso: el silencio, el
+internet, la energía. Al salir, todo vuelve a como estaba.
+
+    andromeda cubo                       en qué cara estás y qué cambió
+    andromeda cubo papel                 entrar a Papel: una mesa, una hoja y un café
+    andromeda cubo salir                 volver al escritorio
+    andromeda cubo caras                 qué cambia cada cara
+    andromeda cubo ajustar papel internet=normal avisos=si energia=equilibrada
+
+En Papel, tus hojas son archivos de texto en Documentos/Hojas y se guardan solas. Al margen, con
+lápiz, van las sílabas y las rimas de cada verso (en español).
+
+Opciones: --json
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import comun, cubo  # noqa: E402
+from andromeda.comun import Color, fila, t  # noqa: E402
+
+NOMBRES = {"paper": "papel", "desktop": "escritorio", "hoja": "papel"}
+SI = ("si", "sí", "yes", "on", "true", "1")
+
+
+def llamar(metodo, *argumentos):
+    """Un método del servicio; D-Bus lo despierta si está dormido."""
+    import dbus
+    remoto = dbus.SessionBus().get_object(cubo.NOMBRE_BUS, cubo.OBJETO, introspect=False)
+    return json.loads(remoto.get_dbus_method(metodo, cubo.NOMBRE_BUS)(*argumentos, timeout=30))
+
+
+def abrir(cara):
+    subprocess.Popen(["/usr/libexec/andromeda-cara", cara], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def cambios(ajustes, puesto=None):
+    """Los tres renglones de lo que cambia; con «puesto», también si se logró."""
+    logrado = (lambda c: puesto.get(c)) if puesto is not None else (lambda c: True)
+    no = f"  {Color.amarillo}{t('(no se pudo)', '(it could not be done)')}{Color.fin}"
+    return [
+        (t("Avisos", "Notifications"), t("como siempre", "as usual") if ajustes["avisos"] else t("te esperan en el escritorio", "wait for you on the desktop") + ("" if logrado("avisos") else no)),
+        ("Internet", t("como siempre", "as usual") if ajustes["internet"] == "normal" else t("apagado", "off") + ("" if logrado("internet") else no)),
+        (t("Energía", "Power"), {"ahorro": t("ahorro", "power saver"), "equilibrada": t("como siempre", "as usual"), "toda": t("todo el rendimiento", "full performance")}[ajustes["energia"]] + ("" if ajustes["energia"] == "equilibrada" or logrado("energia") else no)),
+    ]
+
+
+def decir(e):
+    comun.titulo(t("El Cubo", "The Cube"), t("seis escritorios en uno", "six desktops in one"))
+    print()
+    fila(t("Estás en", "You are in"), f"{Color.verde}{t(*cubo.CARAS[e['cara']])}{Color.fin}" if e["cara"] != "escritorio" else t("el escritorio de siempre", "your usual desktop"))
+    if e["cara"] != "escritorio":
+        for nombre, valor in cambios(e.get("ajustes") or cubo.ajustes(e["cara"]), e["puesto"]):
+            fila(nombre, valor)
+        print(f"\n  {Color.tenue}{t('Volver: andromeda cubo salir', 'Come back: andromeda cube leave')}{Color.fin}\n")
+    else:
+        print(f"\n  {Color.tenue}{t('Una hoja en blanco: andromeda cubo papel', 'A blank sheet: andromeda cube paper')}{Color.fin}\n")
+
+
+def main():
+    argumentos = sys.argv[1:]
+    en_json = "--json" in argumentos
+    argumentos = [a for a in argumentos if a != "--json"]
+    orden = argumentos.pop(0) if argumentos else "estado"
+    orden = NOMBRES.get(orden, orden)
+
+    if orden == "servir":
+        from andromeda import cubo_servicio
+        return cubo_servicio.servir()
+    if orden == "soltar":
+        from andromeda import cubo_servicio
+        return cubo_servicio.soltar()
+    if orden in cubo.VENTANAS:
+        abrir(orden)
+    elif orden in ("salir", "escritorio", "leave", "exit"):
+        e = llamar("Salir")
+        print(json.dumps(e, ensure_ascii=False) if en_json else t("De vuelta en el escritorio. Todo quedó como estaba.", "Back on the desktop. Everything is as it was."))
+    elif orden in ("estado", "status"):
+        e = cubo.estado()
+        print(json.dumps(e, ensure_ascii=False)) if en_json else decir(e)
+    elif orden in ("caras", "faces"):
+        if en_json:
+            print(json.dumps({c: cubo.ajustes(c) for c in cubo.VENTANAS}, ensure_ascii=False))
+            return 0
+        for cara in cubo.VENTANAS:
+            comun.titulo(t(*cubo.CARAS[cara]))
+            print()
+            for nombre, valor in cambios(cubo.ajustes(cara)):
+                fila(nombre, valor)
+            print()
+    elif orden in ("ajustar", "set"):
+        cara = NOMBRES.get(argumentos[0], argumentos[0]) if argumentos else ""
+        if cara not in cubo.VENTANAS or len(argumentos) < 2:
+            comun.salir("Dime qué cara y qué cambia: andromeda cubo ajustar papel internet=normal", "Tell me which face and what changes: andromeda cube set paper internet=normal", 2)
+        pedido = {}
+        for par in argumentos[1:]:
+            clave, _, valor = par.partition("=")
+            pedido[clave] = valor.lower() in SI if isinstance(cubo.DE_FABRICA[cara].get(clave), bool) else valor
+            if not cubo.vale(cara, clave, pedido[clave]):
+                comun.salir(f"No entendí «{par}».", f"I did not understand “{par}”.", 2)
+        ajustes = llamar("Ajustar", cara, json.dumps(pedido))
+        if en_json:
+            print(json.dumps(ajustes, ensure_ascii=False))
+        else:
+            for nombre, valor in cambios(ajustes):
+                fila(nombre, valor)
+    elif orden in ("ayuda", "help", "--help", "-h"):
+        print(__doc__.split("\nSPDX")[0].strip())
+    else:
+        comun.salir(f"No conozco «{orden}». Mira: andromeda cubo ayuda", f"Unknown command “{orden}”. See: andromeda cube help", 2)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print()
+        sys.exit(130)

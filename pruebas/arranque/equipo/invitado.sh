@@ -530,7 +530,7 @@ for cual in "elegir ensayo 2" "elegir ensayo 1" "deshacer ensayo --tomas" "elegi
 done
 dato cabina_tomas "${pasos}"
 dato cabina_tomas_dice "$(tail -c 900 /run/cabina.txt | tr '\n' ' ')"
-como andromeda-cabina hoja ensayo >/dev/null 2>&1
+en_sesion /usr/libexec/andromeda-ventana cabinas ensayo:tomas
 sleep 12
 foto 8h-tomas
 pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-cabinas'
@@ -582,6 +582,88 @@ como timeout 40 andromeda-constelacion dejar "" >/dev/null 2>&1
 sleep 3
 pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-constelaciones'
 como andromeda-constelacion quitar ensayo --json >/dev/null 2>&1
+
+# ── Papel: al entrar se van los avisos y el internet, y al salir regresan ────
+hojas="/var/home/${quien}/Documentos/Hojas"
+como mkdir -p "${hojas}" "/var/home/${quien}/.config/andromeda"
+# shellcheck disable=SC2016
+como sh -c 'cat >"$1/Órbita lenta.txt"' - "${hojas}" <<'HOJA'
+La noche es un vinilo que da vueltas,
+la aguja es una luz que no se apaga,
+con todas mis preguntas casi sueltas
+me quedo en el silencio que me traga.
+
+Y gira, gira lento,
+que el mundo cabe aquí,
+en este surco viejo
+que suena para ti y para nadie más.
+HOJA
+como sh -c 'printf "{\"papel\": {\"abierta\": \"Órbita lenta\", \"cafe\": %s.0}}" "$(($(date +%s) - 300))" >~/.config/andromeda/cubo.json'
+# ¿Sale a internet un programa? «no» es que el cortafuegos lo devolvió; sin respuesta, es que afuera no hay nadie.
+# (Aquí no hay a dónde salir, y sin camino ni siquiera se intenta: se inventa uno, por un cable que no llega a nadie.)
+ip link add afuera arp off type veth peer name nadie && ip link set nadie up && ip link set afuera up && ip route replace 1.1.1.1/32 dev afuera
+sale() {
+    timeout 6 python3 -c '
+import socket
+try:
+    socket.create_connection(("1.1.1.1", 443), 4).close()
+    print("si")
+except TimeoutError:
+    print("si")
+except OSError as error:
+    print("no" if error.errno in (104, 111, 113) else error)'
+}
+# Si salen los programas de la persona y los del sistema, si los avisos están en silencio y si la conexión sigue.
+papel() {
+    echo "tuyos=$(como "$(command -v bash)" -c "$(declare -f sale); sale") sistema=$(sale)" \
+        "avisos=$(como busctl --user --no-pager get-property org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications Inhibited 2>/dev/null | cut -d' ' -f2)" \
+        "red=$(nmcli -t -f DEVICE,STATE device | grep -c ':connected$')" \
+        "cara=$(como andromeda-cubo --json 2>/dev/null | jq -r '.cara')"
+}
+# shellcheck disable=SC2329  # las llama espera
+en_papel() { [[ "$(como andromeda-cubo --json 2>/dev/null | jq -r '.cara')" == papel ]]; }
+# shellcheck disable=SC2329
+de_vuelta() { ! en_papel; }
+# shellcheck disable=SC2329
+sin_regla() { ! nft list table inet andromeda_cerrojos >/dev/null 2>&1; }
+dato papel_antes "$(papel)"
+en_sesion /usr/libexec/andromeda-cara papel
+espera 40 en_papel
+sleep 12
+dato papel_dentro "$(papel)"
+dato papel_puesto "$(como andromeda-cubo --json 2>/dev/null | jq -c '.puesto')"
+foto 8m-papel
+# Salir como sale la ventana; y otra vez, cerrándola de golpe.
+como andromeda-cubo salir >/dev/null 2>&1
+espera 10 de_vuelta
+sleep 2
+dato papel_salir "$(papel)"
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-cara'
+sleep 2
+en_sesion /usr/libexec/andromeda-cara papel
+espera 40 en_papel
+sleep 5
+pkill -KILL -u "${quien}" -f '^/usr/libexec/andromeda-cara'
+antes="$(date +%s%3N)"
+espera 10 sin_regla
+dato papel_tarda "$(($(date +%s%3N) - antes)) ms"
+espera 10 de_vuelta
+dato papel_golpe "$(papel)"
+# El servicio de los cerrojos se va a dormir solo; la próxima vez tiene que volver a contestar.
+# shellcheck disable=SC2329
+dormido() { ! systemctl is-active --quiet andromeda-cerrojos.service; }
+espera 60 dormido
+en_sesion /usr/libexec/andromeda-cara papel
+espera 40 en_papel
+sleep 5
+dato papel_despierta "$(papel)"
+como andromeda-cubo salir >/dev/null 2>&1
+espera 10 de_vuelta
+sleep 2
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-cara'
+ip link del afuera
+dato papel_cerrojos "$(systemctl is-active andromeda-cerrojos.socket) · $(journalctl -b -q --no-pager -o cat -u andromeda-cerrojos.service | tail -n 4 | tr '\n' ' ' | head -c 500)"
+dato papel_diario "$(como journalctl --user --no-pager -o cat -u andromeda-cubo.service 2>/dev/null | tail -n 4 | tr '\n' ' ' | head -c 500)"
 
 # ── Actualizar ahora: el botón grande, con una versión inventada en el canal ─
 boton() { como andromeda-actualizar "$@" --json 2>/dev/null; }

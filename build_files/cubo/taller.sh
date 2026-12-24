@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# taller.sh DESTINO: hace andromeda-cara, el programa que abre las caras del Cubo.
+#
+# Corre en la etapa «taller» del Containerfile, después de forro/taller.sh, que ya instaló el
+# compilador y las cabeceras de Qt.
+set -euo pipefail
+
+aqui="$(cd "$(dirname "$0")" && pwd)"
+destino="$1"
+mkdir -p "${destino}"
+
+# Con las cabeceras de la misma versión de Qt que trae la base (ver forro/taller.sh).
+arquitectura="$(uname -m)"
+read -r version entrega <<<"$(rpm -q --qf '%{version} %{release}' "qt6-qtdeclarative.${arquitectura}")"
+exactas="qt6-qtdeclarative-devel-${version}-${entrega}.${arquitectura}"
+instala() { dnf5 -y install --setopt=install_weak_deps=False gcc-c++ "$@"; }
+instala "${exactas}" ||
+    instala "https://kojipkgs.fedoraproject.org/packages/qt6-qtdeclarative/${version}/${entrega}/${arquitectura}/${exactas}.rpm" ||
+    instala qt6-qtdeclarative-devel
+
+usadas="$(rpm -q --qf '%{version}' qt6-qtdeclarative-devel)"
+if [[ "${usadas%.*}" != "${version%.*}" ]]; then
+    # Sin este programa la imagen sale sin las caras del Cubo (las quita el paso 76). No es motivo
+    # para dejar a nadie sin sus actualizaciones.
+    echo "::warning::El Cubo se queda fuera: la base trae Qt ${version} y solo hay cabeceras de Qt ${usadas}"
+    exit 0
+fi
+bash "${aqui}/compila.sh" "${destino}"
