@@ -65,7 +65,7 @@ Item {
                     font {
                         family: ficha.cara ? ficha.cara.letra : "Tomorrow"
                         pixelSize: Math.round(94 * ficha.u * (ficha.cara ? ficha.cara.tam : 1))
-                        bold: ficha.cara !== null && ["escritorio", "torre"].includes(ficha.cara.id)
+                        bold: ficha.cara !== null && ["escritorio", "torre", ""].includes(ficha.cara.id)
                         italic: ficha.cara !== null && ficha.cara.id === "fantasma"
                     }
                     layer.enabled: true
@@ -104,15 +104,16 @@ Item {
             Tecla {
                 u: ficha.u
                 implicitHeight: Math.max(46, 60 * ficha.u)
-                implicitWidth: 176 * ficha.u
+                implicitWidth: (ficha.cara && ficha.cara.vacia ? 206 : 176) * ficha.u
                 principal: true
-                texto: efecto.t("Entrar", "Enter")
+                texto: ficha.cara && ficha.cara.vacia ? efecto.t("Estrenarla", "Make it yours") : efecto.t("Entrar", "Enter")
                 color: ficha.luz
                 onTocada: ficha.entrar()
             }
             Tecla {
                 u: ficha.u
                 implicitHeight: Math.max(46, 60 * ficha.u)
+                visible: !ficha.cara || !ficha.cara.vacia
                 icono: "pincel"
                 texto: efecto.t("Personalizar", "Customize")
                 color: ficha.luz

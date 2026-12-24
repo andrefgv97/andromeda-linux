@@ -17,13 +17,15 @@ SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
 """
 
-from . import comun
+from . import comun, propias
+from .comun import t
 
 UNIDAD = "andromeda-cubo.service"
 NOMBRE_BUS = "org.andromedalinux.Cubo"
 OBJETO = "/org/andromedalinux/Cubo"
 CARPETA = "andromeda-cubo"
 
+# Las del primer cubo. En los otros, cada cara es un escritorio de la persona (ver propias.py).
 CARAS = {
     "escritorio": ("Escritorio", "Desktop"),
     "consola": ("Estudio", "Studio"),
@@ -84,12 +86,26 @@ OPCIONES = {
 }
 
 
+def existe(cara):
+    return cara in CARAS or propias.leer(cara) is not None
+
+
+def nombre(cara):
+    if cara in CARAS:
+        return t(*CARAS[cara])
+    suya = propias.leer(cara)
+    return suya["nombre"] if suya else ""
+
+
 def ruta_config():
     return comun.carpeta_config() / "cubo.json"
 
 
 def ajustes(cara):
     """Lo guardado de una cara, sobre lo de fábrica. Lo que no se entienda, se ignora."""
+    if propias.es(cara):
+        suya = propias.leer(cara) or {}
+        return {c: suya[c] for c in propias.CONDICIONES if c in suya}
     fabrica = DE_FABRICA.get(cara, {})
     todo = comun.leer_json(ruta_config())
     guardado = todo.get(cara) if isinstance(todo, dict) else None
@@ -101,6 +117,8 @@ def ajustes(cara):
 
 
 def vale(cara, clave, valor):
+    if propias.es(cara):
+        return clave in propias.CONDICIONES and propias.vale(clave, valor)
     fabrica = DE_FABRICA.get(cara, {})
     if clave not in fabrica:
         return False
@@ -114,6 +132,9 @@ def vale(cara, clave, valor):
 
 def guardar(cara, cambios):
     """Guarda solo lo que cambió, para que una mejora de lo de fábrica sí llegue a quien no lo tocó."""
+    if propias.es(cara):
+        propias.cambiar(cara, {k: v for k, v in cambios.items() if k in propias.CONDICIONES})
+        return ajustes(cara)
     if cara not in DE_FABRICA:
         return {}
     todo = comun.leer_json(ruta_config())
@@ -132,4 +153,4 @@ def ruta_estado():
 
 def estado():
     datos = comun.leer_json(ruta_estado())
-    return datos if isinstance(datos, dict) and datos.get("cara") in CARAS else {"cara": "escritorio", "puesto": {}}
+    return datos if isinstance(datos, dict) and existe(datos.get("cara")) else {"cara": "escritorio", "puesto": {}}

@@ -7,7 +7,7 @@ import vm from "node:vm";
 const RAIZ = process.env.ANDROMEDA_RAIZ ?? new URL("../../system_files", import.meta.url).pathname;
 const CODIGO = readFileSync(`${RAIZ}/usr/share/kwin/effects/andromeda_cubo/contents/ui/giro.js`, "utf8").replace(/^\.pragma.*$/m, "");
 const V = vm.createContext({ Math });
-vm.runInContext(`${CODIGO}\nthis.G = { nuevo, ver, vecina, tomar, mover, soltar, tirar, paso, quieto, falta, matriz, alto, lado, golpea, suave, NORMAL, TAN };`, V);
+vm.runInContext(`${CODIGO}\nthis.G = { nuevo, ver, vecina, tomar, mover, soltar, tirar, paso, quieto, falta, matriz, alto, lado, golpea, suave, NORMAL, TAN, anguloDe, caraDePie, dePie, huella };`, V);
 const G = V.G;
 
 function espera(e, tope = 3) {
@@ -82,6 +82,28 @@ test("el dedo toca la cara que ve", () => {
     assert.equal(G.golpea(e, 480, 330, vista), 2, "arriba está la 3");
     assert.equal(G.golpea(e, 735, 560, vista), 1, "a la derecha está la 2");
     assert.equal(G.golpea(e, 1500, 560, vista), -1);
+});
+
+test("en la repisa, cada cuarto de vuelta enseña otra de las cuatro de pie", () => {
+    for (const cara of [0, 1, 4, 5]) {
+        assert.equal(G.caraDePie(G.anguloDe(cara)), cara);
+        // La que dice que está al frente es la que de veras mira hacia ti.
+        const m = G.matriz(G.dePie(G.anguloDe(cara))), vecina = G.nuevo(cara);
+        G.matriz(vecina).forEach((n, i) => assert.ok(Math.abs(n - m[i]) < 1e-9, `cara ${cara}`));
+    }
+    assert.deepEqual([0, 1, 2, 3, 4].map((n) => G.caraDePie(-n * Math.PI / 2)), [0, 1, 5, 4, 0]);
+    assert.equal(G.caraDePie(G.anguloDe(2)), 0, "la de arriba no se puede poner al frente sin acostarlo");
+});
+
+test("su huella en la tabla cae debajo de él, más ancha que honda", () => {
+    for (const a of [0, 0.4, 1.2, 2.9]) {
+        const h = G.huella(a, 220, 1080), cx = h.reduce((n, p) => n + p[0] / 4, 0), cy = h.reduce((n, p) => n + p[1] / 4, 0);
+        const giro = h.map(([x, y], i) => { const [p, q] = h[(i + 1) % 4]; return (x - cx) * (q - cy) - (p - cx) * (y - cy); });
+        assert.ok(giro.every((n) => n > 0) || giro.every((n) => n < 0), "las esquinas van en orden");
+        const an = Math.max(...h.map((p) => p[0])) - Math.min(...h.map((p) => p[0])), al = Math.max(...h.map((p) => p[1])) - Math.min(...h.map((p) => p[1]));
+        assert.ok(an > al * 1.5 && an < 220 * 1.6, `${an} × ${al}`);
+        assert.ok(h.every((p) => p[1] > 0), "está debajo del cubo");
+    }
 });
 
 test("de cerca, la cara mide lo mismo que la pantalla", () => {

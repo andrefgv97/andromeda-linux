@@ -16,6 +16,7 @@ RAIZ = Path(os.environ.get("ANDROMEDA_RAIZ") or REPO / "system_files")
 PYTHON = RAIZ / "usr/share/andromeda/python"
 
 os.environ["ANDROMEDA_PYTHON"] = str(PYTHON)
+os.environ["ANDROMEDA_TEMAS"] = str(RAIZ / "usr/share/andromeda/temas")
 os.environ.setdefault("LANG", "es_MX.UTF-8")
 sys.path.insert(0, str(PYTHON))
 sys.dont_write_bytecode = True

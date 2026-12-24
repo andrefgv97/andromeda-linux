@@ -29,7 +29,74 @@ Item {
     signal ajustar(var cambios)
     signal cambiar(int con)
     signal notas(bool si)
+    signal vaciar()
+    readonly property bool propia: cara !== null && cara.propia === true
 
+    // Recién estrenada: lo primero es ponerle nombre.
+    function nombrar() {
+        nombre.text = cara ? cara.nombre : "";
+        nombre.forceActiveFocus();
+        nombre.selectAll();
+    }
+
+    // Un tema o un fondo, en chiquito y enmarcado.
+    component Estampa: Item {
+        id: estampa
+        property string vista: ""
+        property string nombre: ""
+        property bool puesta: false
+        signal tocada()
+        implicitHeight: marquito.height + pie.height + 6 * taller.u
+        activeFocusOnTab: true
+        Accessible.role: Accessible.RadioButton
+        Accessible.name: nombre
+        Accessible.checked: puesta
+        Accessible.onPressAction: tocada()
+        Keys.onReturnPressed: tocada()
+        Keys.onSpacePressed: tocada()
+        Rectangle {
+            id: marquito
+            width: parent.width
+            height: Math.round(width * 0.58)
+            radius: 7 * taller.u
+            color: "#0c0818"
+            border { width: estampa.puesta ? Math.max(2, 3.5 * taller.u) : senala.containsMouse || estampa.activeFocus ? 2 : 1; color: estampa.puesta ? taller.luz : senala.containsMouse || estampa.activeFocus ? "#ffffff" : "#5a4c86" }
+            Image {
+                anchors { fill: parent; margins: parent.border.width + 1 }
+                source: estampa.vista
+                sourceSize.width: 320
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                mipmap: true
+            }
+            scale: senala.pressed ? 0.96 : 1
+            Behavior on scale { NumberAnimation { duration: 90 } }
+        }
+        Text {
+            id: pie
+            anchors { top: marquito.bottom; topMargin: 5 * taller.u }
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+            text: estampa.nombre
+            textFormat: Text.PlainText
+            color: estampa.puesta ? "#ffffff" : "#b6abd6"
+            font { family: "Tomorrow"; pixelSize: Math.max(12, Math.round(14 * taller.u)); weight: estampa.puesta ? Font.DemiBold : Font.Normal }
+        }
+        MouseArea { id: senala; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: estampa.tocada() }
+    }
+
+    // La primera vez pregunta; la segunda lo hace. Un doble clic no cuenta como un sí.
+    property double pregunto: 0
+    function siDeVeras(hacer) {
+        if (!seguro) {
+            seguro = true;
+            pregunto = Date.now();
+        } else if (Date.now() - pregunto > 700) {
+            seguro = false;
+            hacer();
+        }
+    }
     onCaraChanged: {
         seguro = false;
         if (!nombre.activeFocus) {
@@ -100,7 +167,9 @@ Item {
                         Accessible.name: efecto.t("Nombre de la cara", "Name of the face")
                         font { family: taller.cara ? taller.cara.letra : "Tomorrow"; pixelSize: Math.round(30 * taller.u * (taller.cara ? Math.min(1.05, taller.cara.tam) : 1)); bold: true }
                         onTextEdited: escribe.restart()
-                        onAccepted: { escribe.stop(); taller.vestir({ nombre: text }); hoja.forceActiveFocus(); }
+                        function listo() { escribe.stop(); taller.vestir({ nombre: text }); hoja.forceActiveFocus(); }
+                        Keys.onReturnPressed: listo()
+                        Keys.onEnterPressed: listo()
                         Keys.onEscapePressed: { text = taller.cara.nombre; hoja.forceActiveFocus(); }
                         Timer { id: escribe; interval: 420; onTriggered: taller.vestir({ nombre: nombre.text }) }
                     }
@@ -246,6 +315,61 @@ Item {
                 }
             }
 
+            // ── Solo en las tuyas: su tema y su fondo ──
+            Column {
+                visible: taller.propia
+                width: parent.width
+                spacing: 12 * taller.u
+                Rotulo { text: efecto.t("Su tema", "Its theme") }
+                Grid {
+                    id: losTemas
+                    width: parent.width
+                    columns: 3
+                    spacing: 12 * taller.u
+                    Repeater {
+                        model: taller.propia ? efecto.datos.temas : []
+                        Estampa {
+                            required property var modelData
+                            width: (losTemas.width - 2 * losTemas.spacing) / 3
+                            vista: modelData.vista
+                            nombre: modelData.nombre
+                            puesta: taller.propia && taller.cara.tema === modelData.id
+                            onTocada: taller.vestir({ tema: modelData.id })
+                        }
+                    }
+                }
+            }
+            Column {
+                visible: taller.propia
+                width: parent.width
+                spacing: 12 * taller.u
+                Rotulo { text: efecto.t("Su fondo", "Its wallpaper") }
+                Grid {
+                    id: losFondos
+                    width: parent.width
+                    columns: 3
+                    spacing: 12 * taller.u
+                    Repeater {
+                        model: taller.propia ? efecto.datos.fondos : []
+                        Estampa {
+                            required property var modelData
+                            width: (losFondos.width - 2 * losFondos.spacing) / 3
+                            vista: modelData.vista || (efecto.datos.fondos.find((x) => taller.cara && x.id === "tema:" + taller.cara.tema) || { vista: "" }).vista
+                            nombre: modelData.nombre
+                            puesta: taller.propia && taller.cara.fondo === modelData.id
+                            onTocada: taller.vestir({ fondo: modelData.id })
+                        }
+                    }
+                }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: efecto.t("O una foto tuya: ya adentro, cámbiale el fondo como en cualquier escritorio, con clic derecho.", "Or a photo of yours: once inside, change its wallpaper as on any desktop, with a right click.")
+                    color: "#a79dc8"
+                    font { family: "Tomorrow"; pixelSize: Math.max(12, Math.round(14.5 * taller.u)) }
+                }
+            }
+
             // ── Al entrar ──
             Column {
                 id: alEntrar
@@ -254,6 +378,16 @@ Item {
                 spacing: 14 * taller.u
                 visible: c.energia !== undefined
                 Rotulo { text: efecto.t("Al entrar", "When you enter") }
+                Canal {
+                    visible: taller.propia
+                    width: parent.width
+                    u: taller.u
+                    luz: taller.luz
+                    texto: efecto.t("Recordar sus ventanas", "Remember its windows")
+                    detalle: efecto.t("Si apagas el equipo, al volver se abren otra vez donde estaban.", "If you turn off the computer, they open again where they were.")
+                    puesto: taller.propia && taller.cara.recuerda === true
+                    onTocado: (si) => taller.vestir({ recuerda: si })
+                }
                 Canal {
                     width: parent.width
                     u: taller.u
@@ -335,18 +469,24 @@ Item {
                 onTocado: (si) => taller.notas(si)
             }
             Tecla {
+                visible: taller.propia
+                u: taller.u * 0.9
+                icono: "tirar"
+                texto: taller.seguro ? efecto.t("Sí, tirar este escritorio", "Yes, throw this desktop away") : efecto.t("Vaciar esta cara", "Empty this face")
+                color: taller.seguro ? "#ff5470" : taller.luz
+                escogida: taller.seguro
+                onTocada: taller.siDeVeras(() => taller.vaciar())
+            }
+            Tecla {
                 visible: taller.cara !== null && taller.cara.cambiada
                 u: taller.u * 0.9
                 texto: taller.seguro ? efecto.t("Sí, como venía", "Yes, as it came") : efecto.t("Dejar esta cara como venía", "Put this face back as it came")
                 color: taller.luz
                 escogida: taller.seguro
-                onTocada: {
-                    if (taller.seguro) {
-                        taller.vestir({ nombre: "", luz: "", marco: "" });
-                        nombre.text = taller.cara.original;
-                    }
-                    taller.seguro = !taller.seguro;
-                }
+                onTocada: taller.siDeVeras(() => {
+                    taller.vestir({ nombre: "", luz: "", marco: "" });
+                    nombre.text = taller.cara.original;
+                })
             }
         }
     }

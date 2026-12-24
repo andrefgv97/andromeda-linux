@@ -60,6 +60,18 @@ vec3 dibujo(int cual, vec2 p, vec3 luz)
         vec3 c = vec3(b < 2 || b == 5 ? 0.95 : 0.12, b < 4 && b != 0 ? 0.85 : 0.16, b > 2 ? 0.92 : 0.14);
         return mix(c, vec3(0.05, 0.05, 0.10), step(p.y, -0.45)) * (1.0 - 0.45 * pow(dot(p, p) * 0.5, 2.0));
     }
+    if (cual == 6) {                                            // un escritorio propio: dos ventanas en su color
+        vec2 a = abs(p - vec2(-0.22, 0.16)) - vec2(0.46, 0.40), b = abs(p - vec2(0.26, -0.20)) - vec2(0.48, 0.42);
+        vec3 c = mix(luz * 0.30, luz * 0.62, p.y * 0.5 + 0.5);
+        if (max(a.x, a.y) < 0.0) c = p.y > 0.42 ? mix(luz, vec3(1.0), 0.35) : vec3(0.10, 0.08, 0.17);
+        if (max(b.x, b.y) < 0.0) c = p.y > 0.08 ? mix(luz, vec3(1.0), 0.60) : vec3(0.93, 0.92, 0.97);
+        return c;
+    }
+    if (cual == 7) {                                            // sin estrenar: tela cruda y un más
+        vec2 a = abs(p);
+        float mas = step(max(min(a.x, a.y) * 6.0, max(a.x, a.y)), 0.52);
+        return mix(vec3(0.50, 0.45, 0.38) * (0.90 + 0.14 * step(0.5, fract((p.x + p.y) * 4.0))), vec3(0.13, 0.12, 0.13), mas);
+    }
     return noche;
 }
 

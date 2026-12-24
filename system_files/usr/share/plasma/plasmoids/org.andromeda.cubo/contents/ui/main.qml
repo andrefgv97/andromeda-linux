@@ -1,6 +1,7 @@
 /*
     El botón del Cubo. En la barra es un cubo chiquito: un clic abre el grande, encima de todo, y con el derecho
-    se va directo a cualquiera de sus seis caras. Suelto en el escritorio es el mismo, a buen tamaño.
+    se va directo a cualquiera de sus caras: las del cubo donde estás, si tienes varios en la repisa. Suelto en el
+    escritorio es el mismo, a buen tamaño.
 
     Quien lo hace girar es un efecto de KWin (kwin/effects/andromeda_cubo). Si esta computadora no lo puede
     encender, el clic abre la lista de las caras, y se entra en ellas sin el vuelo.
@@ -12,6 +13,7 @@
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
+import org.kde.plasma.components as PlasmaComponents
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.workspace.dbus as DBus
 import org.kde.kirigami as Kirigami
@@ -30,13 +32,17 @@ PlasmoidItem {
         { id: "papel", nombre: Estilo.t("Papel", "Paper"), luz: "#f3dcae", retrato: "" },
         { id: "juegos", nombre: Estilo.t("Juegos", "Games"), luz: "#ff5470", retrato: "" }
     ]
+    property int cubo: 0                         // de cuál de tus cubos son
+    property var cubos: []                       // todos, para la lista
+    property string donde: ""                    // el nombre de la cara donde estás, si no es el escritorio
     property real leidas: 0
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     Plasmoid.icon: "andromeda-cubo"
     preferredRepresentation: compactRepresentation
     toolTipMainText: Estilo.t("El Cubo", "The Cube")
-    toolTipSubText: Estilo.t("Seis escritorios en uno. También con Ctrl + Alt + C.", "Six desktops in one. Also with Ctrl + Alt + C.")
+    toolTipSubText: (donde !== "" ? Estilo.t("Estás en «%1».", "You are in “%1”.").arg(donde) : Estilo.t("Seis escritorios en uno.", "Six desktops in one."))
+                    + " " + Estilo.t("Se abre también con Ctrl + Alt + C.", "It also opens with Ctrl + Alt + C.")
 
     // ── Pedir ──
     function pedir(servicio, camino, interfaz, miembro, firma, argumentos, alTerminar) {
@@ -57,11 +63,22 @@ PlasmoidItem {
         atajo("AndromedaCubo", () => { expanded = !expanded; });
     }
     function ir(i) {
-        atajo("AndromedaCubo" + (i + 1), () => sinVuelo(i));
+        atajo("AndromedaCubo" + (i + 1), () => sinVuelo(caras[i].id));
     }
-    function sinVuelo(i) {
+    function sinVuelo(cual) {
+        if (cual === "") {
+            return;
+        }
         expanded = false;
-        pedir("org.andromedalinux.Cubo", "/org/andromedalinux/Cubo", "org.andromedalinux.Cubo.Cubos", "Abrir", "(s)", [new DBus.string(caras[i].id)], () => {});
+        pedir("org.andromedalinux.Cubo", "/org/andromedalinux/Cubo", "org.andromedalinux.Cubo.Cubos", "Abrir", "(s)", [new DBus.string(cual)], () => {});
+    }
+    // Una vacía se estrena con el tema que tengas, y se entra en ella.
+    function estrenar(cual, lugar) {
+        expanded = false;
+        pedir("org.andromedalinux.Cubo", "/org/andromedalinux/Cubo", "org.andromedalinux.Cubo.Cubos", "Estrenar", "(sis)", [new DBus.string(cual), new DBus.int32(lugar), new DBus.string("{}")], (texto) => {
+            leidas = 0;
+            sinVuelo(texto ? JSON.parse(String(texto)).nueva : "");
+        });
     }
     function leer() {
         if (Date.now() - leidas < 20000) {
@@ -70,11 +87,24 @@ PlasmoidItem {
         leidas = Date.now();
         pedir("org.andromedalinux.Cubo", "/org/andromedalinux/Cubo", "org.andromedalinux.Cubo.Cubos", "Cubos", "", [], (texto) => {
             try {
-                caras = JSON.parse(String(texto)).cubos[0].caras;
+                const d = JSON.parse(String(texto));
+                cubo = d.cubo;
+                cubos = d.cubos;
+                caras = d.cubos[cubo].caras;
+                donde = d.cara === "escritorio" ? "" : (caras.find((c) => c.id === d.cara) || { nombre: "" }).nombre;
             } catch (e) {
                 leidas = 0;
             }
         });
+    }
+    DBus.SignalWatcher {
+        busType: DBus.BusType.Session
+        service: "org.andromedalinux.Cubo"
+        path: "/org/andromedalinux/Cubo"
+        iface: "org.andromedalinux.Cubo.Cubos"
+        function dbusLlegaste(cara) {
+            raiz.leidas = 0;                     // cambió de escritorio: lo que se sabía ya no sirve
+        }
     }
     onExpandedChanged: (abierto) => {
         if (abierto) {
@@ -84,16 +114,25 @@ PlasmoidItem {
 
     component IrA: PlasmaCore.Action {
         property int lugar: 0
-        text: raiz.caras[lugar].nombre
+        readonly property var cara: raiz.caras[lugar]
+        text: cara.nombre
+        visible: cara.id !== ""
+        icon.name: cara.id === "escritorio" || cara.propia ? "user-desktop" : "andromeda-" + cara.id
         onTriggered: raiz.ir(lugar)
     }
     Plasmoid.contextualActions: [
-        IrA { lugar: 0; icon.name: "user-desktop" },
-        IrA { lugar: 1; icon.name: "andromeda-" + raiz.caras[1].id },
-        IrA { lugar: 2; icon.name: "andromeda-" + raiz.caras[2].id },
-        IrA { lugar: 3; icon.name: "andromeda-" + raiz.caras[3].id },
-        IrA { lugar: 4; icon.name: "andromeda-" + raiz.caras[4].id },
-        IrA { lugar: 5; icon.name: "andromeda-" + raiz.caras[5].id }
+        IrA { lugar: 0 },
+        IrA { lugar: 1 },
+        IrA { lugar: 2 },
+        IrA { lugar: 3 },
+        IrA { lugar: 4 },
+        IrA { lugar: 5 },
+        PlasmaCore.Action {
+            text: Estilo.t("Al escritorio de siempre", "Back to the usual desktop")
+            icon.name: "go-home"
+            visible: raiz.cubo > 0
+            onTriggered: raiz.sinVuelo("escritorio")
+        }
     ]
 
     compactRepresentation: MouseArea {
@@ -127,6 +166,13 @@ PlasmoidItem {
     // ── Las seis, sin vuelo ──
     fullRepresentation: Item {
         id: lista
+        property int viendo: 0
+        readonly property var caras: raiz.cubos.length ? raiz.cubos[Math.min(viendo, raiz.cubos.length - 1)].caras : raiz.caras
+        Connections {
+            target: raiz
+            function onCubosChanged() { lista.viendo = raiz.cubo; }
+        }
+        Component.onCompleted: viendo = raiz.cubo
         Layout.preferredWidth: 420
         Layout.preferredHeight: 330
         Layout.minimumWidth: 380
@@ -135,10 +181,27 @@ PlasmoidItem {
         ColumnLayout {
             anchors { fill: parent; margins: 10 }
             spacing: 12
-            Text {
-                text: raiz.toolTipMainText
-                color: Estilo.texto
-                font { family: Estilo.letraTitulos; pixelSize: 24; bold: true }
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: raiz.cubos.length > 1 ? raiz.cubos[Math.min(lista.viendo, raiz.cubos.length - 1)].nombre : raiz.toolTipMainText
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: Estilo.texto
+                    font { family: Estilo.letraTitulos; pixelSize: 24; bold: true }
+                }
+                // Los otros cubos de la repisa.
+                Repeater {
+                    model: raiz.cubos.length > 1 ? [-1, 1] : []
+                    PlasmaComponents.ToolButton {
+                        required property int modelData
+                        icon.name: modelData < 0 ? "go-previous" : "go-next"
+                        text: modelData < 0 ? Estilo.t("El cubo anterior", "The previous cube") : Estilo.t("El cubo que sigue", "The next cube")
+                        display: PlasmaComponents.AbstractButton.IconOnly
+                        onClicked: lista.viendo = (lista.viendo + modelData + raiz.cubos.length) % raiz.cubos.length
+                    }
+                }
             }
             GridLayout {
                 Layout.fillWidth: true
@@ -151,15 +214,22 @@ PlasmoidItem {
                     FocusScope {
                         id: celda
                         required property int index
-                        readonly property var cara: raiz.caras[index]
+                        readonly property var cara: lista.caras[index]
+                        function tocar() {
+                            if (cara.id === "") {
+                                raiz.estrenar(raiz.cubos[lista.viendo].id, index);
+                            } else {
+                                raiz.sinVuelo(cara.id);
+                            }
+                        }
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         activeFocusOnTab: true
                         Accessible.role: Accessible.Button
                         Accessible.name: cara.nombre
-                        Accessible.onPressAction: raiz.sinVuelo(index)
-                        Keys.onReturnPressed: raiz.sinVuelo(index)
-                        Keys.onSpacePressed: raiz.sinVuelo(index)
+                        Accessible.onPressAction: tocar()
+                        Keys.onReturnPressed: tocar()
+                        Keys.onSpacePressed: tocar()
                         Rectangle {
                             anchors { fill: parent; bottomMargin: 26 }
                             radius: 8
@@ -177,8 +247,8 @@ PlasmoidItem {
                                 anchors.centerIn: parent
                                 width: 44
                                 height: 44
-                                visible: celda.cara.id === "escritorio" || !celda.cara.retrato
-                                source: celda.cara.id === "escritorio" ? "user-desktop" : "andromeda-" + celda.cara.id
+                                visible: celda.cara.id === "" || celda.cara.id === "escritorio" || !celda.cara.retrato
+                                source: celda.cara.id === "" ? "list-add" : celda.cara.id === "escritorio" || celda.cara.propia ? "user-desktop" : "andromeda-" + celda.cara.id
                             }
                         }
                         Text {
@@ -188,7 +258,7 @@ PlasmoidItem {
                             color: Estilo.texto
                             font { family: Estilo.letra; pixelSize: 14 }
                         }
-                        MouseArea { id: toca; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: raiz.sinVuelo(celda.index) }
+                        MouseArea { id: toca; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: celda.tocar() }
                     }
                 }
             }

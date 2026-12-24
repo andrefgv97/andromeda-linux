@@ -217,7 +217,8 @@ class Foro(unittest.TestCase):
 class Pendiente(unittest.TestCase):
     def test_al_iniciar_sesion_solo_si_quedo_algo(self):
         unidad = (RAIZ / "usr/lib/systemd/user/andromeda-cubo-pendiente.service").read_text()
-        self.assertIn("ConditionPathExists=%S/andromeda/microfono.json", unidad)
+        for archivo in ("microfono.json", "cubo-base.json"):      # con «|» basta que quede uno
+            self.assertIn(f"ConditionPathExists=|%S/andromeda/{archivo}", unidad)
         self.assertIn("ExecStart=/usr/bin/andromeda-cubo soltar al-iniciar", unidad)
         enlace = RAIZ / "usr/lib/systemd/user/graphical-session.target.wants/andromeda-cubo-pendiente.service"
         self.assertTrue(enlace.is_symlink() and enlace.resolve().is_file())

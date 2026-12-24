@@ -68,6 +68,16 @@ como() {
 }
 en_sesion() { como systemd-run --user --quiet --collect --slice=app.slice "$@"; }
 modo() { como andromeda-estudio estado --json 2>/dev/null; }
+# En qué escritorio del Cubo está, y con qué tema.
+actividades() { como busctl --user --no-pager call org.kde.ActivityManager /ActivityManager/Activities org.kde.ActivityManager.Activities "$@" 2>/dev/null; }
+propia() {
+    local cual
+    cual="$(actividades CurrentActivity | cut -d'"' -f2)"
+    echo "cara=$(como andromeda-cubo --json 2>/dev/null | jq -r '.cara')" \
+        "en=$(jq -r --arg a "${cual}" '[.[] | select(.actividad == $a) | .nombre] | join(",")' "/var/home/${quien}/.config/andromeda/caras.json" 2>/dev/null)" \
+        "tema=$(como env PYTHONPATH=/usr/share/andromeda/python python3 -B -c 'from andromeda import temas; print(temas.puesto())' 2>/dev/null)" \
+        "actividades=$(actividades ListActivities | cut -d' ' -f2)"
+}
 espera() { # espera SEGUNDOS ORDEN…
     local limite=$((SECONDS + $1))
     shift
@@ -153,6 +163,9 @@ atras() {
 AJUSTE_MAC=/etc/pipewire/pipewire.conf.d/51-t2-dsp.conf
 if [[ ${fase} == mac ]]; then
     sleep 15
+    dato repisa_reinicio "$(propia) recuerda=$(jq -c '[.[].app]' "/var/home/${quien}/.local/share/andromeda/cubo/mia-1.json" 2>&1)"
+    dato repisa_reinicio_dice "$(como journalctl --user -b --no-pager -o cat -u andromeda-cubo-pendiente.service 2>/dev/null | tail -n 3 | tr '\n' ' ' | head -c 300)"
+    como andromeda-cubo quitar 2 --si >/dev/null 2>&1
     nuestros="$(awk '{ print $2 }' "/usr/lib/modules/$(uname -r)/andromeda-mac/orden" | tr - _ | sort)"
     puestos="$(cut -d' ' -f1 /proc/modules | sort)"
     dato mac_modulos "faltan=[$(comm -23 <(echo "${nuestros}") <(echo "${puestos}") | paste -sd' ')] temprano=$(journalctl -b -q --no-pager -o cat -u andromeda-mac-temprano.service | grep -cE '^(t2|apple)') $(systemctl show -P ActiveState andromeda-mac.service)"
@@ -941,6 +954,73 @@ sleep 3
 dato gira_bloqueo "$(gira)"
 loginctl unlock-session "${sesion}"
 sleep 4
+
+# ── La repisa: un cubo más con un escritorio propio. Lo que se deje abierto ahí, ahí se queda ──
+suyas() { # las ventanas del escritorio donde estás, y dónde está cada una
+    como env PYTHONPATH=/usr/share/andromeda/python python3 -B -c '
+from andromeda.mudanza import Actividades
+from andromeda.ventanas import Ventanas
+aqui = Actividades().actual()
+print(" ".join(sorted("%s:%s" % (v["titulo"].split(" ")[0], ",".join(map(str, v["geo"]))) for v in Ventanas().lista() if aqui in v["actividades"])))' 2>&1 | tail -n 1 | head -c 300
+}
+# shellcheck disable=SC2329  # la llama espera
+abierta() { [[ "$(suyas)" == orbita.txt:* ]]; }
+dato repisa_antes "$(propia)"
+{
+    como andromeda-cubo agregar Canciones
+    como andromeda-cubo estrenar Canciones 1 "nombre=Órbita lenta" tema=lino marco=maple "luz=#22d3ee"
+    como andromeda-cubo estrenar Canciones 2 nombre=Ideas tema=papel marco=laton fondo=mirador
+} >/run/repisa.txt 2>&1
+como andromeda-cubo girar >/dev/null 2>&1
+espera 20 se_puso
+sleep 8
+di pulsa m
+sleep 9
+di pulsa right
+sleep 2
+foto 8z-repisa 3
+di pulsa ret                             # baja el de las canciones…
+sleep 7
+foto 8z1-cubo-canciones 3
+di pulsa ret                             # …y se entra en su primera cara
+espera 60 se_quito
+sleep 3
+dato repisa_entra "$(propia) fondo=$(como busctl --user --no-pager call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s \
+    'var d = desktopsForActivity(currentActivity())[0]; d.currentConfigGroup = ["Wallpaper", d.wallpaperPlugin, "General"]; print(d.wallpaperPlugin + " " + d.readConfig("Material"))' 2>&1 | cut -d'"' -f2)"
+como sh -c 'echo "Am F C G" >"$1"/orbita.txt' - "/var/home/${quien}"
+en_sesion kwrite "/var/home/${quien}/orbita.txt"
+espera 40 abierta
+como env PYTHONPATH=/usr/share/andromeda/python python3 -B -c '
+from andromeda.ventanas import Ventanas
+ojo = Ventanas()
+ojo.acomodar([{**v, "max": 0, "geo": [180, 140, 760, 480]} for v in ojo.lista() if "orbita.txt" in v["titulo"]])' >/dev/null 2>&1
+sleep 3
+suya="$(suyas)"
+foto 8z2-orbita-lenta 4
+como andromeda-cubo salir >/dev/null 2>&1
+sleep 8
+dato repisa_sale "$(propia) ventanas=[$(suyas)]"
+pkill -u "${quien}" -x kwrite            # como si se hubiera apagado el equipo
+sleep 2
+como andromeda-cubo "orbita lenta" >>/run/repisa.txt 2>&1
+espera 60 abierta
+sleep 5
+dato repisa_regresa "$(propia) $([[ -n "${suya}" && "$(suyas)" == "${suya}" ]] && echo iguales || echo "distintas: ${suya} | $(suyas)")"
+como systemctl --user kill -s KILL andromeda-cubo.service
+sleep 10
+dato repisa_golpe "$(propia)"
+pkill -u "${quien}" -x kwrite
+{ # quitar un cubo estando en uno de sus escritorios: te regresa, y se lleva su Actividad
+    como andromeda-cubo agregar Clientes
+    como andromeda-cubo estrenar Clientes 1 "nombre=Café Luna" tema=cristal marco=aluminio
+    como andromeda-cubo "cafe luna"
+} >>/run/repisa.txt 2>&1
+sleep 12
+dato repisa_otra "$(propia)"
+como andromeda-cubo quitar Clientes --si >>/run/repisa.txt 2>&1
+sleep 10
+dato repisa_quitar "$(propia)"
+dato repisa_dice "$(tail -c 400 /run/repisa.txt | tr '\n' ' ')"
 dato gira_quejas "$(como journalctl --user --no-pager -o cat 2>/dev/null | grep -i 'andromeda_cubo' | sort -u | head -n 6 | tr '\n' ' ' | head -c 700)"
 
 # ── Actualizar ahora: el botón grande, con una versión inventada en el canal ─
@@ -1005,6 +1085,11 @@ if [[ -x /usr/libexec/andromeda-mac-controladores ]]; then
     grep -l -- "${con}" /boot/loader/entries/*.conf | xargs -r sed -i '/^options /s/$/ andromeda.mac=1/'
     mkdir -p "${AJUSTE_MAC%/*}"
     ln -sfn /usr/share/t2-dsp/pipewire/16_1.conf "${AJUSTE_MAC}"
+    # Y de paso, que el equipo se apague estando en un escritorio propio con algo abierto.
+    como andromeda-cubo "orbita lenta" >/dev/null 2>&1
+    espera 60 abierta
+    sleep 5
+    dato repisa_apaga "$(propia) $(suyas)"
     seguir_en mac
 fi
 

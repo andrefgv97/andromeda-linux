@@ -9,6 +9,8 @@ El Cubo se dibuja en vivo (sombras/cubo/cubo.frag). De aquí salen las superfici
   nebulosa      rojo, la nube; verde, los velos; azul, el polvo. Se repite sin costura
   placa         la de latón, donde va grabado el nombre de una cara
   galaxia       vista desde arriba: rojo, las estrellas; verde, el resplandor de los brazos; azul, su color
+  lienzo        una cara sin estrenar: tela cruda, una mano de yeso y un más al carbón
+  repisa        donde se escogen los cubos: una tabla de nogal con su canto de media caña, vista un poco desde arriba
 
     python3 assets/cubo/girar.py [cuáles…]     requiere lo mismo que generar.py
 """
@@ -305,7 +307,74 @@ def placa():
     print("placa.webp", f"{w}×{h}", (CUBO / "placa.webp").stat().st_size // 1024, "kB")
 
 
-TODO = {"marcos": marcos, "nebulosa": nebulosa, "galaxia": galaxia, "placa": placa}
+def lienzo():
+    """La tela que espera: trama cruda, el yeso a brochazos que no llegó a las orillas y un «+» al carbón."""
+    h, w = 720, 1280
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    # Hilos que se cruzan: arriba uno, abajo el otro. Ninguno es parejo.
+    paso = 4.6
+    gx, gy = xx / paso + 0.5 * (ruido(h, w, (240, 9), 2) - 0.5), yy / paso + 0.5 * (ruido(h, w, (9, 240), 2) - 0.5)
+    cruza = (np.floor(gx) + np.floor(gy)) % 2
+    fx, fy = np.abs(gx % 1 - 0.5) * 2, np.abs(gy % 1 - 0.5) * 2
+    urdimbre, trama = np.sqrt(np.clip(1 - fx ** 2, 0, 1)) * (0.62 + 0.38 * (1 - fy)), np.sqrt(np.clip(1 - fy ** 2, 0, 1)) * (0.62 + 0.38 * (1 - fx))
+    alto = np.where(cruza > 0.5, urdimbre, trama) * (0.78 + 0.44 * np.where(cruza > 0.5, ruido(h, w, (150, 6), 2), ruido(h, w, (6, 150), 2)))
+    tela = np.array([0.470, 0.400, 0.315], np.float32) * (0.34 + 0.86 * alto)[..., None] * (0.86 + 0.28 * ruido(h, w, (190, 260), 3))[..., None]
+    # El yeso: brochazos a lo ancho, más ralos hacia las orillas, que se quedan en lo alto de los hilos.
+    borde = np.minimum(np.minimum(xx, w - xx) / 250, np.minimum(yy, h - yy) / 150) + 0.75 * (ruido(h, w, (30, 330), 3) - 0.5)
+    cubre = escalon(0.30, 0.95, borde) * (0.62 + 0.38 * escalon(0.25, 0.75, ruido(h, w, (5, 420), 2)))
+    cubre = np.clip(cubre * (0.55 + 0.75 * alto), 0, 1) * 0.80
+    cerdas = 0.90 + 0.16 * ruido(h, w, (2.2, 300), 2)
+    c = tela * (1 - cubre[..., None]) + np.array([0.640, 0.605, 0.560], np.float32) * (cerdas * (0.72 + 0.32 * alto))[..., None] * cubre[..., None]
+    # Al carbón: dos trazos de una pasada, que solo pintan lo alto del hilo.
+    def trazo(x0, y0, x1, y1, medio):
+        dx, dy = x1 - x0, y1 - y0
+        k = np.clip(((xx - x0) * dx + (yy - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+        lejos = np.hypot(xx - x0 - k * dx - 3 * np.sin(k * 5) * (dy != 0), yy - y0 - k * dy - 4 * np.sin(k * 4 + 1) * (dx > dy))
+        fuerza = 0.72 + 0.28 * np.cos(k * 3 - 0.6)
+        return escalon(medio * 1.15, medio * 0.45, lejos + 5 * (ruido(h, w, (7, 9), 2) - 0.5)) * fuerza
+    carbon = np.maximum(trazo(w / 2 - 78, h / 2 + 5, w / 2 + 82, h / 2 - 4, 9.5), trazo(w / 2 + 3, h / 2 - 80, w / 2 - 3, h / 2 + 83, 9.0))
+    carbon = np.clip(carbon * (0.25 + 1.25 * alto) * (0.75 + 0.5 * ruido(h, w, (3, 3))), 0, 0.93)
+    difuso = 0.13 * cv2.GaussianBlur(carbon, (0, 0), 9)
+    c = c * (1 - np.maximum(carbon, difuso))[..., None] + np.array([0.050, 0.046, 0.054], np.float32) * carbon[..., None]
+    guardar(np.clip(c, 0, 1), "lienzo", 84)
+
+
+def repisa():
+    """La tabla vista a veinte grados, su canto con filete de latón y la sombra que echa abajo."""
+    w, arriba, canto, abajo = 2400, 168, 74, 78
+    h = arriba + canto + abajo
+    tapa = tablon(620, w)
+    tapa = cv2.resize(mezcla(MADERA, np.clip(tapa, 0, 1)), (w, arriba), interpolation=cv2.INTER_AREA)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    c, a = np.zeros((h, w, 3), np.float32), np.zeros((h, w), np.float32)
+    # Barniz: la luz del paraguas, larga y suave, y más brillo hacia el fondo, que se ve más de canto.
+    lejos = np.linspace(1, 0, arriba, dtype=np.float32)[:, None]
+    luz = 0.46 + 0.42 * np.exp(-((xx[:arriba] - w * 0.30) / 620) ** 2) * (0.5 + 0.5 * lejos)
+    c[:arriba] = tapa * luz[..., None] + np.array([0.62, 0.52, 0.86], np.float32) * (0.10 * lejos ** 2 + 0.050 * np.exp(-((xx[:arriba] - w * 0.31 - yy[:arriba] * 1.4) / 300) ** 2))[..., None]
+    c[:arriba] *= (0.55 + 0.45 * escalon(0, 26, yy[:arriba]))[..., None]
+    # El canto: media caña, con el filete embutido.
+    frente = tablon(260, w)
+    frente = cv2.resize(mezcla(MADERA, np.clip(frente, 0, 1)), (w, canto), interpolation=cv2.INTER_AREA)
+    t = (yy[arriba:arriba + canto] - arriba + 0.5) / canto
+    nz = np.sin(np.clip(t, 0, 1) * np.pi * 0.90 + 0.16)
+    perfil = 0.20 + 0.72 * nz ** 1.3 * (1 - 0.55 * t) + 0.85 * np.exp(-((t - 0.16) / 0.055) ** 2) * (0.30 + 0.7 * np.exp(-((xx[arriba:arriba + canto] - w * 0.30) / 700) ** 2))
+    c[arriba:arriba + canto] = frente * perfil[..., None]
+    laton = np.exp(-((t - 0.60) / 0.050) ** 2)
+    rendija = np.exp(-((np.abs(t - 0.60) - 0.075) / 0.018) ** 2)
+    raya = ruido(canto, w, (1.2, 240), 2)
+    dorado = np.array([0.93, 0.68, 0.30], np.float32) * (0.34 + 0.50 * raya + 0.55 * np.exp(-((xx[arriba:arriba + canto] - w * 0.28) / 460) ** 2))[..., None]
+    c[arriba:arriba + canto] = c[arriba:arriba + canto] * (1 - 0.7 * rendija)[..., None] * (1 - np.clip(laton * 1.6, 0, 1))[..., None] + dorado * np.clip(laton * 1.6, 0, 1)[..., None]
+    c[arriba:arriba + canto] *= (1 - 0.75 * escalon(0.90, 1.02, t))[..., None]
+    a[:arriba + canto] = 1
+    # Las puntas, apenas redondeadas.
+    a[:arriba + canto] *= escalon(0, 5, np.minimum(xx[:arriba + canto], w - 1 - xx[:arriba + canto]))
+    a[arriba + canto:] = 0.62 * np.exp(-((yy[arriba + canto:] - arriba - canto) / 26)) * escalon(0, 60, np.minimum(xx[arriba + canto:], w - 1 - xx[arriba + canto:]))
+    x8 = (np.dstack([np.clip(c, 0, 1)[..., ::-1], np.clip(a, 0, 1)]) * 255 + 0.5).astype(np.uint8)
+    cv2.imwrite(str(CUBO / "repisa.webp"), x8, [cv2.IMWRITE_WEBP_QUALITY, 88])
+    print("repisa.webp", f"{w}×{h}", (CUBO / "repisa.webp").stat().st_size // 1024, "kB")
+
+
+TODO = {"marcos": marcos, "nebulosa": nebulosa, "galaxia": galaxia, "placa": placa, "lienzo": lienzo, "repisa": repisa}
 
 if __name__ == "__main__":
     for cual in sys.argv[1:] or TODO:

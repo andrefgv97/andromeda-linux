@@ -33,6 +33,10 @@ Item {
     property vector4d corre
 
     readonly property alias retratos: atlas      // para dibujarlas también en el Cubo desdoblado
+    readonly property alias lasMolduras: marcos
+    readonly property alias susRelieves: relieve
+    readonly property alias laNebulosa: sNebulosa
+    readonly property alias laGalaxia: galaxia
     readonly property bool lista: marcos.status === Image.Ready && relieve.status === Image.Ready && nebulosa.status === Image.Ready && galaxia.status === Image.Ready
 
     function lineal(c, w) {
@@ -63,6 +67,7 @@ Item {
                 ventana: cara && objeto.ventanas[cara.id] || null
                 pantalla: objeto.pantalla
                 deInmediato: true
+                onLlego: atlas.scheduleUpdate()
             }
         }
     }

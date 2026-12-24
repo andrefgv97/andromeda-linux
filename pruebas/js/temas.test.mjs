@@ -29,8 +29,10 @@ function escritorio(plugin, ajustes = {}) {
     };
 }
 
-function correr(texto, escritorios, paneles = [], gridUnit = 16) {
-    new Function("desktops", "panels", "gridUnit", texto)(() => escritorios, () => paneles, gridUnit);
+// `otros` son los de las demás Actividades: Plasma los da todos juntos en desktops().
+function correr(texto, escritorios, paneles = [], gridUnit = 16, otros = []) {
+    new Function("desktops", "desktopsForActivity", "currentActivity", "panels", "gridUnit", texto)(
+        () => [...otros, ...escritorios], (cual) => (cual === "esta" ? escritorios : otros), () => "esta", () => paneles, gridUnit);
 }
 
 const DE_FABRICA = JSON.parse(readFileSync(join(RAIZ, "temas/cosmico.json"), "utf8")).dock;
@@ -46,6 +48,17 @@ test("cambia el fondo que era de Andromeda", () => {
         assert.equal(e.ajustes.Material, "lino");
         assert.equal(e.recargas, 1);
     }
+});
+
+test("los escritorios de las otras caras del Cubo se quedan con el suyo", () => {
+    const este = escritorio("org.andromeda.cosmos"), otro = escritorio("org.andromeda.lluvia");
+    correr(guion("lino"), [este], [], 16, [otro]);
+    assert.equal(este.wallpaperPlugin, "org.andromeda.mesa");
+    assert.equal(otro.wallpaperPlugin, "org.andromeda.lluvia");
+    assert.equal(otro.recargas, 0);
+    // Y si Plasma no supiera cuál es la de ahora, a los que haya.
+    correr(guion("lino"), [], [], 16, [otro]);
+    assert.equal(otro.wallpaperPlugin, "org.andromeda.mesa");
 });
 
 test("los fondos fijos de Andromeda también son nuestros; una foto propia, no", () => {

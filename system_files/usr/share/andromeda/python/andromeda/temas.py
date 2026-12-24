@@ -15,6 +15,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 
 import contextlib
 import fcntl
+import functools
 import json
 import os
 import re
@@ -38,8 +39,17 @@ def config():
 # ── Los temas ────────────────────────────────────────────────────────────────
 def lista():
     """Todos, el de fábrica primero."""
-    temas = [comun.leer_json(f) for f in sorted(CARPETA.glob("*.json"))]
-    return sorted((x for x in temas if x), key=lambda x: (x["id"] != DE_FABRICA, x.get("orden", 50), x["id"]))
+    try:
+        return list(_leidos(CARPETA, CARPETA.stat().st_mtime_ns))
+    except OSError:
+        return []
+
+
+@functools.lru_cache(maxsize=2)
+def _leidos(carpeta, _cuando):
+    """Vienen con el sistema: se leen una vez, y otra solo si la carpeta cambió. No los modifiques."""
+    temas = [comun.leer_json(f) for f in carpeta.glob("*.json")]
+    return tuple(sorted((x for x in temas if x), key=lambda x: (x["id"] != DE_FABRICA, x.get("orden", 50), x["id"])))
 
 
 def buscar(nombre):
@@ -60,18 +70,19 @@ def _llano(texto):
     return re.sub(r"\s+", " ", str(texto).lower().translate(cambios).replace("andromeda ", "")).strip()
 
 
+def paquete():
+    """El tema global que Plasma tiene puesto, sea de quien sea."""
+    try:
+        suyo = (config() / "kdedefaults" / "package").read_text(encoding="utf-8").strip()
+    except OSError:
+        suyo = ""
+    return suyo or _leer("kdeglobals", "KDE", "LookAndFeelPackage")
+
+
 def puesto():
     """El id del tema global que Plasma tiene puesto si es de Andromeda; None si es de alguien más."""
-    paquete = ""
-    try:
-        paquete = (config() / "kdedefaults" / "package").read_text(encoding="utf-8").strip()
-    except OSError:
-        pass
-    paquete = paquete or _leer("kdeglobals", "KDE", "LookAndFeelPackage")
-    for tema in lista():
-        if tema["global"] == paquete:
-            return tema["id"]
-    return None
+    suyo = paquete()
+    return next((tema["id"] for tema in lista() if tema["global"] == suyo), None)
 
 
 # ── Los archivos de ajustes de Plasma ────────────────────────────────────────
@@ -298,7 +309,9 @@ def nombre_perfil(archivo):
 GUION = """
 var tema = %s, forzar = %s, tocar = %s;
 var nuestro = /^org\\.andromeda\\./, foto = /\\/wallpapers\\/Andromeda[A-Za-z]*(\\/|$)/;
-var d = desktops();
+// Solo el escritorio donde estás: las caras propias del Cubo son otras Actividades, cada una con su fondo.
+var d = desktopsForActivity(currentActivity());
+if (!d.length) d = desktops();
 for (var i = 0; tocar && i < d.length; ++i) {
     var p = d[i].wallpaperPlugin, suya = false;
     if (!nuestro.test(p)) {

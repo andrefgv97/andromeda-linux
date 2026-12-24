@@ -119,6 +119,27 @@ function tirar(e, cara, suerte) {
     e.w = [8 + suerte[0] * 7, (suerte[1] < 0.5 ? -1 : 1) * (9 + suerte[2] * 6), (suerte[3] - 0.5) * 9];
 }
 
+// ── En la repisa ──
+// Ahí el Cubo está de pie: solo da vueltas sobre su base. `a` es cuánto ha girado.
+const DE_PIE = [0, 1, 5, 4];
+function anguloDe(cara) {
+    return -Math.max(0, DE_PIE.indexOf(cara)) * Math.PI / 2;
+}
+function caraDePie(a) {
+    return DE_PIE[((Math.round(-a / (Math.PI / 2)) % 4) + 4) % 4];
+}
+function dePie(a) {
+    return { q: eje(Y, a), acerca: 0 };
+}
+// Las cuatro esquinas de abajo, en pixeles desde su centro: ahí van su sombra y la luz que cae en la tabla.
+function huella(a, lado, alta) {
+    const D = alta / (lado * TAN), q = por(ladeo({ acerca: 0 }), eje(Y, a));
+    return [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, z]) => {
+        const p = lleva(q, [x * 0.97, -0.99, z * 0.97]), k = D / (D + 1 - p[2]) * lado / 2;
+        return [p[0] * k, -p[1] * k];
+    });
+}
+
 // Avanza el tiempo. Regresa lo que pasó: { golpe: 1 o 2 } cuando pega, { cayo: true } al caer.
 function paso(e, dt) {
     const sale = {};

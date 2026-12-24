@@ -19,6 +19,7 @@ Item {
     readonly property bool clara: 0.30 * color.r + 0.59 * color.g + 0.11 * color.b > 0.62
     readonly property bool prendida: principal || escogida
     readonly property color tinta: prendida && clara ? "#17102a" : "#ffffff"
+    readonly property bool encima: toque.containsMouse || activeFocus
     signal tocada()
 
     implicitWidth: Math.max(implicitHeight, renglon.implicitWidth + (texto === "" ? 0 : 52 * u))
@@ -38,7 +39,7 @@ Item {
         readonly property color de: tecla.prendida ? tecla.color : Qt.tint("#2c2350", Qt.alpha(tecla.color, 0.22))
         readonly property vector4d color: Qt.vector4d(Math.pow(de.r, 2.2), Math.pow(de.g, 2.2), Math.pow(de.b, 2.2), tecla.prendida ? 1 : 0.35)
         property real baja: toque.pressed ? 1 : 0
-        property real encima: toque.containsMouse || tecla.activeFocus ? 1 : 0
+        property real encima: tecla.encima ? 1 : 0
 
         anchors { fill: parent; margins: -orilla }
         vertexShader: "sombras/pasa.vert.qsb"

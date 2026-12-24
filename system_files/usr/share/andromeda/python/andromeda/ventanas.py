@@ -9,6 +9,7 @@ KWin, así que no hay que rehacerlo con cada versión de Plasma.
     ojo.acomodar([{"id", "geo", …}])
     ojo.subir([id, …])               al frente, en ese orden
     ojo.cerrar([id, …])              les pide que se cierren: si hay algo sin guardar, preguntan
+    ojo.traer([id, …], actividad)    las pasa a otra Actividad
     ojo.vigilar(al_cambiar)          avisa de cada ventana que llega o cambia de título, hasta soltar()
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
@@ -38,7 +39,8 @@ const ficha = (w) => ({
     id: String(w.internalId), titulo: w.caption, app: w.desktopFileName, clase: String(w.resourceClass), programa: String(w.resourceName), pid: w.pid,
     geo: [w.frameGeometry.x, w.frameGeometry.y, w.frameGeometry.width, w.frameGeometry.height].map(Math.round),
     max: Number(w.maximizeMode) || 0, entera: w.fullScreen, min: w.minimized, arriba: w.stackingOrder,
-    salida: w.output ? w.output.name : "", escritorio: w.desktops.length === 1 ? w.desktops[0].x11DesktopNumber : 0
+    salida: w.output ? w.output.name : "", escritorio: w.desktops.length === 1 ? w.desktops[0].x11DesktopNumber : 0,
+    actividades: Array.from(w.activities || [], String)
 });
 const abiertas = () => workspace.windowList().filter(sirve);
 """ % (BUZON, INTERFAZ)
@@ -98,6 +100,13 @@ CERRAR = """
 const estas = abiertas().filter((w) => PEDIDO.includes(String(w.internalId)));
 decir(estas.map((w) => String(w.internalId)));
 estas.forEach((w) => w.closeWindow());
+"""
+
+
+TRAER = """
+const estas = abiertas().filter((w) => PEDIDO.estas.includes(String(w.internalId)));
+estas.forEach((w) => { w.activities = [PEDIDO.a]; });
+decir(estas.length);
 """
 
 
@@ -185,6 +194,9 @@ class Ventanas:
 
     def cerrar(self, cuales):
         return self._pedir(CERRAR, list(cuales)) if cuales else []
+
+    def traer(self, cuales, actividad):
+        return self._pedir(TRAER, {"estas": list(cuales), "a": actividad}) if cuales else 0
 
     def vigilar(self, al_cambiar):
         """Desde ahora avisa de cada ventana nueva, y otra vez cuando cambia de título."""
