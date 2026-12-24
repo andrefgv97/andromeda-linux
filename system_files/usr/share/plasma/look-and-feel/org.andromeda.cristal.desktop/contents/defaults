@@ -1,0 +1,32 @@
+[kdeglobals][KDE]
+widgetStyle=kvantum
+
+[kdeglobals][General]
+ColorScheme=AndromedaCristal
+font=Instrument Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Instrument Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Instrument Sans,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Instrument Sans,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[kdeglobals][WM]
+activeFont=Instrument Sans,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1
+
+[kdeglobals][Icons]
+Theme=Andromeda-Cristal
+
+[plasmarc][Theme]
+name=andromeda-cristal
+
+[Wallpaper]
+Image=AndromedaCristal
+
+[kcminputrc][Mouse]
+cursorTheme=breeze_cursors
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.kwin.aurorae.v2
+theme=__aurorae__svg__AndromedaCristal
+BorderSize=Large
+
+[ksplashrc][KSplash]
+Theme=org.andromeda.cosmico.desktop

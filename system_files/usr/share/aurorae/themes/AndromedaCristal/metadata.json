@@ -1,0 +1,16 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Description": "Thick glass with reflections and controls like water drops",
+        "Description[es]": "Vidrio grueso con reflejos y controles como gotas",
+        "Id": "AndromedaCristal",
+        "License": "Apache-2.0",
+        "Name": "Bright Crystal",
+        "Name[es]": "Cristal brillante",
+        "Version": "1.0"
+    }
+}

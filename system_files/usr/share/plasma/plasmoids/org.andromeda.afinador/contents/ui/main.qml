@@ -305,7 +305,7 @@ PlasmoidItem {
                         Layout.alignment: Qt.AlignBaseline
                         visible: raiz.hayNota
                         text: raiz.hayNota ? raiz.nombre(raiz.notaRedonda) : ""
-                        font.pixelSize: 30
+                        puntos: 30
                         font.weight: Font.Bold
                     }
 

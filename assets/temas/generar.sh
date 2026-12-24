@@ -27,7 +27,7 @@ for a in "$@"; do
     if [[ "${a}" == --foto ]]; then foto=1; else temas+=("${a}"); fi
 done
 if ((${#temas[@]} == 0)); then
-    temas=(lino metal papel)
+    temas=(lino metal papel cristal consola)
 fi
 
 cd "${aqui}"
@@ -45,6 +45,7 @@ for tema in "${temas[@]}"; do
     fi
     python3 carpetas.py "${tema}" "${compartido}/icons"
     python3 fondos.py "${tema}" "${compartido}/plasma/wallpapers/org.andromeda.mesa/contents/images" "${compartido}/wallpapers"
+    python3 capas.py "${tema}" "${compartido}/plasma/wallpapers/org.andromeda.capas/contents/images" "${compartido}/wallpapers"
     mkdir -p "${estilo}/${tema}"
     python3 objetos.py "${tema}" "${estilo}/${tema}"
 done

@@ -1,0 +1,40 @@
+{
+  "id": "cristal",
+  "corto": {
+    "es": "cristal",
+    "en": "crystal"
+  },
+  "nombre": {
+    "es": "Cristal brillante",
+    "en": "Bright Crystal"
+  },
+  "descripcion": {
+    "es": "Vidrio grueso con reflejos y controles como gotas",
+    "en": "Thick glass with reflections and controls like water drops"
+  },
+  "global": "org.andromeda.cristal.desktop",
+  "colores": "AndromedaCristal",
+  "estilo": "andromeda-cristal",
+  "kvantum": "AndromedaCristal",
+  "iconos": "Andromeda-Cristal",
+  "marco": {
+    "library": "org.kde.kwin.aurorae.v2",
+    "theme": "__aurorae__svg__AndromedaCristal",
+    "BorderSize": "Large"
+  },
+  "sonidos": "andromeda-cristal",
+  "terminal": "AndromedaCristal",
+  "letras": {
+    "texto": "Instrument Sans",
+    "titulos": "Instrument Serif",
+    "ventana": "Instrument Sans"
+  },
+  "fondo": {
+    "plugin": "org.andromeda.capas",
+    "ajustes": {
+      "Material": "cristal"
+    },
+    "fijo": "AndromedaCristal"
+  },
+  "dock": 68
+}

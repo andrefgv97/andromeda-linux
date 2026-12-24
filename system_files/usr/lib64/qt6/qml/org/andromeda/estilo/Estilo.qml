@@ -57,6 +57,20 @@ QtObject {
             "titulos": "Young Serif", "letra": "Newsreader", "etiqueta": "Newsreader", "etiquetaPuntos": 12, "mayusculas": false, "relieve": "",
             "numero": "#2A1D12", "placa": { "texto": "#F3DDA6", "relieve": "#C0000000" }, "sobrePrincipal": "#FFFDF4",
             "imagenes": ["metronomo", "vinilo", "etiqueta", "grabar", "cielo", "esfera"]
+        },
+        "cristal": {
+            "texto": "#F2F9FF", "suave": 0.80, "tenue": 0.66, "principal": "#7FE0FF", "bien": "#7CF0C0", "alerta": "#FFA3A3", "noche": "#03152E",
+            "hueco": "#2EBFE6FF", "filo": "#4DCFEFFF", "aguja": "#FFFFFF", "pendulo": "#EAF6FF", "pesa": "#38C6F4", "eje": ["#FFFFFF", "#7FB0D4"], "dial": "#062038",
+            "titulos": "Instrument Serif", "talla": 1.32, "letra": "Instrument Sans", "etiqueta": "Instrument Sans", "etiquetaPuntos": 12, "mayusculas": false, "relieve": "",
+            "numero": "#FFFFFF", "placa": null, "sobrePrincipal": "#04233F",
+            "imagenes": ["metronomo", "vinilo", "etiqueta", "grabar", "cielo", "esfera"]
+        },
+        "consola": {
+            "texto": "#EBFFE0", "suave": 0.76, "tenue": 0.60, "principal": "#A3E635", "bien": "#4ADE80", "alerta": "#FB7185", "noche": "#020602",
+            "hueco": "#24A3E635", "filo": "#59A3E635", "aguja": "#F2FFDC", "pendulo": "#D9FF9A", "pesa": "#A3E635", "eje": ["#D9FF9A", "#5C8F1A"], "dial": "#F2FFDC",
+            "titulos": "Chakra Petch", "pesoTitulos": 700, "letra": "Red Hat Text", "etiqueta": "Chakra Petch", "etiquetaPuntos": 11, "mayusculas": true, "relieve": "",
+            "numero": "#D9FF9A", "placa": null, "sobrePrincipal": "#0A1A04",
+            "imagenes": ["metronomo", "vinilo", "etiqueta", "grabar", "cielo", "esfera"]
         }
     })
 

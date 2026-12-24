@@ -246,7 +246,7 @@ PlasmoidItem {
 
                         Numero {
                             text: raiz.bpm
-                            font.pixelSize: 42
+                            puntos: 42
                             Layout.minimumWidth: 96
 
                             WheelHandler {

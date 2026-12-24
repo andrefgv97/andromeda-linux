@@ -817,7 +817,184 @@ class Papel(Carpetas):
             h.llena(h.radial(x, y, 1.1, (0, "#fff3c8"), (.6, "#d0a044"), (1, "#6e4c12"), fx=x - .4, fy=y - .4))
 
 
-TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel}
+class Cristal(Carpetas):
+    """Una carpeta de vidrio: adentro se ven las hojas, y el dibujo va esmerilado en la tapa."""
+    id, nombre, color = "cristal", "Cristal", "#2f9fe6"
+    metal = ("#ffffff", "#f2fbff", "#06406e")
+    hereda = "breeze,breeze-dark,hicolor"
+    MAR = "#05335c"
+
+    def material(self, color):
+        return np.broadcast_to(m.rgb(color), (8, 8, 3)).copy(), 1.0
+
+    def color_de(self, color):
+        return m_mezcla(m_mezcla(color, BLANCO, .22), "#2f9fe6", .22)
+
+    def canto(self, h, traza, g, op=1.0):
+        """La línea de afuera y, por dentro, la luz que corre por la arista."""
+        traza(h, 0)
+        h.traza(h.color(self.MAR, .85 * op), g)
+        traza(h, g * .9)
+        h.traza(h.lineal(0, 9, 0, 56, (0, BLANCO, .95 * op), (.45, BLANCO, .55 * op), (1, BLANCO, .75 * op)), g * .8)
+
+    def atras(self, h, color, chico):
+        self.forma_atras(h)
+        h.llena(h.lineal(0, 10, 0, 50, (0, m_mezcla(color, BLANCO, .50), .96), (.35, color, .94), (1, m_mezcla(color, self.MAR, .45), .94)))
+        self.canto(h, lambda t, q: self.forma_atras(t), 1.0 if not chico else 1.3, .9)
+        if not chico:
+            h.caja(9, 11.6, 13, 1.7, .85)                        # el reflejo de la ceja
+            h.llena(h.color(BLANCO, .65))
+        for x, y, w, c in ((7.6, 16.6, 48.8, "#cfe6f7"), (8.6, 17.8, 46.8, "#ffffff")):      # las hojas
+            h.caja(x, y, w, 34, 1)
+            h.llena(h.color(c), True)
+            h.traza(h.color("#5d8fb5", .55), .5)
+
+    def frente(self, h, color, chico):
+        self.forma_frente(h)
+        h.llena(h.lineal(0, 20, 0, 55, (0, m_mezcla(color, BLANCO, .55), .74), (.46, m_mezcla(color, BLANCO, .12), .84), (.50, m_mezcla(color, self.MAR, .10), .90), (1, m_mezcla(color, "#7fe4ff", .42), .92)), True)
+        h.llena(h.radial(32, 58, 34, (0, "#aef0ff", .75), (.6, "#5fd0fb", .22), (1, "#5fd0fb", 0)))     # la luz que se junta abajo
+        self.forma_frente(h)
+        h.dentro()
+        h.c.new_path()                                           # el reflejo grande, que baja en curva
+        h.c.move_to(0, 18)
+        h.c.line_to(64, 18)
+        h.c.line_to(64, 31)
+        h.c.curve_to(46, 38, 20, 34.5, 0, 41)
+        h.c.close_path()
+        h.llena(h.lineal(0, 20, 0, 40, (0, BLANCO, .72), (1, BLANCO, .12)))
+        h.fuera()
+        self.canto(h, self.forma_frente, 1.0 if not chico else 1.3)
+
+    def herraje(self, h, dibujo, chico):
+        k = 1.14 if not chico else 1.32
+        for dx, dy, p in ((0, 1.2, h.color(self.MAR, .50)), (0, .5, h.color(self.MAR, .55)), (0, 0, h.lineal(0, -10, 0, 10, (0, BLANCO), (1, "#dff4ff")))):
+            h.c.save()
+            h.c.translate(32 + dx, 38.4 + dy)
+            h.c.scale(k, k)
+            h.c.set_source(p)
+            dibujo(h.c)
+            h.c.restore()
+
+    # Un frasco: el vidrio deja ver lo que tiene adentro.
+    def interior(self, h):
+        self.forma_cesto(h)
+        h.llena(h.lineal(0, 17, 0, 57, (0, "#bfe9ff", .50), (1, "#1b7fc4", .55)))
+        self.elipse(h, *self.BOCA)
+        h.llena(h.lineal(0, 12, 0, 23, (0, "#0b4f86", .55), (1, "#7fd0f7", .35)))
+        self.elipse(h, *self.FONDO)
+        h.llena(h.color("#0b4f86", .45))
+
+    def basura(self, h):
+        for q in ((26, 47.6, 7.4, 21), (38, 47.2, 7.6, 22), (31, 38, 8, 23), (24.4, 29, 7.6, 24), (39.8, 30, 8.2, 25), (32, 21.6, 8.2, 26), (23.6, 15.4, 7, 4), (41.4, 14.8, 7.6, 9), (32.6, 10.6, 8.2, 15)):
+            self.bola_de_papel(h, *q, claro="#ffffff", oscuro="#7fa6c4")
+
+    def cesto(self, h, chico):
+        self.forma_cesto(h)
+        h.llena(h.lineal(12, 0, 52, 0, (0, "#0b5fa3", .66), (.12, "#8fd8fb", .34), (.30, BLANCO, .20), (.62, "#7fcdf5", .22), (.88, "#8fd8fb", .30), (1, "#0b5fa3", .62)), True)
+        h.llena(h.lineal(0, 34, 0, 58, (0, "#5fd6ff", 0), (1, "#8fecff", .55)))
+        for x0, x1, w, op in ((17.6, 21.6, 3.6, .70), (47.4, 44.4, 1.6, .55)):                # los reflejos de la ventana
+            h.poligono((x0, 23), (x0 + w, 23.6), (x1 + w * .8, 51), (x1, 50.4), r=1.2)
+            h.llena(h.lineal(0, 23, 0, 51, (0, BLANCO, op), (1, BLANCO, op * .25)))
+        self.forma_cesto(h)
+        h.traza(h.color(self.MAR, .75), .9)
+        self.aro(h, self.BOCA[1], self.BOCA[2], self.BOCA[3], 2.2 if not chico else 2.8)
+
+    def aro(self, h, y, r, ry, g):
+        for q, p in ((g + 1.0, h.color(self.MAR, .85)), (g, h.lineal(32 - r, 0, 32 + r, 0, (0, "#7fc4ee"), (.25, "#ffffff"), (.55, "#bfe6fb"), (.8, "#f4fcff"), (1, "#6fb8e6")))):
+            self.elipse(h, 32, y, r, ry, 180, 0, alreves=True)
+            h.c.set_line_width(q)
+            h.c.set_line_cap(cairo.LINE_CAP_ROUND)
+            h.c.set_source(p)
+            h.c.stroke()
+
+
+class Consola(Carpetas):
+    """Una carpeta de vidrio negro con su contorno de neón."""
+    id, nombre, color = "consola", "Consola", "#a3e635"
+
+    def color_de(self, color):
+        return {"#2b2b2f": "#8a9a86", "#6a6c72": "#c9d6c4"}.get(color, m_mezcla(color, BLANCO, .34))
+
+    def neon(self, h, traza, color, g, brillo=1.0):
+        """El tubo: resplandor ancho, resplandor corto, color y un hilo casi blanco."""
+        for q, op, c in ((g * 4.6, .13 * brillo, color), (g * 2.6, .26 * brillo, color), (g, 1, color), (g * .42, .80, m_mezcla(color, BLANCO, .82))):
+            traza(h)
+            h.traza(h.color(c, op), q)
+
+    def panel(self, h, traza, color, y0, y1):
+        traza(h)
+        h.llena(h.lineal(0, y0, 0, y1, (0, m_mezcla(color, "#030803", .74), .97), (.55, m_mezcla(color, "#030803", .88), .97), (1, m_mezcla(color, "#030803", .80), .97)))
+
+    def atras(self, h, color, chico):
+        self.panel(h, self.forma_atras, color, 10, 50)
+        self.neon(h, self.forma_atras, m_mezcla(color, "#1c3a0c", .30), 1.1 if not chico else 1.5, .6)
+
+    def frente(self, h, color, chico):
+        self.panel(h, self.forma_frente, color, 20, 55)
+        if not chico:
+            self.forma_frente(h)
+            h.dentro()
+            for i in range(-1, 9):                       # el panal, apenas
+                for j in range(6):
+                    x, y = 4 + 8 * i + (4 if j % 2 else 0), 21 + 6.93 * j
+                    h.poligono(*[(x + 4.6 * math.sin(math.radians(60 * k)), y + 4.6 * math.cos(math.radians(60 * k))) for k in range(6)])
+                    h.traza(h.color(color, .10), .5)
+            h.llena(h.radial(32, 60, 36, (0, color, .34), (1, color, 0)))
+            h.caja(0, 40, 64, 20)
+            h.llena(h.radial(32, 60, 34, (0, color, .30), (1, color, 0)))
+            h.fuera()
+        self.neon(h, lambda t: self.forma_frente(t, .4), color, 1.35 if not chico else 1.9)
+
+    def herraje(self, h, dibujo, chico):
+        """El dibujo, encendido: un resplandor debajo y el trazo claro encima."""
+        k = 1.10 if not chico else 1.30
+        t = Lienzo(64, 64, h.e)
+        t.c.translate(32, 38)
+        t.c.scale(k, k)
+        t.c.set_source(t.color(BLANCO))
+        dibujo(t.c)
+        a = t.arreglo()[..., 3]
+        luz = np.clip(cv2.GaussianBlur(a, (0, 0), 1.9 * h.e) * 1.05 + cv2.GaussianBlur(a, (0, 0), .8 * h.e) * .35, 0, .9)
+        h.pega(np.dstack([np.broadcast_to(m.rgb(self.color), (*a.shape, 3)), luz]))
+        h.pega(np.dstack([np.broadcast_to(m.rgb("#eaffc0"), (*a.shape, 3)), a]))
+
+    def sola(self, h, chico):
+        """Un anillo encendido, como el botón de una consola."""
+        for r, op, g in ((5.6, 1, 1.5), (2.2, 1, 0)) if not chico else ((6.2, 1, 2.2),):
+            if g:
+                self.neon(h, lambda t, q=r: t.circulo(32, 38, q), self.color, g)
+            else:
+                h.circulo(32, 38, r + 1.4)
+                h.llena(h.color(self.color, .35))
+                h.circulo(32, 38, r)
+                h.llena(h.color("#eaffc0"))
+
+    def papelera(self, tam, llena):
+        """Un cesto dibujado con luz."""
+        h = Lienzo(64, 64, tam / 64)
+        chico = tam < 48
+        g = 1.3 if not chico else 2.0
+        (x, y, rx, ry), (x2, y2, rx2, ry2) = self.BOCA, self.FONDO
+        h.sombra(lambda t: (self.forma_cesto(t), t.llena(NEGRO)), 1.5, .5, 0, 1.7)
+        self.elipse(h, *self.BOCA)
+        h.llena(h.color("#050c04", .96))
+        self.neon(h, lambda t: self.elipse(t, *self.BOCA, 180, 360), m_mezcla(self.color, "#1c3a0c", .30), g * .9, .5)
+        if llena:
+            for q in ((23.4, 14.6, 7.2, 4), (41.2, 14.2, 7.6, 9), (32.4, 10.4, 8.0, 15)):
+                self.bola_de_papel(h, *q, claro="#f2ffdc", oscuro="#3d5a26")
+        self.forma_cesto(h)
+        h.llena(h.lineal(12, 0, 52, 0, (0, "#0d1c08", .95), (.3, "#1d3a0f", .93), (.7, "#0d1c08", .95), (1, "#060d04", .97)), True)
+        h.llena(h.radial(32, 60, 30, (0, self.color, .34), (1, self.color, 0)))
+        if not chico:
+            for k in (-2, -1, 0, 1, 2):
+                q = math.radians(90 - 27 * k)
+                h.linea(x + rx * math.cos(q) * .98, y + ry * math.sin(q) + 4, x2 + rx2 * math.cos(q), y2 + ry2 * math.sin(q) - 3, h.color(self.color, .34), .8)
+        self.neon(h, self.forma_cesto, self.color, g)
+        self.neon(h, lambda t: self.elipse(t, *self.BOCA, 0, 180), self.color, g * 1.25)
+        return h
+
+
+TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel, "cristal": Cristal, "consola": Consola}
 
 if __name__ == "__main__":
     TEMAS[sys.argv[1]]().todo(sys.argv[2])

@@ -58,6 +58,8 @@ class Piel(Tema):
     sombra_tarjeta = ((14, 0.50, 11), (4, 0.32, 3))
     sombra_dock = ((11, 0.44, 7), (3, 0.30, 2))
     alto_dock = 66
+    margen_boton = (9, 7, 9, 8)         # las esquinas de un botón tienen que caber aquí (y en PanelButtonCommand)
+    margen_tecla = (9, 8, 9, 9)         # lo mismo, en Plasma
     signo_color, signo_opacidad = "#1a0c05", 0.78
 
     def s(self, cuanto):
@@ -167,10 +169,10 @@ class Piel(Tema):
         elif que in ("boton", "combo"):
             n = "button" if que == "boton" else "combo"
             for e, k in {"normal": {}, "focused": {"aclara": 0.10}, "pressed": {"apretado": True}, "toggled": {} if que == "boton" else {"aclara": 0.06}}.items():
-                h.marco(f"{n}-{e}", self.tecla(self.acento if e == "toggled" and que == "boton" else self.neutro, **k), 48, 34, (9, 7, 9, 8), centro="")
-            h.marco(f"{n}-focus", self.aro(r, (0, 0, 0, 2)), 48, 34, (9, 7, 9, 8), centro="")
+                h.marco(f"{n}-{e}", self.tecla(self.acento if e == "toggled" and que == "boton" else self.neutro, **k), 48, 34, self.margen_boton, centro="")
+            h.marco(f"{n}-focus", self.aro(r, (0, 0, 0, 2)), 48, 34, self.margen_boton, centro="")
             if que == "boton":
-                h.marco("button-default", self.tecla(self.acento), 48, 34, (9, 7, 9, 8), centro="")
+                h.marco("button-default", self.tecla(self.acento), 48, 34, self.margen_boton, centro="")
                 h.pieza("button-default-indicator", *h.lugar(1, 1), 1, 1)
         elif que == "herramienta":
             h.marco("tbutton-normal", self.tecla(self.neutro, r=5, sube=1), 40, 28, 6, centro="")
@@ -423,7 +425,7 @@ class Piel(Tema):
         velo = lambda r: [Capa(0, r, self.velo)]
         if que == "barra":
             for p in ("", "south"):
-                self.tarjeta(h, p, self.radio_dock, 14, c["cabeza2"], self.hilo(5, self.radio_dock - 5))
+                self.tarjeta(h, p, self.radio_dock, max(14, self.radio_dock), c["cabeza2"], self.hilo(5, self.radio_dock - 5))
             self.barra_arriba(h)
             for p in ("", "north", "south"):
                 h.margenes(p, 4, 4, 4, 4)
@@ -453,7 +455,7 @@ class Piel(Tema):
                     h.margenes(p, 6, 5, 6, 5)
                 h.suelta("separator", 20, 2, f'<rect width="20" height="1" fill="{self.raya[0]}" fill-opacity="{self.raya[1]}"/><rect y="1" width="20" height="1" fill="{filo}" fill-opacity="{self.luz}"/>')
         elif que == "teclas":
-            m = (9, 8, 9, 9)
+            m = self.margen_tecla
             for p, k in (("normal", {}), ("pressed", {"apretado": True})):
                 h.marco(p, self.tecla(self.neutro, **k), 48, 34, m)
                 h.margenes(p, 8, 6, 8, 7)

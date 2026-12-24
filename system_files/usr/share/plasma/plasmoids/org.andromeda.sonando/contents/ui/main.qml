@@ -146,7 +146,7 @@ PlasmoidItem {
                     Numero {
                         Layout.fillWidth: true
                         text: raiz.hay ? raiz.titulo : Estilo.t("Nada suena ahora", "Nothing playing")
-                        font.pixelSize: 16
+                        puntos: 16
                         font.letterSpacing: 0.6
                         elide: Text.ElideRight
                         maximumLineCount: 2

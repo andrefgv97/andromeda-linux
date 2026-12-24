@@ -1,0 +1,32 @@
+[kdeglobals][KDE]
+widgetStyle=kvantum
+
+[kdeglobals][General]
+ColorScheme=AndromedaConsola
+font=Red Hat Text,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Red Hat Text,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Red Hat Text,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Red Hat Text,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[kdeglobals][WM]
+activeFont=Chakra Petch,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1
+
+[kdeglobals][Icons]
+Theme=Andromeda-Consola
+
+[plasmarc][Theme]
+name=andromeda-consola
+
+[Wallpaper]
+Image=AndromedaConsola
+
+[kcminputrc][Mouse]
+cursorTheme=breeze_cursors
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.kwin.aurorae.v2
+theme=__aurorae__svg__AndromedaConsola
+BorderSize=Large
+
+[ksplashrc][KSplash]
+Theme=org.andromeda.cosmico.desktop

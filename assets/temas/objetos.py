@@ -476,6 +476,60 @@ class Papel(Objetos):
         return h
 
 
+class Cristal(Objetos):
+    """Cristal azul, cromo y un disco de acrílico."""
+    metal = ("#ffffff", "#9fc3de", "#1c4568")
+    placa = ("#ffffff", "#cfe6f7")
+    tinta = tinta_caratula = "#0a2540"
+    disco = ("#0d5f9f", "#2f8fcc")
+    etiqueta = ("#f6fcff", "#b9dff6", "#0b4a80")
+    grabar_ = ("#ffb8b4", "#e3202e", "#6b0412")
+    noche = ("#03152e", "#0f5a96")
+    caratula = ("#ffffff", "#dbeaf6")
+    rojo = "#d11f2d"
+
+    def caja_metronomo(self):
+        """Vidrio macizo: hondo al centro, con vetas de luz que lo atraviesan."""
+        n = 512
+        y, x = np.mgrid[0:n, 0:n].astype(np.float32) / n
+        nube = m.ruido(n, 170, 41, 3)
+        vetas = np.clip(m.ruido(n, 260, 44, 1, celda_y=26) - .62, 0, 1) * 1.7
+        c = m.rgb("#0c5fa6") * (.70 + .75 * nube[..., None]) + m.rgb("#8fe6ff") * (.26 * vetas[..., None] + .10)
+        return np.clip(c, 0, 1)
+
+
+class Consola(Objetos):
+    """Vidrio negro y luz verde."""
+    metal = ("#d9ff9a", "#5c8f1a", "#0e1c06")
+    placa = ("#12240c", "#070f05")
+    tinta = tinta_caratula = "#c9f56a"
+    disco = ("#0b120a", "#3c5a1e")
+    etiqueta = ("#1c3410", "#0c1808", "#c6f56a")
+    grabar_ = ("#ffc2cc", "#f43f5e", "#5a0a1c")
+    noche = ("#020602", "#12330f")
+    caratula = ("#10200b", "#060d04")
+    rojo = "#fb7185"
+
+    def caja_metronomo(self):
+        """Vidrio negro con el panal de la casa."""
+        from consola import panal
+        n = 512
+        q = panal(n, 46)[..., None]
+        c = m.rgb("#14270d") * (.75 + .5 * m.ruido(n, 180, 9, 3)[..., None])
+        return np.clip(c * (1 - .5 * q) + m.rgb("#86c923") * .5 * q, 0, 1)
+
+    def metronomo(self, e):
+        """El de siempre, con sus aristas encendidas."""
+        h = super().metronomo(e)
+        for g, op in ((4.4, .14), (2.4, .28), (1.1, 1)):
+            for puntos in (((38, 7), (62, 7), (87.4, 133), (12.6, 133)), ((43, 18), (57, 18), (72, 98), (28, 98))):
+                h.poligono(*puntos, r=2)
+                h.traza(h.color("#a3e635", op), g)
+            h.caja(7.6, 133.4, 84.8, 9.6, 2.6)
+            h.traza(h.color("#a3e635", op), g)
+        return h
+
+
 class Cosmico(Objetos):
     """Laca violeta con polvo de estrellas, cromo y vidrio."""
     metal = ("#d8d2f5", "#6e65a4", "#221c46")
@@ -497,7 +551,7 @@ class Cosmico(Objetos):
         return np.clip(c + polvo[..., None] * np.array([.55, .52, .75], np.float32), 0, 1)
 
 
-TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel, "cosmico": Cosmico}
+TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel, "cristal": Cristal, "consola": Consola, "cosmico": Cosmico}
 
 if __name__ == "__main__":
     TEMAS[sys.argv[1]]().todo(sys.argv[2])
