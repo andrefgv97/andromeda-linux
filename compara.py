@@ -26,3 +26,7 @@ import subprocess
 subprocess.run(["tar", "-czf", "/w/crudo.tar.gz", "-C", sys.argv[1], "wifi", "bluetooth"], check=True)
 otra = {n: suma(c) for n, c in f.renombrar(f.de_archivo("/w/crudo.tar.gz")).items()}
 print("por el .tar.gz:", "igual" if otra == mios else "DISTINTO")
+print("solo por el tar:", sorted(otra.keys() - mios.keys()), "faltan por el tar:", sorted(mios.keys() - otra.keys()), "distintos:", [n for n in otra.keys() & mios.keys() if otra[n] != mios[n]])
+with tarfile.open("/w/crudo.tar.gz") as t:
+    raros = [(x.name, x.type, x.linkname) for x in t.getmembers() if not (x.isreg() or x.issym() or x.isdir())]
+    print(len(raros), "raros", raros[:5])
