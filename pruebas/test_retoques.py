@@ -69,7 +69,7 @@ class Retoques(unittest.TestCase):
 
     def test_un_tema_tal_como_viene_no_tiene_retoques(self):
         self.poner(kdeglobals=LIMPIO, kwinrc="[org.kde.kdecoration2]\nButtonsOnLeft=XIA\n")
-        self.assertEqual(retoques.mirar(COSMICO), {"ajustes": [], "colores": {}})
+        self.assertEqual(retoques.mirar(COSMICO), {"ajustes": [], "colores": {}, "fabrica": {}})
         retoques.guardar(COSMICO)
         self.assertFalse(retoques.ruta().exists())
         self.assertFalse(retoques.devolver(COSMICO))
@@ -114,6 +114,17 @@ class Retoques(unittest.TestCase):
         hay = retoques.mirar(COSMICO)
         self.assertIn("[Colors:Window]", hay["colores"])
         self.assertEqual([x[2] for x in hay["ajustes"]], ["ColorSchemeHash"])
+
+    def test_un_tema_ajeno_recupera_lo_que_no_dice(self):
+        """Los de KDE no piden letra: sin esto, se quedaría la del último tema de Andromeda."""
+        self.poner(kdeglobals=LIMPIO)
+        ajeno, suya = "org.kde.breezedark.desktop", self.config / "kdedefaults/kdeglobals"
+        suya.write_text("[General]\nColorScheme=BreezeDark\n")
+        retoques.guardar(ajeno)
+        suya.write_text("[General]\nColorScheme=BreezeDark\nfont=Red Hat Text,10\n")
+        self.assertTrue(retoques.devolver(ajeno))
+        self.assertEqual(suya.read_text(), "[General]\nColorScheme=BreezeDark\n")
+        self.assertTrue(any("refreshFonts" in o for o in self.ordenes))
 
     def test_archivos_rotos(self):
         retoques.ruta().parent.mkdir(parents=True, exist_ok=True)

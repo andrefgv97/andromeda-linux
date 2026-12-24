@@ -276,6 +276,16 @@ class Desconfianza(unittest.TestCase):
         with self.assertRaises(cuarentena.Fallo):
             self.examinar("vacio", b"")
 
+    def test_un_zip_con_un_programa_de_windows_va_con_wine(self):
+        """Solo se leen los nombres: lo de adentro se abre ya en la máquina desechable."""
+        for adentro, lleva in (("Sinte/INSTALAR.EXE", "/usr/bin/wine"), ("Sinte/leeme.txt", None)):
+            comprimido = io.BytesIO()
+            with zipfile.ZipFile(comprimido, "w") as z:
+                z.writestr(adentro, b"x")
+            with mock.patch.object(cuarentena, "wine", lambda: "/usr/bin/wine"):
+                visto = self.examinar("regalo.zip", comprimido.getvalue())
+            self.assertEqual((visto["clase"], visto["wine"]), ("paquete", lleva), adentro)
+
     def prueba(self):
         (self.casa / "x.sh").write_text("echo")
         c = cuarentena.Cuarentena(self.casa / "x.sh")

@@ -4,7 +4,10 @@ Al poner un tema global, Plasma quita los colores, la letra, los íconos, el cur
 escogido por separado. Está bien cuando la persona cambia de tema; cuando lo cambia el Cubo, al ir de un
 escritorio a otro, lo suyo tiene que seguir ahí al volver. Se guarda al dejar cada tema, en cubo-retoques.json:
 
-    {tema global: {"ajustes": [[archivo, grupo, clave, valor], …], "colores": {grupo: [renglones]}}}
+    {tema global: {"ajustes": [[archivo, grupo, clave, valor], …], "colores": {grupo: [renglones]}, "fabrica": {archivo: texto}}}
+
+«fabrica» es solo de los temas ajenos: Plasma anota aparte (en kdedefaults) lo que pide cada tema global, y lo que
+uno no dice, como la letra en los de KDE, se queda con lo del anterior. Los de Andromeda lo dicen todo.
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
@@ -38,6 +41,10 @@ HERRAMIENTAS = {
 
 def ruta():
     return comun.carpeta_estado() / "cubo-retoques.json"
+
+
+def _de_andromeda(paquete):
+    return next((x for x in temas.lista() if x["global"] == paquete), None)
 
 
 # ── Leer los ajustes de KDE ──────────────────────────────────────────────────
@@ -80,8 +87,7 @@ def mirar(paquete):
     hay = {a: _grupos(casa / a) for a in dict.fromkeys(a for a, _, _ in CLAVES)}
     ajustes = [[a, g, c, v] for a, g, claves in CLAVES for c, v in _valores(hay[a].get(f"[{g}]")).items() if c in claves]
     # Lo que ponemos nosotros con cada tema no es de la persona: el estilo de las apps y el grueso de los marcos.
-    suyo = next((x for x in temas.lista() if x["global"] == paquete), None)
-    borde = ((suyo or {}).get("marco") or {}).get("BorderSize")
+    borde = ((_de_andromeda(paquete) or {}).get("marco") or {}).get("BorderSize")
     grueso = next((v for _, _, c, v in ajustes if c == "BorderSize"), borde)
     ajustes = [x for x in ajustes if not (x[2] == "widgetStyle" and x[3].startswith("kvantum")) and not (x[2].startswith("BorderSize") and borde and grueso == borde)]
     # De los colores, si no son los de la hoja del tema.
@@ -90,7 +96,8 @@ def mirar(paquete):
     distintos = any(_valores(puestos.get(g)).get(k) != v for g, r in hoja.items() if g.startswith("[Colors:") for k, v in _valores(r).items())
     if not distintos and not any(x[2] in COLOR and x[2] != "ColorSchemeHash" for x in ajustes):
         ajustes, puestos = [x for x in ajustes if x[2] not in COLOR], {}
-    return {"ajustes": ajustes, "colores": puestos}
+    fabrica = {} if _de_andromeda(paquete) else {f.name: f.read_text(encoding="utf-8", errors="surrogateescape") for f in sorted((casa / "kdedefaults").glob("*")) if f.is_file()}
+    return {"ajustes": ajustes, "colores": puestos, "fabrica": fabrica}
 
 
 def guardar(paquete):
@@ -98,7 +105,7 @@ def guardar(paquete):
     todos = comun.leer_json(ruta(), {})
     todos = todos if isinstance(todos, dict) else {}
     ahora = mirar(paquete)
-    if ahora["ajustes"] or ahora["colores"]:
+    if any(ahora.values()):
         todos[paquete] = ahora
     elif not todos.pop(paquete, None):
         return
@@ -111,6 +118,8 @@ def devolver(paquete):
     suyos = todos.get(paquete) if isinstance(todos, dict) else None
     if not suyos:
         return False
+    for nombre, texto in suyos.get("fabrica", {}).items():
+        (temas.config() / "kdedefaults" / Path(nombre).name).write_text(texto, encoding="utf-8", errors="surrogateescape")
     if suyos["colores"]:
         _poner_colores(suyos["colores"])
     for archivo, grupo, clave, valor in suyos["ajustes"]:
