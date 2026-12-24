@@ -19,6 +19,16 @@ COPY listas /listas
 
 FROM ${BASE_IMAGE} AS base
 
+# --- El taller: lo único de Andromeda que se compila, el forro de Archivos -----------
+# En una etapa aparte, para que el compilador no quede en la imagen.
+FROM base AS taller
+
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=cache,dst=/var/cache \
+    --mount=type=cache,dst=/var/log \
+    --mount=type=tmpfs,dst=/tmp \
+    bash /ctx/forro/taller.sh /hecho
+
 # --- Aquí se construye todo, sobre la base -----------------------------------------
 FROM base AS construida
 
@@ -34,6 +44,7 @@ ARG REPO_URL="https://github.com/andrefgv97/andromeda-linux"
 ARG GIT_SHA=""
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=bind,from=taller,source=/hecho,target=/run/taller \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \

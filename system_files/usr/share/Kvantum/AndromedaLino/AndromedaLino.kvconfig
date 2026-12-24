@@ -50,7 +50,7 @@ opaque=kaffeine,kmplayer,subtitlecomposer,kdenlive,vlc,smplayer,avidemux,digikam
 [GeneralColors]
 window.color=#472b1d
 base.color=#342014
-alt.base.color=#3a2417
+alt.base.color=#0000002e
 button.color=#50311f
 light.color=#6f5a4f
 mid.light.color=#5d4438

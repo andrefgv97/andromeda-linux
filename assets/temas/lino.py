@@ -31,6 +31,9 @@ class Lino(Piel):
              foco="#6a9be6", activo="#f0d9b0", enlace="#8fb8f4", visitado="#c9a8e8", mal="#f08a78", ojo="#f0c060", bien="#9be08a",
              mal_osc="#8f2417", ojo_osc="#6b4a08", bien_osc="#2c5a1c", activo_osc="#5a3208", enlace_osc="#1d4a8c", visitado_osc="#5a2f7a")
 
+    # Archivos va forrado del lino de la mesa, para que el cuero de las carpetas resalte.
+    forro_ = dict(sombra=62, hilo="#dcc39b")
+
     # Las letras van estampadas: su sombra cae hacia arriba.
     estampa = {"text.shadow": True, "text.shadow.xshift": 0, "text.shadow.yshift": -1, "text.shadow.color": "#000000", "text.shadow.alpha": 120, "text.shadow.depth": 1}
     secciones_apps = {"PanelButtonCommand": estampa, "Tab": estampa, "HeaderSection": estampa, "MenuBar": estampa, "MenuBarItem": estampa, "Toolbar": estampa, "GroupBox": estampa, "ToolbarButton": estampa,
@@ -58,6 +61,9 @@ class Lino(Piel):
         h.mosaico(f"{p}center", self.cuero(color, contraste=0.6), 384)
         h.pista(f"{p}hint-tile-center")
         h.pista(f"{p}hint-compose-over-border")
+
+    def telas(self):
+        return m.ocho(m.lino("#44474c")), self.cuero(self.c["cabeza"], 768, 0.72)
 
     def hilo(self, orilla, radio, lados=None):
         return Costura(orilla=orilla, radio=radio, grueso=1.6 if radio == 5 else 1.8, opacidad=0.8, **({"lados": lados} if lados else {}))

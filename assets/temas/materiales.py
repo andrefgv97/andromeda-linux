@@ -150,6 +150,20 @@ def tela(n=480, hilo=4, semilla=2, relieve=1.0):
     return d * fibra * (0.90 + 0.10 * np.clip(h / (hilo * 0.3), 0, 1)), e
 
 
+def lino(color, n=1280, escala=2, semilla=31):
+    """RGB (0 a 1) de una tela de lino vista de cerca: fibras largas y desiguales, el tejido de cada hilo
+    y sus motas, que son los nudos del lino. Es el de la mesa (fondos.py), con los hilos a la vista."""
+    urdimbre, trama = ruido(n, escala / .55, 11, celda_y=escala / .035), ruido(n, escala / .035, 23, celda_y=escala / .55)
+    difusa, _ = tela(n, 3 * escala, semilla, 1.0)
+    motas = suave(.74, .97, ruido(n, 40 * escala, semilla + 10, 1, celda_y=3 * escala)) + suave(.74, .97, ruido(n, 3 * escala, semilla + 11, 1, celda_y=40 * escala))
+    fino = np.random.default_rng(5).random((n, n), np.float32) - .5
+    v = 1 + ((urdimbre + trama) * .5 - .5) * .34 + fino * .05
+    v = v * (1 + (difusa - difusa.mean()) * .30) * (1 + .08 * motas) * (1 + .07 * (ruido(n, n / 4, semilla + 12, 3) - .5))
+    # Los hilos más claros tiran un poco a lo cálido, como el lino sin teñir.
+    c = np.array(rgb(color), np.float32)[None, None] * v[..., None]
+    return np.clip(c * (1 + np.clip(v - 1, -.3, .5)[..., None] * np.array([.22, .10, -.10], np.float32)), 0, 1)
+
+
 # ── Papel: fibras revueltas, casi liso ───────────────────────────────────────
 def papel(n=512, semilla=4, fuerza=1.0):
     h = 0.9 * ruido(n, 9, semilla, 2) + 0.22 * ruido(n, 2.4, semilla + 1, 1) + 1.2 * ruido(n, 40, semilla + 2, 2)

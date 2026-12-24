@@ -505,6 +505,8 @@ def juzgar_temas(datos):
     altos = [dict(re.findall(r"(\w+)=(\d+)", x[-2] if len(x) > 1 else "")) for x in (antes, con)]
     if not altos[0] or altos[1].get("top") != altos[0].get("top") or altos[1].get("bottom") != "66":
         fallos.append(f"la barra o el dock cambiaron de tamaño: {altos}")
+    if datos.get("tema_forro", ["1 0"])[-1].startswith("1 0"):
+        fallos.append("Archivos no abrió su forro: las carpetas de Lino y cuero se quedan sin su lino")
     if re.search(r":[1-9]", datos.get("tema_marcas", [""])[-1]):
         fallos.append(f"quedaron ajustes anotados como borrados: {datos.get('tema_marcas')}")
     return fallos, [], [f"cambiar de tema tardó {datos.get('tema_lino', ['?'])[-1].split(' ms')[0]} ms"]

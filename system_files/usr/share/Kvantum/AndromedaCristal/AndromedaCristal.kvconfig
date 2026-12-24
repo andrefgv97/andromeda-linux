@@ -52,7 +52,7 @@ tooltip_blur_radius=5
 [GeneralColors]
 window.color=#e8f3fc
 base.color=#f8fcff
-alt.base.color=#e8f3fc
+alt.base.color=#0000000f
 button.color=#eef7fe
 light.color=#edf6fd
 mid.light.color=#ebf4fc
