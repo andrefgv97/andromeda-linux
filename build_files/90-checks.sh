@@ -651,10 +651,9 @@ fi
 
 # La Mac con chip T2 (paso 81): va en la variante andromeda, y en las otras no queda ni rastro.
 if [[ "${IMAGE_NAME:-andromeda}" == andromeda ]]; then
-    for programa in andromeda-mac-raiz andromeda-mac; do
-        ruta="$(ls -d "${ROOT}"/usr/{bin,libexec}/"${programa}" 2>/dev/null)"
-        [[ -x "${ruta}" ]]
-        python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ruta}"
+    for programa in bin/andromeda-mac libexec/andromeda-mac-raiz; do
+        [[ -x "${ROOT}/usr/${programa}" ]]
+        python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}/usr/${programa}"
     done
     [[ -x "${ROOT}/usr/libexec/andromeda-mac-controladores" ]]
     bash -n "${ROOT}/usr/libexec/andromeda-mac-controladores"
