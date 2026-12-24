@@ -58,9 +58,9 @@ def wifi(archivo=None):
     if mac.tiene_firmware() and not comun.preguntar("Esta Mac ya tiene su firmware. ¿Lo bajo otra vez?", "This Mac already has its firmware. Download it again?"):
         return
     print(t(f"\n  El firmware del Wi-Fi es de Apple y no puede venir con Andromeda. Lo bajo de sus servidores,\n"
-            f"  dentro de la recuperación de macOS: unos {MEGAS + 40} MB, de los que se quedan 10.\n",
+            f"  dentro de la recuperación de macOS: unos {MEGAS + 40} MB, de los que se quedan 17.\n",
             f"\n  The Wi-Fi firmware belongs to Apple and cannot ship with Andromeda. I will get it from their\n"
-            f"  servers, inside the macOS recovery: about {MEGAS + 40} MB, of which 10 stay.\n"))
+            f"  servers, inside the macOS recovery: about {MEGAS + 40} MB, of which 17 stay.\n"))
     if sys.stdin.isatty() and not comun.preguntar("¿Empiezo?", "Shall I start?"):
         return
     lugar = "/var/tmp"
