@@ -51,6 +51,11 @@ from PIL import Image
 
 AQUI = Path(__file__).resolve().parent
 REPO = AQUI.parent.parent
+# La lista de los fondos se lee con lo mismo que usa el sistema, pero de aquí.
+os.environ.setdefault("ANDROMEDA_FONDOS", str(REPO / "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents"))
+sys.path.insert(0, str(REPO / "system_files/usr/share/andromeda/python"))
+from andromeda import fondos  # noqa: E402
+
 IMAGENES = REPO / "system_files/usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images"
 ARRANQUE = REPO / "system_files/usr/share/plymouth/themes/andromeda"
 JOYA = (748, 78)                                 # la joya, dentro del rack (840 × 546; ver Rack.qml)
