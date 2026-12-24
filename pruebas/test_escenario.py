@@ -213,6 +213,7 @@ if [ -n "$5" ]; then echo "$6" > "$FINGIDO/tipo"; echo "$5" > "$FINGIDO/sonidos"
     def test_calla_todo_y_lo_devuelve(self):
         servicio = self.encender()
         self.assertEqual(self.diarios("pide"), ["avisos", "bloqueo", "energia", "suspension"])
+        self.assertEqual(self.diarios("perfil"), ["performance"])
         self.assertEqual(self.sonidos(), {"channels": ["MONO"], "mute": True, "volumes": [0.4]})
         self.assertTrue((self.marca / "activo").exists())
         servicio.send_signal(signal.SIGTERM)

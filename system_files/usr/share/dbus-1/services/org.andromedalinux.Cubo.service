@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.andromedalinux.Cubo
+Exec=/usr/bin/andromeda-cubo servir
+SystemdService=andromeda-cubo.service

@@ -1,0 +1,33 @@
+# Lo que solo el sistema puede cerrar mientras estás en una cara del Cubo. Cada cerrojo dura lo que la
+# conexión de quien lo pidió; el servicio se va solo al rato.
+[Unit]
+Description=Cerrojos del Cubo
+Documentation=https://github.com/andrefgv97/andromeda-linux
+Requires=andromeda-cerrojos.socket
+
+[Service]
+ExecStart=/usr/libexec/andromeda-cerrojos
+ExecStopPost=/usr/libexec/andromeda-cerrojos abrir
+# Lo único que puede hacer es poner y quitar su regla del cortafuegos.
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+IPAddressDeny=any
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+MemoryMax=96M
+UMask=0022

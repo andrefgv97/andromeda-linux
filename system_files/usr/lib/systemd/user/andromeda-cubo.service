@@ -1,0 +1,15 @@
+# El Cubo: mientras estás en una de sus caras, sostiene lo que esa cara necesita (ver «andromeda
+# cubo ayuda»). Lo despierta la ventana de la cara, y se va solo al rato de volver al escritorio.
+[Unit]
+Description=El Cubo
+Documentation=https://github.com/andrefgv97/andromeda-linux
+
+[Service]
+Type=dbus
+BusName=org.andromedalinux.Cubo
+ExecStart=/usr/bin/andromeda-cubo servir
+# Que nada diga que sigues en una cara si se cerró de golpe.
+ExecStopPost=/usr/bin/andromeda-cubo soltar
+TimeoutStartSec=30
+TimeoutStopSec=20
+Slice=session.slice

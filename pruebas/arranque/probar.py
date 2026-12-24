@@ -486,6 +486,12 @@ def juzgar_proteccion(datos):
     pide(uno("constelacion_dejada") == "ventanas=[] servicio=inactive", f"al dejar la constelación quedó algo abierto: {uno('constelacion_dejada')}")
     vuelve_igual = re.match(r'(\d+) ms iguales \["Falta el coro",\["puesta","puesta","puesta"\]\]', uno("constelacion_abierta"))
     pide(vuelve_igual, f"la constelación no volvió como estaba: {uno('constelacion_abierta')} · {uno('constelacion_dice')}")
+    dentro = r"tuyos=no sistema=si avisos=true red=[1-9]\d* cara=papel"
+    pide(re.match(dentro, uno("papel_dentro")), f"en Papel no se apagó lo que debía: antes {uno('papel_antes')}, dentro {uno('papel_dentro')} · {uno('papel_puesto')} · {uno('papel_diario')} · {uno('papel_cerrojos')}")
+    for como in ("papel_salir", "papel_golpe"):
+        pide("tuyos=si sistema=si" in uno(como) and uno(como) == uno("papel_antes"), f"al salir de Papel no regresó todo ({como}): antes {uno('papel_antes')}, después {uno(como)} · tardó {uno('papel_tarda')} · {uno('papel_diario')} · {uno('papel_cerrojos')}")
+    pide(re.match(dentro, uno("papel_despierta")), f"los cerrojos ya no contestaron después de dormirse: {uno('papel_despierta')} · {uno('papel_cerrojos')}")
+    pide(int(uno("papel_tarda").split(" ")[0] or 9999) <= 3000, f"el internet tardó en regresar: {uno('papel_tarda')}")
 
     fader = re.match(r"sin tope: (\d+) %, con el fader a 20: (\d+) %", uno("cabina_fader"))
     # En la máquina virtual el escritorio se lleva casi todo: lo que importa es que el fader la baje.

@@ -1,0 +1,14 @@
+# La ventanilla de los cerrojos del Cubo (ver andromeda-cerrojos.service). Mientras nadie llame, no hay
+# ningún programa corriendo. No es de red: solo se le habla desde este equipo, y solo le hace caso a
+# quien está frente a él.
+[Unit]
+Description=Cerrojos del Cubo
+Documentation=https://github.com/andrefgv97/andromeda-linux
+
+[Socket]
+ListenStream=/run/andromeda-cerrojos/ventanilla
+SocketMode=0666
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

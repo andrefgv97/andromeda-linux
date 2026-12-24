@@ -1,0 +1,148 @@
+#!/usr/bin/python3
+"""Los cerrojos del Cubo: lo que solo el sistema puede cerrar mientras estás en una de sus caras.
+
+  internet    tus programas no salen a internet. No se desconecta nada: el Wi-Fi, la VPN, la hora y las
+              cosas de tu casa (la impresora, otro equipo) siguen. Es una regla del cortafuegos, y por
+              eso va y viene en un instante
+
+Habla por /run/andromeda-cerrojos/ventanilla, un renglón a la vez, y solo con quien está frente al
+equipo. Cada cerrojo es de la conexión que lo pidió: cuando se corta se abre, también si el programa
+se cerró de golpe. No se guarda nada: al reiniciar no queda ninguno.
+
+    cerrar [internet]     lo que esta conexión tiene cerrado, y nada más que eso
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import asyncio
+import json
+import os
+import socket
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+RAIZ = Path(os.environ.get("ANDROMEDA_CERROJOS_RAIZ", "/"))
+ASIENTOS = RAIZ / "run/systemd/seats"
+CUALES = {"internet"}
+PACIENCIA = float(os.environ.get("ANDROMEDA_CERROJOS_PACIENCIA", 20))      # segundos sin nadie para irse a dormir
+TOPE = 8                                  # conexiones a la vez
+
+# Una tabla propia, que convive con el cortafuegos del sistema (firewalld) sin tocarlo. Va antes que el
+# desvío del Modo Phantom, para que tampoco se salga por Tor. Un paquete sin dueño no es de nadie: pasa.
+TABLA = "inet andromeda_cerrojos"
+QUITA = f"table {TABLA}\ndelete table {TABLA}\n"        # crearla primero deja borrarla aunque no exista
+PONE = QUITA + f"""table {TABLA} {{
+    chain sale {{
+        type filter hook output priority mangle; policy accept;
+
+        oifname "lo" accept
+        ip daddr {{ 0.0.0.0/8, 10.0.0.0/8, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 255.255.255.255 }} accept
+        ip6 daddr {{ ::1, fc00::/7, fe80::/10, ff00::/8 }} accept
+        meta skuid {{ QUIENES }} meta l4proto tcp reject with tcp reset
+        meta skuid {{ QUIENES }} reject with icmpx type admin-prohibited
+    }}
+}}
+"""
+
+
+def frente_al_equipo(uid):
+    """¿Es de quien está usando la pantalla ahora?"""
+    for asiento in ASIENTOS.glob("*"):
+        try:
+            if f"ACTIVE_UID={uid}" in asiento.read_text().split("\n"):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def nft(*orden, reglas=""):
+    try:
+        return subprocess.run(["nft", *orden], input=reglas, text=True, stdout=subprocess.DEVNULL, timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print(f"nft: {error}", file=sys.stderr, flush=True)
+        return False
+
+
+class Internet:
+    def __init__(self):
+        self.quienes = set()              # las cuentas que lo pidieron cerrado
+
+    def poner(self, quienes):
+        if quienes != self.quienes:
+            self.quienes = set(quienes)
+            nft("-f", "-", reglas=PONE.replace("QUIENES", ", ".join(map(str, sorted(quienes)))) if quienes else QUITA)
+
+    def cerrado(self):
+        """Mirado otra vez: que la regla de veras esté puesta."""
+        return bool(self.quienes) and nft("list", "table", *TABLA.split())
+
+
+class Ventanilla:
+    def __init__(self):
+        self.internet = Internet()
+        self.piden = {}                   # conexión: (de quién es, lo que tiene cerrado)
+        self.nadie = asyncio.Event()
+
+    def repasar(self):
+        self.internet.poner({uid for uid, cuales in self.piden.values() if "internet" in cuales})
+
+    def contestar(self, quien, uid, renglon):
+        orden, *cuales = renglon.split() or [""]
+        if orden == "cerrar" and set(cuales) <= CUALES:
+            self.piden[quien] = (uid, set(cuales))
+            self.repasar()
+            return {"cerrado": {c: self.internet.cerrado() for c in cuales}}
+        return {"error": "no entendí"}
+
+    async def atender(self, lector, escritor):
+        _, uid, _ = struct.unpack("3i", escritor.get_extra_info("socket").getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+        quien = object()
+        try:
+            if len(self.piden) >= TOPE or not (uid == 0 or frente_al_equipo(uid)):
+                escritor.write(b'{"error": "permiso"}\n')
+                await escritor.drain()
+                return
+            self.piden[quien] = (uid, set())
+            self.nadie.clear()
+            while renglon := await lector.readline():
+                escritor.write((json.dumps(self.contestar(quien, uid, renglon.decode("ascii", "replace"))) + "\n").encode())
+                await escritor.drain()
+        except (OSError, ValueError, asyncio.IncompleteReadError):
+            pass                          # colgó a media frase, o mandó un renglón sin fin
+        finally:
+            if self.piden.pop(quien, None):
+                self.repasar()
+            if not self.piden:
+                self.nadie.set()
+            escritor.close()
+
+    async def servir(self):
+        if os.environ.get("LISTEN_FDS"):
+            # La ventanilla es de systemd. Al cerrar, Python la borraría, y ya nadie podría volver a llamar.
+            suya = {"cleanup_socket": False} if sys.version_info >= (3, 13) else {}
+            servidor = await asyncio.start_unix_server(self.atender, limit=256, sock=socket.socket(fileno=3), **suya)
+        else:
+            servidor = await asyncio.start_unix_server(self.atender, limit=256, path=os.environ["ANDROMEDA_CERROJOS"])
+        self.nadie.set()
+        async with servidor:
+            while True:
+                await self.nadie.wait()
+                await asyncio.sleep(PACIENCIA)
+                if self.nadie.is_set():
+                    return
+
+
+def main():
+    if sys.argv[1:] == ["abrir"]:         # lo corre systemd al terminar, por si se cerró de golpe
+        nft("-f", "-", reglas=QUITA)
+        return 0
+    asyncio.run(Ventanilla().servir())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

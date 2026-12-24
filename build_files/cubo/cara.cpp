@@ -1,0 +1,158 @@
+/*
+    andromeda-cara CARA [ARGUMENTO]: abre una cara del Cubo, a pantalla completa y con su propio
+    programa en la barra de tareas.
+
+    La cara es un archivo QML, /usr/share/andromeda/caras/CARA/main.qml, con una ventana adentro.
+    Si ya está abierta, esta corrida solo le entrega el argumento y el permiso de ponerse al frente,
+    y termina. En la ventana puede haber una función llamada(argumento), que recibe los dos casos.
+
+    Usa solo lo público de Qt 6, para que un cambio de versión de la base no la rompa.
+
+    SPDX-FileCopyrightText: 2026 Andromeda Linux
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDBusVirtualObject>
+#include <QDir>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QIcon>
+#include <QQmlApplicationEngine>
+#include <QQuickTextDocument>
+#include <QQuickWindow>
+#include <QRegularExpression>
+#include <QTextBlockFormat>
+#include <QTextCursor>
+#include <QTextDocument>
+
+#include <cstdio>
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+constexpr auto OBJETO = "/cara"_L1;
+constexpr auto INTERFAZ = "org.andromedalinux.Cara"_L1;
+
+void llamar(QQuickWindow *ventana, const QString &argumento)
+{
+    if (ventana->metaObject()->indexOfMethod("llamada(QVariant)") >= 0) {
+        QMetaObject::invokeMethod(ventana, "llamada", Q_ARG(QVariant, argumento));
+    }
+}
+
+}
+
+/* Lo poco que QML no puede hacer solo. Se usa así: import org.andromeda.cara; Cara.renglones(…) */
+class Ayudante : public QObject
+{
+    Q_OBJECT
+
+public:
+    using QObject::QObject;
+
+    /* El espacio entre renglones de un TextEdit, en porcentaje. Los que se escriban después lo
+       heredan; hay que repetirlo al cambiar todo el texto. Deshacer empieza de cero. */
+    Q_INVOKABLE void renglones(QQuickTextDocument *documento, qreal porciento) const
+    {
+        if (!documento || !documento->textDocument()) {
+            return;
+        }
+        QTextBlockFormat formato;
+        formato.setLineHeight(porciento, QTextBlockFormat::ProportionalHeight);
+        QTextCursor cursor(documento->textDocument());
+        cursor.select(QTextCursor::Document);
+        cursor.mergeBlockFormat(formato);
+        documento->textDocument()->clearUndoRedoStacks();
+    }
+};
+
+namespace
+{
+/* La puerta por la que entra quien la vuelve a abrir. */
+class Puerta : public QDBusVirtualObject
+{
+public:
+    explicit Puerta(QQuickWindow *ventana, QObject *padre)
+        : QDBusVirtualObject(padre)
+        , m_ventana(ventana)
+    {
+    }
+
+    QString introspect(const QString &) const override
+    {
+        return u"<interface name=\"org.andromedalinux.Cara\"><method name=\"Abrir\"><arg type=\"s\" direction=\"in\"/><arg type=\"s\" direction=\"in\"/></method></interface>"_s;
+    }
+
+    bool handleMessage(const QDBusMessage &mensaje, const QDBusConnection &sesion) override
+    {
+        if (mensaje.interface() != INTERFAZ || mensaje.member() != "Abrir"_L1 || mensaje.signature() != "ss"_L1) {
+            return false;
+        }
+        const QString permiso = mensaje.arguments().at(1).toString();
+        if (!permiso.isEmpty()) {
+            // Qt lo toma de aquí al pedir el frente, y lo borra.
+            qputenv("XDG_ACTIVATION_TOKEN", permiso.toUtf8());
+        }
+        sesion.send(mensaje.createReply());
+        llamar(m_ventana, mensaje.arguments().at(0).toString());
+        m_ventana->show();
+        m_ventana->raise();
+        m_ventana->requestActivate();
+        return true;
+    }
+
+private:
+    QQuickWindow *m_ventana;
+};
+}
+
+int main(int argc, char **argv)
+{
+    QGuiApplication app(argc, argv);
+    const QStringList dichos = app.arguments().mid(1);
+    static const QRegularExpression valida(u"^[a-z]+$"_s);
+    const QString cara = dichos.value(0), argumento = dichos.value(1);
+    const QString carpeta = qEnvironmentVariable("ANDROMEDA_CARAS", u"/usr/share/andromeda/caras"_s);
+    const QString archivo = carpeta + u'/' + cara + "/main.qml"_L1;
+    if (!valida.match(cara).hasMatch() || !QFileInfo::exists(archivo)) {
+        std::fprintf(stderr, "Uso: andromeda-cara CARA [ARGUMENTO]. No encuentro la cara «%s».\n", qUtf8Printable(cara));
+        return 2;
+    }
+    const QString nombre = "andromeda-"_L1 + cara;
+    QGuiApplication::setApplicationName(nombre);
+    QGuiApplication::setOrganizationDomain(u"andromedalinux.org"_s);
+    QGuiApplication::setDesktopFileName(nombre);
+    QGuiApplication::setWindowIcon(QIcon::fromTheme(nombre));
+
+    QDBusConnection sesion = QDBusConnection::sessionBus();
+    const QString direccion = "org.andromedalinux.Cara."_L1 + cara;
+    if (sesion.isConnected() && !sesion.registerService(direccion)) {
+        QDBusMessage pide = QDBusMessage::createMethodCall(direccion, OBJETO, INTERFAZ, u"Abrir"_s);
+        pide << argumento << qEnvironmentVariable("XDG_ACTIVATION_TOKEN");
+        const QDBusMessage contesta = sesion.call(pide, QDBus::Block, 5000);
+        if (contesta.type() != QDBusMessage::ReplyMessage) {
+            std::fprintf(stderr, "%s ya está abierta y no responde: %s\n", qUtf8Printable(nombre), qUtf8Printable(contesta.errorMessage()));
+            return 1;
+        }
+        return 0;
+    }
+
+    Ayudante ayudante;
+    qmlRegisterSingletonInstance("org.andromeda.cara", 1, 0, "Cara", &ayudante);
+    QQmlApplicationEngine motor;
+    motor.load(QUrl::fromLocalFile(archivo));
+    auto *ventana = motor.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(motor.rootObjects().constFirst());
+    if (!ventana) {
+        return 1;
+    }
+    Puerta puerta(ventana, &app);
+    sesion.registerVirtualObject(OBJETO, &puerta);
+    llamar(ventana, argumento);
+    return app.exec();
+}
+
+#include "cara.moc"
