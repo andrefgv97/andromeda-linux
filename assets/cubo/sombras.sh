@@ -1,19 +1,29 @@
 #!/usr/bin/env bash
-# Compila los shaders de las caras del Cubo (sombras/CARA/*.frag) para cualquier tarjeta: OpenGL y Vulkan.
+# Compila los shaders del Cubo para cualquier tarjeta, OpenGL y Vulkan, y los deja en su lugar:
 #
-#     sombras.sh [CARPETA]     por omisión, la de las caras: CARPETA/CARA/sombras/*.qsb
+#     sombras/CARA/       los de cada cara, en andromeda/caras/CARA/sombras/
+#     sombras/cubo/       los del Cubo que gira, en el efecto de KWin
+#     sombras/cubito/     el de su botón, en su widget
+#
+#     sombras.sh [CARPETA]     por omisión, system_files/usr/share
 #
 # Necesita qsb, el compilador de shaders de Qt 6 (paquete qt6-qtshadertools-devel en Fedora, o el
 # que trae PySide6: pyside6-qsb). QSB=/ruta/a/qsb para usar otro.
 set -euo pipefail
 
 aqui="$(cd "$(dirname "$0")" && pwd)"
-caras="${1:-${aqui}/../../system_files/usr/share/andromeda/caras}"
+compartido="${1:-${aqui}/../../system_files/usr/share}"
 qsb="${QSB:-$(command -v qsb || command -v pyside6-qsb)}"
-for fuente in "${aqui}"/sombras/*/*.frag; do
-    cara="$(basename "$(dirname "${fuente}")")"
-    hecho="${caras}/${cara}/sombras/$(basename "${fuente}").qsb"
-    mkdir -p "$(dirname "${hecho}")"
+for fuente in "${aqui}"/sombras/*/*.{frag,vert}; do
+    [[ -e "${fuente}" ]] || continue
+    de="$(basename "$(dirname "${fuente}")")"
+    case "${de}" in
+        cubo) carpeta="${compartido}/kwin/effects/andromeda_cubo/contents/ui/sombras" ;;
+        cubito) carpeta="${compartido}/plasma/plasmoids/org.andromeda.cubo/contents/shaders" ;;
+        *) carpeta="${compartido}/andromeda/caras/${de}/sombras" ;;
+    esac
+    hecho="${carpeta}/$(basename "${fuente}").qsb"
+    mkdir -p "${carpeta}"
     "${qsb}" --glsl "300 es,130,150,330" -o "${hecho}" "${fuente}"
-    echo "${cara}/$(basename "${hecho}")  $(stat -c %s "${hecho}") bytes"
+    echo "${de}/$(basename "${hecho}")  $(stat -c %s "${hecho}") bytes"
 done

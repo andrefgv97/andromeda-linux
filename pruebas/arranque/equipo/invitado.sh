@@ -887,6 +887,62 @@ sleep 3
 dato torre_salir "$(torre) tiras=$(tiras)"
 dato torre_diario "$(tail -n 6 /run/torre.txt | tr '\n' ' ' | head -c 400) · $(como journalctl --user --no-pager -o cat 2>/dev/null | grep -iE 'andromeda-(cubo|cara|cabina|piloto)|caras/torre' | tail -n 5 | tr '\n' ' ' | head -c 600)"
 
+# ── El Cubo que gira: se abre encima de todo, se escoge una cara, se entra y se vuelve ──
+gira() {
+    echo "cargado=$(como busctl --user --no-pager call org.kde.KWin /Effects org.kde.kwin.Effects isEffectLoaded s andromeda_cubo 2>/dev/null | cut -d' ' -f2)" \
+        "encima=$(encima)" "cara=$(como andromeda-cubo --json 2>/dev/null | jq -r '.cara')" \
+        "ventanas=$(pgrep -u "${quien}" -fc '^/usr/libexec/andromeda-cara')"
+}
+encima() { como busctl --user --no-pager get-property org.kde.KWin /Effects org.kde.kwin.Effects activeEffects 2>/dev/null | grep -c andromeda_cubo; }
+# shellcheck disable=SC2329  # las llama espera
+{
+    se_quito() { [[ "$(encima)" == 0 ]]; }
+    se_puso() { [[ "$(encima)" == 1 ]]; }
+}
+dato gira_antes "$(gira) botones=$(grep -c '^plugin=org.andromeda.cubo' "/var/home/${quien}/.config/plasma-org.kde.plasma.desktop-appletsrc")"
+di clic 50 16                            # el cubito de la barra
+espera 20 se_puso
+sleep 12
+dato gira_abierto "$(gira)"
+foto 8v-cubo 3
+di pulsa right
+sleep 6
+foto 8w-cubo-estudio 3
+di pulsa p
+sleep 6
+foto 8x-cubo-taller 3
+di pulsa p
+sleep 3
+di pulsa ret
+espera 60 se_quito
+sleep 4
+dato gira_entra "$(gira)"
+di pulsa esc                             # el Cubo otra vez, con esta cara al frente y su retrato guardado
+espera 20 se_puso
+sleep 10
+dato gira_regresa "$(gira) retrato=$([[ -s "/var/home/${quien}/.cache/andromeda/cubo/consola.jpg" ]] && echo si)"
+foto 8y-cubo-regreso 3
+di pulsa 1
+sleep 5
+di pulsa ret
+espera 40 se_quito
+sleep 5
+dato gira_salir "$(gira)"
+# Con la pantalla bloqueada no enseña nada: se quita solo, y no se deja abrir.
+como andromeda-cubo girar >/dev/null 2>&1
+espera 20 se_puso
+sleep 4
+sesion="$(loginctl list-sessions --no-legend | awk -v q="${quien}" '$3 == q && $4 != "-" {print $1; exit}')"
+loginctl lock-session "${sesion}"
+espera 20 se_quito
+sleep 3
+como andromeda-cubo girar >/dev/null 2>&1
+sleep 3
+dato gira_bloqueo "$(gira)"
+loginctl unlock-session "${sesion}"
+sleep 4
+dato gira_quejas "$(como journalctl --user --no-pager -o cat 2>/dev/null | grep -i 'andromeda_cubo' | sort -u | head -n 6 | tr '\n' ' ' | head -c 700)"
+
 # ── Actualizar ahora: el botón grande, con una versión inventada en el canal ─
 boton() { como andromeda-actualizar "$@" --json 2>/dev/null; }
 # shellcheck disable=SC2329  # las llama espera

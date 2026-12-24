@@ -196,6 +196,12 @@ Window {
     // Al terminar el programa, Qt le pregunta a la ventana si se puede cerrar: ahora sí.
     property bool lista: false
 
+    function alCubo() {
+        if (!saliendo) {
+            servicio.girar(raiz, salir);
+        }
+    }
+
     function irse() {
         lista = true;
         Qt.quit();
@@ -353,12 +359,12 @@ Window {
             id: dado
             u: mesa.k
             conLetrero: encima
-            dice: Estilo.t("Volver al escritorio", "Back to the desktop")
+            dice: Estilo.t("Volver al Cubo", "Back to the Cube")
             width: 92 * mesa.k
             height: 92 * mesa.k
             x: 34 * raiz.u
             y: 28 * raiz.u
-            onTocado: raiz.salir()
+            onTocado: raiz.alCubo()
             Image { width: parent.width * 1.42; height: width; x: -parent.width * 0.075; y: -parent.width * 0.06; source: "imagenes/dado.webp"; mipmap: true }
         }
 
@@ -823,7 +829,7 @@ Window {
         }
     }
 
-    Shortcut { sequences: ["Escape"]; onActivated: pila.visible ? pila.cerrada() : raiz.salir() }
+    Shortcut { sequences: ["Escape"]; onActivated: pila.visible ? pila.cerrada() : raiz.alCubo() }
     Shortcut { sequences: [StandardKey.New]; onActivated: raiz.guardar(() => raiz.poner({ nombre: "", texto: "", cuando: 0 })) }
     Shortcut { sequences: [StandardKey.Open]; onActivated: raiz.verPila() }
     Shortcut { sequences: [StandardKey.Save]; onActivated: raiz.guardar(() => raiz.decir(Estilo.t("Guardada. De todos modos se guarda sola.", "Saved. It saves itself anyway."))) }

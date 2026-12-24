@@ -13,6 +13,10 @@ menu.writeConfig("icon", "andromeda-logo");
 menu.currentConfigGroup = ["Shortcuts"];
 menu.writeConfig("global", "Alt+F1");
 
+// El Cubo, chiquito: un clic lo abre en grande.
+if (knownWidgetTypes.indexOf("org.andromeda.cubo") >= 0) {
+    barra.addWidget("org.andromeda.cubo");
+}
 barra.addWidget("org.kde.plasma.appmenu");
 barra.addWidget("org.kde.plasma.panelspacer");
 barra.addWidget("org.kde.plasma.systemtray");

@@ -424,6 +424,12 @@ Window {
         }
     }
 
+    function alCubo() {
+        if (!saliendo) {
+            servicio.girar(raiz, salir);
+        }
+    }
+
     // Al terminar el programa, Qt le pregunta a la ventana si se puede cerrar: ahora sí.
     function irse() {
         lista = true;
@@ -507,10 +513,10 @@ Window {
             x: 34 * raiz.u
             y: 26 * raiz.u
             Accessible.role: Accessible.Button
-            Accessible.name: Estilo.t("Volver al escritorio", "Back to the desktop")
-            Accessible.onPressAction: raiz.salir()
+            Accessible.name: Estilo.t("Volver al Cubo", "Back to the Cube")
+            Accessible.onPressAction: raiz.alCubo()
             Image { width: parent.width * 1.62; height: width; x: -parent.width * 0.12; y: -parent.width * 0.10; source: "imagenes/dado.webp"; mipmap: true; scale: toqueDado.containsMouse ? 1.05 : 1; Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } } }
-            MouseArea { id: toqueDado; anchors.fill: parent; anchors.margins: -10 * raiz.u; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: raiz.salir() }
+            MouseArea { id: toqueDado; anchors.fill: parent; anchors.margins: -10 * raiz.u; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: raiz.alCubo() }
         }
 
         // Las paredes, una junto a otra.
@@ -655,7 +661,7 @@ Window {
             x: raiz.margen
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 13 * raiz.u
-            text: Estilo.t("Entrar, jugar   ·   M, opciones   ·   Esc, volver al escritorio", "Enter, play   ·   M, options   ·   Esc, back to the desktop")
+            text: Estilo.t("Entrar, jugar   ·   M, opciones   ·   Esc, volver al Cubo", "Enter, play   ·   M, options   ·   Esc, back to the Cube")
             color: "#a99cb0"
             font.family: "B612"
             font.pixelSize: Math.round(13 * raiz.u)
@@ -722,6 +728,6 @@ Window {
         Text { id: loQueDice; property string ultimo: ""; anchors.centerIn: parent; text: (raiz.aviso || ultimo).toUpperCase(); onTextChanged: if (raiz.aviso) { ultimo = raiz.aviso; } color: "#ffffff"; font.family: "VT323"; font.pixelSize: Math.round(26 * raiz.u); Accessible.role: Accessible.AlertMessage; Accessible.name: text }
     }
 
-    Shortcut { sequence: "Escape"; onActivated: raiz.eco("b", "teclado") ? undefined : cine.abierta ? raiz.volver() : raiz.salir() }
+    Shortcut { sequence: "Escape"; onActivated: raiz.eco("b", "teclado") ? undefined : cine.abierta ? raiz.volver() : raiz.alCubo() }
     Shortcut { sequence: "F10"; onActivated: raiz.menuSala() }
 }

@@ -21,6 +21,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 """
 
 import json
+import os
 import signal
 import subprocess
 import sys
@@ -32,7 +33,7 @@ import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 
-from . import cerrojos, comun, consola, cubo, estudio, hojas, juegos, mando, prestado, torre
+from . import cerrojos, comun, consola, cubo, cubos, estudio, hojas, juegos, mando, prestado, torre
 
 PACIENCIA = 25                            # segundos sin caras ni preguntas para irse a dormir
 PERFILES = {"ahorro": "power-saver", "toda": "performance"}
@@ -40,6 +41,7 @@ PAPEL = f"{cubo.NOMBRE_BUS}.Papel"
 JUEGOS = f"{cubo.NOMBRE_BUS}.Juegos"
 FANTASMA = f"{cubo.NOMBRE_BUS}.Fantasma"
 TORRE = f"{cubo.NOMBRE_BUS}.Torre"
+CUBOS = f"{cubo.NOMBRE_BUS}.Cubos"
 
 
 def propia(bus):
@@ -265,6 +267,61 @@ class Servicio(dbus.service.Object):
     @dbus.service.signal(cubo.NOMBRE_BUS, signature="s")
     def Cambio(self, estado):
         pass
+
+    # ── El Cubo que gira ─────────────────────────────────────────────────────
+    def _como_van(self):
+        self.despierto()
+        return json.dumps(cubos.mirar(self.estancia.cara if self.estancia else "escritorio"), ensure_ascii=False)
+
+    @dbus.service.method(CUBOS, in_signature="", out_signature="s")
+    def Cubos(self):
+        """Todo lo que hace falta para dibujarlo: las caras en su lugar, con su marco, su luz y su retrato."""
+        return self._como_van()
+
+    @dbus.service.method(CUBOS, in_signature="ss", out_signature="s")
+    def Vestir(self, cara, cambios):
+        """El nombre, la luz o el marco de una cara. Lo que va dentro se cambia con Ajustar."""
+        try:
+            cubos.vestir(str(cara), json.loads(str(cambios)))
+        except ValueError:
+            pass
+        return self._como_van()
+
+    @dbus.service.method(CUBOS, in_signature="sii", out_signature="s")
+    def CambiarLugar(self, cual, uno, otro):
+        cubos.cambiar_lugar(str(cual), int(uno), int(otro))
+        return self._como_van()
+
+    @dbus.service.method(CUBOS, in_signature="b", out_signature="s")
+    def Notas(self, si):
+        cubos.notas(bool(si))
+        return self._como_van()
+
+    @dbus.service.method(CUBOS, in_signature="s", out_signature="b")
+    def Abrir(self, cara):
+        """Abre la ventana de una cara (la que estuviera se cierra sola); con «escritorio», nada más cierra la que haya."""
+        self.despierto()
+        cara = str(cara)
+        if cara not in cubo.VENTANAS:
+            self.cambiar("escritorio")
+            return True
+        # En su propia unidad: si este servicio se reinicia, la ventana sigue.
+        return os.access(cubos.VENTANA, os.X_OK) and self._abrir(["systemd-run", "--user", "--quiet", "--collect", "--slice=app.slice", cubos.VENTANA, cara])
+
+    @dbus.service.method(CUBOS, in_signature="s", out_signature="s", async_callbacks=("listo", "fallo"))
+    def Girar(self, cara, listo, fallo):
+        """Abre el Cubo encima de todo y le dice a la cara dónde dejar su retrato. Sin quien lo dibuje: {"gira": false}."""
+        self.despierto()
+
+        def no(*_):
+            listo(json.dumps({"gira": False, "retrato": ""}))
+
+        def esta(cargado):
+            if not cargado:
+                return no()
+            self.sesion.call_async("org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component", "invokeShortcut", "s", (cubos.ATAJO,),
+                                   lambda *_: listo(json.dumps({"gira": True, "retrato": cubos.donde_retratar(str(cara))})), no, timeout=3)
+        self.sesion.call_async("org.kde.KWin", "/Effects", "org.kde.kwin.Effects", "isEffectLoaded", "s", (cubos.EFECTO,), esta, no, timeout=3)
 
     # ── Las hojas de Papel ───────────────────────────────────────────────────
     def _hojas(self, hacer, *argumentos):

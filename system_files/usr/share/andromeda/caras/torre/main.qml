@@ -249,6 +249,12 @@ Window {
             servicio.salir(irse);
         }
     }
+    function alCubo() {
+        if (!saliendo) {
+            servicio.girar(raiz, salir);
+        }
+    }
+
     function irse() {
         lista = true;
         Qt.quit();
@@ -732,12 +738,12 @@ Window {
             activeFocusOnTab: true
             Image { anchors.fill: parent; source: "imagenes/dado.webp"; mipmap: true; opacity: 1; scale: tocaDado.containsMouse ? 1.06 : 1; Behavior on scale { NumberAnimation { duration: 120 } } }
             Rectangle { anchors.fill: parent; visible: dado.activeFocus; radius: 14; color: "transparent"; border { width: 3; color: "#ffffff" } }
-            MouseArea { id: tocaDado; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: raiz.salir() }
-            Keys.onReturnPressed: raiz.salir()
-            Keys.onSpacePressed: raiz.salir()
+            MouseArea { id: tocaDado; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: raiz.alCubo() }
+            Keys.onReturnPressed: raiz.alCubo()
+            Keys.onSpacePressed: raiz.alCubo()
             Accessible.role: Accessible.Button
-            Accessible.name: Estilo.t("Volver al escritorio", "Back to the desktop")
-            Accessible.onPressAction: raiz.salir()
+            Accessible.name: Estilo.t("Volver al Cubo", "Back to the Cube")
+            Accessible.onPressAction: raiz.alCubo()
         }
 
         // ── Sudo, de turno ──
@@ -858,6 +864,6 @@ Window {
     Shortcut {
         sequences: ["Escape"]
         enabled: !raiz.mando
-        onActivated: raiz.entregada ? raiz.entregada = null : raiz.pagina ? raiz.pagina = "" : raiz.salir()
+        onActivated: raiz.entregada ? raiz.entregada = null : raiz.pagina ? raiz.pagina = "" : raiz.alCubo()
     }
 }

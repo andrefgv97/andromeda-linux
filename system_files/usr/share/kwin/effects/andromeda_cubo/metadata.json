@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "Window Management",
+        "Description": "Six very different desktops in one: a cube you can spin, and each face is a place to be",
+        "Description[es]": "Seis escritorios muy distintos en uno: un cubo que se puede girar, y cada cara es un lugar donde estar",
+        "EnabledByDefault": true,
+        "Icon": "andromeda-cubo",
+        "Id": "andromeda_cubo",
+        "License": "GPL-2.0-or-later",
+        "Name": "The Cube",
+        "Name[es]": "El Cubo",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "X-KDE-Ordering": 61,
+    "X-Plasma-API": "declarativescript"
+}

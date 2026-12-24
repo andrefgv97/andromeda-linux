@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=The Cube
+Name[es]=El Cubo
+GenericName=Six desktops in one
+GenericName[es]=Seis escritorios en uno
+Comment=Spin it, pick a face and step in: the desktop, the Studio, the booths tower, Phantom, Paper or your games
+Comment[es]=Gíralo, escoge una cara y entra: el escritorio, el Estudio, la torre de Cabinas, Phantom, Papel o tus juegos
+Keywords=cube;desktop;face;spin;studio;booths;phantom;paper;games;workspace;dice;
+Keywords[es]=cubo;escritorio;cara;girar;estudio;cabinas;phantom;papel;juegos;dado;espacio;
+Exec=/usr/bin/andromeda-cubo girar
+Icon=andromeda-cubo
+Categories=Utility;
+StartupNotify=false

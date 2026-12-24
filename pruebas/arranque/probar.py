@@ -532,6 +532,11 @@ def juzgar_proteccion(datos):
         pide(uno(f"torre_{cuando}") == debe, f"la torre, {cuando}: «{uno(f'torre_{cuando}')}» y debía ser «{debe}» · {uno('torre_diario')}")
     pide(uno("torre_llego").startswith("1:verso:llego 2::espera"), f"el encargo no llegó: {uno('torre_llego')} · {uno('torre_diario')}")
 
+    for cuando, debe in (("antes", "encima=0 cara=escritorio ventanas=0 botones=1"), ("abierto", "encima=1 cara=escritorio ventanas=0"), ("entra", "encima=0 cara=consola ventanas=1"),
+                         ("regresa", "encima=1 cara=consola ventanas=1 retrato=si"), ("salir", "encima=0 cara=escritorio ventanas=0"), ("bloqueo", "encima=0 cara=escritorio ventanas=0")):
+        pide(uno(f"gira_{cuando}") == f"cargado=true {debe}", f"el Cubo, {cuando}: «{uno(f'gira_{cuando}')}» y debía ser «cargado=true {debe}» · {uno('gira_quejas')}")
+    pide(uno("gira_quejas") == "", f"KWin se queja del Cubo: {uno('gira_quejas')}")
+
     fader = re.match(r"sin tope: (\d+) %, con el fader a 20: (\d+) %", uno("cabina_fader"))
     # En la máquina virtual el escritorio se lleva casi todo: lo que importa es que el fader la baje.
     pide(fader and 8 <= int(fader[2]) <= 25 and int(fader[1]) >= int(fader[2]) + 8, f"el fader de la cabina no limita: {uno('cabina_fader')} · {uno('cabina_nueva')}")
