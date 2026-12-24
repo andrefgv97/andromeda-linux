@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Íconos de Agujero Negro, Ecos, Cabinas, Cuarentena, el Modo Estudio, ¿Por qué no suena?, el Sistema afinado,
-el Modo Escenario y Actualizar ahora.
+el Modo Escenario, Actualizar ahora y Constelaciones.
 
 Como el emblema y los demás: solo degradados, elipses y trazos (sin filtros ni clipPath),
 para que el renderizador SVG de Qt los dibuje igual que un navegador.
@@ -37,7 +37,7 @@ def estrellas(semilla, cuantas, libre):
     return "".join(salida)
 
 
-def icono(nombre, dentro, defs="", libre=lambda x, y: True, semilla=1):
+def icono(nombre, dentro, defs="", libre=lambda x, y: True, semilla=1, cuantas=46):
     (OUT / f"{nombre}.svg").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
@@ -46,7 +46,7 @@ def icono(nombre, dentro, defs="", libre=lambda x, y: True, semilla=1):
   </defs>
   <circle cx="256" cy="256" r="244" fill="url(#fondo)"/>
   <circle cx="256" cy="256" r="241" fill="none" stroke="url(#linea)" stroke-width="6" opacity="0.8"/>
-  {estrellas(semilla, 46, libre)}
+  {estrellas(semilla, cuantas, libre)}
   {dentro}
 </svg>
 """, encoding="utf-8")
@@ -236,6 +236,30 @@ def agujero():
           libre=lambda x, y: math.hypot((x - 256) / 232, (y - 262) / 160) > 1 and math.hypot(x - 398, y - 148) > 62, semilla=140)
 
 
+def constelaciones():
+    """El ocular de latón del telescopio y, por la lente, una canción encendida."""
+    puntos = ((164, 232, 1.25), (236, 196, 0.8), (300, 262, 1.0), (366, 214, 1.15), (256, 344, 0.9))
+    lineas = "".join(f'<path d="M{puntos[a][0]} {puntos[a][1]} L{puntos[b][0]} {puntos[b][1]}" stroke="{c}" stroke-width="{g}" stroke-linecap="round" opacity="{o}"/>'
+                     for c, g, o in (("#22D3EE", 15, 0.28), ("#E8FCFF", 5, 0.95)) for a, b in ((0, 1), (1, 2), (2, 3), (2, 4)))
+
+    def estrella(x, y, t):
+        rayo = lambda l, a: f"M{n(x)} {n(y - l * t)} L{n(x + a * t)} {n(y - a * t)} L{n(x + l * t)} {n(y)} L{n(x + a * t)} {n(y + a * t)} L{n(x)} {n(y + l * t)} L{n(x - a * t)} {n(y + a * t)} L{n(x - l * t)} {n(y)} L{n(x - a * t)} {n(y - a * t)} Z"  # noqa: E731
+        return f'<circle cx="{x}" cy="{y}" r="{n(44 * t)}" fill="url(#cian)" opacity="0.8"/><path d="{rayo(40, 6)}" fill="#FFFFFF"/>'
+    moleta = "".join(f'<path d="M{n(256 + 204 * math.cos(a))} {n(256 + 204 * math.sin(a))} L{n(256 + 226 * math.cos(a))} {n(256 + 226 * math.sin(a))}" stroke="#5A3A10" stroke-width="5" opacity="0.6"/>' for a in (math.pi * 2 * k / 64 for k in range(64)))
+    icono("andromeda-constelaciones", f"""<circle cx="262" cy="268" r="222" fill="#05040F" opacity="0.45"/>
+  <circle cx="256" cy="256" r="228" fill="url(#laton)"/>{moleta}<circle cx="256" cy="256" r="228" fill="none" stroke="#FFF0BF" stroke-width="3" opacity="0.55"/>
+  <circle cx="256" cy="256" r="200" fill="url(#banda)"/><circle cx="256" cy="256" r="200" fill="none" stroke="#5A3A10" stroke-width="3" opacity="0.7"/><circle cx="256" cy="256" r="172" fill="#3A2208"/><circle cx="256" cy="256" r="168" fill="none" stroke="#F7E2A0" stroke-width="5"/>
+  <circle cx="256" cy="256" r="164" fill="url(#cieloo)"/><circle cx="336" cy="182" r="120" fill="url(#bruma)"/><circle cx="190" cy="330" r="100" fill="url(#bruma)" opacity="0.6"/>
+  {"".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#FDF4FF" opacity="{o}"/>' for x, y, r, o in ((206, 142, 2.6, 0.9), (150, 300, 2, 0.8), (330, 340, 2.6, 0.9), (398, 290, 2, 0.7), (282, 128, 2, 0.7), (196, 392, 2, 0.7), (350, 138, 2.2, 0.9), (118, 216, 1.8, 0.7)))}
+  {lineas}{"".join(estrella(*q) for q in puntos)}
+  <path d="M124 214 A140 140 0 0 1 214 122" fill="none" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" opacity="0.42"/><path d="M396 318 A152 152 0 0 1 352 374" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.28"/>""",
+          """<linearGradient id="laton" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#FFF0BF"/><stop offset="0.3" stop-color="#D4A548"/><stop offset="0.62" stop-color="#8A6426"/><stop offset="0.85" stop-color="#D9B266"/><stop offset="1" stop-color="#6B4714"/></linearGradient>
+    <linearGradient id="banda" x1="0.9" y1="0" x2="0.1" y2="1"><stop offset="0" stop-color="#C08F3A"/><stop offset="0.35" stop-color="#F7E2A0"/><stop offset="0.6" stop-color="#B8893F"/><stop offset="1" stop-color="#7A531A"/></linearGradient>
+    <radialGradient id="cieloo" cx="50%" cy="45%" r="62%"><stop offset="0" stop-color="#2B2A78"/><stop offset="0.6" stop-color="#121545"/><stop offset="1" stop-color="#04061A"/></radialGradient>
+    <radialGradient id="bruma"><stop offset="0" stop-color="#8B5CF6" stop-opacity="0.75"/><stop offset="0.6" stop-color="#4C6FE0" stop-opacity="0.25"/><stop offset="1" stop-color="#4C6FE0" stop-opacity="0"/></radialGradient>""",
+          cuantas=0)
+
+
 if __name__ == "__main__":
     ecos()
     cabinas()
@@ -246,3 +270,4 @@ if __name__ == "__main__":
     escenario()
     actualizar()
     agujero()
+    constelaciones()

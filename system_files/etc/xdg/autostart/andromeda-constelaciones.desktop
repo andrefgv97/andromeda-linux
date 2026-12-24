@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Constellations greeting
+Name[es]=Saludo de Constelaciones
+Comment=If you left yourself a note, reminds you of it once when you log in
+Comment[es]=Si te dejaste una nota, te la recuerda una vez al iniciar sesión
+Exec=/usr/bin/andromeda-constelacion saludo
+Icon=andromeda-constelaciones
+Terminal=false
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

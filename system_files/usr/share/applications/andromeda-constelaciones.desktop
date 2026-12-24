@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Constellations
+Name[es]=Constelaciones
+GenericName=Your songs, the way you left them
+GenericName[es]=Tus canciones, como las dejaste
+Comment=Each song keeps its windows, its audio cables and a note, and they all come back when you open it
+Comment[es]=Cada canción guarda sus ventanas, sus cables de audio y una nota, y todo vuelve al abrirla
+Keywords=song;session;project;windows;layout;restore;workspace;note;
+Keywords[es]=canción;sesión;proyecto;ventanas;acomodo;restaurar;espacio;nota;mañana;
+Exec=/usr/libexec/andromeda-ventana constelaciones
+Icon=andromeda-constelaciones
+Categories=AudioVideo;Audio;Utility;
+StartupNotify=true
+StartupWMClass=andromeda-constelaciones
+SingleMainWindow=true
