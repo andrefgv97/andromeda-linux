@@ -63,7 +63,7 @@ GLib.MainLoop().run()
 
 # El actualizador contesta lo que diga el archivo «actualizador».
 SYSTEMCTL = '''#!/bin/sh
-echo "$*" >> "$FINGIDO/systemctl"
+echo "$*" >> "$FINGIDO/ordenes"
 case "$*" in *is-active*) cat "$FINGIDO/actualizador" ;; esac
 '''
 

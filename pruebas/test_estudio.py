@@ -289,7 +289,7 @@ class DePuntaAPunta(Escritorio):
         self.assertFalse(estudio.ruta_estado().exists() or (self.marca / "activo").exists())
         espera(lambda: self.diario.read_text().count("suelta") == 4)
         self.assertGreaterEqual(comun.leer_json(comun.carpeta_estado() / "estudio.json")["racha"], 2)
-        self.assertNotIn("start", (self.fingido / "systemctl").read_text().replace("is-active", ""))
+        self.assertNotIn("start", (self.fingido / "ordenes").read_text().replace("is-active", ""))
 
     def test_si_se_muere_de_golpe_tambien_lo_devuelve(self):
         (self.fingido / "cuadro").write_text("2048\n")                # alguien ya había fijado otro
@@ -305,13 +305,13 @@ class DePuntaAPunta(Escritorio):
     def test_la_actualizacion_que_detuvo_la_retoma(self):
         (self.fingido / "actualizador").write_text("active\n")
         servicio = self.encender()
-        ordenes = (self.fingido / "systemctl").read_text()
+        ordenes = (self.fingido / "ordenes").read_text()
         self.assertIn("--no-ask-password stop --no-block uupd.service", ordenes)
         self.assertNotIn(" start ", ordenes)
         servicio.terminate()
         servicio.wait(10)
         self.soltar()
-        self.assertIn("--no-ask-password start --no-block uupd.service", (self.fingido / "systemctl").read_text())
+        self.assertIn("--no-ask-password start --no-block uupd.service", (self.fingido / "ordenes").read_text())
 
     def test_la_prueba_de_sonido_encuentra_el_tamano(self):
         (self.fingido / "aguanta").write_text("256\n")                # con 128 se corta; con 256, no

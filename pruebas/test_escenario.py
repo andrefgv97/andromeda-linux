@@ -222,7 +222,7 @@ if [ -n "$5" ]; then echo "$6" > "$FINGIDO/tipo"; echo "$5" > "$FINGIDO/sonidos"
         espera(lambda: self.diarios("suelta") == ["avisos", "bloqueo", "energia", "suspension"])
         self.assertEqual(self.sonidos(), json.loads(self.SONIDOS))
         self.assertFalse(escenario.ruta_estado().exists() or (self.marca / "activo").exists())
-        self.assertNotIn(" start ", (self.fingido / "systemctl").read_text())
+        self.assertNotIn(" start ", (self.fingido / "ordenes").read_text())
 
     def test_con_bateria_no_gasta_de_mas(self):
         (self.fingido / "bateria").write_text("si\n")
@@ -241,11 +241,11 @@ if [ -n "$5" ]; then echo "$6" > "$FINGIDO/tipo"; echo "$5" > "$FINGIDO/sonidos"
     def test_la_actualizacion_que_detuvo_la_retoma(self):
         (self.fingido / "actualizador").write_text("active\n")
         servicio = self.encender()
-        self.assertIn("stop --no-block uupd.service", (self.fingido / "systemctl").read_text())
+        self.assertIn("stop --no-block uupd.service", (self.fingido / "ordenes").read_text())
         servicio.kill()
         servicio.wait(10)
         self.soltar()
-        self.assertIn("start --no-block uupd.service", (self.fingido / "systemctl").read_text())
+        self.assertIn("start --no-block uupd.service", (self.fingido / "ordenes").read_text())
         self.assertFalse(self.sonidos()["mute"])
 
     def test_los_dos_modos_detienen_las_actualizaciones(self):

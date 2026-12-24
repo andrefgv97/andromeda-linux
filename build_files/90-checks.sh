@@ -315,7 +315,9 @@ done
 python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}/usr/bin/andromeda-cubo"
 if [[ -x "${ROOT}/usr/libexec/andromeda-cara" ]]; then
     caras="${ROOT}/usr/share/andromeda/caras"
-    ventanas=(papel)
+    ventanas=(consola papel)
+    [[ -x "${ROOT}/usr/libexec/andromeda-consola" ]]
+    grep -qx 'Exec=/usr/bin/andromeda-cubo consola servir' "${ROOT}/usr/share/dbus-1/services/org.andromedalinux.Consola.service"
     for cara in "${ventanas[@]}"; do
         [[ -s "${caras}/${cara}/main.qml" && -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-${cara}.svg" ]]
         acceso="${ROOT}/usr/share/applications/andromeda-${cara}.desktop"
@@ -332,13 +334,14 @@ if [[ -x "${ROOT}/usr/libexec/andromeda-cara" ]]; then
     [[ "$(systemctl --root="${ROOT:-/}" is-enabled andromeda-cerrojos.socket)" == enabled ]]
     if [[ -z "${ROOT}" ]]; then
         command -v nft >/dev/null
-        # Que encuentre sus bibliotecas: si no, ninguna cara abre.
-        [[ "$(ldd /usr/libexec/andromeda-cara)" != *"not found"* ]]
+        # Que encuentren sus bibliotecas: si no, ninguna cara abre.
+        [[ "$(ldd /usr/libexec/andromeda-cara /usr/libexec/andromeda-consola)" != *"not found"* ]]
         grep -q 'no-existe' <<<"$(QT_QPA_PLATFORM=offscreen timeout 20 /usr/libexec/andromeda-cara no-existe 2>&1 || true)"
     fi
 else
     [[ ! -e "${ROOT}/usr/share/andromeda/caras" && ! -e "${ROOT}/usr/share/applications/andromeda-papel.desktop" ]]
     [[ ! -e "${ROOT}/usr/lib/systemd/system/andromeda-cerrojos.socket" ]]
+    [[ ! -e "${ROOT}/usr/share/applications/andromeda-consola.desktop" && ! -e "${ROOT}/usr/share/dbus-1/services/org.andromedalinux.Consola.service" ]]
 fi
 grep -qx 'SystemdService=andromeda-cubo.service' "${ROOT}/usr/share/dbus-1/services/org.andromedalinux.Cubo.service"
 for unidad in andromeda-semefue.service andromeda-ecos.service andromeda-ecos.timer andromeda-ecos-conectado@.service \

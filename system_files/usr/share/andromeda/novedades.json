@@ -1,4 +1,5 @@
 [
+ {"id": "consola", "es": "Estudio, otra cara del Cubo: una consola con madera, agujas y teclas que se encienden. Arma un ritmo y guárdalo en WAV y en MIDI", "en": "Studio, another face of the Cube: a console with wood, needles and pads that light up. Make a beat and save it as WAV and MIDI"},
  {"id": "papel", "es": "Papel: una mesa, una hoja y un café. Sin avisos ni internet, y te cuenta las sílabas y las rimas al margen", "en": "Paper: a desk, a sheet and a coffee. No notifications, no internet, and syllables and rhymes counted in the margin"},
  {"id": "mac", "es": "Andromeda en una MacBook Intel de 2018 a 2020: teclado, trackpad, Touch Bar y sonido, con sus controladores incluidos", "en": "Andromeda on an Intel MacBook from 2018 to 2020: keyboard, trackpad, Touch Bar and sound, with their drivers included"},
  {"id": "constelaciones", "es": "Constelaciones: cada canción guarda sus ventanas, sus cables y tu nota para mañana, y vuelve como la dejaste", "en": "Constellations: each song keeps its windows, its cables and your note for tomorrow, and comes back as you left it"},

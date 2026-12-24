@@ -8,7 +8,7 @@ Documentation=https://github.com/andrefgv97/andromeda-linux
 Type=dbus
 BusName=org.andromedalinux.Cubo
 ExecStart=/usr/bin/andromeda-cubo servir
-# Que nada diga que sigues en una cara si se cerró de golpe.
+# Apaga el Modo Estudio si lo encendió una cara, y que nada diga que sigues en ella si se cerró de golpe.
 ExecStopPost=/usr/bin/andromeda-cubo soltar
 TimeoutStartSec=30
 TimeoutStopSec=20

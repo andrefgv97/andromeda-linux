@@ -5,12 +5,15 @@ Mientras estás en una cara sostiene lo que esa cara necesita, y al salir lo dev
   avisos      No molestar
   internet    tus programas no salen, pero el Wi-Fi sigue conectado (cerrojos.py)
   energía     ahorro o todo el rendimiento (la misma vía que el modo de energía de Plasma)
+  estudio     el Modo Estudio, si estaba apagado
 
 Cada estancia va por sus propias conexiones. Al cerrarlas, Plasma, el modo de energía y el internet
-recuperan lo suyo solos: también si este programa se cierra de golpe.
+recuperan lo suyo solos: también si este programa se cierra de golpe. El Modo Estudio lo apaga
+«andromeda-cubo soltar», que systemd corre siempre al final.
 
 La ventana de la cara la acompaña: si se cierra o se cae, la estancia termina. También guarda las
-hojas de Papel (hojas.py), porque una ventana de QML no escribe archivos.
+hojas de Papel (hojas.py), porque una ventana de QML no escribe archivos, y le cuenta a la consola
+del Estudio en qué cara estás, para que el ritmo te siga bajito o se calle.
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
@@ -18,13 +21,15 @@ SPDX-License-Identifier: GPL-2.0-or-later
 
 import json
 import signal
+import subprocess
+import sys
 
 import dbus
 import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 
-from . import cerrojos, comun, cubo, hojas, prestado
+from . import cerrojos, comun, consola, cubo, estudio, hojas, prestado
 
 PACIENCIA = 25                            # segundos sin caras ni preguntas para irse a dormir
 PERFILES = {"ahorro": "power-saver", "toda": "performance"}
@@ -38,6 +43,35 @@ def propia(bus):
     return conexion
 
 
+# ── El Modo Estudio, prestado ────────────────────────────────────────────────
+def marca_estudio():
+    """Está mientras el Modo Estudio lo haya encendido una cara, y no la persona."""
+    return comun.carpeta_sesion() / "cubo-estudio"
+
+
+def modo_estudio(*orden):
+    """systemctl con la unidad del Modo Estudio: (si salió bien, lo que dijo)."""
+    try:
+        hecho = subprocess.run(["systemctl", "--user", *orden, estudio.UNIDAD], capture_output=True, text=True, timeout=10)
+        return hecho.returncode == 0, hecho.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return False, ""
+
+
+def encender_estudio():
+    # Si apenas se está apagando («deactivating»), no cuenta: se vuelve a encender.
+    if modo_estudio("is-active")[1] in ("active", "activating", "reloading"):
+        return True                      # ya lo tenías: al salir se queda como estaba
+    marca_estudio().touch()
+    return modo_estudio("--no-block", "start")[0]
+
+
+def apagar_estudio():
+    if marca_estudio().exists():
+        marca_estudio().unlink(missing_ok=True)
+        modo_estudio("--no-block", "stop")
+
+
 class Estancia(prestado.Prestamos):
     """El tiempo que pasas en una cara, y lo que tiene prestado."""
 
@@ -46,7 +80,7 @@ class Estancia(prestado.Prestamos):
     def __init__(self, cara, pide, al_cambiar):
         self.cara, self.pide, self.al_cambiar = cara, pide, al_cambiar
         self.MODO = cubo.CARAS[cara]
-        self.preparar("internet")
+        self.preparar("internet", "estudio")
         self.sesion, self.sistema = propia(dbus.SessionBus), None
         self.guardia = None
         self.terminada = False
@@ -55,6 +89,8 @@ class Estancia(prestado.Prestamos):
             self.PERFIL = perfil
 
     def empezar(self):
+        if self.pide.get("estudio"):
+            self.puesto["estudio"] = encender_estudio()
         if not self.pide["avisos"]:
             self.cuidar(self.sesion, prestado.AVISOS, self.pedir_avisos)
         if self.pide["internet"] == "no":
@@ -86,6 +122,7 @@ class Estancia(prestado.Prestamos):
     def terminar(self):
         """Devuelve todo: al colgar, cada quien recupera lo suyo."""
         self.terminada = True
+        apagar_estudio()
         if self.guardia:
             self.guardia.terminar()
         for conexion in (self.sesion, self.sistema):
@@ -109,7 +146,14 @@ class Servicio(dbus.service.Object):
         if cara in cubo.VENTANAS:
             self.estancia = Estancia(cara, cubo.ajustes(cara), self.publicar)
             self.estancia.empezar()
+        self.acompanar(cara)
         self.publicar()
+
+    def acompanar(self, cara):
+        """El ritmo del Estudio te sigue a las otras caras. A la consola no se le despierta para esto."""
+        if self.sesion.name_has_owner(consola.NOMBRE_BUS):
+            donde = cara if cara == "consola" or cubo.ajustes("consola")["sigue"] else ""
+            self.sesion.call_async(consola.NOMBRE_BUS, consola.OBJETO, consola.NOMBRE_BUS, "Cerca", "s", (donde,), lambda *_: None, lambda error: print(f"consola: {error}", file=sys.stderr, flush=True))
 
     def estado(self):
         e = self.estancia
@@ -182,6 +226,8 @@ class Servicio(dbus.service.Object):
         ahora = cubo.guardar(cara, pedido if isinstance(pedido, dict) else {})
         if self.estancia and self.estancia.cara == cara and any(antes.get(c) != ahora.get(c) for c in cubo.CONDICIONES):
             self.cambiar(cara)
+        elif self.estancia and self.estancia.cara == cara and antes != ahora:
+            self.publicar()              # también si se cambió desde la terminal, la ventana se entera
         self.despierto()
         return json.dumps(ahora, ensure_ascii=False)
 
@@ -238,6 +284,7 @@ class Servicio(dbus.service.Object):
 
 def soltar():
     """Lo corre systemd al terminar el servicio, también si se cerró de golpe."""
+    apagar_estudio()
     cubo.ruta_estado().unlink(missing_ok=True)
 
 

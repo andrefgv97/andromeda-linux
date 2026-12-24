@@ -665,6 +665,41 @@ ip link del afuera
 dato papel_cerrojos "$(systemctl is-active andromeda-cerrojos.socket) · $(journalctl -b -q --no-pager -o cat -u andromeda-cerrojos.service | tail -n 4 | tr '\n' ' ' | head -c 500)"
 dato papel_diario "$(como journalctl --user --no-pager -o cat -u andromeda-cubo.service 2>/dev/null | tail -n 4 | tr '\n' ' ' | head -c 500)"
 
+# ── Estudio: una consola que suena, con el Modo Estudio encendido mientras estás ─
+consola() {
+    echo "cara=$(como andromeda-cubo --json 2>/dev/null | jq -r '.cara') estudio=$(modo | jq -r '.activo')" \
+        "$(como andromeda-cubo consola estado 2>/dev/null | jq -r '"suena=\(.suena) donde=\(.donde)"')" \
+        "ventanas=$(pgrep -u "${quien}" -fc '^/usr/libexec/andromeda-cara consola')"
+}
+# shellcheck disable=SC2329  # la llama espera
+en_consola() { [[ "$(como andromeda-cubo --json 2>/dev/null | jq -r '.cara')" == consola ]]; }
+dato consola_antes "$(consola)"
+en_sesion /usr/libexec/andromeda-cara consola
+espera 40 en_consola
+sleep 10
+como andromeda-cubo consola tocar >/dev/null 2>&1
+sleep 4
+dato consola_dentro "$(consola)"
+# Lo que llega a la salida, en decibeles: el pico de tres segundos.
+# shellcheck disable=SC2016
+dato consola_oido "$(como sh -c 'timeout 4 pw-record -P "{ stream.capture.sink=true }" --rate 48000 --channels 2 --format s16 /tmp/oido.wav; python3 -c "
+import array, math
+d = open(\"/tmp/oido.wav\", \"rb\").read()[100:]
+x = array.array(\"h\", d[:len(d) // 2 * 2])
+p = max(map(abs, x), default=0)
+print(round(20 * math.log10(p / 32768)) if p else -120, \"dB en\", round(len(x) / 96000, 1), \"s\")"' 2>&1 | tail -n 1)"
+foto 8n-consola
+dato consola_idea "$(como andromeda-cubo consola guardar 2>&1 | while read -r archivo; do echo "${archivo##*.}=$(stat -c %s "${archivo}" 2>/dev/null)"; done | tr '\n' ' ')"
+# De una cara a la otra: el ritmo te sigue, el Modo Estudio no.
+en_sesion /usr/libexec/andromeda-cara papel
+espera 40 en_papel
+sleep 6
+dato consola_papel "$(consola)"
+como andromeda-cubo salir >/dev/null 2>&1
+sleep 5
+dato consola_salir "$(consola)"
+dato consola_diario "$(como journalctl --user --no-pager -o cat 2>/dev/null | grep -iE 'andromeda-(consola|cubo|cara)|consola' | tail -n 5 | tr '\n' ' ' | head -c 600)"
+
 # ── Actualizar ahora: el botón grande, con una versión inventada en el canal ─
 boton() { como andromeda-actualizar "$@" --json 2>/dev/null; }
 # shellcheck disable=SC2329  # las llama espera
@@ -707,7 +742,7 @@ echo 'kargs = ["andromeda.prueba=1"]' >/run/falta.toml
 arreglo="$(ANDROMEDA_KARGS=/run/falta.toml timeout 300 andromeda-estudio arreglar --json 2>&1)"
 dato arreglar "${arreglo} · $(rpm-ostree kargs 2>/dev/null | tr ' ' '\n' | grep -c '^andromeda.prueba=1$') · $(ANDROMEDA_KARGS=/run/falta.toml andromeda-estudio revisar --json 2>/dev/null | jq -r '.puntos[0] | .texto + " [" + .arreglo + "]"')"
 
-journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.(estudio|suena|escenario|tono|actualizar|agujero|ecos|cabinas)|andromeda-(estudio|suena|escenario|afinado|actualizar|agujero|ecos|cabina)|(estudio|escenario)\.json|(suena|pulso|prestado).*\.py' |
+journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.(estudio|suena|escenario|tono|actualizar|agujero|ecos|cabinas)|andromeda-(estudio|suena|escenario|afinado|actualizar|agujero|ecos|cabina|cubo|cara|consola)|caras/|(estudio|escenario)\.json|(suena|pulso|prestado).*\.py' |
     grep -vE '^(Starting|Started|Stopping|Stopped|Deactivated) |SIGKILL|status=9/KILL|Failed with result .signal' | sort | uniq -c | head -n 20 | while read -r renglon; do dato registro "${renglon}"; done
 dato avc "$(journalctl -b -q --no-pager -o cat --grep='avc:.*denied' 2>/dev/null | grep -E 'comm="(andromeda|bootc|ostree|skopeo|pipewire|wireplumber|pw-|guitarix|ardour|cyclictest)|cpu_dma_latency' | head -n 3 | tr '\n' ' ')"
 # Todo lo que SELinux detuvo en este arranque, junto por programa, para revisarlo a mano.

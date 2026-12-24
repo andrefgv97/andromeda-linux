@@ -52,7 +52,8 @@ Window {
     color: "#1c0f07"
     title: nombre ? nombre + " — " + Estilo.t("Papel", "Paper") : Estilo.t("Papel", "Paper")
 
-    Servicio { id: servicio; cara: "papel"; onFuera: raiz.salir() }
+    Servicio { id: servicio; cara: "papel"; onFuera: raiz.salir(true) }
+    Ritmo { id: ritmo }
 
     Component.onCompleted: servicio.entrar((d) => {
         if (d.error) {
@@ -182,12 +183,13 @@ Window {
         servicio.pedir(".Papel", "Hojas", "", [], (d) => pila.hojas = Array.isArray(d) ? d : []);
     }
 
-    function salir() {
+    // «yaFuera»: ya estás en otra cara. Si esta ventana le dijera al Cubo que sales, te sacaría de esa.
+    function salir(yaFuera) {
         if (saliendo) {
             return;
         }
         saliendo = true;
-        guardar(() => servicio.salir(irse));
+        guardar(() => yaFuera === true ? irse() : servicio.salir(irse));
         prisa.start();
     }
 
@@ -504,15 +506,17 @@ Window {
         Objeto {
             id: audifonos
             u: mesa.k
-            activo: raiz.suena
-            dice: raiz.suena ? raiz.cancion.track || Estilo.t("Sonando", "Playing") : raiz.cancion ? Estilo.t("Ponerle play a tu música", "Play your music") : Estilo.t("No hay música abierta", "No music open")
+            activo: raiz.suena || ritmo.suena
+            dice: ritmo.suena ? Estilo.t("Tu ritmo del Estudio", "Your beat from the Studio") : raiz.suena ? raiz.cancion.track || Estilo.t("Sonando", "Playing") : raiz.cancion ? Estilo.t("Ponerle play a tu música", "Play your music") : Estilo.t("Oír tu ritmo del Estudio", "Hear your beat from the Studio")
             baja: 16
             width: 176 * mesa.k
             height: 184 * mesa.k
             x: mesa.derecha - width / 2
             y: raiz.height * 0.525 - height / 2
             onTocado: {
-                if (raiz.cancion) {
+                if (ritmo.suena || !raiz.cancion) {
+                    ritmo.tocar(!ritmo.suena);
+                } else {
                     raiz.cancion.PlayPause();
                 }
                 texto.forceActiveFocus();

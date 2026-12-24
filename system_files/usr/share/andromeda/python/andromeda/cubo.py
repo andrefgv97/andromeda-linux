@@ -10,6 +10,9 @@ juego, el sonido y el silencio, los que te ayudan y donde nadie te ve.
 Al entrar a una cara, andromeda-cubo.service le pide prestado al sistema lo que esa cara necesita
 (silencio, internet, energía) y lo devuelve al salir. Lo que se pide se puede cambiar por cara.
 
+La cara del Estudio se llama «consola» por dentro, porque «estudio» ya es el Modo Estudio, que ella
+enciende.
+
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
 """
@@ -23,17 +26,24 @@ CARPETA = "andromeda-cubo"
 
 CARAS = {
     "escritorio": ("Escritorio", "Desktop"),
+    "consola": ("Estudio", "Studio"),
     "papel": ("Papel", "Paper"),
 }
-VENTANAS = ("papel",)                    # las que son una ventana propia
+VENTANAS = ("consola", "papel")          # las que son una ventana propia
 
 # Lo que cada cara le pide al sistema.
 CONDICIONES = {
     "avisos": (True, False),
     "internet": ("normal", "no"),
     "energia": ("ahorro", "equilibrada", "toda"),
+    "estudio": (False, True),            # el Modo Estudio
 }
 DE_FABRICA = {
+    "consola": {
+        "avisos": False, "internet": "normal", "energia": "toda", "estudio": True,
+        "panel": "aluminio", "costados": "nogal",
+        "sigue": True,                   # que el ritmo te acompañe a las otras caras
+    },
     "papel": {
         "avisos": False, "internet": "no", "energia": "ahorro",
         "hoja": "blanca", "letra": "maquina", "contar": True, "teclas": False,
@@ -42,7 +52,10 @@ DE_FABRICA = {
         "aros": [],                      # los cafés de hoy, uno por aro en la mesa: [día, cuántos]
     },
 }
-OPCIONES = {"papel": {"hoja": ("blanca", "crema", "noche"), "letra": ("maquina", "libro", "mano")}}
+OPCIONES = {
+    "consola": {"panel": ("aluminio", "negro", "crema"), "costados": ("nogal", "maple", "ebano")},
+    "papel": {"hoja": ("blanca", "crema", "noche"), "letra": ("maquina", "libro", "mano")},
+}
 
 
 def ruta_config():
