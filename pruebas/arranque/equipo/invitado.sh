@@ -700,6 +700,56 @@ sleep 5
 dato consola_salir "$(consola)"
 dato consola_diario "$(como journalctl --user --no-pager -o cat 2>/dev/null | grep -iE 'andromeda-(consola|cubo|cara)|consola' | tail -n 5 | tr '\n' ' ' | head -c 600)"
 
+# ── Juegos: la pared de teles, movida con un control que el kernel cree de verdad ─
+como mkdir -p "/var/home/${quien}/.local/share/applications" "/var/home/${quien}/.local/share/Steam/steamapps"
+como sh -c 'cat >~/.local/share/applications/prueba-titanes.desktop' <<'ACCESO'
+[Desktop Entry]
+Type=Application
+Name=Titanes de prueba
+Exec=kdialog --title Titanes --msgbox "Aquí iría el juego"
+Icon=applications-games
+Categories=Game;
+ACCESO
+como sh -c 'cat >~/.local/share/Steam/steamapps/appmanifest_10.acf' <<'JUEGO'
+"AppState"
+{
+	"appid"		"10"
+	"name"		"Faro de Sal"
+	"StateFlags"		"4"
+	"LastPlayed"		"1700000000"
+}
+JUEGO
+como kbuildsycoca6 >/dev/null 2>&1
+juegos() {
+    echo "cara=$(como andromeda-cubo --json 2>/dev/null | jq -r '.cara')" \
+        "avisos=$(como busctl --user --no-pager get-property org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications Inhibited 2>/dev/null | cut -d' ' -f2)" \
+        "ventanas=$(pgrep -u "${quien}" -fc '^/usr/libexec/andromeda-cara juegos') juego=$(pgrep -u "${quien}" -fc '^kdialog --title Titanes|/kdialog --title Titanes')"
+}
+# shellcheck disable=SC2329  # la llama espera
+en_juegos() { [[ "$(como andromeda-cubo --json 2>/dev/null | jq -r '.cara')" == juegos ]]; }
+en_sesion /usr/libexec/andromeda-cara juegos
+espera 40 en_juegos
+sleep 14
+dato juegos_dentro "$(juegos)"
+foto 8o-juegos 6
+modprobe uinput 2>/dev/null
+# En la grande va el de Steam, que es el último jugado; a su derecha, el inventado. Derecha y A: se abre.
+dato juegos_control "$(python3 "${casa}/control.py" derecha a 2>&1 | tail -n 1)"
+sleep 5
+dato juegos_abierto "$(juegos)"
+foto 8p-juegos-abre 3
+pkill -u "${quien}" -f 'kdialog --title Titanes'
+sleep 5
+dato juegos_regreso "$(juegos) jugado=$(como jq -r '.juegos.jugados | keys[0]' "/var/home/${quien}/.config/andromeda/cubo.json" 2>&1)"
+# Y uno de los que ya vienen, jugado con el botón A.
+en_sesion /usr/libexec/andromeda-cara juegos marea
+python3 "${casa}/control.py" a a a >/dev/null 2>&1
+foto 8q-juegos-marea 3
+como andromeda-cubo salir >/dev/null 2>&1
+sleep 4
+dato juegos_salir "$(juegos)"
+dato juegos_diario "$(como journalctl --user --no-pager -o cat 2>/dev/null | grep -iE 'andromeda-(cubo|cara)|caras/juegos' | tail -n 5 | tr '\n' ' ' | head -c 600)"
+
 # ── Actualizar ahora: el botón grande, con una versión inventada en el canal ─
 boton() { como andromeda-actualizar "$@" --json 2>/dev/null; }
 # shellcheck disable=SC2329  # las llama espera

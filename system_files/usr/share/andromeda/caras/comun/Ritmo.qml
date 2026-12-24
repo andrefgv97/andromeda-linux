@@ -96,6 +96,14 @@ Item {
         pedir("Nota", "(ddddd)", [hz, volumen, dura, en, brillo].map((v) => new DBus.double(v)), null);
     }
 
+    function golpe(volumen, hz) {
+        pedir("Golpe", "(dd)", [new DBus.double(volumen), new DBus.double(hz)], null);
+    }
+
+    function voz(hz, volumen) {
+        pedir("Voz", "(dd)", [new DBus.double(hz), new DBus.double(volumen)], null);
+    }
+
     function guardar(alTerminar) {
         pedir("Guardar", "", [], alTerminar);
     }

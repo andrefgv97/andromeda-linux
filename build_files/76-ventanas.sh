@@ -27,7 +27,7 @@ if [[ -s "${TALLER:-/run/taller}/andromeda-cara" ]]; then
     install -Dm755 -t "${ROOT}/usr/libexec" "${TALLER:-/run/taller}"/andromeda-{cara,consola}
     systemctl --root="${ROOT:-/}" enable andromeda-cerrojos.socket
 else
-    rm -rf "${ROOT}/usr/share/andromeda/caras" "${ROOT}"/usr/share/applications/andromeda-{papel,consola}.desktop \
+    rm -rf "${ROOT}/usr/share/andromeda/caras" "${ROOT}"/usr/share/applications/andromeda-{papel,consola,juegos}.desktop \
         "${ROOT}/usr/share/dbus-1/services/org.andromedalinux.Consola.service" \
         "${ROOT}"/usr/lib/systemd/system/andromeda-cerrojos.{socket,service} "${ROOT}/usr/libexec/andromeda-cerrojos"
 fi

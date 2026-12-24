@@ -501,6 +501,10 @@ def juzgar_proteccion(datos):
     pide(pico and int(pico[1]) > -40, f"la consola no se oye en la salida: {uno('consola_oido')}")
     pide(re.fullmatch(r"wav=[1-9]\d{6} mid=[1-9]\d{2,4} ?", uno("consola_idea")), f"no guardó la idea: {uno('consola_idea')}")
 
+    for cuando, debe in (("dentro", "cara=juegos avisos=true ventanas=1 juego=0"), ("abierto", "cara=juegos avisos=true ventanas=1 juego=1"),
+                         ("regreso", "cara=juegos avisos=true ventanas=1 juego=0 jugado=app:prueba-titanes"), ("salir", "cara=escritorio avisos=false ventanas=0 juego=0")):
+        pide(uno(f"juegos_{cuando}") == debe, f"la pared de Juegos, {cuando}: «{uno(f'juegos_{cuando}')}» y debía ser «{debe}» · {uno('juegos_control')} · {uno('juegos_diario')}")
+
     fader = re.match(r"sin tope: (\d+) %, con el fader a 20: (\d+) %", uno("cabina_fader"))
     # En la máquina virtual el escritorio se lleva casi todo: lo que importa es que el fader la baje.
     pide(fader and 8 <= int(fader[2]) <= 25 and int(fader[1]) >= int(fader[2]) + 8, f"el fader de la cabina no limita: {uno('cabina_fader')} · {uno('cabina_nueva')}")

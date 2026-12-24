@@ -7,6 +7,7 @@ internet, la energía. Al salir, todo vuelve a como estaba.
     andromeda cubo                       en qué cara estás y qué cambió
     andromeda cubo estudio               entrar al Estudio: una consola, tu ritmo y nada más
     andromeda cubo papel                 entrar a Papel: una mesa, una hoja y un café
+    andromeda cubo juegos [selenite]     entrar a Juegos: una pared de teles; con un nombre, directo a ese
     andromeda cubo salir                 volver al escritorio
     andromeda cubo caras                 qué cambia cada cara
     andromeda cubo ajustar papel internet=normal avisos=si energia=equilibrada
@@ -14,6 +15,9 @@ internet, la energía. Al salir, todo vuelve a como estaba.
 
 Al entrar al Estudio se enciende el Modo Estudio, y se apaga al salir si lo encendió él. «Guardar
 idea» deja el ritmo en Música/Ideas: ocho compases en WAV y las notas en MIDI.
+
+En Juegos salen los que ya tienes en Steam, en Lutris y en el menú, y siete jueguitos que ya vienen:
+nochebuena, orbitas, serpiente, laberinto, selenite, automata y marea.
 
 En Papel, tus hojas son archivos de texto en Documentos/Hojas y se guardan solas. Al margen, con
 lápiz, van las sílabas y las rimas de cada verso (en español).
@@ -34,7 +38,7 @@ sys.dont_write_bytecode = True
 from andromeda import comun, cubo  # noqa: E402
 from andromeda.comun import Color, fila, t  # noqa: E402
 
-NOMBRES = {"paper": "papel", "desktop": "escritorio", "hoja": "papel", "estudio": "consola", "studio": "consola"}
+NOMBRES = {"paper": "papel", "desktop": "escritorio", "hoja": "papel", "estudio": "consola", "studio": "consola", "games": "juegos", "juego": "juegos"}
 SI = ("si", "sí", "yes", "on", "true", "1")
 
 
@@ -45,8 +49,8 @@ def llamar(metodo, *argumentos):
     return json.loads(remoto.get_dbus_method(metodo, cubo.NOMBRE_BUS)(*argumentos, timeout=30))
 
 
-def abrir(cara):
-    subprocess.Popen(["/usr/libexec/andromeda-cara", cara], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def abrir(cara, *argumento):
+    subprocess.Popen(["/usr/libexec/andromeda-cara", cara, *argumento[:1]], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def consola(orden):
@@ -113,7 +117,7 @@ def main():
     if orden in ("consola", "console") and argumentos:
         return consola(argumentos[0])
     if orden in cubo.VENTANAS:
-        abrir(orden)
+        abrir(orden, *argumentos)
     elif orden in ("salir", "escritorio", "leave", "exit"):
         e = llamar("Salir")
         print(json.dumps(e, ensure_ascii=False) if en_json else t("De vuelta en el escritorio. Todo quedó como estaba.", "Back on the desktop. Everything is as it was."))

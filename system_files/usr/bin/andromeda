@@ -17,6 +17,7 @@
 #   andromeda constelacion [abrir|…]    cada canción guarda su escritorio y vuelve como la dejaste
 #   andromeda cubo [estudio|papel|…]    el Cubo: escritorios muy distintos, uno por cara
 #   andromeda consola [tocar|parar|…]   la consola de ideas del Estudio
+#   andromeda juegos [selenite|…]       tus juegos en una pared de teles, y siete que ya vienen
 #   andromeda semefue [on|off|guardar]  guarda lo último que tocaste, aunque no grabaras
 #   andromeda ecos [...]                copias en un disco externo, para volver en el tiempo
 #   andromeda cabina [...]              un escritorio y un ratón para cada agente de IA
@@ -340,9 +341,12 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
                                       nota para mañana, y vuelve como la dejaste
   andromeda cubo [estudio|papel|…]    el Cubo: escritorios muy distintos, uno por cara.
                                       Estudio es una consola para armar ritmos; Papel,
-                                      una hoja, un lápiz y un café
+                                      una hoja, un lápiz y un café; Juegos, una pared de
+                                      teles
   andromeda consola [tocar|parar|…]   el ritmo del Estudio; «guardar» lo deja en
                                       Música/Ideas, en WAV y en MIDI
+  andromeda juegos [selenite|…]       tus juegos en una pared de teles, y siete que ya
+                                      vienen: con su nombre, vas directo a uno
   andromeda semefue [on|off|guardar]  guarda lo último que tocaste, aunque no
                                       estuvieras grabando
   andromeda ecos [copiar|fechas|…]    tu carpeta personal, en el tiempo: copias en un
@@ -416,6 +420,7 @@ constelacion | constelación | constelaciones | constellation | constellations) 
 cubo | cube) exec /usr/bin/andromeda-cubo "$@" ;;
 papel | hoja | paper) exec /usr/bin/andromeda-cubo papel "$@" ;;
 consola | console) exec /usr/bin/andromeda-cubo consola "$@" ;;
+juegos | juego | games) exec /usr/bin/andromeda-cubo juegos "$@" ;;
 semefue | se-me-fue | missed) exec /usr/bin/andromeda-semefue "$@" ;;
 ecos | eco | echoes) exec /usr/bin/andromeda-ecos "$@" ;;
 cabina | cabinas | booth | booths) exec /usr/bin/andromeda-cabina "$@" ;;

@@ -14,6 +14,11 @@ from test_cabinas import RAIZ, CasaDePrueba          # va primero: de paso deja 
 
 from andromeda import comun, constelaciones, suena
 
+try:
+    from andromeda import constelacion_servicio
+except ImportError:                                  # sin D-Bus en Python
+    constelacion_servicio = None
+
 MENU = {
     "org.kde.kate": "Name=Kate\nExec=kate -b %U\nMimeType=text/plain;application/x-shellscript;\nCategories=Qt;KDE;Utility;TextEditor;\nIcon=kate",
     "org.kde.dolphin": "Name=Dolphin\nExec=dolphin %u\nMimeType=inode/directory;\nCategories=Qt;KDE;System;FileManager;",
@@ -242,6 +247,22 @@ class Orden(ConMenu):
         self.assertEqual(constelaciones.leer("orbita")["nota"], "Regrabar")
         self.assertEqual(correr("quitar", "orbita", "--json")[0], 0)
         self.assertEqual(constelaciones.todas(), [])
+
+
+@unittest.skipUnless(constelacion_servicio, "hace falta D-Bus en Python")
+class Repaso(ConMenu):
+    def test_a_la_que_se_movio_sola_se_le_repite(self):
+        """Pasa en equipos lentos: la ventana ya estaba en su lugar y, al terminar de abrir, ella misma se centra."""
+        estrella = {"geo": [60, 60, 640, 420], "max": 0, "entera": False, "min": False, "escritorio": 1, "salida": "DP-1"}
+        quieta, movida, grande, cerrada = (ventana(x) for x in "abcd")
+        servicio = constelacion_servicio.Servicio.__new__(constelacion_servicio.Servicio)
+        servicio.momento, servicio.vivas, servicio.ojo = "lista", dict(enumerate((quieta, movida, grande, cerrada))), mock.Mock()
+        servicio.c = {"estrellas": [estrella, estrella, {**estrella, "max": 3}, estrella]}
+        servicio.ojo.lista.return_value = [{**quieta, "geo": [60, 60, 640, 420]}, {**movida, "geo": [610, 405, 640, 420]}, {**grande, "geo": [0, 0, 1920, 1080]}]
+        servicio.repasar()
+        servicio.ojo.acomodar.assert_called_once_with([{"id": movida["id"], **estrella}])
+        servicio.momento, servicio.ojo.lista = "cerrando", mock.Mock(side_effect=AssertionError("ya no hay nada que repasar"))
+        servicio.repasar()
 
 
 if __name__ == "__main__":

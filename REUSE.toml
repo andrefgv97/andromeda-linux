@@ -15,6 +15,7 @@ path = [
     "system_files/usr/share/plasma/plasmoids/org.andromeda.suena/contents/images/sudo.png",
     "system_files/usr/share/plasma/plasmoids/org.andromeda.constelaciones/contents/images/sudo.png",
     "system_files/usr/share/andromeda/caras/consola/imagenes/calcomania.webp",
+    "system_files/usr/share/andromeda/caras/juegos/imagenes/trineo.webp",
     "system_files/usr/share/andromeda/saludo/*.ansi",
     "system_files/usr/share/wallpapers/AndromedaMirador/**",
     # Fotos del escritorio donde Sudo saluda en la terminal.

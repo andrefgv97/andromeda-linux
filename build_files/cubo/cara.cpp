@@ -99,7 +99,9 @@ public:
         }
         sesion.send(mensaje.createReply());
         llamar(m_ventana, mensaje.arguments().at(0).toString());
-        m_ventana->show();
+        // No «show()»: le quitaría la pantalla completa a una ventana que ya la tiene.
+        m_ventana->setWindowStates(m_ventana->windowStates() & ~Qt::WindowMinimized);
+        m_ventana->setVisible(true);
         m_ventana->raise();
         m_ventana->requestActivate();
         return true;

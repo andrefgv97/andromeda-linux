@@ -13,6 +13,15 @@ Estudio, la cara 2: una consola con costados de madera.
   calcomania    Sudo, pegado en la consola (sale de su imagen de Despegue)
   perilla, fader, tornillo, palanca    en volumen
 
+Juegos, la cara 6: una pared de teles de tubo, de noche.
+
+  tele-…        los muebles, de frente y en volumen, con el hueco de la pantalla transparente
+  tubo          el vidrio: su sombra, su reflejo y las esquinas
+  tapiz-…       el papel tapiz; se repite sin costura
+  neon-…        el letrero, en los dos idiomas, encendido y apagado
+  repisa, letrero, penumbra, rosa
+  prende, canal, elige   sus sonidos
+
 Papel, la cara 5: una mesa de madera con la luz de una lámpara, una hoja y lo que hay alrededor.
 
   mesa          los tablones, con sus vetas, sus nudos y la luz que llega de arriba a la izquierda
@@ -31,6 +40,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import wave
 from pathlib import Path
 
 import cv2
@@ -200,6 +210,75 @@ def aros():
         guardar(a, CARAS / f"papel/imagenes/aro-{cual}.webp", 88)
 
 
+def ventana_redonda(origen, rayo, giro, lejos, alto, radio, grueso=0.9, barrote=0.042):
+    """La luz que trae cada rayo de la ventana del cuarto: redonda, de nueve vidrios, en una pared gruesa. Está
+    a la izquierda («giro», en grados), «lejos» y «alto». La luz va de 0 a 1, y con ella vienen solos el canto
+    de la pared, que se alumbra más cerca del vidrio, y la madera a contraluz."""
+    c, s = math.cos(math.radians(giro)), math.sin(math.radians(giro))
+    (px, py, pz), (rx, ry, rz) = (np.stack([v[0] * c + v[2] * s, v[1] - k, -v[0] * s + v[2] * c]) for v, k in ((origen, alto), (rayo, 0)))
+    hacia, rz = rz > 1e-3, np.maximum(rz, 1e-3)
+    # Por dónde entra a la pared, y por dónde llegaría al vidrio.
+    hx, hy = px + rx * (lejos - pz) / rz, py + ry * (lejos - pz) / rz
+    u, v = (px + rx * (lejos + grueso - pz) / rz) / radio, (py + ry * (lejos + grueso - pz) / rz) / radio
+    q, orilla = np.hypot(u, v), np.hypot(hx, hy) / radio
+    cielo = (0.86 + 0.26 * np.clip(v, -1, 1) - 0.10 * np.clip(u, -1, 1))[..., None] * np.array([0.90, 0.96, 1.0])
+    madera = escalon(0.865, 0.89, q)
+    for k in (-0.33, 0.33):
+        madera = np.maximum(madera, np.maximum(escalon(barrote + 0.022, barrote, np.abs(u - k)), escalon(barrote + 0.022, barrote, np.abs(v - k))))
+    vidrio = cielo * (1 - madera[..., None]) + madera[..., None] * np.array([0.070, 0.066, 0.066])
+    # Los rayos que no llegan al vidrio topan con el canto: qué tan hondo.
+    a, b = rx * rx + ry * ry, 2 * (hx * rx + hy * ry)
+    hondo = np.clip((-b + np.sqrt(np.maximum(b * b - 4 * a * (hx * hx + hy * hy - radio * radio), 0))) / np.maximum(2 * a, 1e-9) * rz / grueso, 0, 1)
+    canto = (0.06 + 0.50 * hondo ** 1.6)[..., None] * np.array([0.93, 0.96, 1.0])
+    pared = (0.055 * np.exp(-np.maximum(orilla - 1, 0) / 0.30) * hacia)[..., None] * np.array([0.90, 0.95, 1.0])
+    return np.where((hacia & (orilla < 1))[..., None], np.where((q < 1)[..., None], vidrio, canto), pared)
+
+
+def rebota(punto, normal, ojo):
+    """El rayo que sale del ojo y rebota ahí, y cuánto más refleja por verse de lado."""
+    normal = normal / np.linalg.norm(normal, axis=0)
+    mira = punto - np.array([0, 0, ojo])[:, None, None]
+    mira /= np.linalg.norm(mira, axis=0)
+    c = (mira * normal).sum(0)
+    return mira - 2 * c * normal, 1 + 5 * (1 - np.abs(c)) ** 3
+
+
+def en_el_cafe(n, fino=3):
+    """El café es plano, y ahí solo se refleja el techo. En la orilla sube un poco por la taza: en esa curva cabe
+    la ventana, abrazada al borde, del lado contrario a donde está."""
+    lado = n * fino
+    y, x = np.mgrid[0:lado, 0:lado].astype(np.float64)
+    x, y = (x + 0.5) / lado * 2 - 1, 1 - (y + 0.5) / lado * 2
+    x, y = (x - y) * math.sqrt(0.5), (x + y) * math.sqrt(0.5)          # la ventana, arriba a la izquierda
+    r, an = np.hypot(x, y) + 1e-9, np.arctan2(y, x)
+    sube = np.radians(58) * np.clip(r, 0, 1.02) ** 3
+    onda = 0.02 * np.clip(r, 0, 1)
+    normal = np.stack([-np.sin(sube) * x / r + onda * np.sin(9 * r + 2.2 * an), -np.sin(sube) * y / r + onda * np.cos(7 * r - 1.4 * an), np.cos(sube)])
+    punto = np.stack([x, y, 0 * x])
+    rayo, mas = rebota(punto, normal, 6)
+    luz = ventana_redonda(punto, rayo, 50, 3.6, 0, 2.4, barrote=0.045) * mas[..., None]
+    return cv2.GaussianBlur(cv2.resize(luz.astype(np.float32), (n, n), interpolation=cv2.INTER_AREA), (0, 0), 1.1)
+
+
+def en_el_vidrio(w, h, fino=3):
+    """El vidrio de una tele de tubo es casi plano en medio y se dobla cada vez más hacia la orilla, siguiendo la
+    forma de la pantalla: por eso la ventana sale encogida, torcida y pegada a la esquina."""
+    ancho, alto = w * fino, h * fino
+    y, x = np.mgrid[0:alto, 0:ancho].astype(np.float64)
+    x, y, f, m = (x + 0.5) / ancho * 2 - 1, 1 - (y + 0.5) / alto * 2, h / w, 2.2
+    ax, ay = np.abs(x) + 1e-9, np.abs(y) + 1e-9
+    ro = (ax ** m + ay ** m) ** (1 / m)
+    gx, gy = np.sign(x) * ax ** (m - 1) * ro ** (1 - m), np.sign(y) * ay ** (m - 1) * ro ** (1 - m) / f
+    g, dobla = np.hypot(gx, gy), np.radians(38) * np.clip(ro, 0, 1.1) ** 2.4
+    punto = np.stack([x, y * f, -0.25 * ro ** 2])
+    rayo, mas = rebota(punto, np.stack([np.sin(dobla) * gx / g, np.sin(dobla) * gy / g, np.cos(dobla)]), 5)
+    luz = ventana_redonda(punto, rayo, 42, 3.6, 3.0, 2.4)
+    # El techo, apenas más claro que las paredes: la raya donde se juntan también se curva.
+    techo = 0.050 * escalon(0.35, 0.55, rayo[1]) * escalon(1.0, 0.75, rayo[1])
+    luz = (luz + techo[..., None] * np.array([0.90, 0.95, 1.0])) * mas[..., None]
+    return cv2.GaussianBlur(cv2.resize(luz.astype(np.float32), (w, h), interpolation=cv2.INTER_AREA), (0, 0), 0.8)
+
+
 def cafe():
     n = 420
     y, x = np.mgrid[0:n, 0:n].astype(np.float32) - n / 2 + 0.5
@@ -212,10 +291,7 @@ def cafe():
     burbuja = escalon(0.70, 0.95, ruido(n, n, 5, 1)) * escalon(0.86, 0.96, r)
     a = a + (np.array([0.62, 0.385, 0.195], np.float32) - a) * np.clip(espuma * (0.62 + 0.5 * burbuja), 0, 1)[..., None]
     # La ventana del cuarto, reflejada.
-    u, v = x / n * 2, y / n * 2
-    cu, cv_ = u * math.cos(0.32) + v * math.sin(0.32) + 0.30, -u * math.sin(0.32) + v * math.cos(0.32) + 0.40
-    ventana = escalon(0.215, 0.185, np.abs(cu)) * escalon(0.17, 0.145, np.abs(cv_)) * (1 - 0.85 * escalon(0.022, 0.012, np.abs(cu))) * (1 - 0.85 * escalon(0.022, 0.012, np.abs(cv_)))
-    a = a + (np.array([1.0, 0.88, 0.70], np.float32) - a) * (0.42 * cv2.GaussianBlur(ventana.astype(np.float32), (0, 0), 1.6))[..., None]
+    a = a + en_el_cafe(n) * np.array([0.95, 0.78, 0.62], np.float32) * 0.42
     sale = np.dstack([a, escalon(1.0, 0.985, r)]).astype(np.float32)
     guardar(sale, CARAS / "papel/imagenes/cafe.webp", 90)
 
@@ -230,6 +306,7 @@ def audifonos():
 
 def dado():
     guardar(objeto("dado5", 300, 300, 5), CARAS / "papel/imagenes/dado.webp", 92)
+    guardar(objeto("dado6", 300, 300, 5), JUEGOS / "dado.webp", 92)
 
 
 def red():
@@ -537,24 +614,220 @@ def mandos():
     guardar(objeto("dado2", 300, 300, 5), ESTUDIO / "dado.webp", 92)
 
 
+# ── La pared de Juegos ───────────────────────────────────────────────────────
+JUEGOS = CARAS / "juegos/imagenes"
+PLASTICOS = {"naranja": "c7613a", "crema": "cfc7b2", "azul": "3a6690", "amarilla": "cf9a2a"}
+PORTATILES = {"petroleo": "2b7a70", "roja": "a8302b", "lila": "66559a", "celeste": "6496b0"}
+
+
+def teles():
+    """160 pixeles por unidad (la grande, 330). El mueble mide 4 × 2.84 y su centro queda en x = 0, y = 0."""
+    for nombre, cual, ancho, alto in (("tele-grande", "tele0", 1782, 1221), ("tele-nogal", "tele0", 864, 592),
+                                      *((f"tele-{n}", f"tele1:{c}", 864, 592) for n, c in PLASTICOS.items()), *((f"tele-{n}", f"tele2:{c}", 864, 736) for n, c in PORTATILES.items())):
+        a = objeto(cual, ancho, alto, 3)
+        y, x = np.mgrid[0:alto, 0:ancho].astype(np.float32)
+        # La sombra larga se desvanece antes de llegar a la orilla.
+        orilla = np.minimum(np.minimum(x, ancho - 1 - x), np.minimum(y, alto - 1 - y)) / ancho
+        a[..., 3] *= np.where(a[..., :3].max(-1) > 0.115, 1, escalon(0, 0.085, orilla))
+        guardar(a, JUEGOS / f"{nombre}.webp", 88)
+
+
+def tubo():
+    """El vidrio, para ponerlo encima de la imagen: 4 a 3, con sus lados panzones."""
+    w, h = 640, 484
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    X, Y = (x / w * 2 - 1), (y / h * 2 - 1)
+    lejos = np.maximum(np.abs(X) ** 1.0, np.abs(Y))
+    esquina = np.hypot(np.maximum(np.abs(X) - 0.72, 0) / 0.28, np.maximum(np.abs(Y) - 0.66, 0) / 0.34)
+    sombra_ = 0.62 * escalon(0.55, 1.15, esquina) + 0.50 * escalon(0.90, 1.0, lejos) + 0.42 * np.exp(-(Y + 1) / 0.055) + 0.26 * np.exp(-(X + 1) / 0.045)
+    reflejo = np.clip(en_el_vidrio(w, h) * 0.24, 0, 1)
+    luz = reflejo.max(-1)
+    s = np.clip(sombra_, 0, 0.96)
+    a = np.zeros((h, w, 4), np.float32)
+    total = s + luz * (1 - s)
+    a[..., :3] = reflejo * ((1 - s) / np.maximum(total, 1e-4))[..., None]
+    a[..., 3] = total
+    guardar(a, JUEGOS / "tubo.webp", 92)
+
+
+TAPICES = {"petroleo": ((0.052, 0.150, 0.165), (0.110, 0.330, 0.335), (0.600, 0.330, 0.150)), "vino": ((0.150, 0.045, 0.080), (0.360, 0.110, 0.180), (0.640, 0.440, 0.190)),
+           "noche": ((0.045, 0.055, 0.155), (0.135, 0.160, 0.400), (0.420, 0.360, 0.780))}
+
+
+def tapices():
+    """Abanicos encimados, con las rayas en tinta metálica. 280 × 140 y se repite."""
+    R = 70
+    w, h = R * 4, R * 2
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32) + 0.5
+    d = np.full((h, w), 9.0, np.float32)
+    # De arriba hacia abajo, cada hilera tapa a la anterior.
+    for fila in range(-1, 8):
+        cy = fila * R / 2 + R
+        for col in range(-1, 4):
+            cx = col * 2 * R + (R if fila % 2 else 0)
+            r = np.hypot(x - cx, y - cy) / R
+            d = np.where((r < 1) & (y < cy), r, d)
+    grano = np.concatenate([np.concatenate([ruido(h, w // 2, 2.2)] * 2, 1)])
+    for nombre, (fondo, raya, metal) in TAPICES.items():
+        fondo, raya, metal = (np.array(c, np.float32) for c in (fondo, raya, metal))
+        linea = sum(escalon(0.045, 0.022, np.abs(d - q)) for q in (0.955, 0.60, 0.42))
+        oro = escalon(0.040, 0.020, np.abs(d - 0.78)) + escalon(0.13, 0.10, d) * 0.9
+        a = fondo * (0.88 + 0.22 * (1 - np.clip(d, 0, 1)) + 0.10 * (grano - 0.5))[..., None]
+        a = a + (raya - a) * (np.clip(linea, 0, 1) * 0.80)[..., None]
+        a = a + (metal * (0.75 + 0.6 * grano)[..., None] - a) * (np.clip(oro, 0, 1) * 0.86)[..., None]
+        guardar(a, JUEGOS / f"tapiz-{nombre}.webp", 90)
+
+
+def penumbra():
+    """La noche del cuarto: más oscuro abajo y en las orillas."""
+    w, h = 480, 270
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    lejos = np.hypot((x - w / 2) / (w * 0.62), (y - h * 0.34) / (h * 0.80))
+    a = np.zeros((h, w, 4), np.float32)
+    a[..., :3] = (0.018, 0.010, 0.032)
+    a[..., 3] = 0.22 + 0.70 * escalon(0.15, 1.15, lejos)
+    guardar(a, JUEGOS / "penumbra.webp", 90)
+    # El resplandor de los tubitos de neón que marcan la tele elegida.
+    y, x = np.mgrid[0:96, 0:320].astype(np.float32)
+    b = np.zeros((96, 320, 4), np.float32)
+    b[..., :3] = (1.0, 0.27, 0.40)
+    b[..., 3] = 0.62 * np.clip(1 - np.hypot((x - 160) / 160, (y - 48) / 48), 0, 1) ** 1.7
+    guardar(b, JUEGOS / "rosa.webp", 92)
+
+
+def repisa():
+    w, h = 2400, 132
+    a = np.zeros((h, w, 4), np.float32)
+    grueso = 62
+    madera = mezcla(MADERA, np.clip(tablon(grueso, w) - 0.06, 0, 1))
+    y = np.arange(grueso, dtype=np.float32)[:, None]
+    madera *= (0.80 + 0.55 * np.exp(-((y - 5) / 4) ** 2) - 0.34 * escalon(grueso - 18, grueso, y))[..., None]
+    a[:grueso, :, :3], a[:grueso, :, 3] = madera, 1
+    # Debajo, la sombra que da sobre el tapiz.
+    y = np.arange(h - grueso, dtype=np.float32)[:, None]
+    x = np.arange(w, dtype=np.float32)[None, :]
+    a[grueso:, :, 3] = 0.72 * np.exp(-y / 17) * escalon(0, 60, np.minimum(x, w - 1 - x) + 30)
+    guardar(a, JUEGOS / "repisa.webp", 88)
+
+
+def letrero():
+    """La plaquita de latón, para estirarla: los tornillos van en las puntas."""
+    w, h, m, r = 300, 100, 14, 7
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32) + 0.5
+    qx, qy = np.abs(x - w / 2) - (w / 2 - m - r), np.abs(y - h / 2) - (h / 2 - m - r)
+    d = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
+    dentro = escalon(0.7, -0.7, d)
+    canto = np.exp(-((d + 2.2) / 1.6) ** 2)
+    raya = ruido(h, w, (1.3, 160)) - 0.5
+    luz = 0.80 + 0.34 * np.exp(-((x * 0.4 + y - 40) / 34) ** 2) + 0.22 * raya + canto * np.where(y < h / 2, 0.42, -0.36)
+    laton = np.array([0.78, 0.60, 0.32], np.float32) * luz[..., None]
+    for cx in (m + 13, w - m - 13):
+        rr = np.hypot(x - cx, y - h / 2)
+        cab = escalon(6.6, 5.6, rr)
+        tor = np.array([0.62, 0.47, 0.25], np.float32) * (0.75 + 0.5 * np.clip((-(x - cx) - (y - h / 2)) / 9 + 0.4, 0, 1) - 0.55 * escalon(1.3, 0.6, np.abs((x - cx) * 0.8 + (y - h / 2) * 0.6)))[..., None]
+        laton = laton * (1 - 0.5 * np.exp(-((rr - 7) / 1.4) ** 2))[..., None]
+        laton += (tor - laton) * cab[..., None]
+    s = np.clip(0.62 * np.exp(-np.maximum(np.hypot(np.maximum(qx, 0), np.maximum(np.abs(y - h / 2 - 3) - (h / 2 - m - r), 0)) - r, 0) / 4.5), 0, 1) * escalon(m, m * 0.4, d)
+    guardar(np.dstack([laton * dentro[..., None] + 0.015 * (1 - dentro)[..., None], np.maximum(dentro, s)]).astype(np.float32), JUEGOS / "letrero.webp", 92)
+
+
+def neon():
+    w, h = 1100, 330
+    for idioma, texto in (("es", "JUEGOS"), ("en", "GAMES")):
+        hoja = cairo.ImageSurface(cairo.FORMAT_A8, w, h)
+        c = cairo.Context(hoja)
+        c.select_font_face("Bungee", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+        c.set_font_size(150)
+        c.set_line_join(cairo.LINE_JOIN_ROUND)
+        _, _, tw, _, _, _ = c.text_extents(texto)
+        X = (w - tw - 13 * (len(texto) - 1)) / 2
+        for letra in texto:
+            c.move_to(X, 212)
+            c.text_path(letra)
+            X += c.text_extents(letra)[4] + 13
+        c.set_line_width(10.5)
+        c.stroke()
+        t = np.frombuffer(bytes(hoja.get_data()), np.uint8).reshape(h, hoja.get_stride())[:, :w].astype(np.float32) / 255
+        d = cv2.GaussianBlur(t, (0, 0), 2.1)
+        hilo = escalon(0.62, 0.98, d)                      # el gas, en el centro del tubo
+        nx, ny = -np.gradient(d, axis=1), -np.gradient(d, axis=0)
+        brillo_ = np.clip((-nx * 0.5 - ny * 0.85) * 9, 0, 1)
+        lejos = [cv2.GaussianBlur(t, (0, 0), k) for k in (7, 20, 52)]
+        rosa = np.array([1.0, 0.27, 0.40], np.float32)
+        a = np.zeros((h, w, 4), np.float32)
+        halo = np.clip(0.95 * lejos[0] + 0.95 * lejos[1] + 1.05 * lejos[2], 0, 0.97)
+        tubo_ = np.clip(rosa * 0.95 + (np.array([1.0, 0.93, 0.93], np.float32) - rosa) * hilo[..., None], 0, 1)
+        total = np.maximum(t, halo)
+        a[..., :3] = tubo_ * t[..., None] + rosa * (1 - t)[..., None]
+        a[..., 3] = total
+        guardar(a, JUEGOS / f"neon-{idioma}.webp", 92)
+        # Apagado se ve el vidrio, con su sombra en la pared.
+        b = np.zeros((h, w, 4), np.float32)
+        s = 0.55 * cv2.GaussianBlur(np.roll(t, (9, 5), (0, 1)), (0, 0), 3.5)
+        b[..., :3] = (np.array([0.42, 0.30, 0.33], np.float32) * (0.55 + 0.35 * d)[..., None] + (0.55 * brillo_)[..., None]) * t[..., None]
+        b[..., 3] = np.maximum(t * 0.86, s)
+        guardar(b, JUEGOS / f"neon-{idioma}-apagado.webp", 92)
+
+
+tasa = 48000
+
+
+def escribir(cara, nombre, onda, pico):
+    ruta = CARAS / cara / "sonidos" / f"{nombre}.wav"
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    onda = onda / np.abs(onda).max() * pico
+    with wave.open(str(ruta), "wb") as f:
+        f.setnchannels(1), f.setsampwidth(2), f.setframerate(tasa)
+        f.writeframes((onda * 32767).astype("<i2").tobytes())
+    print(ruta.relative_to(CARAS), len(onda) * 2 // 1024, "kB")
+
+
+def resonador(golpe, frecuencia, caida):
+    """Un modo que resuena: así suena un pedazo de metal o de madera al golpearlo."""
+    t = np.arange(len(golpe)) / tasa
+    return np.convolve(golpe, np.exp(-t / caida) * np.sin(2 * np.pi * frecuencia * t))[:len(golpe)]
+
+
+def ruidos():
+    """Los de las teles: la perilla que brinca de canal, el tubo que se prende y el tic al cambiar de tele."""
+    def pase(x, corte):
+        """Quita lo agudo: un filtro de un polo, como el de la bocinita de una tele."""
+        k, y, sale = 1 - math.exp(-2 * math.pi * corte / tasa), 0.0, np.empty_like(x)
+        for i, v in enumerate(x):
+            y += k * (v - y)
+            sale[i] = y
+        return sale
+    largo = int(tasa * 0.05)
+    t = np.arange(largo) / tasa
+    golpe = azar.standard_normal(largo) * np.exp(-t / 0.0006)
+    tic = resonador(golpe, 1450, 0.0045) + 0.5 * resonador(golpe, 2700, 0.0022) + 0.7 * resonador(golpe, 260, 0.007)
+    tic[-480:] *= np.linspace(1, 0, 480)
+    escribir("juegos", "elige", tic, 0.20)
+    # La perilla cae en su muesca (clac) y entra la nieve un instante.
+    largo = int(tasa * 0.42)
+    t = np.arange(largo) / tasa
+    golpe = azar.standard_normal(largo) * np.exp(-t / 0.0011)
+    clac = resonador(golpe, 620, 0.012) + 0.8 * resonador(golpe, 1900, 0.005) + 1.2 * resonador(golpe, 150, 0.02)
+    clac += 0.6 * np.roll(clac, int(tasa * 0.045))
+    nieve = pase(azar.standard_normal(largo), 5200) * np.minimum(1, np.maximum(t - 0.05, 0) / 0.01) * np.exp(-np.maximum(t - 0.05, 0) / 0.11)
+    clac = clac / np.abs(clac).max() + 0.42 * nieve / np.abs(nieve).max()
+    clac[-2400:] *= np.linspace(1, 0, 2400)
+    escribir("juegos", "canal", clac, 0.30)
+    # El tubo se prende: el golpe de la bobina, el zumbido de la corriente y la estática del vidrio.
+    largo = int(tasa * 1.5)
+    t = np.arange(largo) / tasa
+    golpe = azar.standard_normal(largo) * np.exp(-t / 0.002)
+    bobina = resonador(golpe, 92, 0.09) + 0.4 * resonador(golpe, 210, 0.04)
+    zumba = sum(k * np.sin(2 * np.pi * 60 * m * t) for m, k in ((1, 1), (2, 0.7), (3, 0.35), (5, 0.2))) * np.minimum(1, t / 0.12) * np.exp(-t / 0.42)
+    chispas = pase((azar.random(largo) < 0.0035 * np.exp(-t / 0.3)) * azar.standard_normal(largo), 9000)
+    soplo = pase(azar.standard_normal(largo), 7000) * np.minimum(1, t / 0.05) * np.exp(-t / 0.20)
+    prende = bobina / np.abs(bobina).max() + 0.16 * zumba + 0.55 * chispas / np.abs(chispas).max() + 0.16 * soplo / np.abs(soplo).max()
+    prende[-9600:] *= np.linspace(1, 0, 9600)
+    escribir("juegos", "prende", prende, 0.34)
+
+
 def sonidos():
     """Las teclas de una máquina de escribir, su campana, y las dos notas de cuando se acaba el café."""
-    import wave
-    tasa = 48000
-    carpeta = CARAS / "papel/sonidos"
-    carpeta.mkdir(parents=True, exist_ok=True)
-
-    def escribir(nombre, onda, pico):
-        onda = onda / np.abs(onda).max() * pico
-        with wave.open(str(carpeta / f"{nombre}.wav"), "wb") as f:
-            f.setnchannels(1), f.setsampwidth(2), f.setframerate(tasa)
-            f.writeframes((onda * 32767).astype("<i2").tobytes())
-        print(f"papel/sonidos/{nombre}.wav", len(onda) * 2 // 1024, "kB")
-
-    def resonador(golpe, frecuencia, caida):
-        """Un modo que resuena: así suena un pedazo de metal o de madera al golpearlo."""
-        t = np.arange(len(golpe)) / tasa
-        return np.convolve(golpe, np.exp(-t / caida) * np.sin(2 * np.pi * frecuencia * t))[:len(golpe)]
     for n in range(1, 5):
         largo = int(tasa * 0.085)
         t = np.arange(largo) / tasa
@@ -564,19 +837,20 @@ def sonidos():
         vuelta = int(tasa * azar.uniform(0.038, 0.046))
         suena[vuelta:] += 0.16 * resonador(golpe, 2500, 0.0020)[:largo - vuelta]
         suena[-480:] *= np.linspace(1, 0, 480)
-        escribir(f"tecla-{n}", suena, azar.uniform(0.30, 0.36))
+        escribir("papel", f"tecla-{n}", suena, azar.uniform(0.30, 0.36))
     t = np.arange(int(tasa * 1.1)) / tasa
     campana = sum(k * np.exp(-t / c) * np.sin(2 * np.pi * 2093 * m * t) for k, m, c in ((1, 1, 0.34), (0.5, 2.756, 0.15), (0.28, 5.404, 0.07), (0.25, 1.004, 0.36)))
-    escribir("campana", campana * np.minimum(1, t / 0.0008), 0.20)
+    escribir("papel", "campana", campana * np.minimum(1, t / 0.0008), 0.20)
     t = np.arange(int(tasa * 2.6)) / tasa
     fin = sum(np.where(t >= en, np.exp(-(t - en) / 0.75) * (np.sin(2 * np.pi * f * (t - en)) + 0.25 * np.sin(4 * np.pi * f * (t - en)) * np.exp(-(t - en) / 0.2)) * np.minimum(1, np.maximum(t - en, 0) / 0.006), 0) * k for f, en, k in ((659.26, 0.0, 1), (880.0, 0.24, 0.8)))
     fin[-4800:] *= np.linspace(1, 0, 4800)
-    escribir("cafe", fin, 0.24)
+    escribir("papel", "cafe", fin, 0.24)
 
 
 TODO = {"mesa": mesa, "papel": papel, "sombra": sombra, "aros": aros, "cafe": cafe, "taza": taza, "audifonos": audifonos, "lapiz": lapiz, "dado": dado, "red": red, "sonidos": sonidos,
         "paneles": paneles, "maderas": maderas, "teclas": teclas, "vu": vu, "marco": marco, "botones": botones, "cinta": cinta, "focos": focos,
-        "calcomania": calcomania, "mandos": mandos}
+        "calcomania": calcomania, "mandos": mandos, "teles": teles, "tubo": tubo, "tapices": tapices, "penumbra": penumbra, "repisa": repisa,
+        "letrero": letrero, "neon": neon, "ruidos": ruidos}
 
 if __name__ == "__main__":
     for cual in sys.argv[1:] or TODO:

@@ -28,6 +28,7 @@ from .ventanas import SinVentanas, Ventanas
 ENTRE_UNA_Y_OTRA = 260                   # ms: se encienden de a una, no todas de golpe
 ESPERA = 45                              # segundos para que aparezca la ventana de una app
 TELON = 14                               # segundos, a lo más, que el atlas tapa a las que van llegando
+REPASOS = (700, 2000)                    # milisegundos después de que llegó la última ventana
 CADA = 60                                # segundos entre apunte y apunte
 PACIENCIA = 180                          # segundos para que cierren las que preguntan algo
 SOLTARSE = 8                             # segundos sin nada abierto, y el servicio se va
@@ -206,9 +207,19 @@ class Servicio(dbus.service.Object):
         self.ojo.acomodar([constelaciones.lugar(self.c["estrellas"][i], self.vivas[i]) for i in en_orden])
         self.momento = "lista"
         self.publicar()
+        for cuando in REPASOS:
+            GLib.timeout_add(cuando, lambda: self.despues(self.repasar) or False)
         # Un momento para verla completa, y se abre el telón.
         al_frente = [self.vivas[i]["id"] for i in en_orden if not self.c["estrellas"][i].get("min")]
         GLib.timeout_add(1500 if self.atlas else 10, lambda: self.despues(self.a_trabajar, al_frente) or False)
+
+    def repasar(self):
+        """En un equipo lento hay ventanas que se mueven solas cuando ya las habíamos puesto: a esas se les repite."""
+        if self.c is None or self.momento != "lista":
+            return
+        hay = {v["id"]: v for v in self.ojo.lista()}
+        suyas = [(self.c["estrellas"][i], hay[v["id"]]) for i, v in self.vivas.items() if v["id"] in hay]
+        self.ojo.acomodar([constelaciones.lugar(e, v) for e, v in suyas if not (e.get("max") or e.get("entera") or e.get("min")) and v["geo"] != e["geo"]])
 
     def a_trabajar(self, al_frente):
         self.subir_telon()

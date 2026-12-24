@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Games
+Name[es]=Juegos
+GenericName=Your games on a wall of tube TVs
+GenericName[es]=Tus juegos en una pared de teles
+Comment=Every channel is a game: yours from Steam and Lutris, and seven that come with it. For mouse, keyboard or gamepad
+Comment[es]=Cada canal es un juego: los tuyos de Steam y de Lutris, y siete que ya vienen. Con ratón, teclado o control
+Keywords=games;play;tv;steam;lutris;arcade;gamepad;controller;couch;library;launcher;cube;selenite;automaton;
+Keywords[es]=juegos;jugar;tele;steam;lutris;arcade;control;mando;sala;biblioteca;lanzador;cubo;selenite;autómata;
+Exec=/usr/libexec/andromeda-cara juegos
+Icon=andromeda-juegos
+Categories=Game;
+StartupNotify=true
+StartupWMClass=andromeda-juegos
+SingleMainWindow=true
