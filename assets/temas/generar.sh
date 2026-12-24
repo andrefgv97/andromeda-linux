@@ -5,7 +5,7 @@
 #   assets/temas/generar.sh lino       solo ese
 #   assets/temas/generar.sh lino --foto
 #                                      solo las muestras de Ajustes y Despegue, con la foto de
-#                                      assets/temas/vistas/<tema>.jpg (también «cosmico»)
+#                                      assets/temas/vistas/<tema>.jpg
 #
 # Necesita Python 3 con numpy, opencv, pillow, cairocffi e imagequant. Cada tema es una clase (lino.py) sobre
 # las piezas comunes: materiales.py (cuero, latón, madera…), piezas.py (marcos que se estiran sin
@@ -27,7 +27,7 @@ for a in "$@"; do
     if [[ "${a}" == --foto ]]; then foto=1; else temas+=("${a}"); fi
 done
 if ((${#temas[@]} == 0)); then
-    temas=(lino metal papel cristal consola)
+    temas=(cosmico lino metal papel cristal consola)
 fi
 
 cd "${aqui}"
@@ -46,6 +46,9 @@ for tema in "${temas[@]}"; do
     python3 carpetas.py "${tema}" "${compartido}/icons"
     python3 fondos.py "${tema}" "${compartido}/plasma/wallpapers/org.andromeda.mesa/contents/images" "${compartido}/wallpapers"
     python3 capas.py "${tema}" "${compartido}/plasma/wallpapers/org.andromeda.capas/contents/images" "${compartido}/wallpapers"
-    mkdir -p "${estilo}/${tema}"
-    python3 objetos.py "${tema}" "${estilo}/${tema}"
+    # Los del cósmico son los de siempre, sin carpeta: también los usan las ventanas propias.
+    objetos="${estilo}/${tema}"
+    [[ "${tema}" == cosmico ]] && objetos="${estilo}"
+    mkdir -p "${objetos}"
+    python3 objetos.py "${tema}" "${objetos}"
 done

@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Theme",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "",
+        "Description": "Violet glass and a galaxy that spins like a record",
+        "Description[es]": "Cristal violeta y una galaxia que gira como un disco",
+        "Id": "andromeda-cosmico",
+        "License": "Apache-2.0",
+        "Name": "Andromeda Cosmic",
+        "Name[es]": "Andromeda cósmico",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "5.0"
+}

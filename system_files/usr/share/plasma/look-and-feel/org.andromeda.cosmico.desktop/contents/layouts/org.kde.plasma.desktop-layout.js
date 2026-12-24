@@ -37,7 +37,8 @@ respiro.writeConfig("length", 6);
 
 const dock = new Panel;
 dock.location = "bottom";
-dock.height = 2 * Math.round(gridUnit * 3.4 / 2);
+// En puntos, y crece con la letra: la misma cuenta de python/andromeda/temas.py, que reconoce su alto.
+dock.height = 2 * Math.round(62 * Math.max(1, gridUnit / 18) / 2);
 dock.floating = true;
 dock.lengthMode = "fit";
 dock.alignment = "center";

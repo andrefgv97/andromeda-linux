@@ -167,7 +167,7 @@ class Hoja:
                 d = self._corte(c, lado if not es_centro else "center", x, y, w, h, ancho, alto)
                 regla = ""
                 if d and c.grueso:
-                    por_dentro = Capa(tuple(v + c.grueso for v in cuatro(c.orilla)), tuple(max(r - c.grueso, 0) for r in c.esquinas()))
+                    por_dentro = Capa(tuple(v + c.grueso for v in cuatro(c.orilla)), tuple(max(r - c.grueso, 0) for r in c.esquinas()), hasta=c.hasta)
                     d += self._corte(por_dentro, lado if not es_centro else "center", x, y, w, h, ancho, alto)
                     regla = 'fill-rule="evenodd" '
                 if d:
@@ -258,8 +258,9 @@ class Hoja:
                 f'<path d="{luz}" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="{n(k.grueso * 0.36)}" stroke="#fff6e2" stroke-opacity=".55"/>')
 
     # ── Imágenes ────────────────────────────────────────────────────────────
-    def imagen(self, im, x, y, w, h, calidad=82):
-        return f'<image x="{n(x)}" y="{n(y)}" width="{n(w)}" height="{n(h)}" preserveAspectRatio="none" xlink:href="{dato(im, calidad)}"/>'
+    def imagen(self, im, x, y, w, h, calidad=82, opacidad=1):
+        tapa = f' opacity="{n(opacidad)}"' if opacidad < 1 else ""
+        return f'<image x="{n(x)}" y="{n(y)}" width="{n(w)}" height="{n(h)}"{tapa} preserveAspectRatio="none" xlink:href="{dato(im, calidad)}"/>'
 
     @staticmethod
     def _ajusta(nombre, c, margen):
@@ -272,11 +273,11 @@ class Hoja:
             raise ValueError(f"{nombre}: una esquina de radio {max(q)} no cabe en su pieza ({c.orilla} en {margen})")
         return c if nuevas == tuple(q) else replace(c, radio=nuevas)
 
-    def mosaico(self, nombre, im, ancho, alto=None, calidad=82):
+    def mosaico(self, nombre, im, ancho, alto=None, calidad=82, opacidad=1):
         """El centro de un marco cuando es una textura que se repite."""
         alto = alto or ancho
         x, y = self.lugar(ancho, alto)
-        self.pieza(nombre, x, y, ancho, alto, self.imagen(im, x, y, ancho, alto, calidad))
+        self.pieza(nombre, x, y, ancho, alto, self.imagen(im, x, y, ancho, alto, calidad, opacidad))
 
     def rebana(self, nombre, im, margen, escala=1, sep="-", centro=None):
         """Un marco que ya viene dibujado como imagen RGBA: lo corta en sus piezas."""

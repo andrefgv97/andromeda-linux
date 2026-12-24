@@ -14,15 +14,15 @@
   },
   "global": "org.andromeda.cosmico.desktop",
   "colores": "AndromedaCosmico",
-  "estilo": "default",
-  "kvantum": null,
-  "iconos": "breeze-dark",
+  "estilo": "andromeda-cosmico",
+  "kvantum": "AndromedaCosmico",
+  "iconos": "Andromeda-Cosmico",
   "marco": {
-    "library": "org.kde.breeze",
-    "theme": "Breeze"
+    "library": "org.kde.kwin.aurorae.v2",
+    "theme": "__aurorae__svg__AndromedaCosmico"
   },
   "sonidos": "andromeda-cosmico",
-  "terminal": null,
+  "terminal": "AndromedaCosmico",
   "letras": {
     "texto": "Tomorrow",
     "titulos": "Syncopate",
@@ -33,5 +33,5 @@
     "ajustes": {},
     "fijo": "AndromedaCosmico"
   },
-  "dock": 54
+  "dock": 62
 }

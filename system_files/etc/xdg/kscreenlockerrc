@@ -1,3 +1,7 @@
+# La pantalla de bloqueo: la galaxia, girando. La foto fija es para quien prefiera «Imagen» en Ajustes.
+[Greeter]
+WallpaperPlugin=org.andromeda.cosmos
+
 [Greeter][Wallpaper][org.kde.image][General]
 Image=file:///usr/share/wallpapers/AndromedaCosmico/contents/images/3840x2160.jpg
 PreviewImage=file:///usr/share/wallpapers/AndromedaCosmico/contents/images/1920x1080.jpg

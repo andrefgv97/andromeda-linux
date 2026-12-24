@@ -33,7 +33,8 @@ PY
 mkdir -p "${SALIDA}/splash"
 python3 "${aqui}/splash_y_vistas.py" "${SALIDA}/splash"
 cp "${SALIDA}/splash/vinilo.png" "${SALIDA}/splash/brazo.svg" "${lnf}/splash/images/"
-cp "${SALIDA}/splash/preview.png" "${SALIDA}/splash/fullscreenpreview.jpg" "${SALIDA}/splash/splash.png" "${lnf}/previews/"
+# (Las otras dos muestras son fotos del escritorio de verdad: assets/temas/generar.sh cosmico --foto)
+cp "${SALIDA}/splash/splash.png" "${lnf}/previews/"
 
 rm -rf "${SALIDA}/sonidos"
 python3 "${aqui}/sonidos.py" "${SALIDA}/sonidos"

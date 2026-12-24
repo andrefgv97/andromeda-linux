@@ -107,7 +107,7 @@ class Tema:
     letras = {}                 # texto, titulos, ventana (nombres de familia)
     iconos = "breeze-dark"
     translucido = False         # ventanas de vidrio, con lo de atrás desenfocado
-    borde_ventana = "Normal"
+    borde_ventana = "Normal"    # el grueso que pide su marco; None: el de fábrica
     c = {}                      # colores con nombre
 
     def __init__(self, salida):
@@ -144,7 +144,7 @@ class Tema:
             claro = luminancia(fondo[b]) > 0.3
             de = lambda k: c[k + "_osc"] if claro and k + "_osc" in c else c[k]
             s[f"Colors:{g}"] = {
-                "BackgroundAlternate": rgb255(alterno[b]), "BackgroundNormal": rgb255(fondo[b]), "DecorationFocus": rgb255(c["foco"]), "DecorationHover": rgb255(c["foco"]),
+                "BackgroundAlternate": rgb255(alterno[b]), "BackgroundNormal": rgb255(fondo[b]), "DecorationFocus": rgb255(c["foco"]), "DecorationHover": rgb255(c.get("roce", c["foco"])),
                 "ForegroundActive": rgb255(texto[b] if b == "Selection" else de("activo")), "ForegroundInactive": rgb255(suave),
                 "ForegroundLink": rgb255(texto[b] if b == "Selection" else de("enlace")), "ForegroundNegative": rgb255(de("mal")), "ForegroundNeutral": rgb255(de("ojo")),
                 "ForegroundNormal": rgb255(texto[b]), "ForegroundPositive": rgb255(de("bien")), "ForegroundVisited": rgb255(texto[b] if b == "Selection" else de("visitado"))}
@@ -412,24 +412,26 @@ class Tema:
     alto_dock = 62
     sonidos = "andromeda-cosmico"
     tamano_letra = 10
-    vista = None                                # foto del escritorio con el tema puesto
+    ficha_propia = False                        # su metadata.json ya está escrito a mano
 
     def global_(self):
         letra = lambda fam, pt, peso=400: f"{fam},{pt},-1,5,{peso},0,0,0,0,0,0,0,0,0,0,1"
         texto, p = self.letras["texto"], self.tamano_letra
         ident = f"org.andromeda.{self.id}.desktop"
         d = f"plasma/look-and-feel/{ident}"
-        self.escribe(f"{d}/metadata.json", json.dumps({"KPackageStructure": "Plasma/LookAndFeel", "KPlugin": {"Authors": [{"Name": "Andromeda Linux"}], "Category": "", "Description": self.descripcion["en"],
-                     "Description[es]": self.descripcion["es"], "Id": ident, "License": "Apache-2.0", "Name": f"Andromeda {self.nombre['en']}", "Name[es]": f"Andromeda {self.nombre['es']}", "Version": "1.0",
-                     "Website": "https://github.com/andrefgv97/andromeda-linux"}}, ensure_ascii=False, indent=4) + "\n")
-        marco = {"library": "org.kde.kwin.aurorae.v2", "theme": f"__aurorae__svg__{self.Nombre}", "BorderSize": self.borde_ventana}
+        if not self.ficha_propia:
+            self.escribe(f"{d}/metadata.json", json.dumps({"KPackageStructure": "Plasma/LookAndFeel", "KPlugin": {"Authors": [{"Name": "Andromeda Linux"}], "Category": "", "Description": self.descripcion["en"],
+                         "Description[es]": self.descripcion["es"], "Id": ident, "License": "Apache-2.0", "Name": f"Andromeda {self.nombre['en']}", "Name[es]": f"Andromeda {self.nombre['es']}", "Version": "1.0",
+                         "Website": "https://github.com/andrefgv97/andromeda-linux"}}, ensure_ascii=False, indent=4) + "\n")
+        marco = {"library": "org.kde.kwin.aurorae.v2", "theme": f"__aurorae__svg__{self.Nombre}"}
+        borde = {"BorderSize": self.borde_ventana} if self.borde_ventana else {}
         self.escribe(f"{d}/contents/defaults", ini({
             "kdeglobals][KDE": {"widgetStyle": "kvantum"},
             "kdeglobals][General": {"ColorScheme": self.Nombre, "font": letra(texto, p), "menuFont": letra(texto, p), "toolBarFont": letra(texto, p - 1), "smallestReadableFont": letra(texto, p - 2)},
             "kdeglobals][WM": {"activeFont": letra(self.letras["ventana"], p, 600)}, "kdeglobals][Icons": {"Theme": self.iconos}, "plasmarc][Theme": {"name": self.estilo}, "Wallpaper": {"Image": self.fondo_fijo},
-            "kcminputrc][Mouse": {"cursorTheme": "breeze_cursors"}, "kwinrc][org.kde.kdecoration2": marco, "ksplashrc][KSplash": {"Theme": "org.andromeda.cosmico.desktop"}}))
+            "kcminputrc][Mouse": {"cursorTheme": "breeze_cursors"}, "kwinrc][org.kde.kdecoration2": marco | {"BorderSize": "Normal"} | borde, "ksplashrc][KSplash": {"Theme": "org.andromeda.cosmico.desktop"}}))
         self.escribe(f"andromeda/temas/{self.id}.json", json.dumps({
-            "id": self.id, "corto": self.corto, "nombre": self.nombre, "descripcion": self.descripcion, "global": ident, "colores": self.Nombre, "estilo": self.estilo, "kvantum": self.Nombre, "iconos": self.iconos, "marco": marco,
+            "id": self.id, "corto": self.corto, "nombre": self.nombre, "descripcion": self.descripcion, "global": ident, "colores": self.Nombre, "estilo": self.estilo, "kvantum": self.Nombre, "iconos": self.iconos, "marco": marco | borde,
             "sonidos": self.sonidos, "terminal": f"Andromeda{self.clave}" if self.terminal_ else None, "letras": self.letras, "fondo": {"plugin": self.fondo_vivo[0], "ajustes": self.fondo_vivo[1], "fijo": self.fondo_fijo},
             "dock": self.alto_dock}, ensure_ascii=False, indent=2) + "\n")
         muestras(self.id, self.salida)

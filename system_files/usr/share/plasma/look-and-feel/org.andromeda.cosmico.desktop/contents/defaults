@@ -1,21 +1,21 @@
 [kdeglobals][KDE]
-widgetStyle=Breeze
+widgetStyle=kvantum
 
 [kdeglobals][General]
 ColorScheme=AndromedaCosmico
 font=Tomorrow,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 menuFont=Tomorrow,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
-smallestReadableFont=Tomorrow,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 toolBarFont=Tomorrow,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Tomorrow,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 
 [kdeglobals][WM]
 activeFont=Tomorrow,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1
 
 [kdeglobals][Icons]
-Theme=breeze-dark
+Theme=Andromeda-Cosmico
 
 [plasmarc][Theme]
-name=default
+name=andromeda-cosmico
 
 [Wallpaper]
 Image=AndromedaCosmico
@@ -24,8 +24,8 @@ Image=AndromedaCosmico
 cursorTheme=breeze_cursors
 
 [kwinrc][org.kde.kdecoration2]
-library=org.kde.breeze
-theme=Breeze
+library=org.kde.kwin.aurorae.v2
+theme=__aurorae__svg__AndromedaCosmico
 BorderSize=Normal
 
 [ksplashrc][KSplash]

@@ -253,8 +253,17 @@ sleep 3
 escenario() { como andromeda-escenario "$@" --json 2>/dev/null; }
 # shellcheck disable=SC2329  # la llama espera
 en_escena() { [[ "$(escenario estado | jq -r '.activo and (.esperando | length == 0)' 2>/dev/null)" == "$1" ]]; }
-# El silencio de los sonidos de aviso, como lo tiene PipeWire.
-callado() { como pw-metadata -n route-settings 0 'restore.stream.Output/Audio.media.role:Notification' 2>/dev/null | sed -n 's/.*"mute": *\([a-z]*\).*/\1/p'; }
+# El silencio de los sonidos de aviso, como lo tiene PipeWire. Con la máquina ocupada, a veces
+# pw-metadata se despide antes de que le contesten: se le pregunta otra vez.
+callado() {
+    local dice="" intento
+    for intento in 1 2 3 4 5 6; do
+        dice="$(como pw-metadata -n route-settings 0 'restore.stream.Output/Audio.media.role:Notification' 2>/dev/null | sed -n 's/.*"mute": *\([a-z]*\).*/\1/p')"
+        [[ -n "${dice}" ]] && break
+        sleep "${intento}"
+    done
+    printf '%s' "${dice}"
+}
 fuera() { printf '%s sonidos=%s' "$(puesto | sed -E 's/^cuadro=[0-9]* //; s/ marca=.*//')" "$(callado)"; }
 como sh -c 'mkdir -p "$1"; printf "{title: Faro}\n{start_of_verse}\n[Am]Prende la luz del [G]faro otra vez\nque [F]vengo sin mapa, con [C]sal en los pies\n{end_of_verse}\n{start_of_chorus}\n[F]Guíame, [G]guíame\n{end_of_chorus}\n" > "$1/Faro.cho"; printf "33 vueltas\nFaro\n" > "$1/Repertorio.txt"' sh "/var/home/${quien}/Música/Letras"
 como andromeda-escenario ajustes '{"nombre":"Andromeda Phantom","escena":"galaxia"}' >/dev/null

@@ -9,7 +9,7 @@
 # Se vuelve a aplicar con: andromeda tema aplicar   (que llama a este guion con --forzar)
 set -uo pipefail
 
-VERSION_TEMA=2
+VERSION_TEMA=3
 VERSION_WIDGETS=4
 LNF=org.andromeda.cosmico.desktop
 
@@ -114,6 +114,11 @@ quita() { "${ayudante}" quitar "$@" >/dev/null 2>&1 || true; }
 # letra de KDE en vez de la de Andromeda.
 if ((!forzar && actual == 1)); then
     "${ayudante}" sanar >/dev/null 2>&1 || true
+fi
+# La versión 3 le da a Andromeda cósmico sus propias ventanas, botones y carpetas, de cristal. Lo
+# estrena quien lo tenga como salió de fábrica; quien eligió otro tema o le cambió algo, se queda igual.
+if ((!forzar && actual >= 1 && actual < 3)); then
+    "${ayudante}" estrenar >/dev/null 2>&1 || true
     actual="${VERSION_TEMA}"
     echo "${VERSION_TEMA}" >"${marca}"
 fi
