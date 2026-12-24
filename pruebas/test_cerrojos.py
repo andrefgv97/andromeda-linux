@@ -25,8 +25,18 @@ esac
 '''
 
 
+# Con el archivo «obedece», hace lo que haría el de verdad: la regla nuestra vale siempre, y los permisos de
+# costumbre, solo cuando el aparato llega («add»).
 UDEVADM = '''#!/bin/sh
 echo "$*" >> "$FINGIDO/diario"
+[ -e "$FINGIDO/obedece" ] || exit 0
+case "$*" in trigger*video4linux*)
+    for nodo in "$FINGIDO"/dev/video*; do
+        case "$*" in *--action=add*) chmod 660 "$nodo" ;; esac
+        grep -qs video4linux "$FINGIDO/run/udev/rules.d/72-andromeda-cerrojos.rules" && chmod 0 "$nodo"
+    done ;;
+esac
+exit 0
 '''
 
 
@@ -184,6 +194,18 @@ class Aparatos(Equipo):
         self.assertEqual((self.raiz / "diario").read_text().splitlines()[:2], ["control --reload", "trigger --action=change --subsystem-match=video4linux"])
         (self.raiz / "dev/video2").chmod(0)
         self.assertEqual(di("cerrar camara usb"), {"cerrado": {"camara": True, "usb": True}})
+
+    def test_la_que_no_es_usb_se_vuelve_a_abrir(self):
+        (self.raiz / "obedece").touch()
+        nodo = self.raiz / "dev/video2"
+        s, di = self.llamar()
+        self.assertEqual(di("cerrar camara"), {"cerrado": {"camara": True}})
+        self.assertEqual(nodo.stat().st_mode & 0o777, 0)
+        di("cerrar")
+        self.assertEqual(nodo.stat().st_mode & 0o777, 0o660, "con sus permisos de siempre, sin tener que reiniciar")
+        di("cerrar camara")
+        s.shutdown(socket.SHUT_RDWR)     # se cerró de golpe
+        espera(lambda: nodo.stat().st_mode & 0o777 == 0o660)
 
     def test_la_camara_virtual_tambien_cuenta(self):
         """La de OBS se anuncia como salida mientras nadie la usa. Si sigue con permiso, no está cerrada."""

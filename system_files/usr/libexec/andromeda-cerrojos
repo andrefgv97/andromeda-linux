@@ -152,7 +152,9 @@ class Aparatos:
             for carpeta in suyas:
                 escribir(SONDEO, carpeta.name)
         if "camara" in nuevos | sobran:
-            udev("trigger", "--action=change", "--subsystem-match=video4linux")
+            # Para abrirla hace falta «add»: las reglas del sistema solo reparten permisos cuando un aparato
+            # llega, y con «change» la cámara se quedaría cerrada hasta reiniciar.
+            udev("trigger", "--action=change" if "camara" in nuevos else "--action=add", "--subsystem-match=video4linux")
             udev("settle", "--timeout=5")
 
     def escribir_reglas(self):

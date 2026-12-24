@@ -797,6 +797,7 @@ espera 40 en_fantasma
 sleep 6
 dato fantasma_memoria "$(cerrojos)"
 # Y el Tor del equipo, por su ventanilla (aquí no hay internet: contesta, pero no llega a ningún lado).
+setsebool tor_bind_all_unreserved_ports on                        # el Modo Phantom también lo enciende antes de arrancarlo
 systemctl start andromeda-phantom-tor.service
 espera 30 test -S /var/lib/tor/andromeda-phantom/ventanilla       # Tor la abre un poco después de decir que está listo
 dato fantasma_tor "$(como python3 -c '
@@ -808,6 +809,7 @@ s.sendall(b"camino\n")
 d = json.loads(s.makefile().readline())
 print(d["tor"], d["paises"], d.get("error", ""))' 2>&1 | tail -n 1)"
 systemctl stop andromeda-phantom-tor.service
+setsebool tor_bind_all_unreserved_ports off
 como andromeda-cubo salir >/dev/null 2>&1
 espera 20 abiertos
 di memoria saca
