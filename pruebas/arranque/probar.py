@@ -444,6 +444,7 @@ def juzgar_boton(datos, inventada, nueva):
     pesa = inventada.baja_sobre(nueva)
     pide(vio.get("hay") is True and vio.get("lista") is False and vio.get("version") == version and vio.get("baja") == pesa and vio.get("novedades") == ["Una cosa inventada"],
          f"«Actualizar ahora» no vio la versión nueva como es ({version}, {pesa} bytes): {datos.get('boton_busca')}")
+    pide("yes" not in datos.get("bloqueada", [""])[-1], "la pantalla se bloqueó a media prueba: lo que sigue no le llegó a la ventana")
     pide({"buscando", "bajando", "preparando", "lista"} <= set(fases or []), f"el botón no trajo la versión: {datos.get('boton_fases')} · {datos.get('boton_registro')}")
     pide((quedo or ["", ""])[1] == inventada.huella, f"el botón no dejó lista la versión: {datos.get('boton_versiones')}")
     pide(estado.get("espera") == version and estado.get("novedades") == ["Una cosa inventada"], f"el equipo no sabe qué trae la que espera: {datos.get('boton_estado')}")

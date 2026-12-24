@@ -97,6 +97,16 @@ espera 240 pgrep -u "${quien}" -x plasmashell >/dev/null || {
 }
 dato "${fase}_escritorio" si
 
+# Aquí pasan ratos largos sin que nadie toque el ratón: que la pantalla no se bloquee ni se apague a
+# media prueba. Se guarda para el arranque que sigue, y además se le avisa a la sesión de ahora.
+como kwriteconfig6 --file kscreenlockerrc --group Daemon --key Autolock false
+for corriente in AC Battery LowBattery; do
+    como kwriteconfig6 --file powerdevilrc --group "${corriente}" --group Display --key TurnOffDisplayWhenIdle false
+    como kwriteconfig6 --file powerdevilrc --group "${corriente}" --group Display --key DimDisplayWhenIdle false
+done
+como busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.kde.screensaver configure >/dev/null 2>&1
+como busctl --user call org.kde.Solid.PowerManagement /org/kde/Solid/PowerManagement org.kde.Solid.PowerManagement refreshStatus >/dev/null 2>&1
+
 # Qué versión está encendida, cuál espera al reinicio y cuál queda para volver.
 versiones() { bootc status --json 2>/dev/null | jq -c '.status | [.booted, .staged, .rollback] | map(.image.imageDigest // "")'; }
 bajado() { cat /sys/class/net/e*/statistics/rx_bytes | awk '{ total += $1 } END { print total }'; }
@@ -516,6 +526,7 @@ journalctl -b -q --no-pager -o cat -u andromeda-actualizar.service | tail -n 12 
 pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-actualizar'
 sleep 2
 foto 8e-actualizar-barra 2               # la luz de la barra, con una versión esperando
+dato bloqueada "$(loginctl list-sessions --no-legend 2>/dev/null | awk -v u="${quien}" '$3 == u { print $1 }' | xargs -rn1 loginctl show-session -P LockedHint 2>/dev/null | sort -u | paste -sd' ')"
 # Lo que falta son las apps, y aquí no hay internet: no hace falta esperarlas.
 systemctl stop andromeda-actualizar.service
 rpm-ostree cleanup -p >/dev/null 2>&1
