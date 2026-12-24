@@ -3,6 +3,13 @@ widgetStyle=Breeze
 
 [kdeglobals][General]
 ColorScheme=AndromedaCosmico
+font=Tomorrow,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Tomorrow,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Tomorrow,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Tomorrow,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[kdeglobals][WM]
+activeFont=Tomorrow,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1
 
 [kdeglobals][Icons]
 Theme=breeze-dark
@@ -19,6 +26,7 @@ cursorTheme=breeze_cursors
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.breeze
 theme=Breeze
+BorderSize=Normal
 
 [ksplashrc][KSplash]
 Theme=org.andromeda.cosmico.desktop

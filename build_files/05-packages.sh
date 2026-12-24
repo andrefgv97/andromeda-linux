@@ -73,3 +73,8 @@ if [[ -z "${ROOT}" ]]; then
         dnf5 install -y --setopt=install_weak_deps=False "${faltan[@]}"
     fi
 fi
+
+# Los temas (Lino y cuero…): Kvantum dibuja los botones, las listas y los menús de las apps.
+if [[ -z "${ROOT}" ]] && ! rpm -q kvantum >/dev/null 2>&1; then
+    dnf5 install -y --setopt=install_weak_deps=False kvantum
+fi

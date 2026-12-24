@@ -17,29 +17,43 @@ import org.andromeda.estilo
 PlasmoidItem {
     id: raiz
 
-    readonly property real cpuValor: Number(cpu.value) || 0
-    readonly property real memoriaValor: Number(memoria.value) || 0
+    property int cpuValor: 0
+    property int memoriaValor: 0
+    property int temperaturaValor: 0
+    property int discoValor: 0
     readonly property bool hayTemperatura: temperatura.status === Sensors.Sensor.Ready
         && Number(temperatura.value) > 0
-    readonly property real temperaturaValor: Number(temperatura.value) || 0
-    readonly property real discoValor: Number(disco.value) || 0
+
+    // Las tres agujas leen juntas, cada dos segundos: se mueven a la vez y descansan a la vez.
+    Timer {
+        interval: 2000
+        repeat: true
+        running: true
+        triggeredOnStart: true
+        onTriggered: {
+            raiz.cpuValor = Math.round(Number(cpu.value) || 0);
+            raiz.memoriaValor = Math.round(Number(memoria.value) || 0);
+            raiz.temperaturaValor = Math.round(Number(temperatura.value) || 0);
+            raiz.discoValor = Math.round(Number(disco.value) || 0);
+        }
+    }
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     preferredRepresentation: fullRepresentation
     Plasmoid.icon: "utilities-system-monitor"
     toolTipMainText: Estilo.t("Sistema", "System")
-    toolTipSubText: "CPU " + Math.round(cpuValor) + " % · " + Estilo.t("Memoria", "Memory") + " " + Math.round(memoriaValor) + " %"
+    toolTipSubText: "CPU " + cpuValor + " % · " + Estilo.t("Memoria", "Memory") + " " + memoriaValor + " %"
 
     Sensors.Sensor {
         id: cpu
         sensorId: "cpu/all/usage"
-        updateRateLimit: 700
+        updateRateLimit: 1000
     }
 
     Sensors.Sensor {
         id: memoria
         sensorId: "memory/physical/usedPercent"
-        updateRateLimit: 1500
+        updateRateLimit: 2000
     }
 
     Sensors.Sensor {
@@ -65,16 +79,15 @@ PlasmoidItem {
             anchors.margins: 12
             anchors.bottomMargin: 18
             relleno: 14
+            placa: true
 
             ColumnLayout {
                 anchors.fill: parent
                 spacing: 8
 
-                Text {
+                Etiqueta {
+                    enPlaca: true
                     text: Estilo.t("Sistema", "System")
-                    color: Estilo.textoSuave
-                    font.family: Estilo.letra
-                    font.pixelSize: 12
                 }
 
                 RowLayout {
@@ -84,24 +97,27 @@ PlasmoidItem {
 
                     Medidor {
                         Layout.fillWidth: true
+                        enPlaca: true
                         nombre: "CPU"
                         valor: raiz.cpuValor
-                        lectura: Math.round(raiz.cpuValor) + " %"
+                        lectura: raiz.cpuValor + " %"
                     }
 
                     Medidor {
                         Layout.fillWidth: true
+                        enPlaca: true
                         nombre: Estilo.t("Memoria", "Memory")
                         valor: raiz.memoriaValor
-                        lectura: Math.round(raiz.memoriaValor) + " %"
+                        lectura: raiz.memoriaValor + " %"
                     }
 
                     Medidor {
                         Layout.fillWidth: true
+                        enPlaca: true
                         nombre: raiz.hayTemperatura ? Estilo.t("Temp.", "Temp.") : Estilo.t("Disco", "Disk")
                         valor: raiz.hayTemperatura ? raiz.temperaturaValor : raiz.discoValor
-                        lectura: raiz.hayTemperatura ? Math.round(raiz.temperaturaValor) + " °C"
-                                                     : Math.round(raiz.discoValor) + " %"
+                        lectura: raiz.hayTemperatura ? raiz.temperaturaValor + " °C"
+                                                     : raiz.discoValor + " %"
                     }
                 }
             }

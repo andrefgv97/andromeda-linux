@@ -10,6 +10,7 @@
 #   andromeda-despegue apps            JSON: las apps que ofrece y si ya están
 #   andromeda-despegue instalar ID     instala una de esas apps desde Flathub
 #   andromeda-despegue waydroid        abre la terminal con el asistente de Waydroid
+#   andromeda-despegue tema TEMA        cósmico, lino…
 #   andromeda-despegue fondo galaxia|lluvia
 #   andromeda-despegue animacion on|auto|off
 #   andromeda-despegue phantom on|off
@@ -135,12 +136,14 @@ estado)
     nvidia=false
     con_nvidia && nvidia=true
     plasma="$(fondo_plasma)"
+    temas="$(/usr/libexec/andromeda-tema lista --json 2>/dev/null || true)"
+    [[ -n "${temas}" ]] || temas='{"puesto": null, "temas": []}'
     json --argjson version "${VERSION}" --argjson vista "$(vista)" --arg arquitectura "$(uname -m)" \
         --arg base "${base}" --argjson nvidia "${nvidia}" --arg fondo "$(fondo_actual "${plasma}")" \
-        --arg animacion "$(animacion_actual "${plasma}")" \
+        --arg animacion "$(animacion_actual "${plasma}")" --argjson temas "${temas}" \
         --argjson phantom "${phantom}" --argjson agujero "${agujero}" --arg aceleracion "${aceleracion}" \
         '{version: $version, vista: $vista, arquitectura: $arquitectura, base: $base, nvidia: $nvidia,
-          fondo: $fondo, animacion: $animacion, phantom: $phantom, agujero: $agujero, aceleracion: $aceleracion}'
+          fondo: $fondo, animacion: $animacion, tema: $temas.puesto, temas: $temas.temas, phantom: $phantom, agujero: $agujero, aceleracion: $aceleracion}'
     ;;
 visto)
     mkdir -p "${estado_dir}"
@@ -212,6 +215,13 @@ fondo)
     *) json --arg error "$(t 'Fondo desconocido.' 'Unknown wallpaper.')" '{error: $error}' ;;
     esac
     ;;
+tema)
+    if /usr/libexec/andromeda-tema poner "${2:-}" >/dev/null 2>&1; then
+        json --arg t "$2" '{tema: $t}'
+    else
+        json --arg error "$(t 'No pude cambiar el tema.' 'Could not change the theme.')" '{error: $error}'
+    fi
+    ;;
 animacion)
     case "${2:-}" in
     on | auto | off) andromeda tema animacion "$2" >/dev/null 2>&1 && json --arg a "$2" '{animacion: $a}' ||
@@ -247,7 +257,7 @@ navegador)
     json '{abierto: true}'
     ;;
 *)
-    echo "Uso: andromeda-despegue inicio|abrir|estado|visto|apps|instalar ID|waydroid|fondo F|animacion A|phantom on|off|agujero on|off|navegador" >&2
+    echo "Uso: andromeda-despegue inicio|abrir|estado|visto|apps|instalar ID|waydroid|tema T|fondo F|animacion A|phantom on|off|agujero on|off|navegador" >&2
     exit 2
     ;;
 esac

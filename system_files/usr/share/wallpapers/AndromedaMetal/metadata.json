@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Id": "AndromedaMetal",
+        "License": "CC-BY-SA-4.0",
+        "Name": "Speaker cloth",
+        "Name[es]": "Tela de bocina"
+    }
+}

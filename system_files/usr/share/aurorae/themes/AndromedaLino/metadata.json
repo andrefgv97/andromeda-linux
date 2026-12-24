@@ -1,0 +1,16 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Description": "Dark linen, stitched leather and gel buttons",
+        "Description[es]": "Lino oscuro, cuero cosido y botones de gel",
+        "Id": "AndromedaLino",
+        "License": "Apache-2.0",
+        "Name": "Linen & Leather",
+        "Name[es]": "Lino y cuero",
+        "Version": "1.0"
+    }
+}

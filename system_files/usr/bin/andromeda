@@ -36,6 +36,8 @@ if [[ "${lang}" == es* ]]; then ES=1; else ES=0; fi
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
     B=$'\033[1m' D=$'\033[2m' N=$'\033[0m'
     VIOLET=$'\033[38;2;139;92;246m' CYAN=$'\033[38;2;34;211;238m'
+    # En una terminal clara (Konsole lo dice en COLORFGBG), los mismos colores en tinta.
+    [[ "${COLORFGBG:-}" == *';15' ]] && VIOLET=$'\033[38;2;90;53;200m' CYAN=$'\033[38;2;11;107;124m'
     GREEN=$'\033[32m' YELLOW=$'\033[33m' RED=$'\033[31m'
 else
     B='' D='' N='' VIOLET='' CYAN='' GREEN='' YELLOW='' RED=''
@@ -206,16 +208,24 @@ cmd_base() {
     say "Para volver a Andromeda: ${back}" "To come back to Andromeda: ${back}"
 }
 
-# Tema «Andromeda cósmico»: volver a aplicarlo o encender/apagar el fondo animado.
+# Los temas: verlos, cambiarlos y, en Andromeda cósmico, elegir el fondo y su movimiento.
 cmd_theme() {
-    local accion="${1:-aplicar}" valor="${2:-}" ajustes script
+    local accion="${1:-lista}" valor="${2:-}" ajustes script
+    local temas="${ANDROMEDA_TEMA:-/usr/libexec/andromeda-tema}"
+    case "${accion}" in
+    lista | list) exec "${temas}" lista ;;
+    ayuda | help | -h | --help)
+        usage_theme
+        return
+        ;;
+    esac
     if [[ "${XDG_CURRENT_DESKTOP:-}" != *KDE* ]]; then
         die "Esto se hace dentro de la sesión de Plasma." "Run this inside a Plasma session."
     fi
     case "${accion}" in
     aplicar | apply)
-        say "Poniendo el tema Andromeda cósmico: barra, dock, fondo, colores, letras y sonidos…" \
-            "Applying the Andromeda Cosmic theme: bar, dock, wallpaper, colors, fonts and sounds…"
+        say "Poniendo el escritorio de fábrica: Andromeda cósmico con su barra, su dock, sus widgets, sus letras y sus sonidos…" \
+            "Applying the factory desktop: Andromeda Cosmic with its bar, dock, widgets, fonts and sounds…"
         "${ANDROMEDA_THEME_SETUP:-/usr/libexec/andromeda-tema-usuario}" --forzar
         printf '%s%s%s\n' "${GREEN}" "$(t 'Listo. Cierra sesión y vuelve a entrar para ver las letras nuevas en todas las apps.' 'Done. Log out and back in to see the new fonts in every app.')" "${N}"
         ;;
@@ -262,9 +272,44 @@ cmd_theme() {
             die "No pude hablar con el escritorio de Plasma." "Could not reach the Plasma desktop."
         say "Listo: de fondo, ${nombre_es}." "Done: ${nombre_en} is now the wallpaper."
         ;;
-    *) die "Usa: andromeda tema [aplicar|fondo galaxia|lluvia|animacion on|off|auto]" \
-        "Use: andromeda theme [apply|wallpaper galaxy|rain|animation on|off|auto]" ;;
+    *) exec "${temas}" poner "$@" ;;
     esac
+}
+
+usage_theme() {
+    if ((ES)); then
+        cat <<EOF
+${B}andromeda tema${N} — el aspecto completo: ventanas, barra, letra, fondo, carpetas y sonidos
+
+  andromeda tema                      los temas que hay y cuál está puesto
+  andromeda tema lino                 pone ese tema («andromeda tema cosmico» para volver)
+  andromeda tema lino --con-fondo     también cambia el fondo si tenías una foto tuya
+  andromeda tema lino --sin-fondo     no toca el fondo
+  andromeda tema aplicar              el escritorio de fábrica: Andromeda cósmico con su
+                                      barra, su dock y sus widgets en su lugar
+
+En Andromeda cósmico:
+  andromeda tema fondo galaxia|lluvia     la galaxia, o la lluvia de código y notas
+  andromeda tema animacion on|off|auto    si se mueve (auto: quieto sin aceleración
+                                          gráfica, en máquinas virtuales)
+EOF
+    else
+        cat <<EOF
+${B}andromeda theme${N} — the whole look: windows, bar, fonts, wallpaper, folders and sounds
+
+  andromeda theme                     the themes and which one is on
+  andromeda theme linen               applies that theme ('andromeda theme cosmic' to go back)
+  andromeda theme linen --with-wallpaper   also replaces a wallpaper photo of your own
+  andromeda theme linen --keep-wallpaper   leaves the wallpaper alone
+  andromeda theme apply               the factory desktop: Andromeda Cosmic with its bar,
+                                      dock and widgets in place
+
+In Andromeda Cosmic:
+  andromeda theme wallpaper galaxy|rain   the galaxy, or the code and notes rain
+  andromeda theme animation on|off|auto   whether it moves (auto: still without graphics
+                                          acceleration, in virtual machines)
+EOF
+    fi
 }
 
 usage() {
@@ -294,11 +339,8 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
   andromeda cabina [nueva|ver|…]      un escritorio y un ratón para cada agente de IA
   andromeda cuarentena ARCHIVO        abre un programa dudoso en una máquina desechable
                                       y te cuenta qué hizo
-  andromeda tema [aplicar]            vuelve a poner el tema Andromeda cósmico
-  andromeda tema fondo galaxia|lluvia  fondo animado: la galaxia o la lluvia de
-                                        código y notas
-  andromeda tema animacion on|off|auto  movimiento del fondo (auto: quieto sin
-                                        aceleración gráfica, en máquinas virtuales)
+  andromeda tema [cosmico|lino|…]     el aspecto completo: ventanas, letra, fondo,
+                                      carpetas y sonidos
   andromeda ayuda                     esta ayuda
 
 Cada una tiene su propia ayuda: andromeda ecos ayuda, andromeda cabina ayuda…
@@ -330,11 +372,8 @@ ${B}andromeda${N} — Andromeda Linux image info, updates and channels
   andromeda booth [new|view|…]        a desktop and a mouse for each AI agent
   andromeda quarantine FILE           open a doubtful program in a disposable machine
                                       and see what it did
-  andromeda theme [apply]             re-apply the Andromeda Cosmic theme
-  andromeda theme wallpaper galaxy|rain  animated wallpaper: the galaxy or the
-                                         code and notes rain
-  andromeda theme animation on|off|auto  wallpaper motion (auto: still without
-                                         graphics acceleration, in virtual machines)
+  andromeda theme [cosmic|linen|…]    the whole look: windows, fonts, wallpaper, folders
+                                      and sounds
   andromeda help                      this help
 
 Each one has its own help: andromeda ecos help, andromeda booth help…

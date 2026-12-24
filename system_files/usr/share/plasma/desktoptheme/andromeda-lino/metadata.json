@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Theme",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "",
+        "Description": "Dark linen, stitched leather and gel buttons",
+        "Description[es]": "Lino oscuro, cuero cosido y botones de gel",
+        "Id": "andromeda-lino",
+        "License": "Apache-2.0",
+        "Name": "Linen & Leather",
+        "Name[es]": "Lino y cuero",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "5.0"
+}

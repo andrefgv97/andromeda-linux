@@ -342,7 +342,7 @@ PlasmoidItem {
                             x: modelData.x - width / 2
                             y: modelData.y - height / 2
                             text: modelData.t
-                            color: Qt.rgba(0.91, 0.90, 1, 0.55)
+                            color: "#8CE8E6FF"
                             font.family: Estilo.letra
                             font.pixelSize: 9
                         }
@@ -357,12 +357,9 @@ PlasmoidItem {
                     Layout.alignment: Qt.AlignVCenter
                     spacing: 5
 
-                    Text {
+                    Etiqueta {
                         Layout.fillWidth: true
                         text: Estilo.t("Cielo de esta noche", "Tonight's sky")
-                        color: Estilo.textoSuave
-                        font.family: Estilo.letra
-                        font.pixelSize: 12
                     }
 
                     Text {
@@ -379,7 +376,7 @@ PlasmoidItem {
                     Text {
                         Layout.fillWidth: true
                         text: raiz.detalle
-                        color: Qt.rgba(0.91, 0.90, 1, 0.8)
+                        color: Estilo.velo(0.8)
                         font.family: Estilo.letra
                         font.pixelSize: 12
                         wrapMode: Text.Wrap

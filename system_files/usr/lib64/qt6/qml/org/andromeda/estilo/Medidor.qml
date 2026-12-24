@@ -15,6 +15,7 @@ Column {
     property real valor: 0
     property string nombre: ""
     property string lectura: ""
+    property bool enPlaca: false             // sobre una placa de metal, la tinta es oscura
 
     spacing: 4
 
@@ -38,15 +39,17 @@ Column {
             height: 52
             radius: 1
             antialiasing: true
-            color: "#1A1545"
+            color: Estilo.este.dial
             transformOrigin: Item.Bottom
             rotation: -45 + 90 * Math.max(0, Math.min(100, medidor.valor)) / 100
 
+            // Se pasa un poco y regresa, como una aguja de verdad, y a medio segundo descansa: mientras
+            // algo se mueve se redibuja el escritorio completo, y eso se paga en pila.
             Behavior on rotation {
-                SpringAnimation {
-                    spring: 2.4
-                    damping: 0.3
-                    epsilon: 0.05
+                NumberAnimation {
+                    duration: 480
+                    easing.type: Easing.OutBack
+                    easing.overshoot: 1.4
                 }
             }
         }
@@ -61,7 +64,9 @@ Column {
         anchors.horizontalCenter: parent.horizontalCenter
         textFormat: Text.StyledText
         text: medidor.nombre + " <b>" + medidor.lectura + "</b>"
-        color: Estilo.texto
+        color: medidor.enPlaca && Estilo.este.placa ? Estilo.este.placa.texto : Estilo.texto
+        style: Estilo.grabado(color)
+        styleColor: medidor.enPlaca && Estilo.este.placa ? Estilo.este.placa.relieve : Estilo.este.relieve || "transparent"
         font.family: Estilo.letra
         font.pixelSize: 12
     }

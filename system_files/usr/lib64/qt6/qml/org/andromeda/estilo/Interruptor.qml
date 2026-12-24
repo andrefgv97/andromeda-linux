@@ -1,12 +1,14 @@
 /*
     Un interruptor de cristal: apagado es un hueco claro; encendido se llena de violeta
-    a cian y la perla se corre a la derecha. Se activa con clic, Espacio o Intro.
+    a cian y la perla se corre a la derecha. En los demás temas usa el canal y la perilla de
+    cada uno. Se activa con clic, Espacio o Intro.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
 import QtQuick
+import org.kde.ksvg as KSvg
 
 Item {
     id: interruptor
@@ -16,8 +18,8 @@ Item {
     property string descripcion: ""
     signal cambiado(bool valor)
 
-    implicitWidth: 54
-    implicitHeight: 30
+    implicitWidth: Estilo.vestido ? 46 : 54
+    implicitHeight: Estilo.vestido ? 24 : 30
     activeFocusOnTab: true
     opacity: ocupado ? 0.6 : 1
 
@@ -27,8 +29,48 @@ Item {
         }
     }
 
+    KSvg.FrameSvgItem {
+        anchors.fill: parent
+        anchors.margins: 1
+        visible: Estilo.vestido
+        imagePath: "widgets/switch"
+        prefix: "inactive"
+    }
+
+    KSvg.FrameSvgItem {
+        anchors.fill: parent
+        anchors.margins: 1
+        visible: Estilo.vestido && opacity > 0
+        opacity: interruptor.encendido ? 1 : 0
+        imagePath: "widgets/switch"
+        prefix: "active"
+        Behavior on opacity { NumberAnimation { duration: 160 } }
+    }
+
+    KSvg.SvgItem {
+        width: 22
+        height: 22
+        y: 1
+        x: interruptor.encendido ? parent.width - width - 1 : 1
+        visible: Estilo.vestido
+        imagePath: "widgets/switch"
+        elementId: "handle"
+        Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -2
+        visible: Estilo.vestido && interruptor.activeFocus
+        radius: height / 2
+        color: "transparent"
+        border.width: 2
+        border.color: Estilo.cian
+    }
+
     Rectangle {
         id: riel
+        visible: !Estilo.vestido
         anchors.fill: parent
         radius: height / 2
         color: Qt.rgba(0.91, 0.90, 1, 0.1)
@@ -52,6 +94,7 @@ Item {
 
     // La perla: brillo arriba y sombra abajo.
     Rectangle {
+        visible: !Estilo.vestido
         width: parent.height - 6
         height: width
         radius: width / 2

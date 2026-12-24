@@ -83,15 +83,12 @@ PlasmoidItem {
                         anchors.fill: parent
                         rotation: raiz.giro
 
-                        Rectangle {
+                        // La etiqueta del disco, hasta que haya portada.
+                        Image {
                             anchors.centerIn: parent
                             width: parent.width * 0.38
                             height: width
-                            radius: width / 2
-                            gradient: Gradient {
-                                GradientStop { position: 0; color: "#2A2465" }
-                                GradientStop { position: 1; color: "#100E2C" }
-                            }
+                            source: Estilo.imagen("etiqueta")
                         }
 
                         Image {
@@ -130,6 +127,7 @@ PlasmoidItem {
 
                         Image {
                             anchors.fill: parent
+                            visible: !Estilo.vestido
                             source: Estilo.imagen("galaxia")
                             opacity: raiz.hay ? 0.55 : 0.3
                         }
@@ -141,18 +139,13 @@ PlasmoidItem {
                     Layout.fillHeight: true
                     spacing: 5
 
-                    Text {
+                    Etiqueta {
                         text: Estilo.t("Sonando ahora", "Now playing")
-                        color: Estilo.textoSuave
-                        font.family: Estilo.letra
-                        font.pixelSize: 12
                     }
 
-                    Text {
+                    Numero {
                         Layout.fillWidth: true
                         text: raiz.hay ? raiz.titulo : Estilo.t("Nada suena ahora", "Nothing playing")
-                        color: Estilo.texto
-                        font.family: Estilo.letraTitulos
                         font.pixelSize: 16
                         font.letterSpacing: 0.6
                         elide: Text.ElideRight

@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Id": "AndromedaLino",
+        "License": "CC-BY-SA-4.0",
+        "Name": "Dark linen",
+        "Name[es]": "Lino oscuro"
+    }
+}

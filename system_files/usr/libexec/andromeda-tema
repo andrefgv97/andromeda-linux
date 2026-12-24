@@ -1,0 +1,66 @@
+#!/usr/bin/python3
+"""Los temas de Andromeda. Lo usan el comando «andromeda tema», Despegue y andromeda-tema.path.
+
+    andromeda-tema lista [--json]          los temas y cuál está puesto
+    andromeda-tema poner TEMA              con --con-fondo cambia también una foto propia;
+                                           con --sin-fondo no toca el fondo
+    andromeda-tema seguir                  pone al día lo que Plasma no cambia por su cuenta
+    andromeda-tema quitar ARCHIVO GRUPO CLAVE   quita un ajuste propio: vuelve a mandar el de fábrica
+    andromeda-tema sanar                   limpia los ajustes que la primera versión dejó anotados
+                                           como borrados
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import comun, temas
+from andromeda.comun import Color, t
+
+
+def main():
+    opciones = {a for a in sys.argv[1:] if a.startswith("--")}
+    resto = [a for a in sys.argv[1:] if not a.startswith("--")]
+    accion = resto[0] if resto else "lista"
+    if accion == "lista":
+        r = temas.resumen()
+        if "--json" in opciones:
+            print(json.dumps(r, ensure_ascii=False))
+            return
+        comun.titulo(t("Temas", "Themes"))
+        for x in r["temas"]:
+            marca = f"{Color.cian}●{Color.fin}" if x["puesto"] else " "
+            lengua = t("es", "en")
+            print(f"  {marca} {Color.negrita}{x['corto'][lengua]:<9}{Color.fin} {x['nombre'][lengua]:<20} {Color.tenue}{x['descripcion'][lengua]}{Color.fin}")
+        otro = next((x["corto"] for x in r["temas"] if not x["puesto"]), {"es": "cosmico", "en": "cosmic"})
+        print(f"\n  {Color.tenue}{t('Para cambiar: andromeda tema ' + otro['es'], 'To switch: andromeda theme ' + otro['en'])}{Color.fin}\n")
+    elif accion == "poner" and len(resto) > 1:
+        tema = temas.buscar(" ".join(resto[1:]))
+        if not tema:
+            hay = {k: ", ".join(x["corto"][k] for x in temas.lista()) for k in ("es", "en")}
+            comun.salir(f"No conozco el tema «{' '.join(resto[1:])}». Hay: {hay['es']}.", f"I do not know the theme “{' '.join(resto[1:])}”. There are: {hay['en']}.", 2)
+        if not temas.poner(tema, True if opciones & {"--con-fondo", "--with-wallpaper"} else False if opciones & {"--sin-fondo", "--keep-wallpaper"} else None):
+            dice = f": {temas.motivo[-1]}" if temas.motivo else "."
+            comun.salir(f"Plasma no pudo poner el tema{dice}", f"Plasma could not apply the theme{dice}")
+        if "--json" in opciones:
+            print(json.dumps({"puesto": tema["id"]}))
+        else:
+            print(f"{Color.verde}{t('Listo: ', 'Done: ')}{temas.nombre(tema)}.{Color.fin}")
+    elif accion == "seguir":
+        temas.seguir()
+    elif accion == "quitar" and len(resto) == 4:
+        temas.quitar(*resto[1:])
+    elif accion == "sanar":
+        temas.sanar()
+    else:
+        print(__doc__.split("\n\nSPDX")[0], file=sys.stderr)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

@@ -35,7 +35,7 @@ Rectangle {
     radius: 10
     color: Estilo.hueco
     border.width: 1
-    border.color: encendido ? Qt.rgba(0.13, 0.83, 0.93, 0.35) : Estilo.filo
+    border.color: encendido ? Estilo.conAlfa(Estilo.cian, 0.35) : Estilo.filo
 
     function decir(texto) {
         mensaje = texto;

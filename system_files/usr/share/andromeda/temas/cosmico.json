@@ -1,0 +1,37 @@
+{
+  "id": "cosmico",
+  "corto": {
+    "es": "cosmico",
+    "en": "cosmic"
+  },
+  "nombre": {
+    "es": "Andromeda cósmico",
+    "en": "Andromeda Cosmic"
+  },
+  "descripcion": {
+    "es": "Cristal violeta y una galaxia que gira como un disco",
+    "en": "Violet glass and a galaxy that spins like a record"
+  },
+  "global": "org.andromeda.cosmico.desktop",
+  "colores": "AndromedaCosmico",
+  "estilo": "default",
+  "kvantum": null,
+  "iconos": "breeze-dark",
+  "marco": {
+    "library": "org.kde.breeze",
+    "theme": "Breeze"
+  },
+  "sonidos": "andromeda-cosmico",
+  "terminal": null,
+  "letras": {
+    "texto": "Tomorrow",
+    "titulos": "Syncopate",
+    "ventana": "Tomorrow"
+  },
+  "fondo": {
+    "plugin": "org.andromeda.cosmos",
+    "ajustes": {},
+    "fijo": "AndromedaCosmico"
+  },
+  "dock": 54
+}

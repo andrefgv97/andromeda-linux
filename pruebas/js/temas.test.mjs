@@ -1,0 +1,93 @@
+// El guion que el cambio de tema le manda a Plasma (temas.py), con un escritorio de mentira.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "../../system_files/usr/share/andromeda");
+
+// El guion tal como sale de Python, con el tema y la opción del fondo.
+function guion(tema, fondo = "None") {
+    const programa = `
+import os, sys
+os.environ["ANDROMEDA_TEMAS"] = sys.argv[1] + "/temas"
+sys.path.insert(0, sys.argv[1] + "/python")
+from andromeda import temas
+temas._corre = lambda *o, **_: print(o[-1])
+temas._escritorio(temas.buscar(sys.argv[2]), ${fondo})`;
+    return execFileSync("python3", ["-B", "-c", programa, RAIZ, tema], { encoding: "utf8" });
+}
+
+function escritorio(plugin, ajustes = {}) {
+    return {
+        wallpaperPlugin: plugin, currentConfigGroup: [], recargas: 0, ajustes,
+        readConfig(clave, falta) { return this.ajustes[clave] ?? falta; },
+        writeConfig(clave, valor) { this.ajustes[clave] = valor; },
+        reloadConfig() { this.recargas += 1; },
+    };
+}
+
+function correr(texto, escritorios, paneles = [], gridUnit = 16) {
+    new Function("desktops", "panels", "gridUnit", texto)(() => escritorios, () => paneles, gridUnit);
+}
+
+const barra = (height) => ({ location: "top", floating: false, height });
+const dock = (height, floating = true) => ({ location: "bottom", floating, height });
+
+test("cambia el fondo que era de Andromeda", () => {
+    for (const antes of ["org.andromeda.cosmos", "org.andromeda.lluvia", "org.andromeda.mesa"]) {
+        const e = escritorio(antes);
+        correr(guion("lino"), [e]);
+        assert.equal(e.wallpaperPlugin, "org.andromeda.mesa");
+        assert.deepEqual(e.currentConfigGroup, ["Wallpaper", "org.andromeda.mesa", "General"]);
+        assert.equal(e.ajustes.Material, "lino");
+        assert.equal(e.recargas, 1);
+    }
+});
+
+test("los fondos fijos de Andromeda también son nuestros; una foto propia, no", () => {
+    const fijo = escritorio("org.kde.image", { Image: "file:///usr/share/wallpapers/AndromedaCosmico/" });
+    const vacio = escritorio("org.kde.image");
+    const foto = escritorio("org.kde.image", { Image: "file:///home/andre/Imágenes/perro.jpg" });
+    const ajeno = escritorio("org.kde.slideshow");
+    correr(guion("lino"), [fijo, vacio, foto, ajeno]);
+    assert.equal(fijo.wallpaperPlugin, "org.andromeda.mesa");
+    assert.equal(vacio.wallpaperPlugin, "org.andromeda.mesa");
+    assert.equal(foto.wallpaperPlugin, "org.kde.image");
+    assert.equal(foto.recargas, 0);
+    assert.equal(ajeno.wallpaperPlugin, "org.kde.slideshow");
+});
+
+test("--con-fondo cambia hasta la foto; --sin-fondo no toca ninguno", () => {
+    const foto = escritorio("org.kde.image", { Image: "/home/andre/perro.jpg" });
+    correr(guion("lino", "True"), [foto]);
+    assert.equal(foto.wallpaperPlugin, "org.andromeda.mesa");
+    const nuestro = escritorio("org.andromeda.cosmos");
+    correr(guion("lino", "False"), [nuestro]);
+    assert.equal(nuestro.wallpaperPlugin, "org.andromeda.cosmos");
+});
+
+test("el dock toma el alto del tema, si sigue como lo dimos", () => {
+    // 54 y 62 son el alto de fábrica de cósmico con la letra en 10 y en 11 puntos.
+    for (const alto of [54, 62, 66]) {
+        const d = dock(alto);
+        correr(guion("lino"), [], [barra(30), d]);
+        assert.equal(d.height, 66);
+        correr(guion("cosmico"), [], [d]);
+        assert.equal(d.height, 54);
+    }
+});
+
+test("la barra, un dock de otro tamaño o uno pegado a la orilla no se tocan", () => {
+    const [b, grande, pegado] = [barra(54), dock(90), dock(54, false)];
+    correr(guion("lino"), [], [b, grande, pegado]);
+    assert.deepEqual([b.height, grande.height, pegado.height], [54, 90, 54]);
+});
+
+test("con la letra del sistema más grande, el dock crece con ella", () => {
+    const crecido = (alto) => 2 * Math.round((alto * 1.5) / 2);
+    const d = dock(crecido(66));
+    correr(guion("cosmico"), [], [d], 27);
+    assert.equal(d.height, crecido(54));
+});

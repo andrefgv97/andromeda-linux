@@ -1,0 +1,16 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Description": "Brushed aluminium, speaker cloth and amber keys",
+        "Description[es]": "Aluminio cepillado, tela de bocina y teclas ámbar",
+        "Id": "AndromedaMetal",
+        "License": "Apache-2.0",
+        "Name": "Metal & Fabric",
+        "Name[es]": "Metal y tela",
+        "Version": "1.0"
+    }
+}

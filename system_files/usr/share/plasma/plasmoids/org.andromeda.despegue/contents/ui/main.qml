@@ -77,7 +77,7 @@ PlasmoidItem {
     readonly property var poses: ["piloto-saluda", "dj", "piloto", "superusuario", "piloto"]
     readonly property var dichos: [
         Estilo.t("¡Hola! Soy Sudo. Yo te guío.", "Hi! I'm Sudo. I'll show you around."),
-        Estilo.t("¿Galaxia o lluvia? Tú pones el ritmo.", "Galaxy or rain? You set the beat."),
+        Estilo.t("¿Cuál va contigo? Tú pones el ritmo.", "Which one is you? You set the beat."),
         Estilo.t("Mi mochila tiene espacio para todo.", "My backpack has room for everything."),
         Estilo.t("Para lo serio, me pongo la capa.", "For serious stuff, I wear the cape."),
         Estilo.t("Abróchate: ¡vamos a despegar!", "Buckle up: we're lifting off!")
@@ -174,6 +174,11 @@ PlasmoidItem {
         }
         if (datos.fondo !== undefined) {
             cambiar("fondo", datos.fondo === "lluvia" ? "org.andromeda.lluvia" : "org.andromeda.cosmos");
+        }
+        if (datos.tema !== undefined) {
+            cambiar("tema", datos.tema);
+            // Con el tema cambió también el fondo.
+            pedir("estado");
         }
         if (datos.animacion !== undefined) {
             cambiar("animacion", datos.animacion);

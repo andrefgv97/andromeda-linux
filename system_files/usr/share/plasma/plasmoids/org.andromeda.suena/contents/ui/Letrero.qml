@@ -163,7 +163,7 @@ Item {
                         icono: suya ? "audio-volume-high-symbolic" : "media-playback-start-symbolic"
                         descripcion: Estilo.t("Probar ", "Test ") + modelData.nombre
                         opacity: modelData.disponible ? 1 : 0.5
-                        border.color: suya ? Estilo.cian : activeFocus ? Estilo.cian : Qt.rgba(1, 1, 1, 0.1)
+                        filo: suya ? Estilo.cian : null
                         onClicked: letrero.probar(modelData.id)
                     }
                 }

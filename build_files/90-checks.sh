@@ -100,6 +100,30 @@ for script in /usr/libexec/andromeda-tema-usuario /usr/libexec/andromeda-acelera
     [[ -x "${ROOT}${script}" ]]
     bash -n "${ROOT}${script}"
 done
+# Los demás temas: el motor que dibuja las apps, su cambio al elegir uno en Ajustes y sus letras.
+# (Que cada tema traiga todas sus piezas lo revisa pruebas/test_temas.py, en el paso 92.)
+[[ -x "${ROOT}/usr/libexec/andromeda-tema" ]]
+[[ -L "${ROOT}/usr/lib/systemd/user/graphical-session.target.wants/andromeda-tema.path" ]]
+[[ -e "${ROOT}/usr/lib/systemd/user/graphical-session.target.wants/andromeda-tema.path" ]]
+for tema in "${ROOT}"/usr/share/icons/Andromeda-*; do
+    # Sus carpetas, también en chico y para pantallas de doble densidad, sin enlaces rotos.
+    [[ "$(find "${tema}/places/22/" "${tema}/places/22@2x/" "${tema}/places/16@2x/" -name '*.png' | wc -l)" -ge 200 ]]
+    [[ -n "${ROOT}" || "$(readlink -f "${tema}/places/22/folder-music-symbolic.svg")" == /usr/share/icons/breeze*/places/22/*.svg ]]
+    [[ -n "${ROOT}" || -z "$(find -L "${tema}" -type l)" ]]
+done
+if [[ -z "${ROOT}" ]]; then
+    [[ -s /usr/lib64/qt6/plugins/styles/libkvantum.so ]]
+    [[ -z "$(find /usr/share/Kvantum /usr/share/color-schemes -mindepth 1 -maxdepth 1 -name 'Kv*')" ]]
+    [[ "$(/usr/libexec/andromeda-tema lista --json | jq -r '[.temas[].id] | join(" ")')" == cosmico* ]]
+    XDG_RUNTIME_DIR=/tmp systemd-analyze --user verify /usr/lib/systemd/user/andromeda-tema.{path,service}
+    while IFS= read -r letra; do
+        [[ "$(fc-match -f '%{family}' "${letra}")" == *"${letra}"* ]]
+    done < <(jq -r '.letras[]' /usr/share/andromeda/temas/*.json | sort -u; echo 'Martian Mono')
+fi
+# Las letras de fábrica son las mismas que el tema cósmico pide al volver a él.
+for clave in font menuFont toolBarFont smallestReadableFont activeFont; do
+    [[ "$(grep -m1 "^${clave}=" "${ROOT}${lnf}/contents/defaults")" == "$(grep -m1 "^${clave}=" "${ROOT}/etc/xdg/kdeglobals")" ]]
+done
 # Sin aceleración gráfica (máquinas virtuales), el fondo se queda quieto de fábrica.
 grep -q '<entry name="PausarSinAceleracion" type="Bool">' "${ROOT}${fondo}/contents/config/main.xml"
 grep -q 'Aceleracion.qml' "${ROOT}${fondo}/contents/ui/main.qml"
@@ -250,7 +274,7 @@ for ventana in despegue ecos cabinas cuarentena estudio suena escenario actualiz
     grep -qx 'SingleMainWindow=true' "${acceso}"
 done
 [[ -s "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.ideas/contents/ui/SeMeFue.qml" ]]
-declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Canal Cursor Letrero Etiqueta Tecla Nueva Cambios" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid"
+declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Canal Cursor Letrero Rotulo Tecla Nueva Cambios" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid"
     [suena]="Pedalera Pedal Cable Bafle Letrero")
 declare -A dibujos=([ecos]="disco disco-luz brazo" [cabinas]="espuma marco vidrio consola tornillo letrero letrero-vidrio tecla tecla-luz boton-rojo canal ranura fader"
     [cuarentena]="capsula-atras capsula-frente papel broche franjas sello-peligroso-es sello-sospechoso-es sello-nada-raro-es sello-sin-probar-es sello-peligroso-en"
@@ -554,6 +578,9 @@ if [[ -z "${ROOT}" ]] && command -v fc-list >/dev/null; then
 fi
 if command -v kreadconfig6 >/dev/null; then
     [[ "$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group KDE --key LookAndFeelPackage)" == org.andromeda.cosmico.desktop ]]
+    for momento in Light Dark; do
+        [[ -s "${ROOT}/usr/share/plasma/look-and-feel/$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group KDE --key "Default${momento}LookAndFeel")/metadata.json" ]]
+    done
     [[ "$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group Colors:Window --key BackgroundNormal)" == 21,19,52 ]]
     [[ "$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group General --key font)" == Tomorrow,* ]]
 fi

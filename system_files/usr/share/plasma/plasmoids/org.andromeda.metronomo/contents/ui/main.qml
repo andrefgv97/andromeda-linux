@@ -195,7 +195,7 @@ PlasmoidItem {
                             width: 3
                             height: parent.height
                             radius: 1.5
-                            color: "#E8E6FF"
+                            color: Estilo.pendulo
                             antialiasing: true
                         }
 
@@ -206,8 +206,11 @@ PlasmoidItem {
                             radius: 3
                             x: 0
                             y: 6 + 44 * (raiz.bpm - 30) / 270
-                            color: Estilo.cian
-                            border.color: Qt.rgba(1, 1, 1, 0.5)
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: Qt.lighter(Estilo.pesa, Estilo.vestido ? 1.18 : 1) }
+                                GradientStop { position: 1; color: Qt.darker(Estilo.pesa, Estilo.vestido ? 1.45 : 1) }
+                            }
+                            border.color: Estilo.vestido ? Qt.darker(Estilo.pesa, 2.6) : Qt.rgba(1, 1, 1, 0.5)
                         }
                     }
 
@@ -217,7 +220,9 @@ PlasmoidItem {
                         width: 10
                         height: 10
                         radius: 5
-                        color: "#E8E6FF"
+                        color: Estilo.vestido ? Estilo.eje[1] : Estilo.pendulo
+                        border.width: Estilo.vestido ? 1 : 0
+                        border.color: Estilo.eje[0]
                     }
 
                     MouseArea {
@@ -232,20 +237,15 @@ PlasmoidItem {
                     Layout.fillHeight: true
                     spacing: 8
 
-                    Text {
+                    Etiqueta {
                         text: Estilo.t("Metrónomo", "Metronome")
-                        color: Estilo.textoSuave
-                        font.family: Estilo.letra
-                        font.pixelSize: 12
                     }
 
                     RowLayout {
                         spacing: 8
 
-                        Text {
+                        Numero {
                             text: raiz.bpm
-                            color: Estilo.texto
-                            font.family: Estilo.letraTitulos
                             font.pixelSize: 42
                             Layout.minimumWidth: 96
 

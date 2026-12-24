@@ -48,6 +48,14 @@ def tema_de_sonidos():
     return ""
 
 
+def fecha_de_ajustes():
+    """Cuándo se tocaron por última vez los ajustes donde Plasma anota el tema de sonidos."""
+    try:
+        return (comun._xdg("XDG_CONFIG_HOME", ".config") / "kdeglobals").stat().st_mtime_ns
+    except OSError:
+        return 0
+
+
 def soltar(menos=""):
     """Borra los sonidos afinados; vuelven los de fábrica. menos: un tema que se queda."""
     for tema in sonidos.TEMAS:
@@ -128,6 +136,7 @@ def servir():
             self.error = ""
             self.quienes = {}
             self.dicho = ""
+            self.fecha = fecha_de_ajustes()
             super().__init__(dbus.service.BusName(afinado.NOMBRE_BUS, sesion, do_not_queue=True), afinado.OBJETO)
             # Al iniciar sesión puede haber cambiado el tema de sonidos: se vuelven a hacer si hace falta.
             if self.tono and tema_de_sonidos() != guardado.get("tema"):
@@ -214,6 +223,12 @@ def servir():
             return d
 
         def contar(self):
+            # Con otro tema de Andromeda llegan otros sonidos: se afinan igual que los anteriores.
+            fecha = fecha_de_ajustes()
+            if fecha != self.fecha:
+                self.fecha = fecha
+                if self.tono and tema_de_sonidos() not in ("", afinado.estado().get("tema")):
+                    self.aplicar(self.tono)
             if self.quienes:
                 texto = json.dumps(self.resumen(), ensure_ascii=False)
                 if texto != self.dicho:

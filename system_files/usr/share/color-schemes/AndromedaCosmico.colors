@@ -76,7 +76,7 @@ ForegroundVisited=196,181,253
 
 [Colors:Selection]
 BackgroundAlternate=109,72,210
-BackgroundNormal=139,92,246
+BackgroundNormal=134,86,243
 DecorationFocus=139,92,246
 DecorationHover=34,211,238
 ForegroundActive=255,255,255

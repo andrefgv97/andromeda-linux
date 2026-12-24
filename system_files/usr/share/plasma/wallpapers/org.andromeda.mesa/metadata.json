@@ -1,0 +1,21 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "",
+        "Description": "Your desk: dark linen under a lamp that follows the pointer and gets warmer at night.",
+        "Description[es]": "Tu mesa: lino oscuro bajo una lámpara que sigue al puntero y se pone más cálida de noche.",
+        "Icon": "andromeda-logo",
+        "Id": "org.andromeda.mesa",
+        "License": "GPL-2.0-or-later",
+        "Name": "Andromeda Desk (with a lamp)",
+        "Name[es]": "Andromeda: mesa con lámpara",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

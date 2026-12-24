@@ -489,6 +489,32 @@ def juzgar_proteccion(datos):
     return fallos, [], notas
 
 
+def juzgar_temas(datos):
+    """Cambiar de tema y volver: que cambie todo, y que al regresar quede como estaba."""
+    fallos = []
+    antes, con, luego = (datos.get(f"tema_{c}", [""])[-1].split("|") for c in ("antes", "con", "luego"))
+    puestos = {"lino": con, **{x.split("|")[0]: x.split("|")[1:] for x in datos.get("tema_otro", [])}}
+    for ruta in sorted((REPO / "system_files/usr/share/andromeda/temas").glob("*.json")):
+        tema = json.loads(ruta.read_text())
+        if tema["id"] == "cosmico":
+            continue
+        quiere = [tema["letras"]["texto"], tema["colores"], tema["iconos"], "kvantum", tema["sonidos"], tema["estilo"], tema["marco"]["theme"], f"{tema['terminal']}.profile", tema["fondo"]["plugin"]]
+        quedo = puestos.get(tema["id"], [])[:9]
+        if quedo != quiere:
+            fallos.append(f"con {tema['nombre']['es']} no cambió todo: {[(a, b) for a, b in zip(quedo, quiere, strict=False) if a != b] or 'no se probó'} · {datos.get('tema_lino')}")
+    # En una cuenta nueva el marco de las ventanas no está anotado: manda el de fábrica, que es el mismo.
+    if len(antes) > 6 and not antes[6]:
+        antes[6] = "Breeze"
+    if luego != antes:
+        fallos.append(f"al volver a cósmico no quedó como estaba: antes {antes}, después {luego}")
+    altos = [dict(re.findall(r"(\w+)=(\d+)", x[-2] if len(x) > 1 else "")) for x in (antes, con)]
+    if not altos[0] or altos[1].get("top") != altos[0].get("top") or altos[1].get("bottom") != "66":
+        fallos.append(f"la barra o el dock cambiaron de tamaño: {altos}")
+    if re.search(r":[1-9]", datos.get("tema_marcas", [""])[-1]):
+        fallos.append(f"quedaron ajustes anotados como borrados: {datos.get('tema_marcas')}")
+    return fallos, [], [f"cambiar de tema tardó {datos.get('tema_lino', ['?'])[-1].split(' ms')[0]} ms"]
+
+
 def juzgar(datos):
     fallos, avisos, notas = [], [], []
 
@@ -577,7 +603,9 @@ def juzgar(datos):
     for titulo, clave in (("Modo Estudio", "estudio"), ("Ecos", "ecos"), ("Cabinas", "cabinas")):
         pide(ventanas.get(titulo) == f"applications:andromeda-{clave}.desktop", f"la barra de tareas no reconoce «{titulo}»: {uno('ventanas')}")
     pide("Andromeda Linux" in uno("saludo"), f"la terminal no saludó: {uno('saludo')}")
-    avisos += [f"el registro dice: {r}" for r in datos.get("registro", [])]
+    for renglon in datos.get("registro", []):
+        # Un widget que no carga deja su ventana con un mensaje de error: eso no se perdona.
+        (fallos if "error when loading applet" in renglon else avisos).append(f"el registro dice: {renglon}")
     avisos += [f"servicio con fallas: {f}" for f in datos.get("falla", [])]
     pide(not uno("avc"), f"SELinux detuvo algo del audio: {uno('avc')}")
     notas += [f"SELinux: {renglon}" for renglon in datos.get("selinux", [])]
@@ -681,7 +709,7 @@ def main():
         maquina.apagar()
         disco.unlink(missing_ok=True)
 
-    fallos, avisos, notas = (sum(partes, []) for partes in zip(juzgar_cambio(datos, vieja, nueva), juzgar_boton(datos, inventada, nueva), juzgar_proteccion(datos), juzgar(datos), strict=True))
+    fallos, avisos, notas = (sum(partes, []) for partes in zip(juzgar_cambio(datos, vieja, nueva), juzgar_boton(datos, inventada, nueva), juzgar_proteccion(datos), juzgar_temas(datos), juzgar(datos), strict=True))
     if not fin:
         fallos.insert(0, "la máquina no terminó sus pruebas")
         print("── Final del puerto serie", flush=True)

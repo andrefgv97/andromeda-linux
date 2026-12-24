@@ -1,0 +1,14 @@
+# Cuando alguien elige un tema global (en Ajustes, en Despegue o en la terminal), Plasma lo anota
+# aquí; entonces se cambia lo que él no sabe cambiar: apps, fondo, terminal, sonidos y dock.
+[Unit]
+Description=Seguir al tema de Andromeda
+Documentation=https://github.com/andrefgv97/andromeda-linux
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Path]
+PathChanged=%E/kdedefaults/package
+Unit=andromeda-tema.service
+
+[Install]
+WantedBy=graphical-session.target

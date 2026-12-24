@@ -197,9 +197,12 @@ PlasmoidItem {
                     Layout.fillHeight: true
                     spacing: 6
 
-                    // El botón: una gota rosa que late; grabando, muestra el cuadro de parar.
+                    // El botón: una gota que late al acercarse y mientras graba, cuando muestra el cuadro
+                    // de parar. En reposo no se mueve nada: un latido sin fin tendría a la tarjeta de video
+                    // redibujando el escritorio todo el día.
                     Item {
                         id: boton
+                        readonly property bool late: raiz.grabando || area.containsMouse || activeFocus
                         Layout.preferredWidth: 80
                         Layout.preferredHeight: 80
                         Layout.alignment: Qt.AlignHCenter
@@ -214,19 +217,19 @@ PlasmoidItem {
                             color: "transparent"
                             border.width: 3
                             border.color: Estilo.rosa
-                            opacity: 0
+                            visible: boton.late
 
                             SequentialAnimation on scale {
                                 loops: Animation.Infinite
-                                running: true
-                                NumberAnimation { from: 1; to: 1.3; duration: raiz.grabando ? 1000 : 2000; easing.type: Easing.OutCubic }
-                                PauseAnimation { duration: raiz.grabando ? 0 : 600 }
+                                running: boton.late
+                                NumberAnimation { from: 1; to: 1.3; duration: raiz.grabando ? 1000 : 1600; easing.type: Easing.OutCubic }
+                                PauseAnimation { duration: raiz.grabando ? 0 : 400 }
                             }
                             SequentialAnimation on opacity {
                                 loops: Animation.Infinite
-                                running: true
-                                NumberAnimation { from: raiz.grabando ? 0.8 : 0.5; to: 0; duration: raiz.grabando ? 1000 : 2000; easing.type: Easing.OutCubic }
-                                PauseAnimation { duration: raiz.grabando ? 0 : 600 }
+                                running: boton.late
+                                NumberAnimation { from: raiz.grabando ? 0.8 : 0.5; to: 0; duration: raiz.grabando ? 1000 : 1600; easing.type: Easing.OutCubic }
+                                PauseAnimation { duration: raiz.grabando ? 0 : 400 }
                             }
                         }
 
@@ -245,8 +248,8 @@ PlasmoidItem {
                             height: 22
                             radius: 5
                             visible: raiz.grabando
-                            color: "#FFF5FA"
-                            border.color: Qt.rgba(0.53, 0.07, 0.3, 0.35)
+                            color: "#FFF5F2"
+                            border.color: Qt.rgba(0.35, 0.04, 0.1, 0.4)
                         }
 
                         Rectangle {
@@ -307,16 +310,13 @@ PlasmoidItem {
                     RowLayout {
                         Layout.fillWidth: true
 
-                        Text {
+                        Etiqueta {
                             Layout.fillWidth: true
                             text: Estilo.t("Ideas recientes", "Recent ideas")
-                            color: Estilo.textoSuave
-                            font.family: Estilo.letra
-                            font.pixelSize: 12
                         }
 
                         Boton {
-                            icono: "folder-music"
+                            icono: "folder-music-symbolic"
                             descripcion: Estilo.t("Abrir la carpeta de ideas", "Open the ideas folder")
                             redondo: true
                             implicitHeight: 24
@@ -340,7 +340,7 @@ PlasmoidItem {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 30
                             radius: 10
-                            color: zona.containsMouse || activeFocus ? Qt.rgba(0.91, 0.90, 1, 0.11) : Estilo.hueco
+                            color: zona.containsMouse || activeFocus ? Estilo.velo(0.11) : Estilo.hueco
                             border.width: activeFocus ? 2 : 0
                             border.color: Estilo.cian
                             activeFocusOnTab: true

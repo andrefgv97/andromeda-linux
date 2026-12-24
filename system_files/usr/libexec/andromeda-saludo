@@ -33,6 +33,12 @@ fi
 if ((color)); then
     N=$'\033[0m' FUERTE=$'\033[1;38;2;244;242;255m' SUAVE=$'\033[38;2;167;160;205m'
     VIOLETA=$'\033[1;38;2;167;139;250m' CIAN=$'\033[38;2;34;211;238m' ROJO=$'\033[38;2;255;120;130m'
+    # Con la terminal clara (el tema Cuero y papel), los mismos colores en tinta. Konsole dice
+    # en COLORFGBG si su fondo es claro: «letra;fondo».
+    if [[ "${COLORFGBG:-}" == *';15' ]]; then
+        FUERTE=$'\033[1;38;2;30;20;64m' SUAVE=$'\033[38;2;106;93;134m'
+        VIOLETA=$'\033[1;38;2;90;53;200m' CIAN=$'\033[38;2;11;107;124m' ROJO=$'\033[38;2;168;31;22m'
+    fi
 elif [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
     N=$'\033[0m' FUERTE=$'\033[1m' SUAVE=$'\033[2m' VIOLETA=$'\033[1;35m' CIAN=$'\033[36m' ROJO=$'\033[31m'
 else
