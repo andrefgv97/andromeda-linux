@@ -310,7 +310,7 @@ andromeda tema lino       # ponerlo; «andromeda tema cosmico» para volver
 andromeda tema aplicar    # el escritorio de fábrica, con su barra, su dock y sus widgets en su lugar
 ```
 
-- **Tarda un par de segundos** y no hay que cerrar sesión: las apps abiertas se visten al momento. La letra nueva la estrenan al volver a abrirlas.
+- **Tarda un par de segundos** y no hay que cerrar sesión: el escritorio y las apps abiertas se visten al momento. La letra nueva la estrenan de una vez la barra, los menús y el escritorio; las apps, al volver a abrirlas.
 - **Lo tuyo no se toca:** si tienes una foto de fondo, un dock de otro tamaño, tu propio perfil de Konsole o los sonidos de otro tema, ahí se quedan. Con `andromeda tema lino --con-fondo` también cambia la foto.
 - **Al volver, no queda rastro:** los ajustes regresan a como estaban.
 - **De día y de noche:** si en *Tema global* enciendes el cambio automático, de día se pone Metal y tela y de noche, Andromeda cósmico. Ahí mismo puedes escoger otros dos.

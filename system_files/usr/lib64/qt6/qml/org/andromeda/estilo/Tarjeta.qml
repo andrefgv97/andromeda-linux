@@ -25,6 +25,8 @@ Item {
         sourceComponent: Estilo.vestido ? material : cristal
     }
 
+    Letra {}
+
     Component {
         id: material
 

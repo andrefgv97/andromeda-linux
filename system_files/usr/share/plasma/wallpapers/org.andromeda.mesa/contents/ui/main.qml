@@ -132,4 +132,9 @@ WallpaperItem {
         active: mesa.configuration.Sigue
         source: Qt.resolvedUrl("../../../org.andromeda.cosmos/contents/ui/Aceleracion.qml")
     }
+
+    // Los nombres de tus archivos, con la letra del tema.
+    Loader {
+        source: Qt.resolvedUrl("../../../org.andromeda.cosmos/contents/ui/Letra.qml")
+    }
 }

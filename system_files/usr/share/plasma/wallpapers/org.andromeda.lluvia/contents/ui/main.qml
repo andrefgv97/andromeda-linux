@@ -103,4 +103,9 @@ WallpaperItem {
         active: fondo.configuration.PausarEnEstudio
         source: "Estudio.qml"
     }
+
+    // Los nombres de tus archivos, con la letra del tema.
+    Loader {
+        source: Qt.resolvedUrl("../../../org.andromeda.cosmos/contents/ui/Letra.qml")
+    }
 }

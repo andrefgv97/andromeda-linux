@@ -166,7 +166,7 @@ hoyo=/usr/share/wallpapers/AndromedaAgujero
 grep -q '<entry name="PausarSinAceleracion" type="Bool">' "${ROOT}${lluvia}/contents/config/main.xml"
 # Widgets de Andromeda: sus paquetes son válidos y cada módulo QML que importan existe.
 estilo=/usr/lib64/qt6/qml/org/andromeda/estilo
-for archivo in qmldir Estilo.qml Tarjeta.qml Boton.qml Medidor.qml Interruptor.qml Escenario.qml Ordenes.qml tarjeta.png tarjeta@2x.png \
+for archivo in qmldir Estilo.qml Tarjeta.qml Boton.qml Medidor.qml Interruptor.qml Escenario.qml Ordenes.qml Letra.qml letra.js tarjeta.png tarjeta@2x.png \
     sombra.png esfera.png vidrio.png metronomo.png vinilo.png galaxia.png grabar.png grabar@2x.png \
     cielo.png cielo@2x.png; do
     [[ -s "${ROOT}${estilo}/${archivo}" ]]

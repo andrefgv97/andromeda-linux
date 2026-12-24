@@ -40,6 +40,54 @@ QtObject {
         Qt.callLater(() => { estilo.mudando = false; });
     }
 
+    // La letra del sistema en este momento, y las que ha habido en esta sesión. Plasma no avisa cuando cambia: una
+    // pieza recién hecha nace con la de ahora, y así se sabe. Con ella, Letra.qml pone al día lo que ya estaba.
+    property string letraDelSistema: ""
+    property var letrasDeAntes: []
+    readonly property Component muestra: Component {
+        Text {}
+    }
+    readonly property Timer oido: Timer {
+        property int veces: 0
+
+        interval: 250
+        repeat: true
+        onTriggered: {
+            ++veces;
+            if (estilo.oirLetra() || veces > 20) {
+                stop();
+            }
+        }
+    }
+
+    function oirLetra() {
+        const una = muestra.createObject(null);
+        const hay = una.font.family;
+        una.destroy();
+        if (hay === letraDelSistema) {
+            return false;
+        }
+        if (letraDelSistema !== "" && letrasDeAntes.indexOf(letraDelSistema) < 0) {
+            letrasDeAntes = letrasDeAntes.concat(letraDelSistema);
+        }
+        letraDelSistema = hay;
+        return true;
+    }
+    onDeplasmaChanged: {
+        oido.veces = 0;
+        oido.restart();
+    }
+    // En el escritorio hay una Letra en el fondo y otra en cada tarjeta: con el repaso de una basta.
+    property var repaso: ({ raiz: null, letra: "", hora: 0 })
+    function falta(raiz) {
+        if (repaso.raiz === raiz && repaso.letra === letraDelSistema && Date.now() - repaso.hora < 1000) {
+            return false;
+        }
+        repaso = { raiz: raiz, letra: letraDelSistema, hora: Date.now() };
+        return true;
+    }
+    Component.onCompleted: oirLetra()
+
     // Cada tema dice solo lo que cambia. «violeta», «cian» y «rosa» son los nombres de siempre:
     // lo principal, lo que está bien o encendido, y lo que llama la atención.
     readonly property var vestidos: ({
