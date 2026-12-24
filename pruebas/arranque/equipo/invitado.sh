@@ -139,7 +139,7 @@ fi
 # De vuelta a la versión anterior, si la hay; si no, hasta aquí.
 atras() {
     if [[ -e ${casa}/actualizada ]]; then
-        rpm-ostree cleanup -p >/dev/null 2>&1     # lo que dejó pendiente «arreglar»
+        rpm-ostree cleanup -p >/dev/null 2>&1     # lo que dejó pendiente «arreglar», si no lo quitó ya la prueba de la Mac
         dato volver "$(bootc rollback 2>&1 | tail -n 1)"
         seguir_en regreso
     fi
@@ -632,6 +632,8 @@ dato sin_mac "$(systemctl show -P ConditionResult andromeda-mac.service) $(cut -
 if [[ -x /usr/libexec/andromeda-mac-controladores ]]; then
     # Con una palabra más en la entrada con la que arrancó, y sin versión nueva de por medio, para que
     # después se pueda volver atrás.
+    # Primero se quita lo que dejó pendiente «arreglar»: si no, el equipo arrancaría con eso.
+    rpm-ostree cleanup -p >/dev/null 2>&1
     con="$(grep -o 'ostree=[^ ]*' /proc/cmdline)"
     mount -o remount,rw /boot 2>/dev/null
     grep -l -- "${con}" /boot/loader/entries/*.conf | xargs -r sed -i '/^options /s/$/ andromeda.mac=1/'
