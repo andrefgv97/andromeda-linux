@@ -4,13 +4,44 @@
 
 # Andromeda Linux
 
-**A studio for musicians that is ready to play.** Andromeda Linux is an atomic, image-based Linux distribution built on [Bazzite](https://bazzite.gg) (Fedora Atomic + KDE Plasma) with [bootc](https://bootc.dev). This repository builds the images (x86_64 and ARM) and publishes them to the GitHub Container Registry. Status: **phase 2, the audio studio** (personal testing).
+**A studio for musicians that is ready to play.** Andromeda Linux is an atomic, image-based Linux distribution built on [Bazzite](https://bazzite.gg) (Fedora Atomic + KDE Plasma) with [bootc](https://bootc.dev). This repository builds the images (x86_64 and ARM) and publishes them to the GitHub Container Registry. Status: **personal testing**. The audio studio, six full themes, the Cube and the protection tools are in; next comes measuring it all on real hardware.
 
 ---
 
 Andromeda Linux es una distribución atómica para músicos, lista también para jugar, construida sobre Bazzite con bootc. Este repositorio compila las imágenes y las publica en GitHub Container Registry (GHCR).
 
-**Estado: fase 2, el estudio de audio.** El sistema ya se presenta como Andromeda, trae el comando `andromeda` y los canales testing y stable, y con el [Modo Estudio](#modo-estudio) se dedica a grabar. Falta medirlo con interfaces de audio de verdad.
+**Estado: en pruebas.** Ya trae el [estudio de audio](#modo-estudio), [seis temas completos](#más-temas), [el Cubo](#el-cubo) y las herramientas para [protegerte](#privacidad-y-seguridad). Cada cambio se compila, se instala y se enciende en una máquina virtual antes de llegar a los equipos. Falta medirlo con interfaces de audio y en equipos de verdad.
+
+## Así se ve
+
+<p align="center">
+  <a href="assets/fotos/escritorio.jpg"><img src="assets/fotos/escritorio.jpg" alt="El escritorio con el tema Andromeda cósmico: la galaxia, los widgets y el dock"></a>
+</p>
+
+<table>
+  <tr>
+    <td width="33%"><a href="assets/fotos/cubo.jpg"><img src="assets/fotos/cubo.jpg" alt="El Cubo, abierto"></a><br><sub><b><a href="#el-cubo">El Cubo</a></b>: seis escritorios en uno</sub></td>
+    <td width="33%"><a href="assets/fotos/estudio.jpg"><img src="assets/fotos/estudio.jpg" alt="Estudio: una consola con teclas de luz"></a><br><sub><b>Estudio</b>: arma un ritmo y guárdalo</sub></td>
+    <td width="33%"><a href="assets/fotos/juegos.jpg"><img src="assets/fotos/juegos.jpg" alt="Juegos: una pared de teles de tubo"></a><br><sub><b>Juegos</b>: una pared de teles de tubo</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="assets/fotos/papel.jpg"><img src="assets/fotos/papel.jpg" alt="Papel: una mesa, una hoja y un café"></a><br><sub><b>Papel</b>: una hoja que te cuenta las sílabas</sub></td>
+    <td width="33%"><a href="assets/fotos/phantom.jpg"><img src="assets/fotos/phantom.jpg" alt="Phantom: un teatro a oscuras"></a><br><sub><b>Phantom</b>: micrófono, cámara y USB cerrados</sub></td>
+    <td width="33%"><a href="assets/fotos/cabinas.jpg"><img src="assets/fotos/cabinas.jpg" alt="Cabinas: una torre de control"></a><br><sub><b>Cabinas</b>: una torre para tus agentes</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="assets/fotos/lino.jpg"><img src="assets/fotos/lino.jpg" alt="Tema Lino y cuero"></a><br><sub><b><a href="#más-temas">Lino y cuero</a></b></sub></td>
+    <td width="33%"><a href="assets/fotos/cristal.jpg"><img src="assets/fotos/cristal.jpg" alt="Tema Cristal brillante"></a><br><sub><b>Cristal brillante</b></sub></td>
+    <td width="33%"><a href="assets/fotos/metal.jpg"><img src="assets/fotos/metal.jpg" alt="Tema Metal y tela"></a><br><sub><b>Metal y tela</b></sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="assets/fotos/cuero.jpg"><img src="assets/fotos/cuero.jpg" alt="Tema Cuero y papel"></a><br><sub><b>Cuero y papel</b></sub></td>
+    <td width="33%"><a href="assets/fotos/consola.jpg"><img src="assets/fotos/consola.jpg" alt="Tema Consola luminosa"></a><br><sub><b>Consola luminosa</b></sub></td>
+    <td width="33%"><a href="assets/fotos/suena.jpg"><img src="assets/fotos/suena.jpg" alt="¿Por qué no suena?: una pedalera que se enciende hasta donde se corta el sonido"></a><br><sub><b><a href="#por-qué-no-suena--sigue-la-luz-hasta-donde-se-corta">¿Por qué no suena?</a></b></sub></td>
+  </tr>
+</table>
+
+Son fotos del sistema encendido, tal como sale de la compilación, en la máquina virtual donde se prueba.
 
 ## Variantes
 
