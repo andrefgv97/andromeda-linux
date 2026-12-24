@@ -164,7 +164,8 @@ class Menu:
             return None
         nombre = (t(dato.get("Name[es]", ""), "") or dato.get("Name", ident)).strip()
         return {"id": ident, "nombre": nombre.capitalize() if nombre.islower() else nombre, "icono": dato.get("Icon", "").strip(), "orden": dato["Exec"].strip(),
-                "clase": dato.get("StartupWMClass", "").strip(), "tipos": [x for x in dato.get("MimeType", "").split(";") if x], "categorias": {x for x in dato.get("Categories", "").split(";") if x}}
+                "clase": dato.get("StartupWMClass", "").strip(), "tipos": [x for x in dato.get("MimeType", "").split(";") if x], "categorias": {x for x in dato.get("Categories", "").split(";") if x},
+                "oculta": dato.get("NoDisplay", "").strip().lower() == "true"}
 
     def de(self, ventana):
         """La app de una ventana, o None. En Wayland se presenta por su nombre; las de X11, por su clase, a veces con todo y versión."""

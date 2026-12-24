@@ -23,17 +23,20 @@ import json
 import signal
 import subprocess
 import sys
+import threading
+import time
 
 import dbus
 import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 
-from . import cerrojos, comun, consola, cubo, estudio, hojas, prestado
+from . import cerrojos, comun, consola, cubo, estudio, hojas, juegos, mando, prestado
 
 PACIENCIA = 25                            # segundos sin caras ni preguntas para irse a dormir
 PERFILES = {"ahorro": "power-saver", "toda": "performance"}
 PAPEL = f"{cubo.NOMBRE_BUS}.Papel"
+JUEGOS = f"{cubo.NOMBRE_BUS}.Juegos"
 
 
 def propia(bus):
@@ -135,11 +138,13 @@ class Servicio(dbus.service.Object):
         self.sesion = dbus.SessionBus()
         self.estancia = None
         self.companias = {}              # las ventanas de la cara, y quién vigila a cada una
+        self.mandos = mando.Mandos(self.Boton)
         self.bucle = GLib.MainLoop()
         self.dormir = 0
 
     # ── Entrar y salir ───────────────────────────────────────────────────────
     def cambiar(self, cara):
+        self.mandos.parar()
         if self.estancia:
             anterior, self.estancia = self.estancia, None
             anterior.terminar()
@@ -266,6 +271,46 @@ class Servicio(dbus.service.Object):
     @dbus.service.method(PAPEL, in_signature="s", out_signature="s")
     def ALetras(self, nombre):
         return self._hojas(hojas.a_letras, str(nombre))
+
+    # ── La pared de Juegos ───────────────────────────────────────────────────
+    @dbus.service.method(JUEGOS, in_signature="", out_signature="s", async_callbacks=("listo", "fallo"))
+    def Lista(self, listo, fallo):
+        """Los juegos que hay. Con cientos en un disco lento tarda: se buscan aparte."""
+        self.despierto()
+        ajustes = cubo.ajustes("juegos")
+
+        def buscar():
+            try:
+                datos = juegos.lista(ajustes)
+            except OSError as error:
+                datos = {"error": str(error)}
+            GLib.idle_add(lambda: listo(json.dumps(datos, ensure_ascii=False)) and False)
+        threading.Thread(target=buscar, daemon=True).start()
+
+    @dbus.service.method(JUEGOS, in_signature="s", out_signature="b")
+    def Lanzar(self, ident):
+        """Abre uno de los de la lista, y solo de esos."""
+        orden = juegos.orden_para(str(ident))
+        if not orden:
+            return False
+        try:
+            subprocess.Popen(orden, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            return False
+        cubo.guardar("juegos", {"jugados": {**cubo.ajustes("juegos")["jugados"], str(ident): int(time.time())}})
+        return True
+
+    @dbus.service.method(JUEGOS, in_signature="b", out_signature="")
+    def Mando(self, si):
+        """Leer los controles de juego, o dejarlos en paz: solo mientras la pared está al frente."""
+        if si and self.estancia and self.estancia.cara == "juegos":
+            self.mandos.empezar()
+        else:
+            self.mandos.parar()
+
+    @dbus.service.signal(JUEGOS, signature="sb")
+    def Boton(self, nombre, apretado):
+        pass
 
     # ── Vida ─────────────────────────────────────────────────────────────────
     def servir(self):

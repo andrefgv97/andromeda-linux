@@ -167,6 +167,11 @@ class Servicio(dbus.service.Object):
         self.decirle(f"n {float(hz):.3f} {float(volumen):.4f} {float(dura):.3f} {float(en):.3f} {float(brillo):.0f}\n")
 
     @dbus.service.method(consola.NOMBRE_BUS, in_signature="dd", out_signature="")
+    def Voz(self, hz, volumen):
+        """Una nota sostenida que se desliza a donde le digas. Hay que repetirla: si no, se calla sola."""
+        self.decirle(f"v {float(hz):.2f} {float(volumen):.3f}\n")
+
+    @dbus.service.method(consola.NOMBRE_BUS, in_signature="dd", out_signature="")
     def Golpe(self, volumen, hz):
         self.decirle(f"g {float(volumen):.3f} {float(hz):.2f}\n")
 

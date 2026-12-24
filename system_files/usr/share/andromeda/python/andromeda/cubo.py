@@ -28,8 +28,9 @@ CARAS = {
     "escritorio": ("Escritorio", "Desktop"),
     "consola": ("Estudio", "Studio"),
     "papel": ("Papel", "Paper"),
+    "juegos": ("Juegos", "Games"),
 }
-VENTANAS = ("consola", "papel")          # las que son una ventana propia
+VENTANAS = ("consola", "papel", "juegos")          # las que son una ventana propia
 
 # Lo que cada cara le pide al sistema.
 CONDICIONES = {
@@ -51,10 +52,20 @@ DE_FABRICA = {
         "cafe": 0.0,                     # cuándo se sirvió
         "aros": [],                      # los cafés de hoy, uno por aro en la mesa: [día, cuántos]
     },
+    "juegos": {
+        "avisos": False, "internet": "normal", "energia": "toda",
+        "tapiz": "petroleo", "tubo": True,
+        "canales": True,                 # los jueguitos que ya vienen en la pared
+        "grande": "",                    # el que elegiste para la tele grande; si no, el último que jugaste
+        "quitados": [],
+        "jugados": {},                   # {juego: cuándo se abrió desde aquí}
+        "records": {},                   # {jueguito: cuánto}
+    },
 }
 OPCIONES = {
     "consola": {"panel": ("aluminio", "negro", "crema"), "costados": ("nogal", "maple", "ebano")},
     "papel": {"hoja": ("blanca", "crema", "noche"), "letra": ("maquina", "libro", "mano")},
+    "juegos": {"tapiz": ("petroleo", "vino", "noche")},
 }
 
 

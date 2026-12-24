@@ -315,7 +315,7 @@ done
 python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}/usr/bin/andromeda-cubo"
 if [[ -x "${ROOT}/usr/libexec/andromeda-cara" ]]; then
     caras="${ROOT}/usr/share/andromeda/caras"
-    ventanas=(consola papel)
+    ventanas=(consola papel juegos)
     [[ -x "${ROOT}/usr/libexec/andromeda-consola" ]]
     grep -qx 'Exec=/usr/bin/andromeda-cubo consola servir' "${ROOT}/usr/share/dbus-1/services/org.andromedalinux.Consola.service"
     for cara in "${ventanas[@]}"; do
@@ -326,7 +326,7 @@ if [[ -x "${ROOT}/usr/libexec/andromeda-cara" ]]; then
         # Cada imagen y cada sonido que se nombra, está.
         while read -r archivo; do
             [[ -s "${caras}/${cara}/${archivo}" ]]
-        done < <(grep -ohE '"(imagenes|sonidos)/[a-z0-9-]+\.(webp|wav)"' "${caras}/${cara}"/*.qml | tr -d '"' | sort -u)
+        done < <(grep -ohE '"(imagenes|sonidos|sombras)/[a-z0-9.-]+\.(webp|wav|qsb)"' "${caras}/${cara}"/*.qml | tr -d '"' | sort -u)
     done
     # Lo que solo el sistema puede cerrar: su ventanilla está encendida, y el servicio despierta con ella.
     python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}/usr/libexec/andromeda-cerrojos"
@@ -342,6 +342,7 @@ else
     [[ ! -e "${ROOT}/usr/share/andromeda/caras" && ! -e "${ROOT}/usr/share/applications/andromeda-papel.desktop" ]]
     [[ ! -e "${ROOT}/usr/lib/systemd/system/andromeda-cerrojos.socket" ]]
     [[ ! -e "${ROOT}/usr/share/applications/andromeda-consola.desktop" && ! -e "${ROOT}/usr/share/dbus-1/services/org.andromedalinux.Consola.service" ]]
+    [[ ! -e "${ROOT}/usr/share/applications/andromeda-juegos.desktop" ]]
 fi
 grep -qx 'SystemdService=andromeda-cubo.service' "${ROOT}/usr/share/dbus-1/services/org.andromedalinux.Cubo.service"
 for unidad in andromeda-semefue.service andromeda-ecos.service andromeda-ecos.timer andromeda-ecos-conectado@.service \

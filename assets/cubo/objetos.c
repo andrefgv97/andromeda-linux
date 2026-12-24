@@ -34,6 +34,7 @@ static inline V mezv(V a, V b, float t) { return v(mez(a.x, b.x, t), mez(a.y, b.
 static inline float esc(float a, float b, float x) { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
 static inline float hip(float a, float b) { return sqrtf(a * a + b * b); }
 static inline float smin(float a, float b, float k) { float h = cl(.5f + .5f * (b - a) / k, 0, 1); return mez(b, a, h) - k * h * (1 - h); }
+static inline float smax(float a, float b, float k) { return -smin(-a, -b, k); }
 
 /* ── Ruido ─────────────────────────────────────────────────────────────────── */
 static inline float az(int x, int y, int z) {
@@ -68,7 +69,8 @@ static inline float caja2(float x, float y, float a, float b, float r) { x = fab
 static inline float cilindro(V p, float r, float h, float f) { return caja2(hip(p.x, p.y), p.z, r, h, f); }
 static inline float dona(V p, float R, float r) { return hip(hip(p.x, p.y) - R, p.z) - r; }
 
-enum { NADA, CERAMICA, ESMALTE, LACA, FERULA, GOMA, MADERA, GRAFITO, CUERO, ALUMINIO, ACERO, EMBLEMA, COJIN, ORO, PLASTICO, HULE, TRENZA, BAQUELITA, LATON, TORNEADO, HULE_NEGRO, RAYA, CROMO };
+enum { NADA, CERAMICA, ESMALTE, LACA, FERULA, GOMA, MADERA, GRAFITO, CUERO, ALUMINIO, ACERO, EMBLEMA, COJIN, ORO, PLASTICO, HULE, TRENZA, BAQUELITA, LATON, TORNEADO, HULE_NEGRO, RAYA, CROMO, NOGAL, PLASTICO_TV, BRONCE, BISEL, HUECO };
+static V TINTE = {.5f, .5f, .5f};                 /* el color del plástico, para lo que lo lleva */
 typedef struct { float d; int m; } D;
 static inline D une(D a, float d, int m) { if (d < a.d) { a.d = d; a.m = m; } return a; }
 
@@ -239,6 +241,76 @@ static D palanca(V p) {
     return o;
 }
 
+/* ── Las teles de la pared de Juegos, de frente ────────────────────────────── */
+/* Caja de esquinas redondas vista de frente, con su grueso y el filo suave */
+static inline float losa(float x, float y, float z, float a, float b, float r, float z0, float z1, float f) {
+    float d = caja2(x, y, a, b, r), c = (z0 + z1) * .5f, h = (z1 - z0) * .5f;
+    float u = d + f, w = fabsf(z - c) - h + f;
+    return hip(fmaxf(u, 0), fmaxf(w, 0)) + fminf(fmaxf(u, w), 0) - f;
+}
+static int TELE = 0;                             /* 0 consola de nogal, 1 redonda de plástico, 2 portátil */
+/* el hueco de la pantalla: 4 a 3, con los lados un poco panzones */
+static inline float boca(float x, float y, float mas) {
+    x += .47f; y -= .02f;
+    float X = x / (1 + .045f * (1 - y * y)), Y = y / (1 + .050f * (1 - x * x * .6f));
+    return caja2(X, Y, 1.16f + mas, .88f + mas, .20f + mas * .8f);
+}
+static D perillas(D o, V p, float x, float y, float r, int cromo) {
+    V q = v(p.x - x, p.y - y, p.z); float d = hip(q.x, q.y), an = atan2f(q.y, q.x);
+    o = une(o, caja2(d - .010f * fabsf(cosf(an * 17)) * esc(1.16f, 1.06f, q.z), q.z - 1.02f, r, .13f, .03f) * .8f, cromo ? CROMO : BAQUELITA);
+    o = une(o, caja2(d, q.z - 1.12f, r * .62f, .09f, .03f), cromo ? TORNEADO : CROMO);
+    /* el dedo de la perilla, que dice en qué canal está */
+    float g = y > .4f ? .7f : -.9f, X = q.x * cosf(g) + q.y * sinf(g), Y = -q.x * sinf(g) + q.y * cosf(g);
+    o = une(o, caja3(v(X, Y, q.z - 1.20f), r * .94f, r * .17f, .075f, .03f), cromo ? CROMO : BAQUELITA);
+    o = une(o, caja3(v(X - r * .62f, Y, q.z - 1.262f), r * .22f, .012f, .016f, .004f), RAYA);
+    return o;
+}
+static D tele(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y, z = p.z, hueco = boca(x, y, 0), cueva = boca(x, y, .05f);
+    if (TELE == 0) {
+        float mueble = losa(x, y, z, 2.f, 1.42f, .11f, 0, 1.f, .06f), hondo = losa(x, y, z, 1.87f, 1.29f, .05f, .90f, 1.4f, .01f);
+        o = une(o, fmaxf(fmaxf(mueble, -hondo), -cueva), NOGAL);
+        o = une(o, fmaxf(losa(x, y, z, 1.88f, 1.30f, .05f, .5f, .915f, .01f), -cueva), z > .9f && x > 1.02f ? BRONCE : BAQUELITA);
+        /* un junquillo de latón donde el mueble se encuentra con el frente */
+        o = une(o, hip(fabsf(caja2(x, y, 1.855f, 1.275f, .05f)) - .004f, z - .925f) - .017f, LATON);
+        float marco = boca(x, y, .15f);
+        o = une(o, smax(hip(fmaxf(marco + .06f, 0), fmaxf(z - .98f, 0)) - .06f, fmaxf(-hueco, .35f - z), .05f), BISEL);
+        /* la rejilla de la bocina */
+        float r = losa(x - 1.44f, y + .62f, z, .33f, .56f, .05f, .5f, .945f, .02f);
+        if (r < .1f) { float s = fabsf(fmodf(y * 11.f + 100.f, 1.f) - .5f) / 11.f - .024f; o = une(o, fmaxf(r, -fmaxf(fmaxf(s, .80f - z), fabsf(x - 1.44f) - .28f)) * .9f, z < .90f ? BAQUELITA : LATON); } else o = une(o, r, LATON);
+        o = perillas(perillas(o, v(x, y, z), 1.44f, .82f, .25f, 0), v(x, y, z), 1.44f, .23f, .25f, 0);
+    } else {
+        int g = TELE == 1;
+        float R = g ? .50f : .22f, H = g ? 1.42f : 1.36f, Y = g ? y : y + .06f;
+        float cuerpo = losa(x, Y, z, 2.f, H, R, 0, 1.02f, g ? .20f : .10f);
+        /* un canal alrededor del frente, donde se juntan las dos mitades */
+        float canal_ = hip(caja2(x, Y, 1.93f, H - .07f, R - .05f), z - 1.0f) - (g ? .0f : .022f);
+        if (!g) cuerpo = fmaxf(cuerpo, -canal_);
+        float costado = losa(x - 1.44f, Y, z, .37f, g ? 1.06f : 1.12f, g ? .33f : .10f, .93f, 1.5f, .05f);
+        o = une(o, fmaxf(fmaxf(cuerpo, -smin(costado, 9, .01f)), -cueva), PLASTICO_TV);
+        float marco = boca(x, y, .15f);
+        o = une(o, smax(hip(fmaxf(marco + .07f, 0), fmaxf(z - 1.03f, 0)) - .07f, fmaxf(-hueco, .35f - z), .05f), BISEL);
+        o = une(o, hip(fmaxf(fabsf(boca(x, y, .165f)) - .006f, 0), z - 1.03f) - .016f, CROMO);
+        float s = losa(x - 1.44f, Y + .60f, z, .24f, .40f, .05f, .5f, .955f, .02f);
+        if (s < .1f) { float q = fabsf(fmodf(y * 12.f + 100.f, 1.f) - .5f) / 12.f - .022f; o = une(o, fmaxf(s, -fmaxf(fmaxf(q, .80f - z), fabsf(x - 1.44f) - .20f)) * .9f, z < .92f ? BAQUELITA : CROMO); } else o = une(o, s, CROMO);
+        o = perillas(perillas(o, v(x, y, z - .02f), 1.44f, .70f, .205f, 1), v(x, y, z - .02f), 1.44f, .17f, .205f, 1);
+        if (!g) {
+            /* la antena de conejo: su base, dos varillas que nacen de ella y sus puntas */
+            o = une(o, losa(x - .1f, y - 1.33f, z, .30f, .11f, .08f, .30f, .74f, .05f), BAQUELITA);
+            for (int k = -1; k < 2; k += 2) {
+                V a = v(.1f + k * .10f, 1.38f, .52f), b = v(.1f + k * .78f, 2.24f, .52f), ab = men(b, a), ap = men(p, a);
+                float h = cl(pun(ap, ab) / pun(ab, ab), 0, 1); V c = men(ap, por(ab, h));
+                o = une(o, lar(c) - mez(.026f, .014f, floorf(h * 3.01f) / 3), CROMO);
+                o = une(o, lar(men(p, b)) - .042f, CROMO);
+            }
+        }
+    }
+    /* el vidrio va aparte: aquí solo se deja pasar la mirada */
+    if (z > .1f) o = une(o, fmaxf(hueco - .012f, fabsf(z - .52f) - .02f), HUECO);
+    return o;
+}
+
 typedef D (*Mapa)(V);
 static Mapa mapa;
 
@@ -320,6 +392,13 @@ static M materia(int m, V p, V *n) {
         V t = v(cosf(an), sinf(an), 0); *n = uni(mas(*n, por(t, .22f * ray))); 
     } else if (m == ACERO) { a.color = v(.62f, .63f, .66f); a.aspero = .22f; a.metal = 1; }
     else if (m == CROMO) { a.color = v(1.f, .99f, .97f); a.aspero = .30f; a.metal = .82f; a.barniz = 1; }
+    else if (m == NOGAL) {
+        float ch = nube(v(p.x * .42f, p.y * 1.9f + p.z, 3), 3), an_ = (p.y * 2.6f + ch * 5.2f), f = an_ - floorf(an_);
+        float vena = esc(.1f, .95f, f) * esc(1.f, .93f, f), fibra = nube(v(p.x * 1.4f, p.y * 46, p.z * 46), 3), poro = esc(.62f, .80f, ruido(v(p.x * 9, p.y * 95, p.z * 95)));
+        a.color = mezv(v(.235f, .112f, .046f), v(.085f, .036f, .016f), cl(vena * .75f + (fibra - .5f) * .9f, 0, 1)); a.color = por(a.color, 1 - .35f * poro); a.aspero = .42f; a.barniz = .55f;
+    } else if (m == PLASTICO_TV) { a.color = por(TINTE, .93f + .14f * nube(por(p, 1.7f), 3)); a.aspero = .34f; a.barniz = .85f; }
+    else if (m == BISEL) { a.color = por(v(.030f, .028f, .033f), .8f + .5f * nube(por(p, 4.f), 3)); a.aspero = .24f; a.barniz = 1; }
+    else if (m == BRONCE) { float q = ruido(v(p.x * 1.1f, p.y * 150, 2)) - .5f, h = nube(por(p, 1.9f), 3); a.color = por(mezv(v(.30f, .20f, .12f), v(.46f, .33f, .21f), h), 1 + .30f * q); a.aspero = .42f; a.metal = .9f; n->y += .10f * q; *n = uni(*n); }
     else if (m == EMBLEMA) {
         /* una galaxia chiquita, de esmalte */
         float s = p.x < 0 ? -1 : 1, X = p.x - s * 1.02f, Y = p.y + .74f, c = .82f, d = .57f, x = X * c + Y * d, y = (-X * d + Y * c) * 2.3f, r = hip(x, y);
@@ -384,6 +463,12 @@ int main(int argc, char **argv) {
     else if (!strncmp(argv[1], "dado", 4)) { mapa = dado; NUMERO = atoi(argv[1] + 4); ancho = 2.3f; cx = .22f; cy = -.24f; alto = 1.f; lejos = 7; }
     else if (!strcmp(argv[1], "clavija")) { mapa = clavija; ancho = 3.1f; cx = .85f; cy = -.95f; alto = .3f; lejos = 14; }
     else if (!strcmp(argv[1], "enchufe")) { mapa = enchufe; ancho = 1.7f; cx = .06f; cy = -.07f; alto = .4f; lejos = 14; }
+    else if (!strncmp(argv[1], "tele", 4)) {
+        /* tele0, tele1:RRGGBB, tele2:RRGGBB. La portátil lleva más arriba, para su antena. */
+        mapa = tele; TELE = argv[1][4] - '0'; ancho = 5.4f; cx = .30f; cy = TELE == 2 ? .16f : -.30f; alto = .95f; lejos = 21;
+        unsigned c = 0x808080; if (argv[1][5] == ':') sscanf(argv[1] + 6, "%x", &c);
+        TINTE = v(powf((c >> 16 & 255) / 255.f, 2.2f), powf((c >> 8 & 255) / 255.f, 2.2f), powf((c & 255) / 255.f, 2.2f));
+    }
     else if (!strcmp(argv[1], "perilla")) { mapa = perilla; ancho = 2.6f; cx = .10f; cy = -.12f; alto = .8f; lejos = 14; }
     else if (!strcmp(argv[1], "fader")) { mapa = fader; ancho = 1.7f; cx = .06f; cy = -.08f; alto = .4f; lejos = 14; }
     else if (!strncmp(argv[1], "palanca", 7)) { mapa = palanca; LADO = argv[1][7] == '0' ? -1 : 1; ancho = 3.4f; cx = .16f; cy = -.16f; alto = .5f; lejos = 12; }
@@ -399,6 +484,7 @@ int main(int argc, char **argv) {
             V ojo = v(cx, cy, alto + lejos), d = uni(men(v(X, Y, alto), ojo));
             float t = lejos * .55f; int m = NADA; V p = ojo;
             for (int k = 0; k < 170; k++) { p = mas(ojo, por(d, t)); if (p.z < 0) break; D q = mapa(p); if (q.d < .0009f) { m = q.m; break; } t += q.d * .82f; }
+            if (m == HUECO && p.z >= 0) continue;
             if (m != NADA && p.z >= 0) { V n = normal(p, .0011f); c = mas(c, alumbra(p, d, m, n)); al += 1; }
             else { V s = mas(ojo, por(d, -ojo.z / d.z)); V l = uni(men(LAMPARA, s)); float o = 1 - sombra(mas(s, v(0, 0, .004f)), l, 9, 5.5f), h = 1 - hueco(s, v(0, 0, 1)); so += cl(o * .80f + h * .55f, 0, .92f); }
         }

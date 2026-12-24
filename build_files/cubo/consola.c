@@ -20,6 +20,7 @@
         d PISTA [VALOR]             oír una vez: 0 acorde, 1 platillo, 2 caja, 3 bombo, 4 bajo
         n HZ VOLUMEN DURA EN BRILLO una nota de campana dentro de EN segundos
         g VOLUMEN HZ                un golpe sordo
+        v HZ VOLUMEN                una voz que canta y se desliza; con 0 calla (y sola, si nadie la sostiene)
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -194,6 +195,18 @@ static float suena(Voz *w) {
     return y;
 }
 
+/* La voz de Selenite: un aire de vocal que sigue al dedo. Si dejan de mandarla, se apaga sola. */
+static struct { float hz, v, quiereHz, quiereV, f1, f2; int vive; Filtro lp, boca; } canto = {.hz = 220, .quiereHz = 220};
+static float canta(void) {
+    if (canto.vive > 0) canto.vive--; else canto.quiereV = 0;
+    canto.hz += (canto.quiereHz - canto.hz) * .0007f;
+    canto.v += (canto.quiereV - canto.v) * (canto.quiereV > canto.v ? .0004f : .00023f);
+    if (canto.v < 1e-5f) return 0;
+    float o = pasa(&canto.lp, sierra(&canto.f1, canto.hz / SR) * .55f + triangulo(&canto.f2, canto.hz * 1.0035f / SR) * .75f);
+    pasa(&canto.boca, o);
+    return (o + canto.boca.z1 * 1.1f) * canto.v;
+}
+
 /* ── La consola ─────────────────────────────────────────────────────────────── */
 static int tocando, paso, compas, faltan, oido = -1, oidoC;
 static float *eco, ecoLp, duck = 1, sube, gComp = 1, ambiente = 1, mAmbiente = 1, mMonitor, mEco, g[PISTAS], polvo, *cinta;
@@ -226,7 +239,7 @@ static void bloque(float *sale, int n) {
     float s0 = 0, s1 = 0;
     for (int k = 0; k < n; k++) {
         if (tocando && faltan-- <= 0) siguiente();
-        float pista[PISTAS] = {0}, suelto = 0;
+        float pista[PISTAS] = {0}, suelto = canta();
         for (int i = 0; i < VOCES; i++) {
             Voz *w = &V[i];
             if (w->tipo == LIBRE) continue;
@@ -293,6 +306,7 @@ static void orden(char *r) {
         if (i == ACORDES) acorde(v, 0, .9f); else if (i == BAJO) bajo(v ? v : 33, 0, .3f); else dispara(i, 0, 1, 1);
     } break;
     case 'n': { float f = decimal(&p, 20, 6000, 440), v = decimal(&p, 0, .5f, .1f), d = decimal(&p, .05f, 6, 1.7f), en = decimal(&p, 0, 4, 0), br = decimal(&p, 600, 12000, 3200); nota(f, v, d, en, br); } break;
+    case 'v': canto.quiereHz = decimal(&p, 40, 2000, 220); canto.quiereV = decimal(&p, 0, .5f, 0); canto.vive = SR * 3 / 2; if (canto.v < 1e-4f) canto.hz = canto.quiereHz; break;
     case 'g': { float v = decimal(&p, 0, 1, .5f), f = decimal(&p, 20, 400, 74); Voz *w = nueva(V_GOLPE, -1, 0); w->v = v; w->d[0] = f * 2.1f / SR; w->dura = (int)(.36f * SR); } break;
     }
 }
@@ -300,6 +314,7 @@ static void orden(char *r) {
 static void preparar(void) {
     for (int b = 0; b < 3; b++) for (int i = PLATILLOS; i <= BOMBO; i++) KIT[b][i] = golpe(b, i);
     eco = calloc(ECO_MAX, sizeof(float));
+    afina(&canto.lp, 1500, .8f); afina(&canto.boca, 780, 3);
     cintaN = SR * 4; cinta = calloc(cintaN, sizeof(float));
     float l = 0;
     for (int i = 0; i < cintaN; i++) {

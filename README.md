@@ -387,7 +387,7 @@ Las letras son archivos tuyos en `Música/Letras`: `.lrc` (con horas), ChordPro 
 
 ## El Cubo
 
-El Cubo va a ser seis escritorios muy distintos en uno, y cada cara cambia lo que haga falta para lo suyo. Ya se pueden usar dos: **Estudio** y **Papel**. Están en el menú, y en `andromeda cubo estudio` y `andromeda cubo papel`. Se sale con Esc o con el dado de la esquina, y todo vuelve a como estaba, también si la ventana se cierra de golpe.
+El Cubo va a ser seis escritorios muy distintos en uno, y cada cara cambia lo que haga falta para lo suyo. Ya se pueden usar tres: **Estudio**, **Papel** y **Juegos**. Están en el menú, y en `andromeda cubo estudio`, `andromeda cubo papel` y `andromeda cubo juegos`. Se sale con Esc o con el dado de la esquina, y todo vuelve a como estaba, también si la ventana se cierra de golpe.
 
 ### Estudio
 
@@ -412,6 +412,16 @@ Una mesa, una hoja y un café.
 - **Los audífonos** le ponen play a la música que ya tenías abierta o, si no hay, al ritmo del Estudio, y **el cable** conecta y desconecta el internet sin salir.
 - **El listón** cambia el papel (blanco, crema o noche), la letra (máquina, libro o a mano), si suenan las teclas y qué se apaga al entrar.
 - Desde la pila, «A mis letras» copia una hoja a `Música/Letras`, donde la encuentran el widget Letra y el Modo Escenario.
+
+### Juegos
+
+Una sala de noche con una pared de teles de tubo. Cada canal es un juego.
+
+- **Tus juegos** salen solos: los que tienes en Steam (también los que le añadiste a mano), en Lutris y en el menú de apps, con las imágenes que Steam ya bajó. Nada se busca en internet. El último que jugaste, o el que elijas, va en la tele grande; al cerrar un juego regresas a la pared.
+- **Siete que ya vienen,** chiquitos y dibujados al momento: Nochebuena Exprés (con Sudo en su trineo), Órbitas, MusicalSnake, Laberinto Fantasma, Selenite, Autómata y Marea. En la pared se juegan solos, y guardan tu récord. Suenan con el mismo motor que el Estudio.
+- **Con lo que tengas a la mano:** ratón, flechas o un control. La cruceta o la palanca eligen, A juega, B regresa, Y saca las opciones y Start el menú de la sala. El control solo se lee mientras la pared está al frente, y sin quitárselo a nadie.
+- **Al entrar** los avisos esperan y el equipo va con todo el rendimiento. En «La sala» se cambia eso, el papel tapiz (petróleo, vino o noche) y si las teles son de tubo.
+- `andromeda juegos selenite` te lleva directo a uno.
 
 `andromeda cubo` dice en qué cara estás y qué cambió; `andromeda cubo ajustar papel internet=normal`, por si la quieres con internet.
 
