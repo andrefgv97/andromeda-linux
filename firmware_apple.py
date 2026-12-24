@@ -165,10 +165,12 @@ def de_archivo(archivo):
 
 def renombrar(archivos):
     """{nombre para Linux: contenido} a partir de lo que guarda macOS. Lo que ya viene con su nombre pasa igual."""
-    archivos = [(PurePosixPath(ruta), contenido) for ruta, contenido in archivos]
+    # En orden: del Bluetooth puede venir más de una versión con el mismo nombre final, y se queda la última.
+    archivos = sorted(((PurePosixPath(ruta), contenido) for ruta, contenido in archivos), key=lambda a: a[0])
     hechos = {ruta.name: contenido for ruta, contenido in archivos if NOMBRE_BUENO.fullmatch(ruta.name)}
     hechos |= dict(_wifi(a for a in archivos if a[0].parent.name in CHIPS))
     hechos |= dict(_bluetooth(a for a in archivos if "bluetooth" in a[0].parts))
-    if not any(nombre.startswith("brcmfmac") for nombre in hechos):
+    hechos = {nombre: hechos[nombre] for nombre in sorted(hechos) if NOMBRE_BUENO.fullmatch(nombre)}
+    if not any(nombre.startswith("brcmfmac") and nombre.endswith(".bin") for nombre in hechos):
         raise SinFirmware("No trae el firmware del Wi-Fi")
-    return {nombre: hechos[nombre] for nombre in sorted(hechos)}
+    return hechos

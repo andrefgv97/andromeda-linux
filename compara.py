@@ -30,3 +30,4 @@ print("solo por el tar:", sorted(otra.keys() - mios.keys()), "faltan por el tar:
 with tarfile.open("/w/crudo.tar.gz") as t:
     raros = [(x.name, x.type, x.linkname) for x in t.getmembers() if not (x.isreg() or x.issym() or x.isdir())]
     print(len(raros), "raros", raros[:5])
+print("bluetooth 4377:", sorted(x for x in os.listdir(sys.argv[1] + "/bluetooth") if "4377" in x))
