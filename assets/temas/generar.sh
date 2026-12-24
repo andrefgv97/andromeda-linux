@@ -27,7 +27,7 @@ for a in "$@"; do
     if [[ "${a}" == --foto ]]; then foto=1; else temas+=("${a}"); fi
 done
 if ((${#temas[@]} == 0)); then
-    temas=(cosmico lino metal papel cristal consola)
+    temas=(cosmico lino metal papel cristal consola mercury mercuryclaro)
 fi
 
 cd "${aqui}"

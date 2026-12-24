@@ -143,6 +143,20 @@ QtObject {
             "titulos": "Chakra Petch", "pesoTitulos": 700, "letra": "Red Hat Text", "etiqueta": "Chakra Petch", "etiquetaPuntos": 11, "mayusculas": true, "relieve": "",
             "numero": "#D9FF9A", "placa": null, "sobrePrincipal": "#0A1A04",
             "imagenes": ["metronomo", "vinilo", "etiqueta", "grabar", "cielo", "esfera"]
+        },
+        "mercury": {
+            "texto": "#EDE6D6", "suave": 0.76, "tenue": 0.60, "principal": "#D9B46A", "bien": "#8FC79A", "alerta": "#F47362", "noche": "#0B0C0E",
+            "hueco": "#99090A0C", "filo": "#47D9B46A", "aguja": "#F0DCA6", "pendulo": "#E9CF8F", "pesa": "#D5322A", "eje": ["#F7E6B8", "#A87A30"], "dial": "#1D1710",
+            "titulos": "Marcellus SC", "numeros": "Alegreya Sans Andromeda", "letra": "Alegreya Sans Andromeda", "etiqueta": "Marcellus SC", "etiquetaPuntos": 11, "mayusculas": true, "relieve": "",
+            "numero": "#F0DCA6", "placa": null, "sobrePrincipal": "#1A1407",
+            "imagenes": ["metronomo", "vinilo", "etiqueta", "grabar", "cielo", "esfera"]
+        },
+        "mercuryclaro": {
+            "texto": "#19150F", "suave": 0.78, "tenue": 0.66, "principal": "#8E6A1E", "bien": "#2E6A3A", "alerta": "#A3291D", "noche": "#10131C",
+            "hueco": "#1A966E1E", "filo": "#52966E1E", "aguja": "#19150F", "pendulo": "#C79F4D", "pesa": "#B8271F", "eje": ["#F7E6B8", "#A87A30"], "dial": "#19150F",
+            "titulos": "Marcellus SC", "numeros": "Alegreya Sans Andromeda", "letra": "Alegreya Sans Andromeda", "etiqueta": "Marcellus SC", "etiquetaPuntos": 11, "mayusculas": true, "relieve": "",
+            "numero": "#6B4C0C", "placa": null, "sobrePrincipal": "#1A1407",
+            "imagenes": ["metronomo", "vinilo", "etiqueta", "grabar", "cielo", "esfera"]
         }
     })
 
@@ -163,6 +177,7 @@ QtObject {
 
     // Letras: títulos y números grandes, texto, y los rotulitos de cada tarjeta.
     readonly property string letraTitulos: este.titulos
+    readonly property string letraNumeros: este.numeros || este.titulos       // si en la de títulos el 1 parece una I
     readonly property string letra: este.letra
 
     readonly property bool espanol: Qt.locale().name.startsWith("es")

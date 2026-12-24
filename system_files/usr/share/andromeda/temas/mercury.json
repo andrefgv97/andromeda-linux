@@ -1,0 +1,40 @@
+{
+  "id": "mercury",
+  "corto": {
+    "es": "mercury",
+    "en": "mercury"
+  },
+  "nombre": {
+    "es": "Mercury oscuro",
+    "en": "Mercury Dark"
+  },
+  "descripcion": {
+    "es": "Tinta y vidrio ahumado, con filetes de oro y el sigilo de Alchemia Arcana",
+    "en": "Ink and smoked glass, with gold fillets and the Alchemia Arcana sigil"
+  },
+  "global": "org.andromeda.mercury.desktop",
+  "colores": "AndromedaMercury",
+  "estilo": "andromeda-mercury",
+  "kvantum": "AndromedaMercury",
+  "iconos": "Andromeda-Mercury",
+  "marco": {
+    "library": "org.kde.kwin.aurorae.v2",
+    "theme": "__aurorae__svg__AndromedaMercury",
+    "BorderSize": "Large"
+  },
+  "sonidos": "andromeda-mercury",
+  "terminal": "AndromedaMercury",
+  "letras": {
+    "texto": "Alegreya Sans Andromeda",
+    "titulos": "Marcellus SC",
+    "ventana": "Alegreya Sans Andromeda"
+  },
+  "fondo": {
+    "plugin": "org.andromeda.capas",
+    "ajustes": {
+      "Material": "mercury"
+    },
+    "fijo": "AndromedaMercury"
+  },
+  "dock": 64
+}

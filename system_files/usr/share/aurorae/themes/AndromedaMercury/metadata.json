@@ -1,0 +1,16 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Description": "Ink and smoked glass, with gold fillets and the Alchemia Arcana sigil",
+        "Description[es]": "Tinta y vidrio ahumado, con filetes de oro y el sigilo de Alchemia Arcana",
+        "Id": "AndromedaMercury",
+        "License": "Apache-2.0",
+        "Name": "Mercury Dark",
+        "Name[es]": "Mercury oscuro",
+        "Version": "1.0"
+    }
+}

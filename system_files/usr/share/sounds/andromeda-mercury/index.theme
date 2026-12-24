@@ -1,0 +1,10 @@
+[Sound Theme]
+Name=Andromeda: Mercury Dark
+Name[es]=Andromeda: Mercury oscuro
+Comment=A singing bowl and drops of quicksilver, by Andromeda Linux
+Comment[es]=Un cuenco y gotas de azogue, de Andromeda Linux
+Inherits=ocean,freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

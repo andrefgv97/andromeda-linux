@@ -1,9 +1,10 @@
 /*
-    Por capas: láminas de vidrio o anillos de neón, cada uno a su profundidad.
+    Por capas: láminas de vidrio, anillos de neón o el cielo de Mercury, cada cosa a su profundidad.
 
-    No hay nada que se mueva solo: las capas se recorren cuando el puntero pasa por el escritorio,
-    las de enfrente más que las del fondo. Sin aceleración gráfica (máquinas virtuales) se quedan
-    quietas. Las imágenes salen de assets/temas/capas.py.
+    Las capas se recorren cuando el puntero pasa por el escritorio, las de enfrente más que las del
+    fondo. Solas no se mueven, salvo las estrellas de Mercury, que titilan: se quedan quietas si algo
+    tapa el escritorio, con poca batería o mientras se graba. Sin aceleración gráfica (máquinas
+    virtuales) todo está quieto. Las imágenes salen de assets/temas/capas.py.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -12,6 +13,7 @@
 import QtQuick
 import QtQuick.Window
 import org.kde.plasma.plasmoid
+import "cielos.js" as Cielos
 
 WallpaperItem {
     id: fondo
@@ -25,11 +27,18 @@ WallpaperItem {
         "consola": { "color": "#0C2A0C", "centro": [0.66, 0.45], "capas": [
             { "imagen": "consola-anillos", "hondo": 0.008, "giro": 7 },
             { "imagen": "consola-arcos", "hondo": 0.016, "giro": -16 },
-            { "imagen": "consola-frente", "hondo": 0.030, "giro": 26 }] }
+            { "imagen": "consola-frente", "hondo": 0.030, "giro": 26 }] },
+        "mercury": { "color": "#D9B46A", "capas": [], "cielo": Cielos.cielos.mercury },
+        "mercuryclaro": { "color": "#8E6A1E", "capas": [], "cielo": Cielos.cielos.mercuryclaro }
     })
     readonly property string material: mundos[configuration.Material] ? configuration.Material : "cristal"
     readonly property var este: mundos[material]
-    readonly property bool sigue: configuration.Sigue && !(aceleracion.status === Loader.Ready && aceleracion.item.sinAceleracion)
+    readonly property bool sinAceleracion: aceleracion.status === Loader.Ready && aceleracion.item.sinAceleracion
+    readonly property bool sigue: configuration.Sigue && !sinAceleracion
+    // Lo que se mueve solo descansa cuando nadie lo ve o cuando estorba.
+    readonly property bool titilan: configuration.Vive && !!este.cielo && !sinAceleracion
+    readonly property bool vivo: titilan && !(vigia.status === Loader.Ready && vigia.item.tapado)
+        && !(bateria.status === Loader.Ready && bateria.item.baja) && !(estudio.status === Loader.Ready && estudio.item.encendido)
 
     // Las imágenes están hechas para 2560 × 1440 y sobresalen un 6 % del ancho por cada lado.
     readonly property real escala: Math.max(width / 2560, height / 1440)
@@ -80,6 +89,18 @@ WallpaperItem {
         }
     }
 
+    Loader {
+        anchors.fill: parent
+        active: !!fondo.este.cielo
+        sourceComponent: Cielo {
+            datos: fondo.este.cielo
+            px: fondo.px
+            py: fondo.py
+            titilan: fondo.titilan
+            vivo: fondo.vivo
+        }
+    }
+
     // La zona de íconos está encima de este fondo y se queda con el puntero. Una hoja invisible
     // hasta arriba de la ventana lo ve pasar sin quitárselo a nadie, ni sus clics.
     Item {
@@ -107,11 +128,25 @@ WallpaperItem {
         SmoothedAnimation { duration: 1100; velocity: -1; easing.type: Easing.OutQuad }
     }
 
-    // El mismo vigía del fondo de la galaxia. Si no carga, las capas siguen funcionando.
+    // Los mismos vigías del fondo de la galaxia. Si alguno no carga, el fondo sigue funcionando.
     Loader {
         id: aceleracion
-        active: fondo.configuration.Sigue
         source: Qt.resolvedUrl("../../../org.andromeda.cosmos/contents/ui/Aceleracion.qml")
+    }
+    Loader {
+        id: vigia
+        active: !!fondo.este.cielo && fondo.configuration.Vive
+        source: Qt.resolvedUrl("../../../org.andromeda.cosmos/contents/ui/Vigia.qml")
+    }
+    Loader {
+        id: bateria
+        active: !!fondo.este.cielo && fondo.configuration.Vive
+        source: Qt.resolvedUrl("../../../org.andromeda.cosmos/contents/ui/Bateria.qml")
+    }
+    Loader {
+        id: estudio
+        active: !!fondo.este.cielo && fondo.configuration.Vive
+        source: Qt.resolvedUrl("../../../org.andromeda.cosmos/contents/ui/Estudio.qml")
     }
 
     // Los nombres de tus archivos, con la letra del tema.

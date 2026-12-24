@@ -12,6 +12,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 """
 
 import gzip
+import json
 import os
 import re
 import sys
@@ -42,13 +43,13 @@ def revisa(ruta):
 if __name__ == "__main__":
     compartida, mal = Path(sys.argv[1]), 0
     for tema in sys.argv[2:]:
-        clave = tema.capitalize()
-        rutas = [compartida / f"Kvantum/Andromeda{clave}/Andromeda{clave}.svg", *sorted((compartida / f"aurorae/themes/Andromeda{clave}").glob("*.svg")), *sorted((compartida / f"plasma/desktoptheme/andromeda-{tema}").rglob("*.svgz"))]
+        nombre = json.loads((compartida / f"andromeda/temas/{tema}.json").read_text(encoding="utf-8"))["colores"]
+        rutas = [compartida / f"Kvantum/{nombre}/{nombre}.svg", *sorted((compartida / f"aurorae/themes/{nombre}").glob("*.svg")), *sorted((compartida / f"plasma/desktoptheme/andromeda-{tema}").rglob("*.svgz"))]
         for ruta in rutas:
-            for nombre, fuera in revisa(ruta):
+            for pieza, fuera in revisa(ruta):
                 # Las piezas sueltas (una flecha, una perilla) no se juntan con ninguna: solo se avisa.
-                marco = nombre.rsplit("-", 1)[-1] in LADOS
+                marco = pieza.rsplit("-", 1)[-1] in LADOS
                 if marco or fuera > 1:
-                    print(f"  {'MAL' if marco else 'ojo'}: {ruta.relative_to(compartida)}, {nombre} se sale {fuera} puntos")
+                    print(f"  {'MAL' if marco else 'ojo'}: {ruta.relative_to(compartida)}, {pieza} se sale {fuera} puntos")
                 mal += marco
     sys.exit(1 if mal else 0)

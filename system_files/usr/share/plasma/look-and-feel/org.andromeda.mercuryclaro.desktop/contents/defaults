@@ -1,0 +1,32 @@
+[kdeglobals][KDE]
+widgetStyle=kvantum
+
+[kdeglobals][General]
+ColorScheme=AndromedaMercuryClaro
+font=Alegreya Sans Andromeda,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Alegreya Sans Andromeda,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Alegreya Sans Andromeda,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Alegreya Sans Andromeda,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[kdeglobals][WM]
+activeFont=Alegreya Sans Andromeda,11,-1,5,600,0,0,0,0,0,0,0,0,0,0,1
+
+[kdeglobals][Icons]
+Theme=Andromeda-MercuryClaro
+
+[plasmarc][Theme]
+name=andromeda-mercuryclaro
+
+[Wallpaper]
+Image=AndromedaMercuryClaro
+
+[kcminputrc][Mouse]
+cursorTheme=breeze_cursors
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.kwin.aurorae.v2
+theme=__aurorae__svg__AndromedaMercuryClaro
+BorderSize=Large
+
+[ksplashrc][KSplash]
+Theme=org.andromeda.cosmico.desktop

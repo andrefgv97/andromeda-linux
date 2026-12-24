@@ -33,6 +33,22 @@ path = [
 SPDX-FileCopyrightText = "2026 Andromeda Phantom"
 SPDX-License-Identifier = "CC-BY-NC-4.0"
 
+# El sigilo de Alchemia Arcana y todo lo que lo enseña: el fondo de los dos temas de Mercury, el
+# metrónomo y el botón de grabar que llevan su piedra, y sus fotos. Es la marca del autor: se puede
+# compartir tal cual y sin vender, pero no usarla en otra cosa.
+[[annotations]]
+path = [
+    "assets/temas/sigilo/**",
+    "assets/temas/vistas/mercury*.jpg",
+    "system_files/usr/share/plasma/wallpapers/org.andromeda.capas/contents/images/sigilo-*.webp",
+    "system_files/usr/share/plasma/look-and-feel/org.andromeda.mercury*.desktop/contents/previews/*",
+    "system_files/usr/share/wallpapers/AndromedaMercury*/**",
+    "system_files/usr/lib64/qt6/qml/org/andromeda/estilo/mercury*/metronomo*.png",
+    "system_files/usr/lib64/qt6/qml/org/andromeda/estilo/mercury*/grabar*.png",
+]
+SPDX-FileCopyrightText = "2026 Andromeda Phantom"
+SPDX-License-Identifier = "CC-BY-NC-ND-4.0"
+
 # Los controladores para Mac con chip T2 y sus ajustes de sonido, de KaiT2en, tal cual
 # (build_files/mac/traer.sh). Los archivos que dicen su licencia en el encabezado mandan; los que
 # no, siguen la tabla de su LICENSING.md.

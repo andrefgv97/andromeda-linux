@@ -7,13 +7,13 @@
             }
         ],
         "Category": "",
-        "Description": "Panes of glass or neon rings at different depths: they shift a little as you move the pointer.",
-        "Description[es]": "Láminas de vidrio o anillos de neón a distintas profundidades: se mueven un poco con el puntero.",
+        "Description": "Panes of glass, neon rings or Mercury's sky, each thing at its own depth: they shift a little as you move the pointer.",
+        "Description[es]": "Láminas de vidrio, anillos de neón o el cielo de Mercury, cada cosa a su profundidad: se mueven un poco con el puntero.",
         "Icon": "andromeda-logo",
         "Id": "org.andromeda.capas",
         "License": "GPL-2.0-or-later",
-        "Name": "Andromeda in Layers (glass and neon)",
-        "Name[es]": "Andromeda: por capas (vidrio y neón)",
+        "Name": "Andromeda in Layers (glass, neon and Mercury)",
+        "Name[es]": "Andromeda: por capas (vidrio, neón y Mercury)",
         "Version": "1.0",
         "Website": "https://github.com/andrefgv97/andromeda-linux"
     },

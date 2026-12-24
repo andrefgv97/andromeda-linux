@@ -12,8 +12,9 @@ Meta+Mayús+E enciende el Modo Estudio desde donde estés.
 ¿Quieres varias versiones de algo? Con `andromeda cabina nueva Mezcla --en-tomas CARPETA` el agente graba tomas y tú circulas la buena.
 `andromeda phantom on` manda todo el equipo por la red Tor. Si Tor se cae, nada sale.
 `andromeda tema lino` viste todo el equipo de cuero cosido, lino y latón; con `andromeda tema cosmico` vuelve la galaxia.
-`andromeda tema` enseña los temas que hay: la galaxia, cuero, metal, papel, cristal o neón.
-En los temas de cristal y consola, el fondo se mueve con tu puntero.
+`andromeda tema` enseña los temas que hay: la galaxia, cuero, metal, papel, cristal, neón y los dos de Mercury.
+`andromeda tema mercury` viste el equipo de tinta y oro; `andromeda tema mercury claro`, de pergamino.
+En los temas de cristal, consola y Mercury, el fondo se mueve con tu puntero.
 `andromeda tema fondo lluvia` cambia la galaxia por una lluvia de código con notas musicales.
 Las actualizaciones bajan solas y entran cuando reinicias. Nunca a media canción.
 Si una versión nueva sale mal, la anterior sigue ahí: elígela en el menú de arranque.

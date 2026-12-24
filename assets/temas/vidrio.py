@@ -139,7 +139,7 @@ class Vidrio(Piel):
         h.marco("tabframe-normal", [Capa(1, (0, 3, 3, 3), hoja), corona(0, (0, 4, 4, 4), 1, k), corona(1, (0, 3, 3, 3), 1, (luz, 0.40))], 40, 40, 5, centro="")
 
     def sombra_fuera(self, h, orilla, margen, r):
-        return self.con_luz(h, sombra_en_piezas(h, orilla, margen, r, self.sombra_menu), orilla, margen, r, .5)
+        return self.con_luz(h, sombra_en_piezas(h, orilla, margen, r, self.sombra_menu, self.color_sombra), orilla, margen, r, .5)
 
     def con_luz(self, h, cae, orilla, margen, r, talla=1.0):
         """La sombra y, si el tema es de neón, su resplandor."""
