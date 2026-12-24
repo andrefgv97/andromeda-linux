@@ -42,7 +42,7 @@ class Consola(Vidrio):
     letras = {"texto": "Red Hat Text", "titulos": "Chakra Petch", "ventana": "Chakra Petch"}
     borde_ventana = "Large"
     iconos = "Andromeda-Consola"
-    fondo_vivo = ("org.andromeda.capas", {"Material": "consola"})
+    fondo_vivo = ("org.andromeda.vivos", {"Escena": "anillos"})
     fondo_fijo = "AndromedaConsola"
     sonidos = "andromeda-consola"
     alto_dock = 72

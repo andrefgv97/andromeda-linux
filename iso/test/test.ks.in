@@ -106,7 +106,7 @@ if [[ -f ${autologin} ]]; then
         echo "=== ANDROMEDA-PRUEBA ESCRITORIO INICIO ==="
         echo "escritorio_plasmashell: $(pgrep -u prueba -x plasmashell >/dev/null && echo si || echo no)"
         echo "escritorio_tema_sistema: $(sed -n 's/^LookAndFeelPackage=//p' /etc/xdg/kdeglobals | head -n 1)"
-        echo "escritorio_fondo: $(grep -c 'org.andromeda.cosmos' "${casa}/.config/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null)"
+        echo "escritorio_fondo: $(grep -cE 'org\.andromeda\.(vivos|cosmos)' "${casa}/.config/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null)"
         echo "escritorio_paneles: $(grep -c '^plugin=org.kde.panel' "${casa}/.config/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null)"
         echo "escritorio_marca_tema: $(cat "${casa}/.local/state/andromeda/tema" 2>/dev/null || echo ninguna)"
         echo "escritorio_letras: $(fc-list : family 2>/dev/null | grep -cE '^(Syncopate|Tomorrow)')"

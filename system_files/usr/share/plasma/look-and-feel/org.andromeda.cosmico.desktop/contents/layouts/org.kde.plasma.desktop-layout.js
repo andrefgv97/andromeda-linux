@@ -66,8 +66,9 @@ dock.addWidget("org.kde.plasma.trash");
 const escritorios = desktops();
 for (let i = 0; i < escritorios.length; ++i) {
     const escritorio = escritorios[i];
-    escritorio.wallpaperPlugin = "org.andromeda.cosmos";
-    escritorio.currentConfigGroup = ["Wallpaper", "org.andromeda.cosmos", "General"];
+    escritorio.wallpaperPlugin = "org.andromeda.vivos";
+    escritorio.currentConfigGroup = ["Wallpaper", "org.andromeda.vivos", "General"];
+    escritorio.writeConfig("Escena", "galaxia");
     escritorio.writeConfig("Animacion", true);
 }
 

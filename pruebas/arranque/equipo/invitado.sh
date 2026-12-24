@@ -399,9 +399,19 @@ pkill -u "${quien}" -x konsole
 carpetas="$(como systemctl --user show-environment | sed -n 's/^XDG_CONFIG_DIRS=//p')"
 ajuste() { como env XDG_CONFIG_DIRS="${carpetas:-/var/home/${quien}/.config/kdedefaults:/etc/xdg}" kreadconfig6 --file "$1" --group "$2" --key "$3"; }
 paneles() { como busctl --user --no-pager --json=short call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s 'panels().forEach(p => print(p.location + "=" + p.height + " "))' | jq -r '.data[0]' | tr -d '\n'; }
-fondo() { como busctl --user --no-pager call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell wallpaper u 0 | grep -o 'org\.andromeda\.[a-z]*' | head -n 1; }
+fondo() { como busctl --user --no-pager --json=short call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell wallpaper u 0 | jq -r '.data[0] | [.wallpaperPlugin.data, .Escena.data // empty] | join(":")'; }
 vestido() { printf '%s|' "$(ajuste kdeglobals General font | cut -d, -f1)" "$(ajuste kdeglobals General ColorScheme)" "$(ajuste kdeglobals Icons Theme)" "$(ajuste kdeglobals KDE widgetStyle | sed 's/-dark//')" "$(ajuste kdeglobals Sounds Theme)" \
     "$(ajuste plasmarc Theme name)" "$(ajuste kwinrc org.kde.kdecoration2 theme)" "$(ajuste konsolerc 'Desktop Entry' DefaultProfile)" "$(fondo)" "$(paneles)"; }
+# Los demás fondos vivos de un tema, uno por uno: que se pongan y que Plasma no se queje de ninguno.
+sus_fondos() {
+    local escena
+    for escena in $(como env PYTHONPATH=/usr/share/andromeda/python python3 -B -c 'import sys; from andromeda import fondos; print(*[f["id"] for f in fondos.del_tema(sys.argv[1])[1:]])' "$1"); do
+        como systemd-run --user --quiet --collect --wait --pipe --slice=app.slice --setenv=LANG=es_MX.UTF-8 andromeda tema fondo "${escena}" >/run/fondo.txt 2>&1
+        sleep 3
+        dato fondo_puesto "${escena}=$(fondo)"
+        foto "8k-fondo-${escena}"
+    done
+}
 en_sesion dolphin "/var/home/${quien}"
 sleep 8
 dato tema_antes "$(vestido)"
@@ -414,11 +424,13 @@ dato tema_con "$(vestido)"
 # La tela de sus carpetas la pone un complemento: que Archivos lo haya abierto.
 dato tema_forro "$(find /usr/lib64/qt6/plugins/kf6/overlayicon -name andromeda_forro.so | wc -l) $(grep -c andromeda_forro "/proc/$(pgrep -u "${quien}" -x dolphin | head -n 1)/maps")"
 foto 8i-tema-lino
+sus_fondos lino
 for otro in $(jq -r .id /usr/share/andromeda/temas/*.json | grep -vxE 'cosmico|lino'); do
     como systemd-run --user --quiet --collect --wait --pipe --slice=app.slice --setenv=LANG=es_MX.UTF-8 andromeda tema "${otro}" >/run/tema.txt 2>&1
     sleep 8
     dato tema_otro "${otro}|$(vestido)"
     foto "8i-tema-${otro}"
+    sus_fondos "${otro}"
 done
 # Como lo hace Ajustes: Plasma cambia lo suyo, y lo demás se da cuenta solo.
 como systemd-run --user --quiet --collect --wait --slice=app.slice plasma-apply-lookandfeel --apply org.andromeda.cosmico.desktop >/dev/null 2>&1
@@ -428,6 +440,17 @@ dato tema_luego "$(vestido)"
 # shellcheck disable=SC2016  # «[$d]» va así: es la marca de KConfig
 dato tema_marcas "$(grep -c '\[\$d\]' "/var/home/${quien}/.config/kdeglobals" "/var/home/${quien}/.config/kwinrc" | tr '\n' ' ')"
 foto 8j-tema-cosmico
+sus_fondos cosmico
+# Uno de los que son de pura luz, moviéndose de verdad: aquí no hay tarjeta gráfica y lo dibuja el procesador.
+como andromeda tema fondo lluvia >/dev/null 2>&1
+como andromeda tema animacion on >/dev/null 2>&1
+sleep 12
+foto 8l-lluvia-viva-1
+sleep 2
+foto 8l-lluvia-viva-2
+como andromeda tema animacion auto >/dev/null 2>&1
+como andromeda tema fondo galaxia >/dev/null 2>&1
+dato fondos_quejas "$(journalctl -b --no-pager -o cat _UID="${uid}" 2>/dev/null | grep -E 'org\.andromeda\.vivos.*(Error|error|not defined|Cannot|Unable|failed)' | sort -u | head -c 700 | tr '\n' ' ')"
 pkill -u "${quien}" -x dolphin
 
 # ── Agujero Negro: el filtro de nombres, con SELinux puesto ──────────────────
@@ -990,8 +1013,7 @@ foto 8z1-cubo-canciones 3
 di pulsa ret                             # …y se entra en su primera cara
 espera 60 se_quito
 sleep 3
-dato repisa_entra "$(propia) fondo=$(como busctl --user --no-pager call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s \
-    'var d = desktopsForActivity(currentActivity())[0]; d.currentConfigGroup = ["Wallpaper", d.wallpaperPlugin, "General"]; print(d.wallpaperPlugin + " " + d.readConfig("Material"))' 2>&1 | cut -d'"' -f2)"
+dato repisa_entra "$(propia) fondo=$(fondo)"
 como sh -c 'echo "Am F C G" >"$1"/orbita.txt' - "/var/home/${quien}"
 en_sesion kwrite "/var/home/${quien}/orbita.txt"
 espera 40 abierta

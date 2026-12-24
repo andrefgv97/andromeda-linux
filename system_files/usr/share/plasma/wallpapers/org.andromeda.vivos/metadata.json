@@ -1,0 +1,21 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "",
+        "Description": "Animated wallpapers, three for each theme: code rain, a glass cochlea, a turntable, bubbles, quicksilver and more. They rest when a window covers them, on low battery and while you record.",
+        "Description[es]": "Fondos animados, tres por tema: lluvia de código, una cóclea de vidrio, un tocadiscos, burbujas, azogue y más. Descansan cuando una ventana los tapa, con poca batería y mientras grabas.",
+        "Icon": "andromeda-logo",
+        "Id": "org.andromeda.vivos",
+        "License": "GPL-2.0-or-later",
+        "Name": "Andromeda: Living Wallpapers",
+        "Name[es]": "Andromeda: fondos vivos",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

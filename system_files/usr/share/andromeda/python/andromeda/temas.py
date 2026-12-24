@@ -22,7 +22,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from . import comun
+from . import comun, fondos
 from .comun import t
 
 CARPETA = Path(os.environ.get("ANDROMEDA_TEMAS", "/usr/share/andromeda/temas"))
@@ -187,6 +187,17 @@ def poner(tema, fondo=None):
         return _seguir(True, fondo)
 
 
+def poner_fondo(ident):
+    """Pone ese fondo aquí, en la pantalla de bloqueo si lleva uno nuestro, y el tema puesto se acuerda de él."""
+    if not fondos.poner(ident):
+        return False
+    tema = next((x for x in lista() if x["id"] == puesto()), None)
+    if tema:
+        fondos.elegir(tema["id"], ident)
+        _bloqueo(tema)
+    return True
+
+
 def seguir():
     """Pone al día lo que Plasma no cambia por su cuenta. Si ya está al día, no hace nada."""
     with _turno():
@@ -219,7 +230,7 @@ def _seguir(forzar, fondo):
     _sonidos(tema)
     _terminal(tema)
     if tema:
-        _escritorio(tema, fondo)
+        _escritorio(tema, fondo, antes.get("id", ""))
         _bloqueo(tema)
     comun.escribir_json(marca, {"id": ident or "otro"})
     return True
@@ -306,8 +317,14 @@ def nombre_perfil(archivo):
     return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", archivo)
 
 
+def fondo_de(tema):
+    """{plugin, ajustes} del fondo que lleva ese tema: el que le eligieron, o el suyo."""
+    este = fondos.elegido(tema["id"])
+    return fondos.ajustes(este["id"]) if este else {k: tema["fondo"][k] for k in ("plugin", "ajustes")}
+
+
 GUION = """
-var tema = %s, forzar = %s, tocar = %s;
+var tema = %s, forzar = %s, tocar = %s, antes = "";
 var nuestro = /^org\\.andromeda\\./, foto = /\\/wallpapers\\/Andromeda[A-Za-z]*(\\/|$)/;
 // Solo el escritorio donde estás: las caras propias del Cubo son otras Actividades, cada una con su fondo.
 var d = desktopsForActivity(currentActivity());
@@ -320,6 +337,11 @@ for (var i = 0; tocar && i < d.length; ++i) {
         suya = p !== "org.kde.image" || (imagen !== "" && !foto.test(imagen));
     }
     if (suya && !forzar) continue;
+    if (p === tema.fondo.plugin) {
+        d[i].currentConfigGroup = ["Wallpaper", p, "General"];
+        antes = antes || String(d[i].readConfig("Escena", ""));
+        if (tema.mismo) continue;
+    }
     d[i].wallpaperPlugin = tema.fondo.plugin;
     d[i].currentConfigGroup = ["Wallpaper", tema.fondo.plugin, "General"];
     for (var k in tema.fondo.ajustes) d[i].writeConfig(k, tema.fondo.ajustes[k]);
@@ -337,14 +359,18 @@ for (var j = 0; j < b.length; ++j) {
 }
 // En puntos; crece si la letra del sistema es más grande que la de fábrica.
 function alto(n) { return 2 * Math.round(n * Math.max(1, gridUnit / 18) / 2); }
+print(antes);
 """
 
 
-def _escritorio(tema, fondo):
-    """El fondo y el alto del dock, si siguen siendo los nuestros."""
-    datos = {"fondo": tema["fondo"], "dock": tema["dock"], "docks": sorted({x["dock"] for x in lista()})}
-    guion = GUION % (json.dumps(datos), json.dumps(fondo is True), json.dumps(fondo is not False))
-    return _corre("busctl", "--user", "--no-pager", "call", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "s", guion)
+def _escritorio(tema, fondo, antes=""):
+    """El fondo y el alto del dock, si siguen siendo los nuestros. El tema que se va se acuerda del fondo que
+    tenía, aunque lo hayan elegido en los ajustes de Plasma."""
+    mismo = antes == tema["id"]
+    datos = {"fondo": fondo_de(tema), "mismo": mismo, "dock": tema["dock"], "docks": sorted({x["dock"] for x in lista()})}
+    tenia = fondos.plasma(GUION % (json.dumps(datos), json.dumps(fondo is True), json.dumps(fondo is not False)))
+    if tenia and fondos.hay(tenia.strip()):
+        fondos.elegir(antes, tenia.strip())
 
 
 def _bloqueo(tema):
@@ -353,7 +379,8 @@ def _bloqueo(tema):
     plugin, imagen = _leer("kscreenlockerrc", "Greeter", "WallpaperPlugin"), _leer("kscreenlockerrc", foto, "Image")
     if plugin and plugin != "org.kde.image" and not FONDO_NUESTRO.search(plugin) or imagen and not FOTO_NUESTRA.search(imagen):
         return
-    fondo, de_fabrica = tema["fondo"], tema["id"] == DE_FABRICA
+    fondo = fondo_de(tema)
+    de_fabrica = tema["id"] == DE_FABRICA and fondo == {k: tema["fondo"][k] for k in ("plugin", "ajustes")}
     _escribir("kscreenlockerrc", "Greeter", "WallpaperPlugin", None if de_fabrica else fondo["plugin"], avisa=False)
     for clave, valor in fondo["ajustes"].items():
         _escribir("kscreenlockerrc", ["Greeter", "Wallpaper", fondo["plugin"], "General"], clave, valor, avisa=False)
@@ -368,4 +395,6 @@ def nombre(tema):
 def resumen():
     """Lo que necesitan Despegue y el comando: los temas y cuál está puesto."""
     actual = puesto()
-    return {"puesto": actual, "temas": [{k: x.get(k) for k in ("id", "corto", "nombre", "descripcion", "global", "letras", "fondo")} | {"puesto": x["id"] == actual} for x in lista()]}
+    return {"puesto": actual, "temas": [
+        {k: x.get(k) for k in ("id", "corto", "nombre", "descripcion", "global", "letras", "fondo")}
+        | {"puesto": x["id"] == actual, "fondos": [{"id": f["id"], "nombre": f["nombre"], "vista": fondos.foto(f["id"])} for f in fondos.del_tema(x["id"])]} for x in lista()]}

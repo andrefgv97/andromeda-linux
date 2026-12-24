@@ -25,7 +25,7 @@ class Metal(Piel):
     letras = {"texto": "Hanken Grotesk", "titulos": "Bricolage Grotesque", "ventana": "Hanken Grotesk"}
     borde_ventana = "Large"
     iconos = "Andromeda-Metal"
-    fondo_vivo = ("org.andromeda.mesa", {"Material": "metal"})
+    fondo_vivo = ("org.andromeda.vivos", {"Escena": "metal"})
     fondo_fijo = "AndromedaMetal"
     sonidos = "andromeda-metal"
     alto_dock = 66

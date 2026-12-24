@@ -22,12 +22,11 @@ Item {
             return [];
         }
         const estado = despegue.estado;
-        const fondo = estado.fondo === "org.andromeda.lluvia" ? Estilo.t("lluvia de código y notas", "code and notes rain")
-                    : (estado.fondo === "org.andromeda.cosmos" ? Estilo.t("galaxia de Andrómeda", "Andromeda galaxy")
-                                                               : Estilo.t("el que elegiste", "the one you chose"));
+        const lengua = Estilo.espanol ? "es" : "en";
         const puesto = (estado.temas || []).find(x => x.id === estado.tema);
-        const tema = !puesto ? Estilo.t("el que elegiste, con ", "the one you chose, with ") + fondo
-                   : puesto.nombre[Estilo.espanol ? "es" : "en"] + (puesto.id === "cosmico" ? Estilo.t(", con ", ", with ") + fondo : "");
+        const fondo = ((puesto || { fondos: [] }).fondos || []).find(x => x.id === estado.fondo);
+        const tema = (puesto ? puesto.nombre[lengua] : Estilo.t("el que elegiste", "the one you chose"))
+                   + (fondo ? " · " + fondo.nombre[lengua] : "");
         const nombres = {
             "steam": "Steam", "com.heroicgameslauncher.hgl": "Heroic", "net.lutris.Lutris": "Lutris",
             "waydroid": "Waydroid", "org.kde.krita": "Krita", "org.blender.Blender": "Blender",

@@ -15,7 +15,8 @@ Want several versions of something? With `andromeda booth new Mixing --takes FOL
 `andromeda theme` shows the themes there are: the galaxy, leather, metal, paper, crystal, neon and the two from Mercury.
 `andromeda theme mercury` dresses the computer in ink and gold; `andromeda theme mercury light`, in parchment.
 In the crystal, console and Mercury themes, the wallpaper moves with your pointer.
-`andromeda theme wallpaper rain` swaps the galaxy for a rain of code and musical notes.
+Every theme has its own animated wallpapers: `andromeda theme wallpaper` lists them and `andromeda theme wallpaper next` puts up the next one.
+The code rain has a visitor: keep watching for a minute. If he catches the note, everything that falls turns into music.
 Updates download on their own and go in when you reboot. Never mid-song.
 If a new version goes wrong, the previous one is still there: pick it in the boot menu.
 On meteor shower nights, they fall on the wallpaper too. As many as you would see outside.

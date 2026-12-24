@@ -55,7 +55,7 @@ import unicodedata
 
 sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
 sys.dont_write_bytecode = True
-from andromeda import comun, cubo, cubos, propias, temas  # noqa: E402
+from andromeda import comun, cubo, cubos, fondos, propias, temas  # noqa: E402
 from andromeda.comun import Color, fila, t  # noqa: E402
 
 NOMBRES = {"paper": "papel", "desktop": "escritorio", "hoja": "papel", "estudio": "consola", "studio": "consola", "games": "juegos", "juego": "juegos", "phantom": "fantasma", "cabinas": "torre", "tower": "torre", "booths": "torre"}
@@ -158,7 +158,10 @@ def traje(pares, cara="mia-1"):
         if clave == "tema":
             valor = (temas.buscar(valor) or {"id": valor})["id"]
         elif clave == "fondo":
-            valor = valor if valor in propias.OTROS_FONDOS or "/" in valor or not valor else f"tema:{(temas.buscar(valor) or {'id': valor})['id']}"
+            # Uno de la galería, por su nombre; el primero de un tema, por el del tema; o una foto suya.
+            if valor and "/" not in valor and valor not in propias.OTROS_FONDOS:
+                este = fondos.buscar(valor) if not temas.buscar(valor) or fondos.hay(valor) else None
+                valor = este["id"] if este else propias.de_hoy(f"tema:{(temas.buscar(valor) or {'id': valor})['id']}")
             valor = os.path.abspath(os.path.expanduser(valor)) if "/" in valor else valor
         elif clave == "recuerda":
             valor = valor.lower() in SI

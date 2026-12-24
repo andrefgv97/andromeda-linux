@@ -25,6 +25,9 @@ path = [
     "system_files/usr/share/andromeda/caras/fantasma/retrato-*.webp",
     "system_files/usr/share/andromeda/saludo/*.ansi",
     "system_files/usr/share/wallpapers/AndromedaMirador/**",
+    # La lluvia de código: Sudo cuadro por cuadro, y las fotos donde sale.
+    "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/lluvia/sudo.webp",
+    "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/*/lluvia*.jpg",
     # Fotos del escritorio: Sudo saluda en la terminal o se asoma en la ventana.
     "assets/fotos/*.jpg",
     "assets/temas/vistas/*.jpg",
@@ -41,6 +44,7 @@ path = [
     "assets/temas/sigilo/**",
     "assets/temas/vistas/mercury*.jpg",
     "system_files/usr/share/plasma/wallpapers/org.andromeda.capas/contents/images/sigilo-*.webp",
+    "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/*/sigilo*.jpg",
     "system_files/usr/share/plasma/look-and-feel/org.andromeda.mercury*.desktop/contents/previews/*",
     "system_files/usr/share/wallpapers/AndromedaMercury*/**",
     "system_files/usr/lib64/qt6/qml/org/andromeda/estilo/mercury*/metronomo*.png",

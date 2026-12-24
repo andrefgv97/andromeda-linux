@@ -30,9 +30,9 @@
     "ventana": "Alegreya Sans Andromeda"
   },
   "fondo": {
-    "plugin": "org.andromeda.capas",
+    "plugin": "org.andromeda.vivos",
     "ajustes": {
-      "Material": "mercury"
+     "Escena": "sigilo"
     },
     "fijo": "AndromedaMercury"
   },

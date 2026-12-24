@@ -18,7 +18,7 @@ class MercuryClaro(Azogue):
     descripcion = {"es": "Pergamino y marfil, con filetes de oro viejo y el sigilo de Alchemia Arcana", "en": "Parchment and ivory, with old gold fillets and the Alchemia Arcana sigil"}
     oscuro, de_dia = False, True
     iconos = "Andromeda-MercuryClaro"
-    fondo_vivo = ("org.andromeda.capas", {"Material": "mercuryclaro"})
+    fondo_vivo = ("org.andromeda.vivos", {"Escena": "sigilo-dia"})
     fondo_fijo = "AndromedaMercuryClaro"
     sonidos = "andromeda-mercuryclaro"
 

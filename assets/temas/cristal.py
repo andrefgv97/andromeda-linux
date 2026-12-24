@@ -22,7 +22,7 @@ class Cristal(Vidrio):
     letras = {"texto": "Instrument Sans", "titulos": "Instrument Serif", "ventana": "Instrument Sans"}
     borde_ventana = "Large"
     iconos = "Andromeda-Cristal"
-    fondo_vivo = ("org.andromeda.capas", {"Material": "cristal"})
+    fondo_vivo = ("org.andromeda.vivos", {"Escena": "laminas"})
     fondo_fijo = "AndromedaCristal"
     sonidos = "andromeda-cristal"
     alto_dock = 68

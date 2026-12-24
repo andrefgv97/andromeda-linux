@@ -13,7 +13,7 @@ from PIL import Image
 
 from apoyo import RAIZ, CasaDePrueba, cargar
 
-from andromeda import comun, temas
+from andromeda import comun, fondos, temas
 
 COMPARTIDO = RAIZ / "usr/share"
 FORROS = COMPARTIDO / "andromeda/forros"
@@ -237,6 +237,10 @@ class Cambiar(unittest.TestCase):
             parche = mock.patch.object(temas, nombre, side_effect=falso)
             parche.start()
             self.addCleanup(parche.stop)
+        self.tenia = ""             # la escena que Plasma dice que había
+        parche = mock.patch.object(fondos, "plasma", side_effect=lambda guion: (self.ordenes.append(["evaluateScript", guion]), self.tenia)[1])
+        parche.start()
+        self.addCleanup(parche.stop)
 
     def corre(self, *orden, **_):
         self.ordenes.append([str(x) for x in orden])
@@ -262,14 +266,14 @@ class Cambiar(unittest.TestCase):
         self.assertEqual(self.puestos["kdeglobals", "Theme"], "andromeda-lino")
         self.assertEqual(self.puestos["konsolerc", "DefaultProfile"], "AndromedaLino.profile")
         self.assertIs(self.puestos["kwinrc", "BorderSizeAuto"], False)
-        self.assertEqual((self.puestos["kscreenlockerrc", "WallpaperPlugin"], self.puestos["kscreenlockerrc", "Material"]), ("org.andromeda.mesa", "lino"))
+        self.assertEqual((self.puestos["kscreenlockerrc", "WallpaperPlugin"], self.puestos["kscreenlockerrc", "Escena"]), ("org.andromeda.vivos", "lino"))
         self.assertEqual((temas.config() / "Kvantum/kvantum.kvconfig").read_text(), "[General]\ntheme=AndromedaLino\n")
-        self.assertIn("org.andromeda.mesa", self.guion())
+        self.assertIn('{"Escena": "lino"}', self.guion())
         self.assertTrue(temas.poner(temas.buscar("cosmico")))
-        self.assertIn("org.andromeda.cosmos", self.guion())
+        self.assertIn('{"Escena": "galaxia"}', self.guion())
         self.assertEqual((temas.config() / "Kvantum/kvantum.kvconfig").read_text(), "[General]\ntheme=AndromedaCosmico\n")
         self.puestos.pop(("kdeglobals", "widgetStyle"))         # con este se les pide a las apps que se vistan otra vez
-        self.puestos.pop(("kscreenlockerrc", "Material"))       # el ajuste de un fondo que ya no está
+        self.puestos.pop(("kscreenlockerrc", "Escena"))         # el ajuste de un fondo que ya no está
         self.assertEqual(self.puestos, {})
 
     def test_seguir_no_repite_el_trabajo(self):
@@ -295,7 +299,34 @@ class Cambiar(unittest.TestCase):
         self.puestos["kscreenlockerrc", "Image"] = "file:///usr/share/wallpapers/AndromedaLino/"
         temas.poner(temas.buscar("papel"))
         self.assertNotIn(("kscreenlockerrc", "Image"), self.puestos)
-        self.assertEqual(self.puestos["kscreenlockerrc", "WallpaperPlugin"], "org.andromeda.mesa")
+        self.assertEqual((self.puestos["kscreenlockerrc", "WallpaperPlugin"], self.puestos["kscreenlockerrc", "Escena"]), ("org.andromeda.vivos", "papel"))
+
+    def test_cada_tema_se_acuerda_de_su_fondo(self):
+        temas.poner(temas.buscar("consola"))
+        self.assertIn('{"Escena": "anillos"}', self.guion())
+        # Lo eligió en los ajustes de Plasma: el tema se entera al irse.
+        self.tenia = "oido"
+        temas.poner(temas.buscar("lino"))
+        self.assertEqual(fondos.elegidos(), {"consola": "oido"})
+        self.tenia = "lino"
+        temas.poner(temas.buscar("consola"))
+        self.assertIn('{"Escena": "oido"}', self.guion())
+        self.assertEqual(self.puestos["kscreenlockerrc", "Escena"], "oido", "y la pantalla de bloqueo, también")
+        # De vuelta al de fábrica no queda nada anotado.
+        self.tenia = "anillos"
+        temas.poner(temas.buscar("cosmico"))
+        self.assertEqual(fondos.elegidos(), {})
+
+    def test_elegir_un_fondo(self):
+        temas.poner(temas.buscar("cosmico"))
+        self.assertNotIn(("kscreenlockerrc", "WallpaperPlugin"), self.puestos)
+        self.assertTrue(temas.poner_fondo("lluvia"))
+        self.assertEqual(fondos.elegidos(), {"cosmico": "lluvia"})
+        self.assertEqual((self.puestos["kscreenlockerrc", "WallpaperPlugin"], self.puestos["kscreenlockerrc", "Escena"]), ("org.andromeda.vivos", "lluvia"))
+        self.assertFalse(temas.poner_fondo("no existe"))
+        temas.poner_fondo("galaxia")
+        self.assertEqual(fondos.elegidos(), {})
+        self.assertNotIn(("kscreenlockerrc", "WallpaperPlugin"), self.puestos)
 
     def test_a_un_tema_ajeno_se_le_deja_en_paz(self):
         self.corre("plasma-apply-lookandfeel", "--apply", "org.kde.breeze.desktop")

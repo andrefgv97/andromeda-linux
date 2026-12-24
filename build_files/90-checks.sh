@@ -164,6 +164,22 @@ hoyo=/usr/share/wallpapers/AndromedaAgujero
 [[ "$(find "${ROOT}${lluvia}/contents/images" -name 'tira-[0-9][0-9].png' -size +1k | wc -l)" -eq 24 ]]
 [[ "$(find "${ROOT}${lluvia}/contents/images" -name 'tira-[0-9][0-9]@2x.png' -size +1k | wc -l)" -eq 24 ]]
 grep -q '<entry name="PausarSinAceleracion" type="Bool">' "${ROOT}${lluvia}/contents/config/main.xml"
+# Fondos vivos: cada uno del catálogo tiene su escena, su miniatura y, si es de pura luz, la foto que se ve
+# sin tarjeta gráfica; y cada tema trae puesto uno suyo.
+vivos="${ROOT}/usr/share/plasma/wallpapers/org.andromeda.vivos"
+[[ "$(jq -r '.KPlugin.Id' "${vivos}/metadata.json")" == org.andromeda.vivos ]]
+catalogo="$(sed -n '/^var todos = \[$/,/^\];$/p' "${vivos}/contents/ui/fondos.js" | sed '1s/.*/[/; $s/.*/]/')"
+[[ "$(jq length <<<"${catalogo}")" -ge 11 ]]
+while IFS=$'\t' read -r id escena luz foto; do
+    [[ -s "${vivos}/contents/ui/escenas/${escena}.qml" && -s "${vivos}/contents/images/chicas/${id}.jpg" ]]
+    if [[ "${luz}" == true ]]; then [[ -s "${vivos}/contents/images/fijos/${id}.jpg" ]]; else [[ -d "${ROOT}/usr/share/wallpapers/${foto}" ]]; fi
+done < <(jq -r '.[] | [.id, .escena, .luz, .foto] | @tsv' <<<"${catalogo}")
+for tema in "${ROOT}"/usr/share/andromeda/temas/*.json; do
+    jq -e --argjson todos "${catalogo}" '. as $t | $t.fondo.plugin == "org.andromeda.vivos" and any($todos[]; .id == $t.fondo.ajustes.Escena and .tema == $t.id)' "${tema}" >/dev/null
+done
+while read -r sombra; do
+    [[ -s "${vivos}/contents/${sombra}" ]]
+done < <(grep -rhoE 'sombras/[a-z]+\.(frag|vert)\.qsb' "${vivos}/contents/ui" | sort -u)
 # Widgets de Andromeda: sus paquetes son válidos y cada módulo QML que importan existe.
 estilo=/usr/lib64/qt6/qml/org/andromeda/estilo
 for archivo in qmldir Estilo.qml Tarjeta.qml Boton.qml Medidor.qml Interruptor.qml Escenario.qml Ordenes.qml Letra.qml letra.js tarjeta.png tarjeta@2x.png \

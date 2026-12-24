@@ -15,7 +15,8 @@ Meta+Mayús+E enciende el Modo Estudio desde donde estés.
 `andromeda tema` enseña los temas que hay: la galaxia, cuero, metal, papel, cristal, neón y los dos de Mercury.
 `andromeda tema mercury` viste el equipo de tinta y oro; `andromeda tema mercury claro`, de pergamino.
 En los temas de cristal, consola y Mercury, el fondo se mueve con tu puntero.
-`andromeda tema fondo lluvia` cambia la galaxia por una lluvia de código con notas musicales.
+Cada tema trae sus fondos animados: `andromeda tema fondo` los enseña y `andromeda tema fondo siguiente` pone el que sigue.
+En la lluvia de código hay visita: quédate mirando un minuto. Si atrapa la nota, todo lo que llueve se vuelve música.
 Las actualizaciones bajan solas y entran cuando reinicias. Nunca a media canción.
 Si una versión nueva sale mal, la anterior sigue ahí: elígela en el menú de arranque.
 Las noches de lluvia de estrellas, en el fondo también caen. Tantas como verías afuera.

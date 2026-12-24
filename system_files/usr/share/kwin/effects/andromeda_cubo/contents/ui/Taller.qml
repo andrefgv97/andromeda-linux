@@ -354,7 +354,7 @@ Item {
                         Estampa {
                             required property var modelData
                             width: (losFondos.width - 2 * losFondos.spacing) / 3
-                            vista: modelData.vista || (efecto.datos.fondos.find((x) => taller.cara && x.id === "tema:" + taller.cara.tema) || { vista: "" }).vista
+                            vista: modelData.vista || (efecto.datos.fondos.find((x) => taller.cara && x.tema === taller.cara.tema) || { vista: "" }).vista
                             nombre: modelData.nombre
                             puesta: taller.propia && taller.cara.fondo === modelData.id
                             onTocada: taller.vestir({ fondo: modelData.id })

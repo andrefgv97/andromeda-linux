@@ -30,9 +30,9 @@
     "ventana": "Noto Sans"
   },
   "fondo": {
-    "plugin": "org.andromeda.mesa",
+    "plugin": "org.andromeda.vivos",
     "ajustes": {
-      "Material": "lino"
+     "Escena": "lino"
     },
     "fijo": "AndromedaLino"
   },
