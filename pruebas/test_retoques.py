@@ -2,6 +2,7 @@
 la lleva a un escritorio con otro tema y la trae de regreso. Lo que ponemos nosotros no cuenta como suyo."""
 
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 from apoyo import CasaDePrueba
@@ -59,9 +60,14 @@ class Retoques(unittest.TestCase):
         hojas = comun.carpeta_datos().parent / "color-schemes"
         hojas.mkdir(parents=True)
         (hojas / "AndromedaCosmico.colors").write_text(HOJA)
-        parche = mock.patch.object(temas, "_corre", lambda *orden, **_: self.ordenes.append([str(x) for x in orden]))
+        self.contesta = 0
+        parche = mock.patch.object(temas, "_corre", self.corre)
         parche.start()
         self.addCleanup(parche.stop)
+
+    def corre(self, *orden, **_):
+        self.ordenes.append([str(x) for x in orden])
+        return SimpleNamespace(returncode=self.contesta, stdout="")
 
     def poner(self, **archivos):
         for nombre, texto in archivos.items():
@@ -90,6 +96,15 @@ class Retoques(unittest.TestCase):
         self.assertIn(["plasma-apply-cursortheme", "Breeze_Light"], self.ordenes)
         self.assertIn(["/usr/libexec/plasma-changeicons", "breeze-dark"], self.ordenes)
         self.assertTrue(any("refreshFonts" in o for o in self.ordenes))
+
+    def test_si_la_herramienta_no_puede_no_se_pierde(self):
+        """Las de KDE necesitan la pantalla: si una se cae, el ajuste se escribe tal cual."""
+        self.poner(kdeglobals=LIMPIO + "\n[Icons]\nTheme=breeze-dark\n", kcminputrc="[Mouse]\ncursorTheme=Breeze_Light\n")
+        retoques.guardar(COSMICO)
+        self.contesta = -6
+        self.assertTrue(retoques.devolver(COSMICO))
+        puestos = {(o[2], o[4], o[6]): o[-1] for o in self.ordenes if o[0] == "kwriteconfig6"}
+        self.assertEqual(puestos, {("kdeglobals", "Icons", "Theme"): "breeze-dark", ("kcminputrc", "Mouse", "cursorTheme"): "Breeze_Light"})
 
     def test_cada_tema_los_suyos_y_se_olvidan_si_ya_no_estan(self):
         self.poner(kdeglobals=SUYO)

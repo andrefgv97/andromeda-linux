@@ -124,9 +124,8 @@ def devolver(paquete):
         _poner_colores(suyos["colores"])
     for archivo, grupo, clave, valor in suyos["ajustes"]:
         herramienta = HERRAMIENTAS.get((archivo, grupo, clave))
-        if herramienta:
-            temas._corre(herramienta, valor)
-        else:
+        hecho = herramienta and temas._corre(herramienta, valor)
+        if not hecho or hecho.returncode:  # las que no tienen herramienta, y la que la suya no haya podido poner
             temas._escribir(archivo, grupo, clave, valor)
     # Para que lo estrenen las apps abiertas: los colores (0), la letra (1) y el estilo (2).
     for que in ("0", "1", "2"):
