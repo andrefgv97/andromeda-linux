@@ -24,11 +24,14 @@ import dbus
 from dbus.mainloop.glib import DBusGMainLoop
 
 from . import comun, constelaciones, propias, temas, ventanas
+from .comun import t
 
 ESPERA = 25                               # segundos para que aparezcan las ventanas de una cara
 UNA_Y_OTRA = 0.9                          # entre una app y la siguiente
 PASO = 0.7
-NUESTRO = "andromeda-cubo"                # el ícono de las Actividades que hace el Cubo
+ICONO = "andromeda-cubo"
+# Así se reconocen las Actividades que hace el Cubo. El ícono no basta: cualquiera lo puede escoger para la suya.
+SENAS = ("Un escritorio de tu Cubo", "A desktop of your Cube")
 
 FONDO = """
 var d = desktopsForActivity(%s), f = %s;
@@ -57,12 +60,13 @@ class Actividades:
 
     def crear(self, nombre):
         ident = str(self.di.AddActivity(nombre, signature="s", timeout=8))
-        self.di.SetActivityIcon(ident, NUESTRO, signature="ss", timeout=5)
+        self.di.SetActivityIcon(ident, ICONO, signature="ss", timeout=5)
+        self.di.SetActivityDescription(ident, t(*SENAS), signature="ss", timeout=5)
         return ident
 
     def es_de_una_cara(self, ident):
-        """La hizo el Cubo, aunque su cara ya se haya vaciado: se le reconoce por el ícono, que no usa nadie más."""
-        return bool(propias.por_actividad(ident)) or str(self.di.ActivityIcon(ident, signature="s", timeout=5)) == NUESTRO
+        """La hizo el Cubo, aunque su cara ya se haya vaciado."""
+        return bool(propias.por_actividad(ident)) or str(self.di.ActivityDescription(ident, signature="s", timeout=5)) in SENAS
 
     def de_siempre(self, prefiere=""):
         """El escritorio que no es de ninguna cara: ese de donde venías o, si ya no está, el primero que haya."""
@@ -72,6 +76,8 @@ class Actividades:
     def nombrar(self, ident, nombre):
         if str(self.di.ActivityName(ident, signature="s", timeout=5)) != nombre:
             self.di.SetActivityName(ident, nombre, signature="ss", timeout=5)
+        if str(self.di.ActivityDescription(ident, signature="s", timeout=5)) not in SENAS:
+            self.di.SetActivityDescription(ident, t(*SENAS), signature="ss", timeout=5)
 
     def ir(self, ident):
         """Pasa a ella y espera a estar ahí."""
@@ -169,7 +175,7 @@ class Memoria:
         except (ventanas.SinVentanas, dbus.DBusException):
             return
         ahora = [[v[k] for k in ("id", "titulo", "geo", "max", "min")] for v in hay]
-        if ahora == self.visto:
+        if ahora == self.visto or se_cierra():
             return
         # Si de pronto falta más de la mitad, quizá se está apagando el equipo: se espera a verlo dos veces.
         if not self.duda and len(hay) * 2 < len(propias.ventanas(self.cara)):
@@ -275,6 +281,14 @@ def quitar(cuales):
             if sin_cara and ident != actividades.actual():
                 actividades.quitar(ident)
     return True
+
+
+def se_cierra():
+    """¿Plasma está cerrando la sesión? Entonces las ventanas que faltan no las cerró la persona."""
+    try:
+        return bool(dbus.SessionBus().call_blocking("org.kde.ksmserver", "/KSMServer", "org.kde.KSMServerInterface", "isShuttingDown", "", (), timeout=2))
+    except dbus.DBusException:
+        return False
 
 
 def se_apaga():

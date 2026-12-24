@@ -218,16 +218,17 @@ class Plasma:
     """Las Actividades y lo que Plasma pone en cada una, en la memoria."""
 
     def __init__(self):
-        self.hay = {A % 1: ["Por omisión", ""]}
+        self.hay, self.senas, self.cierra = {A % 1: ["Por omisión", ""]}, {}, False
         self.aqui, self.tema, self.fondos, self.ventanas, self.pasos, self.tarda, self.sesion = A % 1, "lino", {}, [], [], 0, "running"
 
     # Lo que usa mudanza.py de org.kde.ActivityManager.
     def CurrentActivity(self, **_): return self.aqui                                     # noqa: N802
     def ListActivities(self, **_): return list(self.hay)                                 # noqa: N802
     def ActivityName(self, a, **_): return self.hay[a][0]                                # noqa: N802
-    def ActivityIcon(self, a, **_): return self.hay[a][1]                                # noqa: N802
+    def ActivityDescription(self, a, **_): return self.senas.get(a, "")                   # noqa: N802
     def SetActivityName(self, a, nombre, **_): self.hay[a][0] = nombre                   # noqa: N802
     def SetActivityIcon(self, a, icono, **_): self.hay[a][1] = icono                     # noqa: N802
+    def SetActivityDescription(self, a, texto, **_): self.senas[a] = texto               # noqa: N802
     def SetCurrentActivity(self, a, **_): self.aqui = a if a in self.hay else self.aqui  # noqa: N802
 
     def AddActivity(self, nombre, **_):                                                  # noqa: N802
@@ -288,7 +289,7 @@ class Mudanza(ConCasa):
         for donde, que, por in ((mudanza, "Actividades", Actividades), (mudanza.subprocess, "run", guion), (mudanza.subprocess, "Popen", abre), (temas, "poner", poner), (temas, "seguir", lambda *_: True),
                                 (temas, "puesto", lambda: plasma.tema if any(x["id"] == plasma.tema for x in temas.lista()) else None), (temas, "paquete", lambda: f"global.{plasma.tema}"),
                                 (ventanas, "Ventanas", lambda *_: plasma), (mudanza, "PASO", 0), (mudanza, "UNA_Y_OTRA", 0), (mudanza.time, "sleep", lambda s: None),
-                                (mudanza.constelaciones, "Menu", self.menu), (mudanza, "ESPERA", 2)):
+                                (mudanza.constelaciones, "Menu", self.menu), (mudanza, "ESPERA", 2), (mudanza, "se_cierra", lambda: plasma.cierra)):
             self.cambios.enter_context(mock.patch.object(donde, que, por))
         cubos.agregar()
         self.una = cubos.estrenar("2", 0, nombre="Una", tema="papel")
@@ -316,7 +317,7 @@ class Mudanza(ConCasa):
     def test_ir_y_volver(self):
         self.plasma.tarda = 3                    # Plasma se toma su tiempo en hacer un escritorio nuevo
         donde, tema = self.ir(self.una)
-        self.assertEqual((self.plasma.hay[donde], tema), (["Una", mudanza.NUESTRO], "papel"))
+        self.assertEqual((self.plasma.hay[donde], tema), (["Una", mudanza.ICONO], "papel"))
         self.assertEqual(self.plasma.fondos, {donde: "papel"}, "solo el suyo")
         self.assertEqual(propias.leer(self.una)["actividad"], donde)
         self.assertEqual(self.ir("escritorio"), (A % 1, "lino"))
@@ -366,6 +367,13 @@ class Mudanza(ConCasa):
         cubos.vaciar(self.una)
         mudanza.quitar([])
         self.assertEqual(set(self.plasma.hay), {A % 1, A % 5})
+
+    def test_una_tuya_con_el_icono_del_cubo_sigue_siendo_tuya(self):
+        self.plasma.hay[A % 1][1] = self.plasma.hay.setdefault(A % 5, ["Trabajo", ""])[1] = mudanza.ICONO
+        self.ir(self.una)
+        self.assertEqual(self.ir("escritorio"), (A % 1, "lino"), "si no la reconociera, te dejaría adentro")
+        mudanza.quitar(cubos.vaciar(self.una))
+        self.assertEqual(set(self.plasma.hay), {A % 1, A % 5}, "y no la quita")
 
     def test_cambiarse_por_fuera(self):
         """Con Meta + Tab, cuando esto corre ya estás del otro lado."""
@@ -447,6 +455,10 @@ class Mudanza(ConCasa):
             memoria.apuntar()
             self.assertEqual(guarda.call_count, 1, "sin cambios no se escribe nada")
             self.plasma.ventanas = self.plasma.ventanas[:2]
+            self.plasma.cierra = True               # se está cerrando la sesión: la que falta no la cerraste tú
+            memoria.apuntar()
+            self.assertEqual((guarda.call_count, len(self.apuntadas())), (1, 3))
+            self.plasma.cierra = False
             memoria.apuntar()
             self.assertEqual((guarda.call_count, self.apuntadas()), (2, ["notas", "radio"]))
             # Las cerró todas: a la segunda se le cree.
@@ -468,7 +480,7 @@ from gi.repository import GLib
 DBusGMainLoop(set_as_default=True)
 bus = dbus.SessionBus()
 N = "org.kde.ActivityManager.Activities"
-hay, aqui = {"de-siempre": ["Por omisión", ""]}, ["de-siempre"]
+hay, senas, aqui = {"de-siempre": ["Por omisión", ""]}, {}, ["de-siempre"]
 class Actividades(dbus.service.Object):
     @dbus.service.method(N, out_signature="s")
     def CurrentActivity(self): return aqui[0]
@@ -477,11 +489,13 @@ class Actividades(dbus.service.Object):
     @dbus.service.method(N, in_signature="s", out_signature="s")
     def ActivityName(self, a): return hay[a][0]
     @dbus.service.method(N, in_signature="s", out_signature="s")
-    def ActivityIcon(self, a): return hay[a][1]
+    def ActivityDescription(self, a): return senas.get(a, "")
     @dbus.service.method(N, in_signature="ss")
     def SetActivityName(self, a, x): hay[a][0] = x
     @dbus.service.method(N, in_signature="ss")
     def SetActivityIcon(self, a, x): hay[a][1] = x
+    @dbus.service.method(N, in_signature="ss")
+    def SetActivityDescription(self, a, x): senas[a] = x
     @dbus.service.method(N, in_signature="s", out_signature="b")
     def SetCurrentActivity(self, a): aqui[0] = a; return True
     @dbus.service.method(N, in_signature="s", out_signature="s")
