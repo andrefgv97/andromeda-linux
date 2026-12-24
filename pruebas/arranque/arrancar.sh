@@ -21,12 +21,12 @@ destino="${publicada:-ghcr.io/andrefgv97/andromeda:testing}"
 repo="${destino#*/}"
 repo="${repo%:*}"
 # Docker Hub a veces contesta 403 o que ya fueron muchas; hay una copia en el espejo de Google.
-imagen=""
+programa_registro=""
 for lugar in docker.io/library mirror.gcr.io/library docker.io/library; do
-    podman pull -q "${lugar}/registry:2" >/dev/null && imagen="${lugar}/registry:2" && break
+    podman pull -q "${lugar}/registry:2" >/dev/null && programa_registro="${lugar}/registry:2" && break
     sleep 5
 done
-podman run -d --rm --name andromeda-registro --network host -e "REGISTRY_HTTP_ADDR=${registro}" "${imagen:?no se pudo bajar el registro de prueba}" >/dev/null
+podman run -d --rm --name andromeda-registro --network host -e "REGISTRY_HTTP_ADDR=${registro}" "${programa_registro:?no se pudo bajar el registro de prueba}" >/dev/null
 trap 'podman stop -t 2 andromeda-registro >/dev/null' EXIT
 for _ in {1..50}; do
     curl -fs "http://${registro}/v2/" >/dev/null && break
