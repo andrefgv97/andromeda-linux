@@ -1,0 +1,22 @@
+"""Compara mis nombres con los del guion de t2linux, archivo por archivo."""
+import hashlib, sys, tarfile
+import firmware_apple as f
+suma = lambda d: hashlib.sha256(d).hexdigest()[:16]
+suyos = {}
+with tarfile.open("/w/suyo.tar") as t:
+    for x in t:
+        suyos[x.name] = suma(t.extractfile(x.name).read())
+mios = {n: suma(c) for n, c in f.renombrar(f.de_carpeta(sys.argv[1])).items()}
+print(len(suyos), "suyos;", len(mios), "míos")
+print("solo suyos:", sorted(suyos.keys() - mios.keys())[:40])
+print("solo míos:", sorted(mios.keys() - suyos.keys())[:40])
+print("distintos:", [n for n in suyos.keys() & mios.keys() if suyos[n] != mios[n]][:40])
+for n in sorted(mios):
+    print("  ", n)
+total = sum(len(c) for c in f.renombrar(f.de_carpeta(sys.argv[1])).values())
+print(f"{total/1e6:.1f} MB")
+# Ida y vuelta por un .tar.gz, como lo deja el guion de macOS.
+import subprocess
+subprocess.run(["tar", "-czf", "/w/crudo.tar.gz", "-C", sys.argv[1], "wifi", "bluetooth"], check=True)
+otra = {n: suma(c) for n, c in f.renombrar(f.de_archivo("/w/crudo.tar.gz")).items()}
+print("por el .tar.gz:", "igual" if otra == mios else "DISTINTO")

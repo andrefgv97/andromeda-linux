@@ -29,14 +29,10 @@ jobs:
           print(ruta, f"{time.time() - empieza:.0f} s")
           PY
           ls -la /w; file /w/recuperacion.dmg
-      - name: Qué trae
+      - name: Sacar solo el firmware y compararlo
         run: |
-          cd /w
-          7z l recuperacion.dmg | head -60
-          echo ------
-          7z l -ba -slt recuperacion.dmg | grep '^Path = ' | grep -i firmware | head -400
-      - name: Sacar solo el firmware
-        run: |
-          cd /w
-          time 7z x -y -ofw recuperacion.dmg -ir'!*usr/share/firmware/*' | tail -15
-          find fw | head -60; du -sh fw
+          d="$PWD"; cd /w
+          time 7z x -y -ofw recuperacion.dmg -ir'!*usr/share/firmware/*' | tail -5
+          fw="/w/fw/macOS Base System/usr/share/firmware"
+          python3 "$d/de_t2linux.py" "$fw" /w/suyo.tar
+          python3 "$d/compara.py" "$fw"
