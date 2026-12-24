@@ -30,7 +30,7 @@ import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 
-from . import cabinas, comun, cursores, ei, ocupado, tomas, wayland
+from . import cabinas, comun, cursores, ei, encargos, ocupado, tomas, wayland
 from .comun import t
 
 BUS_PRIVADO = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
@@ -60,6 +60,7 @@ class Servicio(dbus.service.Object):
         self.x, self.y = self.ancho / 2, self.alto / 2
         self.control = "agente"
         self.pausa = ""                      # "", "persona" o "grabando"
+        self.piloto_quieto = False
         self.lista = False
         self.nodo = self.serie = 0
         self.actividad = 0.0
@@ -592,8 +593,17 @@ class Servicio(dbus.service.Object):
         if motivo != self.pausa:
             self.pausa = motivo
             cabinas.sistema("freeze" if motivo else "thaw", cabinas.ambito(self.nombre))
+            self.cuidar_piloto()
             self.publicar()
         return {"listo": True, "pausa": self.pausa}
+
+    def cuidar_piloto(self):
+        """El agente que despertó un encargo se congela con la cabina, y también mientras la persona tiene
+        el control: así no gasta preguntando si ya puede seguir."""
+        quieto = bool(self.pausa) or self.control == "persona"
+        if quieto != self.piloto_quieto:
+            self.piloto_quieto = quieto
+            cabinas.sistema("freeze" if quieto else "thaw", encargos.unidad_piloto(self.nombre))
 
     def poner_control(self, quien):
         if quien != self.control:
@@ -601,6 +611,7 @@ class Servicio(dbus.service.Object):
             self.control = quien
             if quien == "persona" and self.pausa:
                 self.poner_pausa("")         # congelada no respondería
+            self.cuidar_piloto()
             self.publicar()
         return {"listo": True, "control": self.control}
 

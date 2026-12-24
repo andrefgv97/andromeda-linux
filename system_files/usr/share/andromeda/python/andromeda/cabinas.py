@@ -248,6 +248,8 @@ def solo(nombre):
 
 
 def cerrar(nombre):
+    from . import encargos
+    encargos.se_cierra(nombre)
     # Las apps congeladas no reciben la señal de cierre: primero se descongelan.
     sistema("thaw", ambito(nombre))
     sistema("stop", unidad(nombre))

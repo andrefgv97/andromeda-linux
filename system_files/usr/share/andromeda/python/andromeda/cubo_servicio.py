@@ -32,13 +32,14 @@ import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 
-from . import cerrojos, comun, consola, cubo, estudio, hojas, juegos, mando, prestado
+from . import cerrojos, comun, consola, cubo, estudio, hojas, juegos, mando, prestado, torre
 
 PACIENCIA = 25                            # segundos sin caras ni preguntas para irse a dormir
 PERFILES = {"ahorro": "power-saver", "toda": "performance"}
 PAPEL = f"{cubo.NOMBRE_BUS}.Papel"
 JUEGOS = f"{cubo.NOMBRE_BUS}.Juegos"
 FANTASMA = f"{cubo.NOMBRE_BUS}.Fantasma"
+TORRE = f"{cubo.NOMBRE_BUS}.Torre"
 
 
 def propia(bus):
@@ -157,12 +158,16 @@ class Servicio(dbus.service.Object):
         self.estancia = None
         self.companias = {}              # las ventanas de la cara, y quién vigila a cada una
         self.mandos = mando.Mandos(self.Boton)
+        self.vigia, self.vista = None, ""
         self.bucle = GLib.MainLoop()
         self.dormir = 0
 
     # ── Entrar y salir ───────────────────────────────────────────────────────
     def cambiar(self, cara):
         self.mandos.parar()
+        if self.vigia and cara != "torre":
+            self.vigia.terminar()
+            self.vigia = None
         if self.estancia:
             anterior, self.estancia = self.estancia, None
             anterior.terminar()
@@ -333,6 +338,39 @@ class Servicio(dbus.service.Object):
         except OSError as error:
             print(f"{orden[0]}: {error}", file=sys.stderr, flush=True)
             return False
+
+    # ── La torre de Cabinas ──────────────────────────────────────────────────
+    def _aparte(self, hacer, listo):
+        """Lo que puede tardar (abrir una cabina, comparar carpetas), sin detener lo demás."""
+        self.despierto()
+
+        def correr():
+            datos = json.dumps(hacer(), ensure_ascii=False)
+            GLib.idle_add(lambda: listo(datos) and False)
+        threading.Thread(target=correr, daemon=True).start()
+
+    @dbus.service.method(TORRE, in_signature="", out_signature="s", async_callbacks=("listo", "fallo"))
+    def Mirar(self, listo, fallo):
+        """Las cabinas y las tiras. Mientras sigas en la torre, cada cambio llega después con la señal Vista."""
+        if not self.vigia and self.estancia and self.estancia.cara == "torre":
+            self.vigia = torre.Vigia(self.sesion, self.ver)
+        self._aparte(torre.mirar, listo)
+
+    @dbus.service.method(TORRE, in_signature="ss", out_signature="s", async_callbacks=("listo", "fallo"))
+    def Hacer(self, orden, datos, listo, fallo):
+        """Una orden de torre.py, con sus datos en JSON."""
+        self._aparte(lambda: torre.hacer(str(orden), json.loads(str(datos))), listo)
+
+    def ver(self):
+        def contar(vista):
+            if vista != self.vista and self.vigia:
+                self.vista = vista
+                self.Vista(vista)
+        self._aparte(torre.mirar, contar)
+
+    @dbus.service.signal(TORRE, signature="s")
+    def Vista(self, datos):
+        pass
 
     # ── La pared de Juegos ───────────────────────────────────────────────────
     @dbus.service.method(JUEGOS, in_signature="", out_signature="s", async_callbacks=("listo", "fallo"))

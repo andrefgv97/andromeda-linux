@@ -30,6 +30,15 @@ Por eso sus cosas salen en dos imágenes, sin luz: su color, y con «-r» su rel
   grano         pelusa, nubes y fibra: lo que usan el telón, el muro y el tablado; se repite
   cierra, abre, cordon, foco, polvo, asoma    sus sonidos
 
+Cabinas, la cara 3: una torre de control. Lo de afuera lo dibujan sus sombras (sombras/torre); el tablero se
+alumbra con la hora que es, y por eso sus piezas también salen en color y relieve.
+
+  monitor, bahia, porta, placa    marcos para estirarlos (9 partes): los monitores, las charolas y las tiras
+  impresora, hongo…, korry…, repisa, parteluz, tabla    las demás piezas
+  martillado    el esmalte del tablero; se repite
+  dado          el dado, por el tres
+  imprime, riel, tecla, alto, radio, falla, rueda, sello    sus sonidos
+
 Papel, la cara 5: una mesa de madera con la luz de una lámpara, una hoja y lo que hay alrededor.
 
   mesa          los tablones, con sus vetas, sus nudos y la luz que llega de arriba a la izquierda
@@ -783,18 +792,20 @@ tasa = 48000
 
 # ── El teatro de Phantom ─────────────────────────────────────────────────────
 FANTASMA = CARAS / "fantasma/imagenes"
+TORRE = CARAS / "torre/imagenes"
 
 
-def en_dos(nombre, par, calidad=88):
+def en_dos(nombre, par, calidad=88, donde=None):
     """El color y el relieve. En el relieve, un color de más o de menos es otra inclinación: va con más cuidado."""
-    guardar(par[0], FANTASMA / f"{nombre}.webp", calidad)
+    donde = donde or FANTASMA
+    guardar(par[0], donde / f"{nombre}.webp", calidad)
     # Donde no hay nada, lo mismo que en la orilla: al achicarla no se mete un filo que no existe.
     relieve, hay = par[1].copy(), par[1][..., 3] > 0.02
     lejos = cv2.distanceTransformWithLabels((~hay).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)[1]
     vecinos = np.zeros((lejos.max() + 1, 3), np.float32)
     vecinos[lejos[hay]] = relieve[hay][:, :3]
     relieve[..., :3] = np.where(hay[..., None], relieve[..., :3], vecinos[lejos])
-    guardar(relieve, FANTASMA / f"{nombre}-r.webp", calidad + 5)
+    guardar(relieve, donde / f"{nombre}-r.webp", calidad + 5)
 
 
 def teatro():
@@ -826,6 +837,101 @@ def grano():
     nubes = periodico(n, lambda fx, fy: (np.hypot(fx, fy) > 0.001) / (0.006 + np.hypot(fx, fy)) ** 1.9)
     fibra = periodico(n, lambda fx, fy: (np.abs(fx) > 0.0015) / (0.012 + np.hypot(fx, fy * 16)) ** 1.15)
     guardar(np.dstack([0.5 + 0.19 * pelo, 0.5 + 0.20 * nubes, 0.5 + 0.20 * fibra]), FANTASMA / "grano.webp", 90)
+
+
+def torre():
+    """Las piezas del tablero, al doble de su tamaño. Las que se estiran llevan sus esquinas completas."""
+    for nombre, ancho, alto, muestras in (("monitor", 800, 600, 3), ("bahia", 800, 600, 3), ("porta", 840, 92, 4), ("impresora", 880, 260, 4), ("hongo0", 400, 400, 4), ("hongo1", 400, 400, 4),
+                                          ("korry0", 220, 150, 4), ("korry1", 220, 150, 4), ("repisa", 400, 112, 4), ("parteluz", 100, 400, 4), ("placa", 400, 84, 4), ("tabla", 1300, 1610, 2)):
+        en_dos(nombre, objeto(f"relieve:{nombre}", ancho, alto, muestras), 86, TORRE)
+
+
+    guardar(objeto("dado3", 300, 300, 5), TORRE / "dado.webp", 92)
+
+
+def bocinas():
+    """Los de la torre: la impresora, el portatiras contra el riel, las teclas, el botón rojo, la radio y las llantas."""
+    def t_(dura):
+        return np.arange(int(tasa * dura)) / tasa
+
+    def golpe(t, en=0.0, corto=0.0008):
+        return azar.standard_normal(len(t)) * np.exp(-np.maximum(t - en, 0) / corto) * (t >= en)
+
+    def cierra(x, dura=0.02):
+        n = int(tasa * dura)
+        x[-n:] *= np.linspace(1, 0, n)
+        return x
+
+    def banda(x, bajo, alto):
+        f = np.fft.rfftfreq(len(x), 1 / tasa)
+        return np.fft.irfft(np.fft.rfft(x) * (1 / (1 + (bajo / np.maximum(f, 1)) ** 4)) * (1 / (1 + (f / alto) ** 4)), len(x))
+
+    # De agujas: ráfagas de golpecitos, renglón por renglón, el carro que regresa y el corte del papel.
+    t = t_(0.95)
+    agujas = np.zeros_like(t)
+    for renglon in range(3):
+        for k in range(26):
+            en = 0.02 + renglon * 0.215 + k * 0.0066
+            i = int(en * tasa)
+            largo = min(len(t) - i, 500)
+            agujas[i:i + largo] += azar.uniform(0.5, 1) * azar.standard_normal(largo) * np.exp(-np.arange(largo) / 38) * (azar.random() > 0.16)
+    agujas = banda(agujas, 1100, 6800) + 0.6 * resonador(agujas, 830, 0.004)
+    motor = np.sign(np.sin(2 * np.pi * 178 * t)) * (np.sin(2 * np.pi * 4.65 * t) > -0.2) * 0.10
+    corte = banda(azar.standard_normal(len(t)), 2400, 9000) * np.exp(-((t - 0.80) / 0.035) ** 2)
+    x = agujas / np.abs(agujas).max() + banda(motor, 120, 900) + 0.55 * corte / np.abs(corte).max()
+    escribir("torre", "imprime", cierra(x * np.minimum(1, t / 0.004)), 0.20)
+
+    # Plástico contra acero, y se acomoda.
+    t = t_(0.22)
+    x = resonador(golpe(t), 1180, 0.006) + 0.7 * resonador(golpe(t), 2650, 0.003) + 0.9 * resonador(golpe(t), 310, 0.010) + 0.45 * resonador(golpe(t, 0.052), 1420, 0.005)
+    escribir("torre", "riel", cierra(x), 0.24)
+
+    t = t_(0.14)
+    x = resonador(golpe(t), 2100, 0.003) + 0.6 * resonador(golpe(t), 460, 0.007) + 0.35 * resonador(golpe(t, 0.038), 2500, 0.002)
+    escribir("torre", "tecla", cierra(x), 0.17)
+
+    # El hongo baja hasta el tope: el resorte, el golpe hondo y las máquinas que se callan.
+    t = t_(0.9)
+    x = 1.5 * resonador(golpe(t, 0.03, 0.002), 88, 0.075) + resonador(golpe(t, 0.03), 240, 0.02) + 0.5 * resonador(golpe(t), 1700, 0.004)
+    baja = np.sin(2 * np.pi * np.cumsum(190 * np.exp(-t / 0.33) + 34) / tasa) * np.exp(-t / 0.26) * np.minimum(1, t / 0.04)
+    escribir("torre", "alto", cierra(x / np.abs(x).max() + 0.42 * baja, 0.1), 0.34)
+
+    # La radio: abre el micrófono, dos notas y cierra.
+    t = t_(1.15)
+    soplo = banda(azar.standard_normal(len(t)), 700, 3000)
+    abre = soplo * (np.exp(-((t - 0.035) / 0.022) ** 2) + 0.85 * np.exp(-((t - 0.93) / 0.030) ** 2) + 0.035 * ((t > 0.05) & (t < 0.93)))
+    notas = sum(np.sin(2 * np.pi * f * (t - en)) * np.exp(-np.maximum(t - en, 0) / 0.20) * (t >= en) * np.minimum(1, np.maximum(t - en, 0) / 0.006) for f, en in ((783.99, 0.12), (987.77, 0.33)))
+    escribir("torre", "radio", cierra(0.55 * abre / np.abs(abre).max() + 0.7 * banda(notas, 350, 2800)), 0.22)
+
+    t = t_(0.62)
+    x = sum(np.sin(2 * np.pi * f * (t - en)) * np.exp(-np.maximum(t - en, 0) / 0.11) * (t >= en) * np.minimum(1, np.maximum(t - en, 0) / 0.005) for f, en in ((392.0, 0.0), (311.13, 0.17)))
+    escribir("torre", "falla", cierra(banda(x, 250, 2600)), 0.22)
+
+    # Las llantas tocan la pista: dos rechinidos cortos, lejos, y los motores que frenan.
+    t = t_(2.3)
+    def rechina(en, f):
+        k = np.maximum(t - en, 0)
+        return banda(azar.standard_normal(len(t)), f * 0.7, f * 1.5) * np.exp(-k / 0.045) * (t >= en) * np.minimum(1, k / 0.004)
+    llantas = rechina(0.02, 1900) + 0.8 * rechina(0.13, 1650)
+    freno = banda(azar.standard_normal(len(t)), 90, 520) * np.minimum(1, np.maximum(t - 0.25, 0) / 0.5) * np.exp(-np.maximum(t - 0.75, 0) / 0.55)
+    escribir("torre", "rueda", cierra(0.55 * llantas / np.abs(llantas).max() + 0.75 * freno / np.abs(freno).max(), 0.3), 0.15)
+
+    t = t_(0.3)
+    x = 1.2 * resonador(golpe(t, 0, 0.0015), 132, 0.030) + resonador(golpe(t), 520, 0.008) + 0.25 * banda(golpe(t, 0.0, 0.012), 900, 4000)
+    escribir("torre", "sello", cierra(x), 0.30)
+
+
+def martillado():
+    """El esmalte martillado de los aparatos viejos, sin costura: rojo y verde, hacia dónde mira; azul, qué tan alto."""
+    n = 512
+    bola = periodico(n, lambda fx, fy: np.exp(-((np.hypot(fx, fy) - 0.052) / 0.018) ** 2))
+    fino = periodico(n, lambda fx, fy: np.exp(-((np.hypot(fx, fy) - 0.13) / 0.05) ** 2))
+    # Cada golpe es una lomita ancha; entre una y otra, un surco angosto.
+    alto = np.tanh(0.9 * bola + 0.55) + 0.06 * fino
+    alto = (alto - alto.min()) / np.ptp(alto)
+    dx, dy = ((np.roll(alto, -1, e) - np.roll(alto, 1, e)) * 5.2 for e in (1, 0))
+    largo = np.sqrt(dx ** 2 + dy ** 2 + 1)
+    guardar(np.dstack([0.5 - 0.5 * dx / largo, 0.5 + 0.5 * dy / largo, alto]).astype(np.float32), TORRE / "martillado.webp", 92)
 
 
 def escribir(cara, nombre, onda, pico):
@@ -959,7 +1065,8 @@ def bastidores():
 TODO = {"mesa": mesa, "papel": papel, "sombra": sombra, "aros": aros, "cafe": cafe, "taza": taza, "audifonos": audifonos, "lapiz": lapiz, "dado": dado, "red": red, "sonidos": sonidos,
         "paneles": paneles, "maderas": maderas, "teclas": teclas, "vu": vu, "marco": marco, "botones": botones, "cinta": cinta, "focos": focos,
         "calcomania": calcomania, "mandos": mandos, "teles": teles, "tubo": tubo, "tapices": tapices, "penumbra": penumbra, "repisa": repisa,
-        "letrero": letrero, "neon": neon, "ruidos": ruidos, "teatro": teatro, "espectro": espectro, "grano": grano, "bastidores": bastidores}
+        "letrero": letrero, "neon": neon, "ruidos": ruidos, "teatro": teatro, "espectro": espectro, "grano": grano, "bastidores": bastidores,
+        "torre": torre, "martillado": martillado, "bocinas": bocinas}
 
 if __name__ == "__main__":
     for cual in sys.argv[1:] or TODO:

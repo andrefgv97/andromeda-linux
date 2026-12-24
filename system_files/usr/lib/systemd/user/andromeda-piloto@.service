@@ -1,0 +1,13 @@
+# El agente de una cabina, despierto mientras dura su encargo (ver «andromeda cabina piloto»). Solo lo
+# arranca un encargo tuyo, y solo si en esa cabina escogiste quién lo atiende. Se congela con ella.
+[Unit]
+Description=Piloto de la cabina %i
+Documentation=https://github.com/andrefgv97/andromeda-linux
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/andromeda-cabina volar %i
+ExecStopPost=/usr/bin/andromeda-cabina volar %i --fin
+TimeoutStopSec=10
+Slice=andromeda-cabinas.slice
+CPUWeight=40
