@@ -536,6 +536,10 @@ def juzgar_proteccion(datos):
                          ("regresa", "encima=1 cara=consola ventanas=1 retrato=si"), ("salir", "encima=0 cara=escritorio ventanas=0"), ("bloqueo", "encima=0 cara=escritorio ventanas=0")):
         pide(uno(f"gira_{cuando}") == f"cargado=true {debe}", f"el Cubo, {cuando}: «{uno(f'gira_{cuando}')}» y debía ser «cargado=true {debe}» · {uno('gira_quejas')}")
     pide(uno("gira_quejas") == "", f"KWin se queja del Cubo: {uno('gira_quejas')}")
+    en_casa, en_la_suya = "cara=escritorio en= tema=cosmico actividades=", "cara=mia-1 en=Órbita lenta tema=lino actividades=2"
+    for cuando, debe in (("antes", en_casa + "1"), ("entra", en_la_suya + " fondo=org.andromeda.mesa lino"), ("sale", en_casa + "2 ventanas=[]"), ("regresa", en_la_suya + " iguales"),
+                         ("golpe", en_casa + "2"), ("otra", "cara=mia-3 en=Café Luna tema=cristal actividades=3"), ("quitar", en_casa + "2")):
+        pide(uno(f"repisa_{cuando}") == debe, f"un escritorio propio, {cuando}: «{uno(f'repisa_{cuando}')}» y debía ser «{debe}» · {uno('repisa_dice')}")
 
     fader = re.match(r"sin tope: (\d+) %, con el fader a 20: (\d+) %", uno("cabina_fader"))
     # En la máquina virtual el escritorio se lleva casi todo: lo que importa es que el fader la baje.
@@ -560,6 +564,9 @@ def juzgar_mac(datos):
 
     pide(uno("sin_mac") == "no 0", f"en un equipo que no es una Mac se movió algo de la Mac: {uno('sin_mac')}")
     pide(uno("mac_escritorio") == "si", "con los controladores de la Mac no cargó el escritorio")
+    # Se apagó estando en un escritorio propio: al volver, el de siempre con su tema, y lo que tenía abierto sigue apuntado.
+    pide(uno("repisa_apaga").startswith("cara=mia-1 en=Órbita lenta tema=lino actividades=2 orbita.txt:"), f"no se pudo dejar abierto un escritorio propio: {uno('repisa_apaga')}")
+    pide(uno("repisa_reinicio") == 'cara=escritorio en= tema=cosmico actividades=2 recuerda=["org.kde.kwrite"]', f"al encender no regresó del escritorio propio: {uno('repisa_reinicio')} · {uno('repisa_reinicio_dice')}")
     # El que cuida los núcleos al suspender se asoma, ve que aquí no hay un T2 de verdad y no se queda.
     pide(re.fullmatch(r"faltan=\[t2smp\] temprano=8 active", uno("mac_modulos")), f"no cargaron todos los controladores de la Mac: {uno('mac_modulos')} · {uno('mac_quejas')}")
     pide(uno("mac_quejas") == "", f"el núcleo se queja con los controladores de la Mac: {uno('mac_quejas')}")

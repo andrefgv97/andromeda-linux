@@ -16,7 +16,7 @@ Item {
 
     readonly property var pantalla: KWinComponents.SceneView.screen
     readonly property bool principal: pantalla !== null && efecto.pantalla !== null && pantalla.name === efecto.pantalla.name
-    readonly property var caras: efecto.datos ? efecto.datos.cubos[0].caras : []
+    readonly property var caras: efecto.suyo ? efecto.suyo.caras : []
     readonly property bool parada: height > width * 1.05                     // una pantalla vertical
     readonly property real u: Math.max(0.6, parada ? Math.min(width / 940, height / 1500) : Math.min(width / 1920, height / 1080))
     readonly property bool quieto: efecto.quieto || efecto.lento
@@ -29,6 +29,8 @@ Item {
     property string destino: ""                  // la cara a la que se está entrando
     property bool lista: false                   // ya se puede quitar el telón
     property bool taller: false
+    property bool enRepisa: false                // a dónde va: a la repisa, o al centro
+    property real r: 0                           // 0, el Cubo al centro; 1, de pie en su lugar de la repisa
     property string aviso: ""
     readonly property var cara: caras[mirada] || null
     readonly property color luz: cara ? cara.luz : "#8b5cf6"
@@ -65,11 +67,21 @@ Item {
     }
     Connections {
         target: efecto
+        function onLlegaste(cual) {
+            if (cual === escena.destino) {
+                escena.lista = true;
+            } else if (escena.modo === "cubo" && !efecto.laDeDesde) {
+                efecto.desde = cual;             // lo cambiaron desde otro lado, con el Cubo abierto
+            }
+        }
         function onOtraVez(cual) {
             if (!escena.principal || escena.modo !== "cubo") {
                 return;
             }
-            if (cual === "") {
+            if (efecto.asomo >= 0) {
+                escena.ver(efecto.asomo);
+                efecto.asomo = -1;
+            } else if (cual === "") {
                 escena.volver();
             } else {
                 escena.ir(cual);
@@ -111,8 +123,17 @@ Item {
         ir(efecto.desde);
     }
     function ir(cual) {
+        if (modo !== "cubo" || enRepisa || r > 0) {
+            return;
+        }
+        if (efecto.cuboDe(cual) !== efecto.cubo) {
+            // Está en otro cubo: se cambia de golpe, con las aristas encendidas, y llega girando.
+            efecto.cubo = efecto.cuboDe(cual);
+            e = Giro.nuevo(5 - Math.max(0, caras.findIndex((c) => c.id === cual)));
+            late = 1.6;
+        }
         const i = caras.findIndex((c) => c.id === cual);
-        if (i < 0 || modo !== "cubo") {
+        if (i < 0) {
             return;
         }
         if (i === e.cara && Giro.falta(e) < 0.3) {
@@ -124,11 +145,13 @@ Item {
     }
     Timer { id: alLlegar; interval: escena.quieto ? 1 : 430; onTriggered: escena.entrar() }
     function tirar() {
-        if (modo !== "cubo" || e.dado) {
+        if (modo !== "cubo" || e.dado || enRepisa || r > 0) {
             return;
         }
         taller = false;
-        const otras = [0, 1, 2, 3, 4, 5].filter((i) => i !== e.cara), sale = otras[Math.floor(Math.random() * 5)];
+        // Los lienzos sin estrenar no cuentan, a menos que no haya otra cosa.
+        const todas = [0, 1, 2, 3, 4, 5].filter((i) => i !== e.cara), llenas = todas.filter((i) => caras[i].id !== "");
+        const otras = llenas.length ? llenas : todas, sale = otras[Math.floor(Math.random() * otras.length)];
         if (quieto) {
             ver(sale);
             return;
@@ -141,7 +164,11 @@ Item {
 
     // ── Entrar ───────────────────────────────────────────────────────────────
     function entrar() {
-        if (modo !== "cubo" || e.dado || !cara) {
+        if (modo !== "cubo" || e.dado || !cara || enRepisa || r > 0) {
+            return;
+        }
+        if (cara.vacia) {
+            estrenar();
             return;
         }
         taller = false;
@@ -152,11 +179,16 @@ Item {
         efecto.nota(notas[i], 0.20, 2.4, 0, 3200);
         efecto.nota(notas[i] * 1.5, 0.12, 2.2, 0.09, 3200);
         efecto.nota(notas[i] * 2, 0.10, 2.2, 0.18, 3200);
-        if (destino === "escritorio") {
-            if (efecto.desde !== "escritorio") {
-                efecto.pedir("Abrir", "(s)", ["escritorio"], null);          // se cierra la cara donde estabas, y todo vuelve a como estaba
+        if (destino === "escritorio" || cara.propia === true) {
+            if (destino === efecto.desde) {
+                lista = true;                    // de ahí vienes
+            } else {
+                if (destino !== efecto.base) {
+                    efecto.viva = "";            // mientras cambian el tema y el fondo, se ve su retrato
+                }
+                efecto.pedir("Abrir", "(s)", [destino], null);               // y avisa cuando llegaste
+                impaciencia.restart();
             }
-            lista = true;
         } else if (ventanas[destino]) {
             lista = true;
         } else {
@@ -169,6 +201,47 @@ Item {
         }
         modo = "entra";
     }
+    // Un lienzo se vuelve escritorio: nace con un nombre y el tema que tengas, y el taller se abre para cambiarlo.
+    function estrenar() {
+        efecto.golpe(0.3, 110);
+        efecto.pedir("Estrenar", "(sis)", [efecto.suyo.id, mirada, "{}"], (texto) => {
+            efecto.recibir(texto);
+            if (cara && cara.propia) {
+                sonar(mirada, 0.2);
+                late = 1.1;
+                taller = true;
+                panel.nombrar();
+            }
+        });
+    }
+
+    // ── La repisa ────────────────────────────────────────────────────────────
+    function subir() {
+        if (modo !== "cubo" || !e || e.dado || enRepisa || r > 0) {
+            return;
+        }
+        taller = false;
+        if (e.cara === 2 || e.cara === 3) {      // de pie: la de arriba y la de abajo no quedan al frente
+            ver(0, true);
+        }
+        repisa.poner(efecto.cubo, e.cara);
+        repisa.cual = efecto.cubo;
+        enRepisa = true;
+        efecto.nota(notas[mirada] / 2, 0.14, 1.6, 0, 2200);
+    }
+    function bajar(i) {
+        if (!enRepisa || r < 1 || i < 0 || i >= efecto.datos.cubos.length || baja.running) {
+            return;
+        }
+        const alFrente = repisa.frenteDe(i);
+        efecto.cubo = i;
+        e = Giro.nuevo(alFrente);
+        mirada = alFrente;
+        sonar(alFrente, 0.17);
+        baja.start();
+    }
+    Timer { id: baja; interval: 90; onTriggered: { escena.enRepisa = false; escena.forceActiveFocus(); } }
+
     // Una cara que no abre no te deja encerrado: se regresa al Cubo y se dice.
     Timer { id: impaciencia; interval: 20000; onTriggered: if (!escena.lista) escena.noAbrio() }
     function noAbrio() {
@@ -279,6 +352,9 @@ Item {
                     alLlegar.interval = quieto ? 1 : 260;
                     alLlegar.restart();
                     efecto.directo = "";
+                } else if (efecto.asomo >= 0) {
+                    ver(efecto.asomo);
+                    efecto.asomo = -1;
                 }
             }
         } else if (modo === "entra" || modo === "espera") {
@@ -309,11 +385,14 @@ Item {
         l_ += (ladoQuieto - l_) * k;
         late *= Math.exp(-dt * 5);
         e.acerca = s;
-        const l = Giro.lado(s, l_, width, height), flota = quieto ? 0 : Math.sin(objeto.tiempo * 0.9) * 0.022 * (1 - s);
+        r = quieto ? (enRepisa ? 1 : 0) : Math.max(0, Math.min(1, r + (enRepisa ? dt : -dt) / 0.72));
+        const sr = Giro.suave(r), sitio = r > 0 ? repisa.lugar(efecto.cubo) : null;
+        const l = Giro.lado(s, l_, width, height) * (sitio ? Math.pow(repisa.lado / l_, sr) : 1), flota = quieto ? 0 : Math.sin(objeto.tiempo * 0.9) * 0.022 * (1 - s) * (1 - sr);
         objeto.lado = l;
         objeto.acerca = s;
-        objeto.cx = x_ + (width / 2 - x_) * s;
-        objeto.cy = y_ + (height / 2 - y_) * s - (e.alto + flota) * l / 2;
+        // Ya en su lugar, lo dibuja la repisa: el grande se queda fuera de cuadro.
+        objeto.cx = r >= 1 ? -4 * width : x_ + (width / 2 - x_) * s + (sitio ? (sitio.x - x_) * sr : 0);
+        objeto.cy = y_ + (height / 2 - y_) * s + (sitio ? (sitio.y - y_) * sr : 0) - (e.alto + flota) * l / 2;
         objeto.alto = Giro.alto(s, l, height);
         objeto.late = late;
         objeto.giro = Qt.matrix4x4(...Giro.matriz(e));
@@ -350,7 +429,7 @@ Item {
         property real rueda: 0
 
         anchors.fill: parent
-        enabled: escena.principal
+        enabled: escena.principal && !escena.enRepisa && escena.r <= 0
         hoverEnabled: true
         cursorShape: escena.modo !== "cubo" ? Qt.ArrowCursor : pressed && anduvo > 6 ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         onPressed: (m) => {
@@ -419,13 +498,29 @@ Item {
         }
         const f = { [Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0], [Qt.Key_Up]: [0, 1], [Qt.Key_Down]: [0, -1] }[k.key];
         k.accepted = true;
+        if (enRepisa || r > 0) {
+            if (f) {
+                repisa.mover(f[0], -f[1]);
+            } else if (k.key === Qt.Key_Return || k.key === Qt.Key_Enter || k.key === Qt.Key_Space) {
+                bajar(repisa.cual);
+            } else if (k.key === Qt.Key_Delete && !k.isAutoRepeat) {
+                repisa.tirar();
+            } else if (k.key === Qt.Key_Escape && repisa.seguro) {
+                repisa.seguro = false;           // mejor no
+            } else if (k.key === Qt.Key_Escape || k.key === Qt.Key_M) {
+                bajar(efecto.cubo);
+            }
+            return;
+        }
         if (f) {
             ver(Giro.vecina(e, f[0], f[1]));
             efecto.sabeGirar = true;
         } else if (k.key >= Qt.Key_1 && k.key <= Qt.Key_6) {
             ver(k.key - Qt.Key_1);
         } else if (k.key === Qt.Key_Return || k.key === Qt.Key_Enter || k.key === Qt.Key_Space) {
-            entrar();
+            if (!taller) {
+                entrar();
+            }
         } else if (k.key === Qt.Key_Escape) {
             if (taller) {
                 taller = false;
@@ -435,7 +530,9 @@ Item {
         } else if (k.key === Qt.Key_D) {
             tirar();
         } else if (k.key === Qt.Key_P) {
-            taller = !taller;
+            taller = !taller && cara && !cara.vacia;
+        } else if (k.key === Qt.Key_M) {
+            subir();
         } else {
             k.accepted = false;
         }
@@ -445,9 +542,10 @@ Item {
     Item {
         id: letreros
         anchors.fill: parent
+        readonly property bool toca: escena.modo === "cubo" && !escena.enRepisa && escena.r <= 0
         visible: escena.principal && opacity > 0
-        enabled: escena.modo === "cubo"
-        opacity: escena.modo === "cubo" ? 1 : 0
+        enabled: toca
+        opacity: toca ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: escena.quieto ? 0 : escena.modo === "cubo" ? 320 : 140 } }
 
         Ficha {
@@ -467,7 +565,7 @@ Item {
             retratos: objeto.retratos
             caras: escena.caras
             onEntrar: escena.entrar()
-            onPersonalizar: escena.taller = true
+            onPersonalizar: if (escena.cara.vacia) escena.estrenar(); else escena.taller = true
             onVer: (i) => i === escena.mirada ? escena.entrar() : escena.ver(i)
             Behavior on opacity { NumberAnimation { duration: escena.quieto ? 0 : 180 } }
         }
@@ -497,10 +595,16 @@ Item {
             onCambiar: (con) => {
                 escena.cambiando = escena.cara.id;
                 efecto.golpe(0.3, 90);
-                efecto.pedir("CambiarLugar", "(sii)", [efecto.datos.cubos[0].id, escena.mirada, con], efecto.recibir);
+                efecto.pedir("CambiarLugar", "(sii)", [efecto.suyo.id, escena.mirada, con], efecto.recibir);
             }
             onNotas: (si) => {
                 efecto.pedir("Notas", "(b)", [si], efecto.recibir);
+            }
+            onVaciar: {
+                escena.taller = false;
+                escena.forceActiveFocus();
+                efecto.golpe(0.4, 60);
+                efecto.pedir("Vaciar", "(s)", [escena.cara.id], efecto.recibir);
             }
             Behavior on opacity { NumberAnimation { duration: escena.quieto ? 0 : 200 } }
             Behavior on x { NumberAnimation { duration: escena.quieto ? 0 : 300; easing.type: Easing.OutCubic } }
@@ -524,6 +628,18 @@ Item {
             color: escena.luz
             onTocada: escena.tirar()
         }
+        Tecla {
+            x: parent.width - width - 26 * escena.u
+            y: 26 * escena.u
+            u: escena.u
+            visible: opacity > 0
+            opacity: escena.taller ? 0 : 1
+            icono: "repisa"
+            texto: efecto.t("Mis cubos", "My cubes")
+            color: escena.luz
+            onTocada: escena.subir()
+            Behavior on opacity { NumberAnimation { duration: escena.quieto ? 0 : 160 } }
+        }
         Text {
             x: escena.xQuieto - width / 2
             y: parent.height - 64 * escena.u
@@ -534,5 +650,34 @@ Item {
             font { family: "Tomorrow"; pixelSize: Math.max(13, Math.round(16 * escena.u)) }
             Behavior on opacity { NumberAnimation { duration: 700 } }
         }
+    }
+    Repisa {
+        id: repisa
+        anchors.fill: parent
+        visible: escena.principal && escena.r > 0
+        enabled: escena.enRepisa && escena.r >= 1
+        opacity: Math.max(0, Math.min(1, escena.r * 1.7 - 0.7))
+        u: escena.u
+        cubos: efecto.datos ? efecto.datos.cubos : []
+        caben: efecto.datos ? efecto.datos.caben : 6
+        volando: escena.r < 1 ? efecto.cubo : -1
+        objeto: objeto
+        parada: escena.parada
+        quieto: escena.quieto
+        onEscoger: (i) => escena.bajar(i)
+        onVolver: escena.bajar(efecto.cubo)
+        onGolpe: (fuerza) => efecto.golpe(fuerza, 70)
+        onAgregar: efecto.pedir("Agregar", "(s)", [""], (texto) => {
+            efecto.recibir(texto);
+            repisa.cual = efecto.datos.cubos.length - 1;
+        })
+        onQuitar: (i) => {
+            efecto.golpe(0.3, 52);
+            if (efecto.cubo >= i) {
+                efecto.cubo = Math.max(0, efecto.cubo - 1);
+            }
+            efecto.pedir("Quitar", "(s)", [efecto.datos.cubos[i].id], efecto.recibir);
+        }
+        onBautizar: (i, nombre) => efecto.pedir("Bautizar", "(ss)", [efecto.datos.cubos[i].id, nombre], efecto.recibir)
     }
 }

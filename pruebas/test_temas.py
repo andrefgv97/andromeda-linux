@@ -3,7 +3,6 @@ lo que cada quien puso a su gusto."""
 
 import gzip
 import json
-import os
 import re
 import unittest
 from pathlib import Path
@@ -13,8 +12,6 @@ from xml.etree import ElementTree
 from PIL import Image
 
 from apoyo import RAIZ, CasaDePrueba, cargar
-
-os.environ["ANDROMEDA_TEMAS"] = str(RAIZ / "usr/share/andromeda/temas")
 
 from andromeda import comun, temas
 

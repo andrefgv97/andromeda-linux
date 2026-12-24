@@ -15,7 +15,15 @@ internet, la energía. Al salir, todo vuelve a como estaba.
     andromeda cubo caras                 qué cambia cada cara
     andromeda cubo ajustar papel internet=normal avisos=si energia=equilibrada
     andromeda cubo vestir papel nombre=Letras luz=#7f7bff marco=laton       cómo se ve por fuera; vacío, como venía
+    andromeda cubo repisa                tus cubos: hasta seis, y en los que agregas cada cara es un escritorio tuyo
+    andromeda cubo agregar Canciones     un cubo más, vacío
+    andromeda cubo estrenar 2 1 nombre="Órbita lenta" tema=lino fondo=lluvia    un escritorio en el cubo 2, cara 1
+    andromeda cubo "Órbita lenta"        entrar a un escritorio tuyo, por su nombre
+    andromeda cubo vaciar "Órbita lenta" | quitar 2       tirar ese escritorio, o el cubo 2 con los suyos (pregunta antes)
     andromeda cubo consola tocar | parar | guardar      el ritmo del Estudio, sin abrir su ventana
+
+Un escritorio tuyo tiene su fondo, su tema, sus widgets y sus ventanas, aparte de los demás. Al volver a él
+ahí siguen, y si apagaste el equipo, se abren otra vez las apps que tenía. Por dentro es una Actividad de Plasma.
 
 Al entrar al Estudio se enciende el Modo Estudio, y se apaga al salir si lo encendió él. «Guardar
 idea» deja el ritmo en Música/Ideas: ocho compases en WAV y las notas en MIDI.
@@ -33,7 +41,7 @@ nochebuena, orbitas, serpiente, laberinto, selenite, automata y marea.
 En Papel, tus hojas son archivos de texto en Documentos/Hojas y se guardan solas. Al margen, con
 lápiz, van las sílabas y las rimas de cada verso (en español).
 
-Opciones: --json
+Opciones: --json; con quitar y vaciar, --si contesta que sí
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
@@ -43,10 +51,11 @@ import json
 import os
 import subprocess
 import sys
+import unicodedata
 
 sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
 sys.dont_write_bytecode = True
-from andromeda import comun, cubo, cubos  # noqa: E402
+from andromeda import comun, cubo, cubos, propias, temas  # noqa: E402
 from andromeda.comun import Color, fila, t  # noqa: E402
 
 NOMBRES = {"paper": "papel", "desktop": "escritorio", "hoja": "papel", "estudio": "consola", "studio": "consola", "games": "juegos", "juego": "juegos", "phantom": "fantasma", "cabinas": "torre", "tower": "torre", "booths": "torre"}
@@ -57,7 +66,8 @@ def llamar(metodo, *argumentos, interfaz=""):
     """Un método del servicio; D-Bus lo despierta si está dormido."""
     import dbus
     remoto = dbus.SessionBus().get_object(cubo.NOMBRE_BUS, cubo.OBJETO, introspect=False)
-    return json.loads(remoto.get_dbus_method(metodo, cubo.NOMBRE_BUS + interfaz)(*argumentos, timeout=30))
+    dice = remoto.get_dbus_method(metodo, cubo.NOMBRE_BUS + interfaz)(*argumentos, timeout=30)
+    return json.loads(dice) if isinstance(dice, str) else dice
 
 
 def abrir(cara, *argumento):
@@ -106,7 +116,7 @@ def cambios(ajustes, puesto=None):
 def decir(e):
     comun.titulo(t("El Cubo", "The Cube"), t("seis escritorios en uno", "six desktops in one"))
     print()
-    fila(t("Estás en", "You are in"), f"{Color.verde}{t(*cubo.CARAS[e['cara']])}{Color.fin}" if e["cara"] != "escritorio" else t("el escritorio de siempre", "your usual desktop"))
+    fila(t("Estás en", "You are in"), f"{Color.verde}{cubo.nombre(e['cara'])}{Color.fin}" if e["cara"] != "escritorio" else t("el escritorio de siempre", "your usual desktop"))
     if e["cara"] != "escritorio":
         for nombre, valor in cambios(e.get("ajustes") or cubo.ajustes(e["cara"]), e["puesto"]):
             fila(nombre, valor)
@@ -115,10 +125,75 @@ def decir(e):
         print(f"\n  {Color.tenue}{t('Una hoja en blanco: andromeda cubo papel', 'A blank sheet: andromeda cube paper')}{Color.fin}\n")
 
 
+# ── La repisa ────────────────────────────────────────────────────────────────
+def llano(texto):
+    return "".join(c for c in unicodedata.normalize("NFD", str(texto).lower()) if not unicodedata.combining(c)).strip()
+
+
+def suya(cual):
+    """El escritorio propio que se llama así, o vacío."""
+    hay = propias.todas()
+    return cual if cual in hay else next((c for c, x in hay.items() if llano(x["nombre"]) == llano(cual)), "")
+
+
+def cual_cubo(texto, datos):
+    """Un cubo, por su número en la repisa o por su nombre."""
+    n = next((i for i, c in enumerate(datos["cubos"], 1) if texto == str(i) or llano(c["nombre"]) == llano(texto)), 0)
+    if not n:
+        comun.salir(f"No hay un cubo «{texto}». Mira: andromeda cubo repisa", f"There is no cube “{texto}”. See: andromeda cube shelf")
+    return datos["cubos"][n - 1]
+
+
+def de_veras(si, es, en):
+    if not si and not comun.preguntar(es, en):
+        comun.salir("No se tiró nada.", "Nothing was thrown away.")
+
+
+def traje(pares, cara="mia-1"):
+    """nombre=… luz=… marco=… y, si es propia, tema=… fondo=… → un diccionario."""
+    pedido = {}
+    for par in pares:
+        clave, _, valor = par.partition("=")
+        clave = {"name": "nombre", "light": "luz", "frame": "marco", "theme": "tema", "wallpaper": "fondo", "remembers": "recuerda"}.get(clave, clave)
+        if clave == "tema":
+            valor = (temas.buscar(valor) or {"id": valor})["id"]
+        elif clave == "fondo":
+            valor = valor if valor in propias.OTROS_FONDOS or "/" in valor or not valor else f"tema:{(temas.buscar(valor) or {'id': valor})['id']}"
+            valor = os.path.abspath(os.path.expanduser(valor)) if "/" in valor else valor
+        elif clave == "recuerda":
+            valor = valor.lower() in SI
+        elif clave != "nombre":
+            valor = valor.lower()
+        propia = propias.es(cara)
+        sirve = clave in ("nombre", "luz", "marco", *(("tema", "fondo", "recuerda") if propia else ()))
+        if not sirve or not (propias.vale(clave, valor.strip() if isinstance(valor, str) else valor) or valor == "" and not propia):
+            comun.salir(f"No entendí «{par}». Los marcos: {', '.join(cubos.MARCOS)}. La luz, como #7f7bff.", f"I did not understand “{par}”. Frames: {', '.join(cubos.MARCOS)}. The light, like #7f7bff.", 2)
+        pedido[clave] = valor
+    return pedido
+
+
+def repisa(datos):
+    comun.titulo(t("La repisa", "The shelf"), t(f"{len(datos['cubos'])} de {datos['caben']} cubos", f"{len(datos['cubos'])} of {datos['caben']} cubes"))
+    print()
+    for i, c in enumerate(datos["cubos"], 1):
+        llenas = [x for x in c["caras"] if x["id"]]
+        fila(f"{i}  {c['nombre']}", ", ".join(f"{Color.verde}{x['nombre']}{Color.fin}" if x["id"] == datos["cara"] else x["nombre"] for x in llenas) or t("vacío", "empty"))
+    print()
+
+
+def mudar(argumentos):
+    """Lo corre el servicio: pasa de un escritorio a otro y dice «lista» cuando ya se puede ver."""
+    from andromeda import mudanza
+    if argumentos[:1] == ["--quitar"]:
+        return 0 if mudanza.quitar(argumentos[1:]) else 1
+    return 0 if argumentos and mudanza.mudar(argumentos[0], lambda: print("lista", flush=True)) else 1
+
+
 def main():
     argumentos = sys.argv[1:]
     en_json = "--json" in argumentos
-    argumentos = [a for a in argumentos if a != "--json"]
+    si = "--si" in argumentos or "--yes" in argumentos
+    argumentos = [a for a in argumentos if a not in ("--json", "--si", "--yes")]
     orden = argumentos.pop(0) if argumentos else "estado"
     orden = NOMBRES.get(orden, orden)
 
@@ -128,6 +203,8 @@ def main():
     if orden == "soltar":
         from andromeda import cubo_servicio
         return cubo_servicio.soltar(*(15,) * ("al-iniciar" in argumentos))
+    if orden == "mudar":
+        return mudar(argumentos)
     if orden in ("consola", "console") and argumentos:
         return consola(argumentos[0])
     if orden in cubo.VENTANAS:
@@ -149,13 +226,13 @@ def main():
                 fila(nombre, valor)
             print()
     elif orden in ("ajustar", "set"):
-        cara = NOMBRES.get(argumentos[0], argumentos[0]) if argumentos else ""
-        if cara not in cubo.VENTANAS or len(argumentos) < 2:
+        cara = NOMBRES.get(argumentos[0], suya(argumentos[0]) or argumentos[0]) if argumentos else ""
+        if not (cara in cubo.VENTANAS or propias.leer(cara)) or len(argumentos) < 2:
             comun.salir("Dime qué cara y qué cambia: andromeda cubo ajustar papel internet=normal", "Tell me which face and what changes: andromeda cube set paper internet=normal", 2)
         pedido = {}
         for par in argumentos[1:]:
             clave, _, valor = par.partition("=")
-            fabrica = cubo.DE_FABRICA[cara].get(clave)
+            fabrica = cubo.DE_FABRICA.get(cara, propias.DE_FABRICA).get(clave)
             pedido[clave] = valor.lower() in SI if isinstance(fabrica, bool) else [v for v in valor.split(",") if v] if isinstance(fabrica, list) else valor
             if not cubo.vale(cara, clave, pedido[clave]):
                 comun.salir(f"No entendí «{par}».", f"I did not understand “{par}”.", 2)
@@ -174,24 +251,53 @@ def main():
             comun.salir("El Cubo que gira no está encendido. Se enciende en Preferencias del sistema, Efectos del escritorio. Las caras se abren igual: andromeda cubo papel",
                         "The spinning Cube is off. Turn it on in System Settings, Desktop Effects. The faces open anyway: andromeda cube paper")
     elif orden in ("vestir", "dress"):
-        cara = NOMBRES.get(argumentos[0], argumentos[0]) if argumentos else ""
-        if cara not in cubo.CARAS or len(argumentos) < 2:
+        cara = NOMBRES.get(argumentos[0], suya(argumentos[0]) or argumentos[0]) if argumentos else ""
+        if not cubo.existe(cara) or len(argumentos) < 2:
             comun.salir("Dime qué cara y qué cambia: andromeda cubo vestir papel marco=laton luz=#7f7bff", "Tell me which face and what changes: andromeda cube dress paper marco=laton luz=#7f7bff", 2)
-        pedido = {}
-        for par in argumentos[1:]:
-            clave, _, valor = par.partition("=")
-            clave = {"name": "nombre", "light": "luz", "frame": "marco"}.get(clave, clave)
-            pedido[clave] = valor.lower() if clave != "nombre" else valor
-            if clave not in ("nombre", "luz", "marco") or valor and not cubos.vale(clave, pedido[clave].strip()):
-                comun.salir(f"No entendí «{par}». Los marcos: {', '.join(cubos.MARCOS)}. La luz, como #7f7bff.", f"I did not understand “{par}”. Frames: {', '.join(cubos.MARCOS)}. The light, like #7f7bff.", 2)
-        datos = llamar("Vestir", cara, json.dumps(pedido), interfaz=".Cubos")
-        suya = next(c for c in datos["cubos"][0]["caras"] if c["id"] == cara)
+        datos = llamar("Vestir", cara, json.dumps(traje(argumentos[1:], cara)), interfaz=".Cubos")
+        queda = next(c for x in datos["cubos"] for c in x["caras"] if c["id"] == cara)
         if en_json:
-            print(json.dumps(suya, ensure_ascii=False))
+            print(json.dumps(queda, ensure_ascii=False))
         else:
-            fila(t("Nombre", "Name"), suya["nombre"])
-            fila(t("Luz", "Light"), suya["luz"])
-            fila(t("Marco", "Frame"), suya["marco"])
+            for clave, nombre in (("nombre", t("Nombre", "Name")), ("luz", t("Luz", "Light")), ("marco", t("Marco", "Frame")), ("tema", t("Tema", "Theme")), ("fondo", t("Fondo", "Wallpaper"))):
+                if queda.get(clave):
+                    fila(nombre, queda[clave])
+    elif orden in ("repisa", "shelf", "cubos", "cubes"):
+        datos = llamar("Cubos", interfaz=".Cubos")
+        print(json.dumps(datos, ensure_ascii=False)) if en_json else repisa(datos)
+    elif orden in ("agregar", "add"):
+        datos = llamar("Agregar", " ".join(argumentos), interfaz=".Cubos")
+        if not datos["nuevo"]:
+            comun.salir("Ya tienes los seis cubos que caben en la repisa.", "You already have the six cubes that fit on the shelf.")
+        print(json.dumps(datos, ensure_ascii=False)) if en_json else repisa(datos)
+    elif orden in ("estrenar", "new"):
+        if len(argumentos) < 2 or not argumentos[1].isdigit():
+            comun.salir('Dime en qué cubo y en qué cara: andromeda cubo estrenar 2 1 nombre="Órbita lenta" tema=lino', 'Tell me which cube and which face: andromeda cube new 2 1 name="Slow orbit" theme=linen', 2)
+        como = traje(argumentos[2:])
+        este = cual_cubo(argumentos[0], llamar("Cubos", interfaz=".Cubos"))
+        datos = llamar("Estrenar", este["id"], int(argumentos[1]) - 1, json.dumps(como), interfaz=".Cubos")
+        if not datos["nueva"]:
+            comun.salir("Ese lugar no está vacío. Mira: andromeda cubo repisa", "That place is not empty. See: andromeda cube shelf")
+        print(json.dumps(datos, ensure_ascii=False)) if en_json else repisa(datos)
+    elif orden in ("vaciar", "empty") and argumentos:
+        cara = suya(argumentos[0])
+        if not cara:
+            comun.salir(f"No hay un escritorio tuyo que se llame «{argumentos[0]}».", f"There is no desktop of yours called “{argumentos[0]}”.")
+        nombre = propias.leer(cara)["nombre"]
+        de_veras(si, f"¿Tirar el escritorio «{nombre}»? Tus archivos no se tocan.", f"Throw away the desktop “{nombre}”? Your files stay where they are.")
+        repisa(llamar("Vaciar", cara, interfaz=".Cubos"))
+    elif orden in ("quitar", "remove") and argumentos:
+        este = cual_cubo(" ".join(argumentos), llamar("Cubos", interfaz=".Cubos"))
+        if este["id"] == "1":
+            comun.salir("El primero, con sus seis caras, no se quita.", "The first one, with its six faces, stays.")
+        suyos = [x["nombre"] for x in este["caras"] if x["id"]]
+        if suyos:
+            de_veras(si, f"¿Quitar «{este['nombre']}» con sus escritorios ({', '.join(suyos)})? Tus archivos no se tocan.",
+                     f"Remove “{este['nombre']}” with its desktops ({', '.join(suyos)})? Your files stay where they are.")
+        repisa(llamar("Quitar", este["id"], interfaz=".Cubos"))
+    elif suya(orden):
+        if not llamar("Abrir", suya(orden), interfaz=".Cubos"):
+            comun.salir("No se pudo abrir.", "It could not be opened.")
     elif orden in ("ayuda", "help", "--help", "-h"):
         print(__doc__.split("\nSPDX")[0].strip())
     else:

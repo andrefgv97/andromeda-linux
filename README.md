@@ -395,7 +395,17 @@ Cada cara cambia lo que haga falta para lo suyo: el **Escritorio** de siempre, *
 - **El taller de marcos** se abre con «Personalizar»: a cada cara le escoges su nombre, la luz de sus aristas, uno de nueve marcos (cristal, nogal, maple, ébano, cuero, latón, aluminio, esmalte y obsidiana), qué cambia al entrar y en qué lugar del Cubo va. Desde la terminal: `andromeda cubo vestir papel nombre=Letras luz=#7f7bff marco=laton`.
 - **Suena:** cada cara es una nota, y el dado golpea la mesa. Se apaga en el mismo taller.
 - **Es un efecto de KWin** escrito en QML, sin nada compilado contra una versión de KWin. Si no se puede encender, las caras abren igual: desde el menú, desde el cubito de la barra o con `andromeda cubo estudio`, `cabinas`, `phantom`, `papel` o `juegos`. Sin tarjeta gráfica se dibuja con menos detalle, y si ni así alcanza, cambia de cara sin el vuelo.
-- **Los retratos:** para verlas por fuera, cada cara deja el suyo en tu carpeta de caché al volver al Cubo. Phantom no deja ninguno.
+- **Los retratos:** para verlas por fuera, cada cara deja el suyo en tu carpeta de caché al volver al Cubo. Phantom no deja ninguno. De los escritorios tampoco se guarda nada: se dibujan en el momento, con su fondo y sus ventanas.
+
+### La repisa: hasta seis cubos
+
+Con «Mis cubos» (o la tecla M), el Cubo sube a una repisa de nogal donde caben otros cinco. Los agregas vacíos, les pones nombre en su placa de latón, y cada una de sus caras es un lienzo para otro escritorio tuyo: una canción, un cliente o un estado de ánimo. Son hasta 36.
+
+- **Estrenar un lienzo** es entrar en él: nace un escritorio con el tema que tengas puesto, y el taller se abre para ponerle nombre, marco, luz, uno de los seis temas, su fondo (el de cualquier tema, la lluvia, el mirador o, ya adentro, una foto tuya) y lo que quieras apagar al entrar: avisos, internet, energía.
+- **Lo que abras ahí, ahí se queda.** Sus ventanas, sus widgets y su fondo no se mezclan con los de los demás, y al volver siguen como los dejaste. Si apagaste el equipo, se abren otra vez las apps que tenía, cada una en su lugar. Eso también se puede apagar.
+- **Vaciar una cara o quitar un cubo** pregunta antes. Tus archivos no se tocan, y lo que siguiera abierto pasa al escritorio de siempre.
+- **Por dentro** cada uno es una Actividad de Plasma: también te cambias con Meta + Tab, y el tema va contigo. Si algo se cierra de golpe estando en uno, vuelves al escritorio de siempre con tu tema.
+- **Desde la terminal:** `andromeda cubo agregar Canciones`, `andromeda cubo estrenar 2 1 nombre="Órbita lenta" tema=lino fondo=lluvia` y, para entrar, `andromeda cubo "Órbita lenta"`. `andromeda cubo repisa` los enseña todos.
 
 ### Estudio
 

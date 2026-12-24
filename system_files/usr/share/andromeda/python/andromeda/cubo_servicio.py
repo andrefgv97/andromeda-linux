@@ -12,6 +12,9 @@ Cada estancia va por sus propias conexiones. Al cerrarlas, Plasma, el modo de en
 recuperan lo suyo solos: también si este programa se cierra de golpe. El Modo Estudio lo apaga, y la
 voz de los micrófonos la devuelve, «andromeda-cubo soltar», que systemd corre siempre al final.
 
+En los cubos que se agregan, cada cara es un escritorio de la persona, y para ir a él hay que mudarse de
+verdad (mudanza.py). Debajo de una cara con ventana siempre queda uno, el de siempre o uno propio.
+
 La ventana de la cara la acompaña: si se cierra o se cae, la estancia termina. También guarda las
 hojas de Papel (hojas.py), porque una ventana de QML no escribe archivos, y le cuenta a la consola
 del Estudio en qué cara estás, para que el ritmo te siga bajito o se calle.
@@ -33,9 +36,10 @@ import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 
-from . import cerrojos, comun, consola, cubo, cubos, estudio, hojas, juegos, mando, prestado, torre
+from . import cerrojos, comun, consola, cubo, cubos, estudio, hojas, juegos, mando, mudanza, prestado, propias, torre, ventanas
 
 PACIENCIA = 25                            # segundos sin caras ni preguntas para irse a dormir
+CADA = 60                                 # segundos entre un apunte y otro de lo que hay abierto en un escritorio propio
 PERFILES = {"ahorro": "power-saver", "toda": "performance"}
 PAPEL = f"{cubo.NOMBRE_BUS}.Papel"
 JUEGOS = f"{cubo.NOMBRE_BUS}.Juegos"
@@ -87,7 +91,7 @@ class Estancia(prestado.Prestamos):
 
     def __init__(self, cara, pide, al_cambiar):
         self.cara, self.pide, self.al_cambiar = cara, pide, al_cambiar
-        self.MODO = cubo.CARAS[cara]
+        self.MODO = (cubo.nombre(cara),) * 2
         self.preparar("internet", "estudio")
         self.guardia = self.microfono = None
         self.sesion, self.sistema = propia(dbus.SessionBus), None
@@ -158,6 +162,9 @@ class Servicio(dbus.service.Object):
     def __init__(self):
         self.sesion = dbus.SessionBus()
         self.estancia = None
+        self.base = "escritorio"         # el escritorio que hay debajo: el de siempre, o una cara propia
+        self.mudanza, self.sigue = None, None       # la que va en camino, y a dónde hay que ir después
+        self.memoria, self.ojo = None, None         # lo que va habiendo abierto en ella, y quien lo ve
         self.companias = {}              # las ventanas de la cara, y quién vigila a cada una
         self.mandos = mando.Mandos(self.Boton)
         self.vigia, self.vista = None, ""
@@ -173,11 +180,69 @@ class Servicio(dbus.service.Object):
         if self.estancia:
             anterior, self.estancia = self.estancia, None
             anterior.terminar()
-        if cara in cubo.VENTANAS:
+        if cara != "escritorio" and cubo.existe(cara):
             self.estancia = Estancia(cara, cubo.ajustes(cara), self.publicar)
             self.estancia.empezar()
         self.acompanar(cara)
         self.publicar()
+
+    # ── De un escritorio a otro ──────────────────────────────────────────────
+    def ir_a(self, cara):
+        """Al escritorio de siempre o a una cara propia. Lo de Plasma (Actividad, tema, ventanas) tarda: va aparte, y al llegar avisa Llegaste."""
+        self.base = cara
+        self.cambiar(cara)
+        self.mudar(cara)
+        if propias.es(cara):
+            self.ojo = self.ojo or ventanas.Ventanas(self.sesion)       # uno solo por conexión
+            suya = self.memoria = mudanza.Memoria(cara, self.ojo)
+            GLib.timeout_add_seconds(CADA, lambda: self.apuntar(suya))
+
+    def apuntar(self, memoria):
+        """Cada minuto, por si el equipo se apaga desde aquí. Con Phantom encima no se apunta nada."""
+        if memoria is not self.memoria or self.base != memoria.cara:
+            return False
+        if not self.mudanza and not (self.estancia and self.estancia.cara == "fantasma"):
+            memoria.apuntar()
+        return True
+
+    def mudar(self, cara):
+        if self.mudanza:
+            self.sigue = cara            # una a la vez; si apenas está abriendo ventanas, se le interrumpe
+            if self.mudanza["llego"]:
+                self.mudanza["programa"].send_signal(signal.SIGTERM)
+            return
+        if cara == "escritorio" and not mudanza.base():
+            GLib.idle_add(lambda: self.Llegaste(cara) and False)       # no hay nada que mover
+            return
+        try:
+            programa = subprocess.Popen([sys.executable, sys.argv[0], "mudar", cara], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+        except OSError as error:
+            print(f"mudar: {error}", file=sys.stderr, flush=True)
+            self.Llegaste(cara)
+            return
+        esta = self.mudanza = {"cara": cara, "programa": programa, "llego": False}
+
+        def dice(tubo, condicion):
+            if condicion & GLib.IO_IN and tubo.readline().strip() == "lista":
+                esta["llego"] = True
+                self.Llegaste(cara)
+                self.despierto()
+                return True
+            return not condicion & (GLib.IO_HUP | GLib.IO_ERR)
+        GLib.io_add_watch(programa.stdout, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, dice)
+        GLib.child_watch_add(GLib.PRIORITY_DEFAULT, programa.pid, lambda *_: self.termino_mudanza())
+
+    def termino_mudanza(self):
+        esta, self.mudanza = self.mudanza, None
+        if not esta["llego"]:
+            self.Llegaste(esta["cara"])     # no se pudo del todo, pero nadie se queda esperando
+        if self.sigue is not None:
+            a, self.sigue = self.sigue, None
+            if a != esta["cara"]:
+                self.mudar(a)
+            else:
+                self.Llegaste(a)
+        self.despierto()
 
     def acompanar(self, cara):
         """El ritmo del Estudio te sigue a las otras caras. A la consola no se le despierta para esto."""
@@ -209,7 +274,7 @@ class Servicio(dbus.service.Object):
         """Sin caras abiertas y sin preguntas, se va solo."""
         if self.dormir:
             GLib.source_remove(self.dormir)
-        self.dormir = GLib.timeout_add_seconds(PACIENCIA, lambda: self.bucle.quit() if not self.estancia else True)
+        self.dormir = GLib.timeout_add_seconds(PACIENCIA, lambda: self.bucle.quit() if not (self.estancia or self.mudanza) else True)
 
     @dbus.service.method(cubo.NOMBRE_BUS, in_signature="s", out_signature="s", sender_keyword="quien")
     def Entrar(self, cara, quien=None):
@@ -224,7 +289,7 @@ class Servicio(dbus.service.Object):
                 if not dueno and quien in self.companias:
                     self.olvidar(quien)
                     if not any(c == cara for _, c in self.companias.values()) and self.estancia and self.estancia.cara == cara:
-                        self.cambiar("escritorio")
+                        self.cambiar(self.base)
             self.companias[quien] = (self.sesion.watch_name_owner(quien, cambio), cara)
         else:
             self.companias[quien] = (self.companias[quien][0], cara)
@@ -236,7 +301,11 @@ class Servicio(dbus.service.Object):
 
     @dbus.service.method(cubo.NOMBRE_BUS, in_signature="", out_signature="s")
     def Salir(self):
-        self.cambiar("escritorio")
+        """De una cara con ventana, al escritorio que haya debajo; de una propia, al de siempre."""
+        if self.estancia and self.estancia.cara == self.base:
+            self.ir_a("escritorio")
+        else:
+            self.cambiar(self.base)
         return json.dumps(self.estado(), ensure_ascii=False)
 
     @dbus.service.method(cubo.NOMBRE_BUS, in_signature="", out_signature="s")
@@ -269,9 +338,10 @@ class Servicio(dbus.service.Object):
         pass
 
     # ── El Cubo que gira ─────────────────────────────────────────────────────
-    def _como_van(self):
+    def _como_van(self, **mas):
         self.despierto()
-        return json.dumps(cubos.mirar(self.estancia.cara if self.estancia else "escritorio"), ensure_ascii=False)
+        principal = mudanza.base().get("actividad", "") if self.base != "escritorio" else ""
+        return json.dumps({**cubos.mirar(self.estancia.cara if self.estancia else self.base, principal), "base": self.base, **mas}, ensure_ascii=False)
 
     @dbus.service.method(CUBOS, in_signature="", out_signature="s")
     def Cubos(self):
@@ -280,11 +350,15 @@ class Servicio(dbus.service.Object):
 
     @dbus.service.method(CUBOS, in_signature="ss", out_signature="s")
     def Vestir(self, cara, cambios):
-        """El nombre, la luz o el marco de una cara. Lo que va dentro se cambia con Ajustar."""
+        """El nombre, la luz o el marco de una cara; de una propia, también su tema y su fondo. Lo que cambia al entrar, con Ajustar."""
+        cara = str(cara)
         try:
-            cubos.vestir(str(cara), json.loads(str(cambios)))
+            pedido = json.loads(str(cambios))
         except ValueError:
-            pass
+            pedido = {}
+        cubos.vestir(cara, pedido)
+        if cara == self.base != "escritorio" and isinstance(pedido, dict) and {"tema", "fondo", "nombre"} & set(pedido):
+            self.mudar(cara)             # estás en ella: se ve al momento
         return self._como_van()
 
     @dbus.service.method(CUBOS, in_signature="sii", out_signature="s")
@@ -297,13 +371,75 @@ class Servicio(dbus.service.Object):
         cubos.notas(bool(si))
         return self._como_van()
 
+    # La repisa: hasta seis cubos. En los que se agregan, cada cara es un escritorio de la persona.
+    @dbus.service.method(CUBOS, in_signature="s", out_signature="s")
+    def Agregar(self, nombre):
+        return self._como_van(nuevo=cubos.agregar(str(nombre)))
+
+    @dbus.service.method(CUBOS, in_signature="ss", out_signature="s")
+    def Bautizar(self, cual, nombre):
+        cubos.bautizar(str(cual), str(nombre))
+        return self._como_van()
+
+    @dbus.service.method(CUBOS, in_signature="s", out_signature="s")
+    def Quitar(self, cual):
+        """Un cubo, con todo y sus escritorios. El primero no se puede quitar."""
+        suyo = next((c for c in cubos.leer()["cubos"][1:] if c["id"] == str(cual)), None)
+        if suyo and self.base in suyo["caras"]:
+            self.ir_a("escritorio")
+        self._quitar_actividades(cubos.quitar(str(cual)))
+        return self._como_van()
+
+    @dbus.service.method(CUBOS, in_signature="sis", out_signature="s")
+    def Estrenar(self, cual, lugar, como):
+        """Un escritorio nuevo en una cara vacía. En «nueva» va cuál es."""
+        try:
+            pedido = json.loads(str(como) or "{}")
+        except ValueError:
+            pedido = {}
+        return self._como_van(nueva=cubos.estrenar(str(cual), int(lugar), **(pedido if isinstance(pedido, dict) else {})))
+
+    @dbus.service.method(CUBOS, in_signature="s", out_signature="s")
+    def Vaciar(self, cara):
+        if str(cara) == self.base != "escritorio":
+            self.ir_a("escritorio")
+        self._quitar_actividades(cubos.vaciar(str(cara)))
+        return self._como_van()
+
+    def _quitar_actividades(self, cuales):
+        if cuales:                       # espera su turno: si apenas vas de salida, primero sales
+            GLib.timeout_add(400, lambda: self._abrir([sys.executable, sys.argv[0], "mudar", "--quitar", *cuales]) and False)
+
+    @dbus.service.method(CUBOS, in_signature="s", out_signature="")
+    def Sigue(self, actividad):
+        """La persona se cambió de Actividad por su cuenta (con Meta + Tab, por ejemplo): la cara va con ella. Siempre acaba en Llegaste."""
+        self.despierto()
+        cara = propias.por_actividad(str(actividad)) or "escritorio"
+        if self.mudanza:
+            return                       # vamos para allá: avisa al llegar
+        if cara != self.base:
+            self.ir_a(cara)
+        else:
+            self.Llegaste(cara)
+
+    @dbus.service.signal(CUBOS, signature="s")
+    def Llegaste(self, cara):
+        """Ese escritorio ya se puede ver: está su fondo, su tema y su Actividad."""
+        return True
+
     @dbus.service.method(CUBOS, in_signature="s", out_signature="b")
     def Abrir(self, cara):
-        """Abre la ventana de una cara (la que estuviera se cierra sola); con «escritorio», nada más cierra la que haya."""
+        """Abre la ventana de una cara (la que estuviera se cierra sola). A un escritorio, el de siempre o uno propio, te lleva, y al llegar avisa Llegaste."""
         self.despierto()
         cara = str(cara)
         if cara not in cubo.VENTANAS:
-            self.cambiar("escritorio")
+            cara = cara if cubo.existe(cara) else "escritorio"
+            if cara == self.base and not self.mudanza:
+                if self.estancia and self.estancia.cara != cara:
+                    self.cambiar(cara)   # solo se quita la ventana de encima
+                GLib.idle_add(lambda: self.Llegaste(cara) and False)
+            else:
+                self.ir_a(cara)
             return True
         # En su propia unidad: si este servicio se reinicia, la ventana sigue.
         return os.access(cubos.VENTANA, os.X_OK) and self._abrir(["systemd-run", "--user", "--quiet", "--collect", "--slice=app.slice", cubos.VENTANA, cara])
@@ -486,6 +622,7 @@ def soltar(paciencia=2):
     cerrojos.devolver_voz(paciencia)
     apagar_estudio()
     cubo.ruta_estado().unlink(missing_ok=True)
+    mudanza.regresar()
 
 
 def servir():

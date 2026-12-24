@@ -1,4 +1,5 @@
 [
+ {"id": "repisa", "es": "Hasta seis cubos: en los que agregas, cada cara es un escritorio tuyo con su tema, su fondo y sus ventanas", "en": "Up to six cubes: in the ones you add, every face is a desktop of your own, with its theme, wallpaper and windows"},
  {"id": "cubo", "es": "El Cubo ya gira: ábrelo con Ctrl + Alt + C, arrástralo, entra en una cara y ponle su marco, su luz y su nombre", "en": "The Cube now spins: open it with Ctrl + Alt + C, drag it, step into a face and give it its own frame, light and name"},
  {"id": "torre", "es": "Cabinas, otra cara del Cubo: una torre de control donde le encargas cosas a tus agentes y los ves despegar y aterrizar", "en": "Booths, another face of the Cube: a control tower where you ask your agents for things and watch them take off and land"},
  {"id": "fantasma", "es": "Phantom, otra cara del Cubo: un teatro a oscuras que cierra micrófono, cámara y memorias USB, y enseña tu camino por Tor", "en": "Phantom, another face of the Cube: a dark theatre that locks mic, camera and USB drives, and shows your path through Tor"},

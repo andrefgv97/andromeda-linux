@@ -1,10 +1,12 @@
 # Si el equipo se apagó de golpe estando en Phantom, sus micrófonos se quedaron callados: aquí recuperan la
-# voz, al iniciar sesión. Sin nada pendiente, no corre.
+# voz, al iniciar sesión. Y si se apagó estando en un escritorio propio del Cubo, se vuelve al de siempre
+# con su tema. Sin nada pendiente, no corre.
 [Unit]
 Description=El Cubo: devolver lo que quedó pendiente
 Documentation=https://github.com/andrefgv97/andromeda-linux
-ConditionPathExists=%S/andromeda/microfono.json
-After=graphical-session.target pipewire.service wireplumber.service
+ConditionPathExists=|%S/andromeda/microfono.json
+ConditionPathExists=|%S/andromeda/cubo-base.json
+After=graphical-session.target plasma-plasmashell.service pipewire.service wireplumber.service
 
 [Service]
 Type=oneshot

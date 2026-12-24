@@ -22,9 +22,14 @@ KWinComponents.SceneEffect {
     readonly property var ventanas: ["consola", "torre", "fantasma", "papel", "juegos"]
 
     property var datos: null                     // lo último que dijo el servicio
+    property int cubo: 0                         // el que se ve, por su lugar en la repisa
+    readonly property var suyo: datos ? datos.cubos[Math.min(cubo, datos.cubos.length - 1)] : null
+    property string base: "escritorio"           // el escritorio donde estás, debajo de todo: el de siempre o uno propio
+    property string viva: "escritorio"           // el que se enseña en vivo: ninguno, mientras te mudas
     property string desde: "escritorio"          // en qué cara estabas al abrirlo
     property var laDeDesde: null                 // y su ventana
     property string directo: ""                  // una cara a la que hay que ir sin preguntar
+    property int asomo: -1                       // o un lugar vacío que hay que enseñar, para estrenarlo
     property var pantalla: null                  // donde se ve; en las demás solo queda el cielo
     property bool puesto: false
     property bool bloqueada: false               // la pantalla
@@ -32,6 +37,7 @@ KWinComponents.SceneEffect {
     property real nitidez: 1                     // con cuánto detalle alcanzó a dibujarse la última vez
     property bool lento: false                   // ni con el mínimo alcanza: sin vuelos
     signal otraVez(string cual)                  // se volvió a llamar con el Cubo ya abierto
+    signal llegaste(string cara)                 // ese escritorio ya se puede ver
 
     function t(es, en) {
         return enEspanol ? es : en;
@@ -44,6 +50,33 @@ KWinComponents.SceneEffect {
         const m = w ? /^andromeda-(consola|torre|fantasma|papel|juegos)$/.exec(String(w.resourceClass)) : null;
         return m ? m[1] : "";
     }
+    // Un escritorio propio es una Actividad de Plasma.
+    function propiaDe(actividad) {
+        for (const c of datos ? datos.cubos : []) {
+            const suya = c.caras.find((x) => x.propia && x.actividad !== "" && x.actividad === actividad);
+            if (suya) {
+                return suya.id;
+            }
+        }
+        return "escritorio";
+    }
+    function cuboDe(cara) {
+        return datos ? Math.max(0, datos.cubos.findIndex((c) => c.caras.some((x) => x.id === cara))) : 0;
+    }
+    function ubicar() {
+        base = viva = propiaDe(KWinComponents.Workspace.currentActivity);
+        desde = caraDe(laDeDesde) || base;
+        cubo = cuboDe(desde);
+    }
+    Connections {
+        target: KWinComponents.Workspace
+        function onCurrentActivityChanged(actividad) {
+            // Si fue por su cuenta, con Meta + Tab por ejemplo, su tema y lo demás van detrás. Siempre contesta Llegaste.
+            efecto.base = efecto.propiaDe(actividad);
+            efecto.viva = "";
+            efecto.pedir("Sigue", "(s)", [String(actividad)], null);
+        }
+    }
     function abrir(cual) {
         if (puesto) {
             otraVez(cual);
@@ -53,8 +86,8 @@ KWinComponents.SceneEffect {
             return;
         }
         const w = KWinComponents.Workspace.activeWindow;
-        desde = caraDe(w) || "escritorio";
-        laDeDesde = desde === "escritorio" ? null : w;
+        laDeDesde = caraDe(w) ? w : null;
+        ubicar();
         if (cual !== "" && cual === desde) {
             return;                              // ya estás ahí
         }
@@ -71,6 +104,7 @@ KWinComponents.SceneEffect {
         visible = false;
         laDeDesde = null;
         directo = "";
+        asomo = -1;
     }
 
     // ── El servicio ──────────────────────────────────────────────────────────
@@ -97,6 +131,7 @@ KWinComponents.SceneEffect {
         if (puesto && !visible) {
             // La primera vez se espera a saber cómo va vestido; sin quien lo diga, no se abre a medias.
             if (datos) {
+                ubicar();
                 visible = true;
             } else {
                 puesto = false;
@@ -124,6 +159,25 @@ KWinComponents.SceneEffect {
         if (datos && datos.notas) {
             DBus.SessionBus.asyncCall({ service: "org.andromedalinux.Consola", path: "/org/andromedalinux/Consola", iface: "org.andromedalinux.Consola", member: "Golpe",
                 arguments: [new DBus.double(fuerza), new DBus.double(hz)], signature: "(dd)" }, () => {}, () => {});
+        }
+    }
+
+    DBus.SignalWatcher {
+        busType: DBus.BusType.Session
+        service: "org.andromedalinux.Cubo"
+        path: "/org/andromedalinux/Cubo"
+        iface: "org.andromedalinux.Cubo.Cubos"
+        function dbusLlegaste(cara) {
+            const cual = String(cara);
+            efecto.base = efecto.viva = cual;
+            efecto.llegaste(cual);
+            // La primera vez que se entra a uno, apenas nació su Actividad: hay que conocerla.
+            efecto.pedir("Cubos", "", [], (texto) => {
+                efecto.recibir(texto);
+                if (efecto.viva === cual) {
+                    efecto.base = efecto.viva = efecto.propiaDe(KWinComponents.Workspace.currentActivity);
+                }
+            });
         }
     }
 
@@ -158,14 +212,25 @@ KWinComponents.SceneEffect {
             onActivated: efecto.irALaDe(index)
         }
     }
+    // Las seis del cubo donde estás. Si esa está vacía, se abre el Cubo en ella.
     function irALaDe(lugar) {
+        const va = () => {
+            if (!puesto) {
+                laDeDesde = null;
+                ubicar();
+                const w = KWinComponents.Workspace.activeWindow;
+                cubo = cuboDe(caraDe(w) || base);
+            }
+            asomo = suyo.caras[lugar].id === "" ? lugar : -1;
+            abrir(suyo.caras[lugar].id);
+        };
         if (datos) {
-            abrir(datos.cubos[0].caras[lugar].id);
+            va();
         } else {
             pedir("Cubos", "", [], (texto) => {
                 recibir(texto);
                 if (datos) {
-                    abrir(datos.cubos[0].caras[lugar].id);
+                    va();
                 }
             });
         }

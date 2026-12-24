@@ -28,7 +28,9 @@ ShaderEffect {
 
     function de(i) {
         const cara = caras[i], luz = cara ? Qt.color(cara.luz) : Qt.color("#8b5cf6");
-        return Qt.vector4d(luz.r, luz.g, luz.b, cara ? ["escritorio", "consola", "torre", "fantasma", "papel", "juegos"].indexOf(cara.id) : 0);
+        // Las seis de siempre; 6, un escritorio propio; 7, un lienzo sin estrenar.
+        const cual = cara ? ["escritorio", "consola", "torre", "fantasma", "papel", "juegos"].indexOf(cara.id) : 0;
+        return Qt.vector4d(luz.r, luz.g, luz.b, cual >= 0 ? cual : cara.id === "" ? 7 : 6);
     }
 
     fragmentShader: Qt.resolvedUrl("../shaders/cubito.frag.qsb")

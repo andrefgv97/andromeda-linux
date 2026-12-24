@@ -173,7 +173,7 @@ class Efecto(unittest.TestCase):
 
     def test_las_molduras_son_las_que_hay(self):
         """Una moldura por renglón en marcos.webp: el dibujo las busca por su número."""
-        sombra = RAIZ.parent / "assets/cubo/sombras/cubo/cubo.frag"
+        sombra = RAIZ.parent / "assets/cubo/sombras/cubo/cubo.glsl"
         if sombra.is_file():
             self.assertIn(f"{len(cubos.MARCOS) * 144}.0", sombra.read_text())
 
