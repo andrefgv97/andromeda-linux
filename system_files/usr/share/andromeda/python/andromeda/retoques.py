@@ -31,6 +31,8 @@ CLAVES = (
     ("ksplashrc", "KSplash", ("Theme", "Engine")),
 )
 DE_COLORES = re.compile(r"\[(Colors:.+|ColorEffects:.+|WM)\]")
+# Los que se comparan con la hoja del tema: los «[Colors:Header][Inactive]» los saca Plasma de otro grupo.
+DE_LA_HOJA = re.compile(r"\[Colors:[^\]]+\]")
 # Los que Plasma sabe poner con todo y avisarles a las apps abiertas.
 HERRAMIENTAS = {
     ("kdeglobals", "Icons", "Theme"): "/usr/libexec/plasma-changeicons",
@@ -93,7 +95,7 @@ def mirar(paquete):
     # De los colores, si no son los de la hoja del tema.
     puestos = {g: r for g, r in hay["kdeglobals"].items() if DE_COLORES.fullmatch(g)}
     hoja = _hoja(_valores(_grupos(casa / "kdedefaults" / "kdeglobals").get("[General]")).get("ColorScheme", ""))
-    distintos = any(_valores(puestos.get(g)).get(k) != v for g, r in hoja.items() if g.startswith("[Colors:") for k, v in _valores(r).items())
+    distintos = any(_valores(puestos.get(g)).get(k) != v for g, r in hoja.items() if DE_LA_HOJA.fullmatch(g) for k, v in _valores(r).items())
     if not distintos and not any(x[2] in COLOR and x[2] != "ColorSchemeHash" for x in ajustes):
         ajustes, puestos = [x for x in ajustes if x[2] not in COLOR], {}
     fabrica = {} if _de_andromeda(paquete) else {f.name: f.read_text(encoding="utf-8", errors="surrogateescape") for f in sorted((casa / "kdedefaults").glob("*")) if f.is_file()}

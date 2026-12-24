@@ -1005,7 +1005,7 @@ foto 8z2-orbita-lenta 4
 como andromeda-cubo salir >/dev/null 2>&1
 sleep 8
 dato repisa_sale "$(propia) ventanas=[$(suyas)]"
-dato repisa_retoques "${retoques} despues=$(cursor)"
+dato repisa_retoques "${retoques} despues=$(cursor) guardado=$(como jq -c 'map_values([(.ajustes | map(.[2])), (.colores | length), (.fabrica | length)])' "/var/home/${quien}/.local/state/andromeda/cubo-retoques.json" 2>&1 | head -c 300)"
 # La herramienta de KDE con la que se devuelve, desde la sesión: si ya está puesto, lo dice.
 dato repisa_puntero "$(como systemd-run --user --quiet --collect --wait --pipe --slice=app.slice --setenv=LANG=en_US.UTF-8 plasma-apply-cursortheme Breeze_Light 2>&1 | tail -n 1 | head -c 200)"
 pkill -u "${quien}" -x kwrite            # como si se hubiera apagado el equipo

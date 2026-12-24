@@ -13,6 +13,12 @@ COSMICO, LINO = "org.andromeda.cosmico.desktop", "org.andromeda.lino.desktop"
 HOJA = """[ColorEffects:Disabled]
 Color=1,2,3
 
+[Colors:Header]
+BackgroundNormal=36,28,90
+
+[Colors:Header][Inactive]
+BackgroundNormal=36,28,90
+
 [Colors:Window]
 BackgroundNormal=11,11,30
 ForegroundNormal=232,230,255
@@ -25,9 +31,17 @@ Name=Andromeda
 activeBackground=36,28,90
 """
 # Como lo deja Plasma recién puesto el tema, con algo más de la persona que no tiene nada que ver.
+# Los encabezados inactivos no los toma de la hoja: les pone los colores de la ventana.
 LIMPIO = """[ColorEffects:Disabled]
 ChangeSelectionColor=
 Color=1,2,3
+
+[Colors:Header]
+BackgroundNormal=36,28,90
+
+[Colors:Header][Inactive]
+BackgroundNormal=11,11,30
+ForegroundNormal=232,230,255
 
 [Colors:Window]
 BackgroundNormal=11,11,30
