@@ -1,0 +1,42 @@
+# Rama de prueba, se borra al terminar: baja de Apple la imagen de recuperación, comprueba su firma
+# y dice qué archivos de firmware trae (solo los nombres).
+name: Prueba de la recuperación de Apple
+on: push
+permissions: {}
+jobs:
+  prueba:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    container: quay.io/fedora/fedora:45
+    steps:
+      - run: dnf -y -q install 7zip git-core python3 file >/dev/null && 7z | head -3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Bajar y comprobar
+        run: |
+          mkdir -p /w && python3 - <<'PY'
+          import sys, time
+          sys.path.insert(0, ".")
+          import recuperacion_apple as r
+          empieza = time.time()
+          ficha = r.pedir()
+          print({c: v for c, v in ficha.items() if c in ("AP", "AU", "CU")})
+          ultimo = [0]
+          def avance(a, b):
+              if a - ultimo[0] > 100e6:
+                  ultimo[0] = a
+                  print(f"{a/1e6:.0f}/{b/1e6:.0f} MB")
+          ruta = r.traer("/w", avance)
+          print(ruta, f"{time.time() - empieza:.0f} s")
+          PY
+          ls -la /w; file /w/recuperacion.dmg
+      - name: Qué trae
+        run: |
+          cd /w
+          7z l recuperacion.dmg | head -60
+          echo ------
+          7z l -ba -slt recuperacion.dmg | grep '^Path = ' | grep -i firmware | head -400
+      - name: Sacar solo el firmware
+        run: |
+          cd /w
+          time 7z x -y -ofw recuperacion.dmg -ir'!*usr/share/firmware/*' | tail -15
+          find fw | head -60; du -sh fw
