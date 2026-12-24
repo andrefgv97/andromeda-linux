@@ -341,6 +341,19 @@ class Mudanza(ConCasa):
         self.ir("escritorio")
         self.assertEqual(self.plasma.tema, "global.org.kde.breezedark.desktop")
 
+    def test_lo_que_le_cambiaste_a_tu_tema_se_guarda_al_irte_y_se_devuelve_al_volver(self):
+        pasos = []
+        with mock.patch.object(mudanza.retoques, "guardar", lambda paquete: pasos.append(("guarda", paquete, self.plasma.tema))), \
+                mock.patch.object(mudanza.retoques, "devolver", lambda paquete: pasos.append(("devuelve", paquete, self.plasma.tema))):
+            self.ir(self.una)
+            self.ir("escritorio")
+            self.assertEqual(pasos, [("guarda", "global.lino", "lino"), ("devuelve", "global.papel", "papel"), ("guarda", "global.papel", "papel"), ("devuelve", "global.lino", "lino")])
+            # Con el mismo tema no hay nada que mover.
+            propias.cambiar(self.dos, {"tema": "lino"})
+            self.ir(self.dos)
+            self.ir("escritorio")
+        self.assertEqual(len(pasos), 4)
+
     def test_el_tema_que_le_pongas_adentro_se_le_queda(self):
         self.ir(self.una)
         self.plasma.tema = "consola"

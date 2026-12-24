@@ -538,7 +538,8 @@ def juzgar_proteccion(datos):
     pide(uno("gira_quejas") == "", f"KWin se queja del Cubo: {uno('gira_quejas')}")
     en_casa, en_la_suya = "cara=escritorio en= tema=cosmico actividades=", "cara=mia-1 en=Órbita lenta tema=lino actividades=2"
     for cuando, debe in (("antes", en_casa + "1"), ("entra", en_la_suya + " fondo=org.andromeda.mesa lino"), ("sale", en_casa + "2 ventanas=[]"), ("regresa", en_la_suya + " iguales"),
-                         ("golpe", en_casa + "2"), ("otra", "cara=mia-3 en=Café Luna tema=cristal actividades=3"), ("quitar", en_casa + "2")):
+                         ("retoques", "antes=Breeze_Light adentro= despues=Breeze_Light"), ("golpe", en_casa + "2"), ("otra", "cara=mia-3 en=Café Luna tema=cristal actividades=3"),
+                         ("quitar", en_casa + "2")):
         pide(uno(f"repisa_{cuando}") == debe, f"un escritorio propio, {cuando}: «{uno(f'repisa_{cuando}')}» y debía ser «{debe}» · {uno('repisa_dice')}")
 
     fader = re.match(r"sin tope: (\d+) %, con el fader a 20: (\d+) %", uno("cabina_fader"))

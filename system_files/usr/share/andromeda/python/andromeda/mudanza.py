@@ -23,7 +23,7 @@ import time
 import dbus
 from dbus.mainloop.glib import DBusGMainLoop
 
-from . import comun, constelaciones, propias, temas, ventanas
+from . import comun, constelaciones, propias, retoques, temas, ventanas
 from .comun import t
 
 ESPERA = 25                               # segundos para que aparezcan las ventanas de una cara
@@ -112,14 +112,23 @@ def turno():
 
 # ── Vestir el escritorio ─────────────────────────────────────────────────────
 def poner_tema(tema, paquete=""):
-    """El tema de Andromeda que se pida, sin tocar los fondos. Si tenías uno ajeno, `paquete` dice cuál era."""
+    """El tema de Andromeda que se pida, sin tocar los fondos. Si tenías uno ajeno, `paquete` dice cuál era.
+    Lo que la persona le haya cambiado a mano a cada uno, ahí se queda (retoques.py)."""
     if tema and temas.puesto() != tema:
         suyo = next((x for x in temas.lista() if x["id"] == tema), None)
-        return bool(suyo) and temas.poner(suyo, fondo=False)
-    if not tema and paquete and temas.puesto():
+        if not suyo:
+            return False
+        paquete = suyo["global"]
+    elif tema or not paquete or not temas.puesto():
+        return True
+    retoques.guardar(temas.paquete())
+    if tema:
+        hecho = temas.poner(suyo, fondo=False)
+    else:
         subprocess.run(["plasma-apply-lookandfeel", "--apply", paquete], capture_output=True, timeout=60, check=False)
-        return temas.seguir()
-    return True
+        hecho = temas.seguir()
+    retoques.devolver(temas.paquete())
+    return hecho
 
 
 def poner_fondo(cara, suya):

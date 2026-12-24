@@ -404,6 +404,7 @@ Con «Mis cubos» (o la tecla M), el Cubo sube a una repisa de nogal donde caben
 
 - **Estrenar un lienzo** es entrar en él: nace un escritorio con el tema que tengas puesto, y el taller se abre para ponerle nombre, marco, luz, uno de los seis temas, su fondo (el de cualquier tema, la lluvia, el mirador, el agujero negro o, ya adentro, una foto tuya) y lo que quieras apagar al entrar: avisos, internet, energía.
 - **Lo que abras ahí, ahí se queda.** Sus ventanas, sus widgets y su fondo no se mezclan con los de los demás, y al volver siguen como los dejaste. Si apagaste el equipo, se abren otra vez las apps que tenía, cada una en su lugar. Eso también se puede apagar.
+- **Tu tema, como lo dejaste.** Si a un tema le cambias a mano los colores, la letra, los íconos, el cursor o los marcos, pasar por un escritorio con otro tema no te lo borra: al volver, ahí sigue.
 - **Vaciar una cara o quitar un cubo** pregunta antes. Tus archivos no se tocan, y lo que siguiera abierto pasa al escritorio de siempre.
 - **Por dentro** cada uno es una Actividad de Plasma: también te cambias con Meta + Tab, y el tema va contigo. Si algo se cierra de golpe estando en uno, vuelves al escritorio de siempre con tu tema.
 - **Desde la terminal:** `andromeda cubo agregar Canciones`, `andromeda cubo estrenar 2 1 nombre="Órbita lenta" tema=lino fondo=lluvia` y, para entrar, `andromeda cubo "Órbita lenta"`. `andromeda cubo repisa` los enseña todos.

@@ -62,8 +62,9 @@ QtObject {
         interval: 250
         repeat: true
         onTriggered: {
-            ++veces;
-            if (estilo.oirLetra() || veces > 20) {
+            // Diez segundos: puede cambiar dos veces, si la persona escogió otra letra para ese tema.
+            estilo.oirLetra();
+            if (++veces > 40) {
                 stop();
             }
         }
@@ -74,13 +75,12 @@ QtObject {
         const hay = una.font.family;
         una.destroy();
         if (hay === letraDelSistema) {
-            return false;
+            return;
         }
         if (letraDelSistema !== "" && letrasDeAntes.indexOf(letraDelSistema) < 0) {
             letrasDeAntes = letrasDeAntes.concat(letraDelSistema);
         }
         letraDelSistema = hay;
-        return true;
     }
     onDeplasmaChanged: {
         oido.veces = 0;

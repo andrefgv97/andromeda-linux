@@ -966,6 +966,11 @@ print(" ".join(sorted("%s:%s" % (v["titulo"].split(" ")[0], ",".join(map(str, v[
 # shellcheck disable=SC2329  # la llama espera
 abierta() { [[ "$(suyas)" == orbita.txt:* ]]; }
 dato repisa_antes "$(propia)"
+# Algo cambiado a mano sobre el tema: al volver de un escritorio con otro, tiene que seguir ahí.
+cursor() { sed -n 's/^cursorTheme=//p' "/var/home/${quien}/.config/kcminputrc" 2>/dev/null; }
+como plasma-apply-cursortheme Breeze_Light >/dev/null 2>&1
+sleep 2
+retoques="antes=$(cursor)"
 {
     como andromeda-cubo agregar Canciones
     como andromeda-cubo estrenar Canciones 1 "nombre=Órbita lenta" tema=lino marco=maple "luz=#22d3ee"
@@ -996,10 +1001,12 @@ ojo = Ventanas()
 ojo.acomodar([{**v, "max": 0, "geo": [180, 140, 760, 480]} for v in ojo.lista() if "orbita.txt" in v["titulo"]])' >/dev/null 2>&1
 sleep 3
 suya="$(suyas)"
+retoques+=" adentro=$(cursor)"
 foto 8z2-orbita-lenta 4
 como andromeda-cubo salir >/dev/null 2>&1
 sleep 8
 dato repisa_sale "$(propia) ventanas=[$(suyas)]"
+dato repisa_retoques "${retoques} despues=$(cursor)"
 pkill -u "${quien}" -x kwrite            # como si se hubiera apagado el equipo
 sleep 2
 como andromeda-cubo "orbita lenta" >>/run/repisa.txt 2>&1
