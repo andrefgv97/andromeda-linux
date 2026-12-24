@@ -1055,6 +1055,7 @@ if [[ -e /var/lib/andromeda-prueba/con-firma ]]; then
     dato firma_registro "$(journalctl -b -q --no-pager -o cat -u andromeda-actualizar.service | tail -n 4 | tr '\n' ' ' | head -c 700)"
     pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-actualizar'
     sleep 2
+    rm -f /run/andromeda/actualizar.json # como recién encendido: lo que sigue espera su propia fase
 fi
 di publica
 sleep 4
