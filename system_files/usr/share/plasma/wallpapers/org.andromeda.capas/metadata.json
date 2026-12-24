@@ -12,8 +12,8 @@
         "Icon": "andromeda-logo",
         "Id": "org.andromeda.capas",
         "License": "GPL-2.0-or-later",
-        "Name": "Andromeda in Layers (glass, neon and Mercury)",
-        "Name[es]": "Andromeda: por capas (vidrio, neón y Mercury)",
+        "Name": "Andromeda in Layers — earlier version",
+        "Name[es]": "Andromeda: por capas — la de antes",
         "Version": "1.0",
         "Website": "https://github.com/andrefgv97/andromeda-linux"
     },

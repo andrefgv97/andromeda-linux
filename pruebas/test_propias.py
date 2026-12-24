@@ -12,7 +12,7 @@ from unittest import mock
 from apoyo import RAIZ, CasaDePrueba
 from escritorio import Escritorio, dbus, espera
 
-from andromeda import comun, cubo, cubos, propias, temas
+from andromeda import comun, cubo, cubos, fondos, propias, temas
 
 if dbus:
     from andromeda import mudanza, ventanas
@@ -56,6 +56,14 @@ wallpaperplugin=org.andromeda.lluvia
 activityId={A % 1}
 lastScreen=1
 wallpaperplugin=org.andromeda.lluvia
+
+[Containments][6]
+activityId={A % 4}
+lastScreen=0
+wallpaperplugin=org.andromeda.vivos
+
+[Containments][6][Wallpaper][org.andromeda.vivos][General]
+Escena=oido
 """
 
 
@@ -107,28 +115,36 @@ class Escritorios(ConCasa):
     def test_los_fondos(self):
         self.assertEqual(propias.fondo("", "lino"), propias.fondo("tema:lino"))
         self.assertIsNone(propias.fondo("tema:nada"))
-        self.assertEqual(propias.fondo("lluvia")["plugin"], "org.andromeda.lluvia")
+        self.assertEqual(propias.fondo("tema:lino"), {"plugin": "org.andromeda.vivos", "ajustes": {"Escena": "lino"}})
+        self.assertEqual(propias.fondo("oido"), {"plugin": "org.andromeda.vivos", "ajustes": {"Escena": "oido"}})
+        # «El de su tema» es el que le hayas elegido a ese tema.
+        fondos.elegir("consola", "oido")
+        self.assertEqual(propias.fondo("", "consola"), propias.fondo("oido"))
         foto = self.casa / "Mi foto.png"
         self.assertIsNone(propias.fondo(str(foto)), "todavía no existe")
         foto.write_bytes(b"x")
         self.assertEqual(propias.fondo(str(foto)), {"plugin": "org.kde.image", "ajustes": {"Image": foto.as_uri()}})
-        _, fondos = propias.para_escoger()
-        self.assertTrue(all(f["id"] == "" or propias.fondo(f["id"]) for f in fondos))
-        self.assertEqual(len(fondos), 1 + len(temas.lista()) + len(propias.OTROS_FONDOS))
+        _, los_fondos = propias.para_escoger()
+        self.assertTrue(all(f["id"] == "" or propias.fondo(f["id"]) for f in los_fondos))
+        ids = [f["id"] for f in los_fondos]
+        self.assertEqual(sorted(ids), sorted({"", *(x["id"] for x in fondos.lista()), *propias.OTROS_FONDOS}))
         for otro in propias.OTROS_FONDOS.values():
             self.assertTrue((RAIZ / "usr/share/wallpapers" / otro["fijo"] / "contents/screenshot.png").is_file(), otro["fijo"])
+
+    def test_lo_que_se_guardo_antes_de_la_galeria(self):
+        comun.escribir_json(propias.ruta(), {"mia-1": {"fondo": "tema:papel", "puesto": "tema:papel"}, "mia-2": {"tema": "lino", "fondo": "", "puesto": "tema:lino"}})
+        una, otra = propias.leer("mia-1"), propias.leer("mia-2")
+        self.assertEqual((una["fondo"], una["puesto"]), ("papel", "papel"), "es el mismo: no se le vuelve a poner")
+        self.assertEqual((otra["fondo"], otra["puesto"]), ("", "tema:lino"))
 
     def test_que_fondo_tiene_puesto_cada_uno(self):
         foto = self.casa / "playa.jpg"
         foto.write_bytes(b"x")
         temas.config().mkdir(parents=True, exist_ok=True)
         (temas.config() / "plasma-org.kde.plasma.desktop-appletsrc").write_text(APPLETSRC % foto, encoding="utf-8")
-        with mock.patch.object(propias, "_imagen", lambda paquete, chica=True: f"imagen de {paquete}"):
+        with mock.patch.object(fondos, "foto", lambda ident, chica=True: f"foto de {ident}"):
             puestos = propias.fondos_puestos()
-        self.assertEqual(puestos[A % 1], f"file://{foto}", "el de la primera pantalla")
-        self.assertEqual(puestos[A % 2], "imagen de " + next(x["fondo"]["fijo"] for x in temas.lista() if x["id"] == "papel"))
-        self.assertEqual(puestos[A % 3], "imagen de AndromedaLluvia")
-        self.assertEqual(len(puestos), 3)
+        self.assertEqual(puestos, {A % 1: f"file://{foto}", A % 2: "foto de papel", A % 3: "foto de lluvia", A % 4: "foto de oido"}, "del primero, el de la primera pantalla")
 
 
 class Repisa(ConCasa):
@@ -273,7 +289,7 @@ class Mudanza(ConCasa):
                 plasma.tarda -= 1
                 return subprocess.CompletedProcess(orden, 0, 's "0"\n', "")
             actividad, fondo = json.loads("[" + orden[-1].split("desktopsForActivity(")[1].split(";\n")[0].replace("), f = ", ", ") + "]")
-            plasma.fondos[actividad] = fondo["ajustes"].get("Material") or fondo["ajustes"].get("Image") or fondo["plugin"]
+            plasma.fondos[actividad] = fondo["ajustes"].get("Escena") or fondo["ajustes"].get("Image") or fondo["plugin"]
             return subprocess.CompletedProcess(orden, 0, 's "1"\n', "")
 
         def poner(tema, fondo=None):

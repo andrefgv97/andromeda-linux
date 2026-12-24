@@ -49,7 +49,7 @@ class Papel(Piel):
     tamano_letra = 11
     borde_ventana = "Large"
     iconos = "Andromeda-Papel"
-    fondo_vivo = ("org.andromeda.mesa", {"Material": "papel"})
+    fondo_vivo = ("org.andromeda.vivos", {"Escena": "papel"})
     fondo_fijo = "AndromedaPapel"
     sonidos = "andromeda-papel"
     alto_dock = 68

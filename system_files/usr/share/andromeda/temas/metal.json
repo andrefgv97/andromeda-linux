@@ -30,9 +30,9 @@
     "ventana": "Hanken Grotesk"
   },
   "fondo": {
-    "plugin": "org.andromeda.mesa",
+    "plugin": "org.andromeda.vivos",
     "ajustes": {
-      "Material": "metal"
+     "Escena": "metal"
     },
     "fijo": "AndromedaMetal"
   },

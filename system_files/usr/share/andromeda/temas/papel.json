@@ -30,9 +30,9 @@
     "ventana": "Young Serif"
   },
   "fondo": {
-    "plugin": "org.andromeda.mesa",
+    "plugin": "org.andromeda.vivos",
     "ajustes": {
-      "Material": "papel"
+     "Escena": "papel"
     },
     "fijo": "AndromedaPapel"
   },

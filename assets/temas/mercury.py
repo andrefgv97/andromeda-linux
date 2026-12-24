@@ -575,7 +575,7 @@ class Mercury(Azogue):
     nombre = {"es": "Mercury oscuro", "en": "Mercury Dark"}
     descripcion = {"es": "Tinta y vidrio ahumado, con filetes de oro y el sigilo de Alchemia Arcana", "en": "Ink and smoked glass, with gold fillets and the Alchemia Arcana sigil"}
     iconos = "Andromeda-Mercury"
-    fondo_vivo = ("org.andromeda.capas", {"Material": "mercury"})
+    fondo_vivo = ("org.andromeda.vivos", {"Escena": "sigilo"})
     fondo_fijo = "AndromedaMercury"
     sonidos = "andromeda-mercury"
     terminal_ = dict(fondo="#0b0c0e", texto="#e4dccb", margen=14, opacidad=0.94, cursor_color="#d9b46a",

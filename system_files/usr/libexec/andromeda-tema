@@ -4,6 +4,9 @@
     andromeda-tema lista [--json]          los temas y cuál está puesto
     andromeda-tema poner TEMA              con --con-fondo cambia también una foto propia;
                                            con --sin-fondo no toca el fondo
+    andromeda-tema fondo [FONDO]           los fondos vivos, o pone uno; el tema puesto se acuerda de él.
+                                           También: siguiente (el que sigue de los del tema) y todos
+    andromeda-tema mudar-fondos            pasa a la galería los fondos de antes de que la hubiera
     andromeda-tema seguir                  pone al día lo que Plasma no cambia por su cuenta
     andromeda-tema quitar ARCHIVO GRUPO CLAVE   quita un ajuste propio: vuelve a mandar el de fábrica
     andromeda-tema sanar                   limpia los ajustes que la primera versión dejó anotados
@@ -21,8 +24,43 @@ import sys
 
 sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
 sys.dont_write_bytecode = True
-from andromeda import comun, temas
+from andromeda import comun, fondos, temas
 from andromeda.comun import Color, t
+
+
+def fondo(pedido, en_json):
+    """Los fondos vivos en la terminal: los del tema puesto (o todos), y cambiarlo."""
+    tema, lengua = temas.puesto() or "", t("es", "en")
+    aqui = fondos.puesto()
+    if pedido in ("", "lista", "list", "todos", "all"):
+        todos = pedido in ("todos", "all") or not fondos.del_tema(tema)
+        if en_json:
+            print(json.dumps({"puesto": aqui, "fondos": [{**x, "vista": fondos.foto(x["id"])} for x in (fondos.lista() if todos else fondos.del_tema(tema))]}, ensure_ascii=False))
+            return
+        for este in temas.lista() if todos else [x for x in temas.lista() if x["id"] == tema]:
+            comun.titulo(temas.nombre(este))
+            suyos = fondos.del_tema(este["id"])
+            # El que tienes puesto, aunque sea de otro tema.
+            suyos += [x for x in fondos.lista() if not todos and x["id"] == aqui and x not in suyos]
+            for x in suyos:
+                marca = f"{Color.cian}●{Color.fin}" if x["id"] == aqui else " "
+                print(f"  {marca} {Color.negrita}{x['id']:<15}{Color.fin} {x['nombre'][lengua]:<27} {Color.tenue}{x['detalle'][lengua]}{Color.fin}")
+        otro = next((x["id"] for x in fondos.del_tema(tema) if x["id"] != aqui), "oido")
+        print(f"\n  {Color.tenue}{t(f'Para cambiar: andromeda tema fondo {otro}   (todos: andromeda tema fondo todos)', f'To switch: andromeda theme wallpaper {otro}   (all of them: andromeda theme wallpaper all)')}{Color.fin}\n")
+        return
+    if pedido in ("siguiente", "next"):
+        suyos = [x["id"] for x in fondos.del_tema(tema)] or [x["id"] for x in fondos.lista()]
+        este = fondos.hay(suyos[(suyos.index(aqui) + 1) % len(suyos)] if aqui in suyos else suyos[0]) if suyos else None
+    else:
+        este = fondos.buscar(pedido, tema)
+    if not este:
+        comun.salir(f"No conozco el fondo «{pedido}». Mira: andromeda tema fondo todos", f"I do not know the wallpaper “{pedido}”. See: andromeda theme wallpaper all", 2)
+    if not temas.poner_fondo(este["id"]):
+        comun.salir("No pude hablar con el escritorio de Plasma.", "Could not reach the Plasma desktop.")
+    if en_json:
+        print(json.dumps({"puesto": este["id"]}))
+    else:
+        print(f"{Color.verde}{t('Listo: de fondo, ', 'Done, the wallpaper is now: ')}{fondos.nombre(este)}.{Color.fin}")
 
 
 def main():
@@ -53,6 +91,10 @@ def main():
             print(json.dumps({"puesto": tema["id"]}))
         else:
             print(f"{Color.verde}{t('Listo: ', 'Done: ')}{temas.nombre(tema)}.{Color.fin}")
+    elif accion == "fondo":
+        fondo(" ".join(resto[1:]), "--json" in opciones)
+    elif accion == "mudar-fondos":
+        sys.exit(0 if fondos.mudar() is not None else 1)
     elif accion == "seguir":
         temas.seguir()
     elif accion == "quitar" and len(resto) == 4:

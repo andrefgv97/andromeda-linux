@@ -12,8 +12,8 @@
         "Icon": "andromeda-logo",
         "Id": "org.andromeda.mesa",
         "License": "GPL-2.0-or-later",
-        "Name": "Andromeda Desk (with a lamp)",
-        "Name[es]": "Andromeda: mesa con lámpara",
+        "Name": "Andromeda Desk — earlier version",
+        "Name[es]": "Andromeda: mesa con lámpara — la de antes",
         "Version": "1.0",
         "Website": "https://github.com/andrefgv97/andromeda-linux"
     },

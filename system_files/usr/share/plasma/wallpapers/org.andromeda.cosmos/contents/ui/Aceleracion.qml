@@ -15,6 +15,7 @@ Item {
 
     // Mientras no se sabe, el fondo se mueve: la respuesta llega en menos de un segundo.
     property bool sinAceleracion: false
+    property bool contesto: false
 
     readonly property string orden: "/usr/libexec/andromeda-aceleracion-grafica"
     property int intentos: 0
@@ -33,11 +34,15 @@ Item {
             ejecutar.disconnectSource(fuente);
             if (respuesta === "no") {
                 aceleracion.sinAceleracion = true;
+                aceleracion.contesto = true;
             } else if (respuesta === "si") {
                 aceleracion.sinAceleracion = false;
+                aceleracion.contesto = true;
             } else if (aceleracion.intentos < 4) {
                 // KWin todavía no responde: se vuelve a preguntar en un rato.
                 otraVez.start();
+            } else {
+                aceleracion.contesto = true;
             }
         }
     }

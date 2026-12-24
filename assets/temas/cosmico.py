@@ -44,7 +44,7 @@ class Cosmico(Vidrio):
     letras = {"texto": "Tomorrow", "titulos": "Syncopate", "ventana": "Tomorrow"}
     borde_ventana, ficha_propia = None, True
     iconos = "Andromeda-Cosmico"
-    fondo_vivo = ("org.andromeda.cosmos", {})
+    fondo_vivo = ("org.andromeda.vivos", {"Escena": "galaxia"})
     fondo_fijo = "AndromedaCosmico"
     sonidos = "andromeda-cosmico"
     alto_dock = 62

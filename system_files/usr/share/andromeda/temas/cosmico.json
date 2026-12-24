@@ -29,8 +29,10 @@
     "ventana": "Tomorrow"
   },
   "fondo": {
-    "plugin": "org.andromeda.cosmos",
-    "ajustes": {},
+    "plugin": "org.andromeda.vivos",
+    "ajustes": {
+     "Escena": "galaxia"
+    },
     "fijo": "AndromedaCosmico"
   },
   "dock": 62

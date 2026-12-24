@@ -11,7 +11,7 @@
 #   andromeda-despegue instalar ID     instala una de esas apps desde Flathub
 #   andromeda-despegue waydroid        abre la terminal con el asistente de Waydroid
 #   andromeda-despegue tema TEMA        cósmico, lino…
-#   andromeda-despegue fondo galaxia|lluvia
+#   andromeda-despegue fondo ID      (los de «andromeda tema fondo todos»)
 #   andromeda-despegue animacion on|auto|off
 #   andromeda-despegue phantom on|off
 #   andromeda-despegue agujero on|off
@@ -58,15 +58,20 @@ abrir() {
     setsid -f /usr/libexec/andromeda-ventana despegue >/dev/null 2>&1 </dev/null
 }
 
-# El fondo de la primera pantalla, como lo cuenta Plasma: el plugin y sus ajustes.
+# El fondo de la primera pantalla, como lo cuenta Plasma: el complemento y sus ajustes.
 fondo_plasma() {
     busctl --user --no-pager call org.kde.plasmashell /PlasmaShell \
         org.kde.PlasmaShell wallpaper u 0 2>/dev/null || true
 }
 
+# Cuál de los fondos vivos es, o vacío si es otra cosa. Los de antes de la galería, por su nombre de hoy.
 fondo_actual() {
-    if [[ "$1" =~ \"wallpaperPlugin\"\ s\ \"([^\"]+)\" ]]; then
-        echo "${BASH_REMATCH[1]}"
+    if [[ "$1" == *'"org.andromeda.vivos"'* ]]; then
+        [[ "$1" =~ \"Escena\"\ s\ \"([^\"]+)\" ]] && echo "${BASH_REMATCH[1]}" || echo galaxia
+    elif [[ "$1" == *'"org.andromeda.cosmos"'* ]]; then
+        echo galaxia
+    elif [[ "$1" == *'"org.andromeda.lluvia"'* ]]; then
+        echo lluvia
     fi
 }
 
@@ -209,11 +214,11 @@ waydroid)
     fi
     ;;
 fondo)
-    case "${2:-}" in
-    galaxia | lluvia) andromeda tema fondo "$2" >/dev/null 2>&1 && json --arg f "$2" '{fondo: $f}' ||
-        json --arg error "$(t 'No pude cambiar el fondo.' 'Could not change the wallpaper.')" '{error: $error}' ;;
-    *) json --arg error "$(t 'Fondo desconocido.' 'Unknown wallpaper.')" '{error: $error}' ;;
-    esac
+    if /usr/libexec/andromeda-tema fondo "${2:-?}" --json >/dev/null 2>&1; then
+        json --arg f "$2" '{fondo: $f}'
+    else
+        json --arg error "$(t 'No pude cambiar el fondo.' 'Could not change the wallpaper.')" '{error: $error}'
+    fi
     ;;
 tema)
     if /usr/libexec/andromeda-tema poner "${2:-}" >/dev/null 2>&1; then

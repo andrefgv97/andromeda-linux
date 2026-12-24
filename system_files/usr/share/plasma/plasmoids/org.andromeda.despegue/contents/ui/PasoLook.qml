@@ -20,14 +20,13 @@ Item {
     readonly property string tema: estado.tema || ""
     readonly property string fondo: estado.fondo || ""
     readonly property string animacion: estado.animacion || "auto"
+    readonly property bool sinTarjeta: estado.aceleracion === "no"
     readonly property string lengua: Estilo.espanol ? "es" : "en"
     // El que se está poniendo: Plasma tarda uno o dos segundos en vestirse.
     property string poniendo: ""
 
-    readonly property var fondos: [
-        { clave: "org.andromeda.cosmos", nombre: Estilo.t("Galaxia", "Galaxy") },
-        { clave: "org.andromeda.lluvia", nombre: Estilo.t("Lluvia de notas", "Notes rain") }
-    ]
+    // Los tres del tema puesto.
+    readonly property var fondos: (temas.find((x) => x.id === (tema || "cosmico")) || { fondos: [] }).fondos || []
     readonly property var movimientos: [
         { clave: "on", nombre: Estilo.t("Siempre", "Always"),
           texto: Estilo.t("Se mueve siempre, también sin aceleración gráfica.", "Always moves, even without graphics acceleration.") },
@@ -200,13 +199,14 @@ Item {
             }
         }
 
-        // Lo que se puede elegir del fondo: solo en Andromeda cósmico, que es el que gira solo.
+        // Sus fondos: cada tema se acuerda del que le elijas.
         RowLayout {
             Layout.fillWidth: true
-            visible: paso.tema === "cosmico" || paso.tema === ""
-            spacing: 12
+            visible: paso.fondos.length > 0
+            spacing: 10
 
             Text {
+                Layout.preferredWidth: 72
                 text: Estilo.t("Fondo", "Wallpaper")
                 color: Estilo.texto
                 font.family: Estilo.letra
@@ -214,19 +214,33 @@ Item {
                 font.weight: Font.DemiBold
             }
 
-            Riel {
-                Layout.fillWidth: true
-                Layout.preferredWidth: 240
-                opciones: paso.fondos
-                elegida: paso.fondo
-                onElegir: (clave) => {
-                    paso.despegue.cambiar("fondo", clave);
-                    paso.despegue.pedir("fondo", clave === "org.andromeda.lluvia" ? "lluvia" : "galaxia");
+            Repeater {
+                model: paso.fondos
+
+                FotoFondo {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 10
+                    nombre: modelData.nombre[paso.lengua]
+                    vista: modelData.vista
+                    elegida: paso.fondo === modelData.id
+                    onTocada: {
+                        if (!elegida) {
+                            paso.despegue.cambiar("fondo", modelData.id);
+                            paso.despegue.pedir("fondo", modelData.id);
+                        }
+                    }
                 }
             }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: paso.fondos.length > 0
+            spacing: 10
 
             Text {
-                Layout.leftMargin: 6
+                Layout.preferredWidth: 72
                 text: Estilo.t("Se mueve", "Motion")
                 color: Estilo.texto
                 font.family: Estilo.letra
@@ -235,7 +249,6 @@ Item {
             }
 
             Riel {
-                Layout.fillWidth: true
                 Layout.preferredWidth: 300
                 opciones: paso.movimientos
                 elegida: paso.animacion
@@ -244,18 +257,20 @@ Item {
                     paso.despegue.pedir("animacion", clave);
                 }
             }
-        }
 
-        Text {
-            Layout.fillWidth: true
-            text: paso.tema === "cosmico" || paso.tema === ""
-                ? Estilo.t("Con una ventana encima o poca batería, el fondo siempre se pausa.", "Under a window or on low battery, the wallpaper always pauses.")
-                : Estilo.t("Si tenías una foto tuya de fondo, ahí sigue. Las apps abiertas estrenan la letra al volver a abrirlas.",
-                           "If you had your own photo as wallpaper, it is still there. Open apps pick up the new fonts when you reopen them.")
-            color: Estilo.textoTenue
-            font.family: Estilo.letra
-            font.pixelSize: 12
-            wrapMode: Text.WordWrap
+            Text {
+                Layout.fillWidth: true
+                Layout.leftMargin: 6
+                text: paso.sinTarjeta
+                    ? Estilo.t("Este equipo dibuja sin tarjeta gráfica: en «Automático» verás la foto. Con «Siempre» se mueve, y el procesador trabaja más.",
+                               "This computer draws without a graphics card: on “Automatic” you'll see a still. “Always” makes it move, and the processor works harder.")
+                    : Estilo.t("Con una ventana encima o poca batería, el fondo descansa. Si tenías una foto tuya, ahí sigue.",
+                               "Under a window or on low battery, the wallpaper rests. If you had a photo of your own, it is still there.")
+                color: Estilo.textoTenue
+                font.family: Estilo.letra
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+            }
         }
 
         // Con pocos temas, lo que sobra queda abajo y no entre renglón y renglón.

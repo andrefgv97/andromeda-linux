@@ -8,8 +8,8 @@ Quién la abre y la cierra está en mudanza.py.
                                    "recuerda", "actividad", "puesto"}}
     cubo/mia-1.json     sus ventanas, como las guarda Constelaciones (en la carpeta de datos)
 
-El fondo: "" es el del tema; "tema:lino", el de ese tema; "lluvia", "mirador" y "agujero", los otros que
-trae Andromeda; y una ruta, una foto suya. «puesto» es el último que se le puso desde el Cubo: si después le
+El fondo: "" es el del tema; "oido", "lluvia"… uno de la galería (fondos.py); "mirador" y "agujero", los que
+no se mueven; y una ruta, una foto suya. «puesto» es el último que se le puso desde el Cubo: si después le
 cambian el fondo desde adentro, como en cualquier escritorio, se respeta.
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
@@ -19,7 +19,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 import re
 from pathlib import Path
 
-from . import comun, temas
+from . import comun, fondos, temas
 from .comun import t
 
 CARA = re.compile(r"mia-([1-9]\d{0,3})")
@@ -28,9 +28,8 @@ LARGO = 18                                # letras de un nombre
 CONDICIONES = {"avisos": (True, False), "internet": ("normal", "no"), "energia": ("ahorro", "equilibrada", "toda")}
 DE_FABRICA = {"luz": "#8b5cf6", "marco": "cristal", "tema": temas.DE_FABRICA, "fondo": "", "avisos": True, "internet": "normal", "energia": "equilibrada", "recuerda": True,
               "actividad": "", "puesto": ""}
-# Los que no son de ningún tema.
+# Los que no se mueven y no son de ningún tema.
 OTROS_FONDOS = {
-    "lluvia": {"nombre": ("Lluvia de código y notas", "Rain of code and notes"), "plugin": "org.andromeda.lluvia", "ajustes": {}, "fijo": "AndromedaLluvia"},
     "mirador": {"nombre": ("El mirador", "The lookout"), "plugin": "org.kde.image", "ajustes": {"Image": "file:///usr/share/wallpapers/AndromedaMirador"}, "fijo": "AndromedaMirador"},
     "agujero": {"nombre": ("El agujero negro", "The black hole"), "plugin": "org.kde.image", "ajustes": {"Image": "file:///usr/share/wallpapers/AndromedaAgujero"}, "fijo": "AndromedaAgujero"},
 }
@@ -73,7 +72,14 @@ def vale(clave, valor):
 
 def _completa(guardada):
     """Con todo en su sitio: lo que falte o no se entienda va como de fábrica."""
-    return {"nombre": t("Mi escritorio", "My desktop"), **DE_FABRICA, **{k: v for k, v in guardada.items() if vale(k, v)}}
+    # Antes de la galería, el fondo de otro tema se anotaba «tema:lino»: hoy es el primero de los suyos.
+    suya = {k: de_hoy(v) if k in ("fondo", "puesto") and guardada.get("fondo") else v for k, v in guardada.items()}
+    return {"nombre": t("Mi escritorio", "My desktop"), **DE_FABRICA, **{k: v for k, v in suya.items() if vale(k, v)}}
+
+
+def de_hoy(cual):
+    suyos = fondos.del_tema(cual[5:]) if isinstance(cual, str) and cual.startswith("tema:") else []
+    return suyos[0]["id"] if suyos else cual
 
 
 def todas():
@@ -149,8 +155,10 @@ def fondo(cual, tema=None):
     if cual == "" and tema:
         cual = f"tema:{tema}"
     if cual.startswith("tema:"):
-        suyo = next((x["fondo"] for x in temas.lista() if x["id"] == cual[5:]), None)
-        return suyo and {"plugin": suyo["plugin"], "ajustes": suyo["ajustes"]}
+        suyo = next((x for x in temas.lista() if x["id"] == cual[5:]), None)
+        return suyo and temas.fondo_de(suyo)
+    if fondos.hay(cual):
+        return fondos.ajustes(cual)
     if cual in OTROS_FONDOS:
         return {k: OTROS_FONDOS[cual][k] for k in ("plugin", "ajustes")}
     foto = Path(cual)
@@ -169,11 +177,14 @@ def _imagen(paquete, chica=True):
 
 def foto_fija(cual, tema):
     """Cómo se ve un fondo antes de ponerlo."""
+    if fondos.hay(cual):
+        return fondos.foto(cual, False)
     if cual in OTROS_FONDOS:
         return _imagen(OTROS_FONDOS[cual]["fijo"], False)
     if cual and not cual.startswith("tema:"):
         return Path(cual).as_uri()
-    return _imagen(next((x["fondo"].get("fijo", "") for x in temas.lista() if x["id"] == (cual[5:] or tema)), ""), False)
+    suyo = fondos.elegido(cual[5:] or tema)
+    return fondos.foto(suyo["id"], False) if suyo else ""
 
 
 def fondos_puestos():
@@ -186,7 +197,6 @@ def fondos_puestos():
     for bloque in re.split(r"^(?=\[)", texto, flags=re.MULTILINE):
         cabeza, _, cuerpo = bloque.partition("\n")
         grupos[tuple(re.findall(r"\[([^\]]*)\]", cabeza))] = dict(x.split("=", 1) for x in cuerpo.splitlines() if "=" in x)
-    fijos = {(x["fondo"]["plugin"], x["fondo"]["ajustes"].get("Material", "")): x["fondo"].get("fijo", "") for x in temas.lista()}
     salida = {}
     for grupo, datos in grupos.items():
         actividad, plugin = datos.get("activityId", ""), datos.get("wallpaperplugin", "")
@@ -196,10 +206,8 @@ def fondos_puestos():
         if plugin == "org.kde.image":
             foto = Path(re.sub(r"^file://", "", suyos.get("Image", "")))
             salida[actividad] = _imagen(foto.name, False) if (foto / "contents").is_dir() else f"file://{foto}" if foto.is_file() else ""
-        elif plugin == "org.andromeda.lluvia":
-            salida[actividad] = _imagen("AndromedaLluvia", False)
         else:
-            salida[actividad] = _imagen(fijos.get((plugin, suyos.get("Material", "")), "") or fijos.get((plugin, ""), "") or "AndromedaCosmico", False)
+            salida[actividad] = fondos.foto(fondos.equivale(plugin, suyos), False) or _imagen("AndromedaCosmico", False)
     return {a: foto for a, foto in salida.items() if foto}
 
 
@@ -207,7 +215,7 @@ def para_escoger():
     """Los temas y los fondos que se ofrecen en el taller, con su miniatura."""
     los_temas = [{"id": x["id"], "nombre": temas.nombre(x), "vista": f"file:///usr/share/plasma/look-and-feel/{x['global']}/contents/previews/preview.png",
                   "letra": x.get("letras", {}).get("titulos", "Syncopate")} for x in temas.lista()]
-    los_fondos = [{"id": "", "nombre": t("El de su tema", "Its theme's"), "vista": ""}]
-    los_fondos += [{"id": f"tema:{x['id']}", "nombre": temas.nombre(x), "vista": _imagen(x["fondo"].get("fijo", ""))} for x in temas.lista()]
-    los_fondos += [{"id": k, "nombre": t(*x["nombre"]), "vista": _imagen(x["fijo"])} for k, x in OTROS_FONDOS.items()]
+    los_fondos = [{"id": "", "nombre": t("El de su tema", "Its theme's"), "vista": "", "tema": ""}]
+    los_fondos += [{"id": x["id"], "nombre": fondos.nombre(x), "vista": fondos.foto(x["id"]), "tema": x["tema"]} for x in fondos.lista()]
+    los_fondos += [{"id": k, "nombre": t(*x["nombre"]), "vista": _imagen(x["fijo"]), "tema": ""} for k, x in OTROS_FONDOS.items() if not fondos.hay(k)]
     return los_temas, los_fondos

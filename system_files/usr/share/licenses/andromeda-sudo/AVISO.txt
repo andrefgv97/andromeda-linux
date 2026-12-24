@@ -15,6 +15,8 @@ Son Sudo, en este sistema:
   /usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images/calcomania.png
   /usr/share/andromeda/saludo/*.ansi
   /usr/share/wallpapers/AndromedaMirador/
+  /usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/lluvia/sudo.webp
+      (y sus fotos, lluvia*.jpg, en las carpetas de al lado)
 
 Puedes usarlo y modificarlo sin fines comerciales, dando el crédito:
 «Sudo © Andromeda Phantom / Andromeda Linux, CC BY-NC 4.0». Para cualquier

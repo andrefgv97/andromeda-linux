@@ -30,9 +30,9 @@
     "ventana": "Chakra Petch"
   },
   "fondo": {
-    "plugin": "org.andromeda.capas",
+    "plugin": "org.andromeda.vivos",
     "ajustes": {
-      "Material": "consola"
+     "Escena": "anillos"
     },
     "fijo": "AndromedaConsola"
   },

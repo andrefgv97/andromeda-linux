@@ -6,11 +6,13 @@
 # grabadora de ideas y cielo de esta noche; 3: la luz del Modo Estudio, en la barra después
 # de la bandeja; 4: el botón «Actualizar ahora», a su lado; 5: el Cubo, después del menú de
 # Andromeda). Un widget que la persona quitó no vuelve con la versión siguiente.
+# Y los fondos de antes de que hubiera galería (1) pasan a ser los mismos, ya en ella.
 # Se vuelve a aplicar con: andromeda tema aplicar   (que llama a este guion con --forzar)
 set -uo pipefail
 
 VERSION_TEMA=3
 VERSION_WIDGETS=5
+VERSION_FONDOS=1
 LNF=org.andromeda.cosmico.desktop
 
 forzar=0
@@ -19,6 +21,7 @@ forzar=0
 estado="${XDG_STATE_HOME:-${HOME}/.local/state}/andromeda"
 marca="${estado}/tema"
 marca_widgets="${estado}/widgets"
+marca_fondos="${estado}/fondos"
 config="${XDG_CONFIG_HOME:-${HOME}/.config}"
 
 lang="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
@@ -28,7 +31,9 @@ actual="$(cat "${marca}" 2>/dev/null || echo 0)"
 [[ "${actual}" =~ ^[0-9]+$ ]] || actual=0
 actual_widgets="$(cat "${marca_widgets}" 2>/dev/null || echo 0)"
 [[ "${actual_widgets}" =~ ^[0-9]+$ ]] || actual_widgets=0
-if ((!forzar && actual >= VERSION_TEMA && actual_widgets >= VERSION_WIDGETS)); then
+actual_fondos="$(cat "${marca_fondos}" 2>/dev/null || echo 0)"
+[[ "${actual_fondos}" =~ ^[0-9]+$ ]] || actual_fondos=0
+if ((!forzar && actual >= VERSION_TEMA && actual_widgets >= VERSION_WIDGETS && actual_fondos >= VERSION_FONDOS)); then
     exit 0
 fi
 
@@ -112,6 +117,10 @@ JS
 ayudante="${ANDROMEDA_TEMA:-/usr/libexec/andromeda-tema}"
 quita() { "${ayudante}" quitar "$@" >/dev/null 2>&1 || true; }
 
+fondos() {
+    ((actual_fondos >= VERSION_FONDOS)) || ! "${ayudante}" mudar-fondos >/dev/null 2>&1 || echo "${VERSION_FONDOS}" >"${marca_fondos}"
+}
+
 # La versión 1 los quitaba con «--delete», y las cuentas que venían de Bazzite se quedaron con la
 # letra de KDE en vez de la de Andromeda.
 if ((!forzar && actual == 1)); then
@@ -125,9 +134,10 @@ if ((!forzar && actual >= 1 && actual < 3)); then
     echo "${VERSION_TEMA}" >"${marca}"
 fi
 
-# Cuenta que ya tiene el tema: solo le faltan los widgets.
+# Cuenta que ya tiene el tema: solo le faltan los widgets y la galería de fondos.
 if ((!forzar && actual >= VERSION_TEMA)); then
-    widgets "${actual_widgets}" && echo "${VERSION_WIDGETS}" >"${marca_widgets}"
+    ((actual_widgets >= VERSION_WIDGETS)) || { widgets "${actual_widgets}" && echo "${VERSION_WIDGETS}" >"${marca_widgets}"; }
+    fondos
     exit 0
 fi
 
@@ -166,6 +176,7 @@ if ((!forzar)); then
         echo "${VERSION_TEMA}" >"${marca}"
         # Las cuentas nuevas ya traen los widgets en su diseño; si no, se agregan.
         widgets "${actual_widgets}" && echo "${VERSION_WIDGETS}" >"${marca_widgets}"
+        fondos
         exit 0
     fi
 fi

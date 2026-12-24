@@ -19,7 +19,7 @@ class Lino(Piel):
     letras = {"texto": "Noto Sans", "titulos": "Alfa Slab One", "ventana": "Noto Sans"}
     borde_ventana = "VeryLarge"
     iconos = "Andromeda-Lino"
-    fondo_vivo = ("org.andromeda.mesa", {"Material": "lino"})
+    fondo_vivo = ("org.andromeda.vivos", {"Escena": "lino"})
     fondo_fijo = "AndromedaLino"
     sonidos = "andromeda-lino"
     alto_dock = 66

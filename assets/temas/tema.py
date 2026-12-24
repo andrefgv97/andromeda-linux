@@ -434,7 +434,7 @@ class Tema:
                      "name": f"Andromeda {self.nombre['es']}", "revision": 1}, "text-styles": estilos, "editor-colors": colores}, ensure_ascii=False, indent=1) + "\n")
 
     # ── El tema completo, como sale en Ajustes ──────────────────────────────
-    fondo_vivo = ("org.andromeda.cosmos", {})   # el fondo de escritorio y sus ajustes
+    fondo_vivo = ("org.andromeda.vivos", {"Escena": "galaxia"})   # el fondo de escritorio y sus ajustes
     fondo_fijo = "AndromedaCosmico"             # el de la lista de fondos, para el bloqueo
     alto_dock = 62
     sonidos = "andromeda-cosmico"

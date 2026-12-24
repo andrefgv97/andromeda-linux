@@ -30,9 +30,9 @@
     "ventana": "Instrument Sans"
   },
   "fondo": {
-    "plugin": "org.andromeda.capas",
+    "plugin": "org.andromeda.vivos",
     "ajustes": {
-      "Material": "cristal"
+     "Escena": "laminas"
     },
     "fijo": "AndromedaCristal"
   },

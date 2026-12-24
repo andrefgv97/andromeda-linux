@@ -173,7 +173,7 @@ PlasmoidItem {
             instalando = nuevo;
         }
         if (datos.fondo !== undefined) {
-            cambiar("fondo", datos.fondo === "lluvia" ? "org.andromeda.lluvia" : "org.andromeda.cosmos");
+            cambiar("fondo", datos.fondo);
         }
         if (datos.tema !== undefined) {
             cambiar("tema", datos.tema);

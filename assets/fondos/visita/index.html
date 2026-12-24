@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<!-- Filma a Sudo cuadro por cuadro. La abre filmar.py; sola no hace nada. -->
+<meta charset="utf-8">
+<title>La visita de Sudo</title>
+<style>body { margin: 0; background: transparent } #caja { width: 416px; height: 416px }</style>
+<div id="caja"></div>
+<script type="module">
+import { carga, crear } from '../../sudo3d/vivo/sudo3d.js';
+import { reposo, saluda, atrapa, CICLO } from './visita.mjs';
+
+Math.random = () => .3; // nada al azar: siempre sale igual
+const sudo = await crear(await carga('../../sudo3d/vivo/datos/')).alista();
+sudo.nitidez = 1;
+sudo.sombra = 0;
+sudo.pon(document.getElementById('caja'), { encuadre: 'casco' });
+sudo.para();
+sudo.viste('piloto');
+Object.assign(sudo.MOV, { vReposo: { dura: CICLO, ciclo: true, f: reposo }, vSaluda: { ...saluda, ciclo: false }, vAtrapa: { ...atrapa, ciclo: false } });
+
+const punta = (lado, s) => { const h = sudo.H['punta.' + lado], v = h.localToWorld(h.position.clone().set(s * .10, -.02, 0)).project(sudo.C); return [(v.x + 1) / 2, (1 - v.y) / 2]; };
+
+/* Un tramo. Antes corre un rato sin pintar, para que el copete y la cola ya vengan moviéndose. */
+window.filma = (n, dura, cuadros, desde, previo) => {
+  const paso = 1 / 60, sale = [], corre = d => { sudo.quietoOjo(); sudo.paso1(d); };
+  sudo.salta('vReposo', desde);
+  for (let i = 0; i < previo; i++) corre(paso);
+  sudo.salta(n, 0);
+  for (let k = 0, t = 0; k < cuadros; k++) {
+    for (const hasta = k * dura / cuadros; t < hasta - 1e-6;) { const d = Math.min(paso, hasta - t); corre(d); t += d; }
+    if (!k) corre(1e-5);
+    sudo.E.updateMatrixWorld(true);
+    sudo.pinta();
+    const a = punta('L', 1), b = punta('R', -1);
+    sale.push({ png: sudo.lienzo.toDataURL('image/png').split(',')[1], manos: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] });
+  }
+  return sale;
+};
+window.listo = { cae: atrapa.cae, suelta: atrapa.suelta };
+</script>
