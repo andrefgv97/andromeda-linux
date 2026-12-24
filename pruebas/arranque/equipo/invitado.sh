@@ -818,6 +818,75 @@ dato fantasma_salir "$(cerrojos)"
 dato fantasma_camara "$(for i in /dev/video*; do echo "${i##*/} $(stat -c '%A %U' "${i}") $(udevadm info -q property --property=ID_V4L_CAPABILITIES --value "${i}" 2>/dev/null)"; done | paste -sd' ')"
 dato fantasma_diario "$(journalctl -b -q --no-pager -o cat -u andromeda-cerrojos.service | grep -vE '^(Started|Deactivated)|Deactivated successfully' | tail -n 4 | tr '\n' ' ' | head -c 400) · $(como journalctl --user --no-pager -o cat 2>/dev/null | grep -iE 'andromeda-(cubo|cara)|caras/fantasma' | tail -n 5 | tr '\n' ' ' | head -c 600)"
 
+# ── Cabinas: la torre, con dos cabinas, un encargo de principio a fin y el botón rojo ──
+# El agente es de mentira (agente.py), pero habla con su cabina como uno de verdad.
+como timeout 90 andromeda-cabina nueva verso --sin-internet >/run/torre.txt 2>&1
+como timeout 90 andromeda-cabina nueva portada --sin-internet >>/run/torre.txt 2>&1
+torre() {
+    echo "cara=$(como andromeda-cubo --json 2>/dev/null | jq -r '.cara')" \
+        "avisos=$(como busctl --user --no-pager get-property org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications Inhibited 2>/dev/null | cut -d' ' -f2)" \
+        "abiertas=$(como andromeda-cabina lista --json 2>/dev/null | jq '[.cabinas[] | select(.abierta)] | length')"
+}
+# Cada tira, con su cabina y en qué va: 1:verso:vuela
+tiras() { como andromeda-cabina encargos --json 2>/dev/null | jq -r '[.encargos[] | "\(.numero):\(.cabina):\(.estado)"] | join(" ")'; }
+pausadas() { como andromeda-cabina lista --json 2>/dev/null | jq -r '[.cabinas[] | .estado.pausa] | join(",")'; }
+# shellcheck disable=SC2329  # las llama espera
+{
+    en_torre() { [[ "$(torre)" == cara=torre* ]]; }
+    impresa() { [[ -n "$(tiras)" ]]; }
+    aterrizo() { [[ "$(tiras)" == *":$1:llego"* ]]; }
+    paradas() { [[ "$(pausadas)" == "$1" ]]; }
+}
+dato torre_antes "$(torre)"
+en_sesion /usr/libexec/andromeda-cara torre
+espera 40 en_torre
+sleep 20
+dato torre_dentro "$(torre)"
+# La impresora ya trae el teclado: se escribe, y con Entrar sale la tira.
+di pulsa r i m a s ret
+espera 20 impresa
+dato torre_escrita "$(tiras) $(como andromeda-cabina encargos --json 2>/dev/null | jq -r '.encargos[0].texto')"
+como andromeda-cabina mandar 1 verso >>/run/torre.txt 2>&1
+como andromeda-cabina encargo "Tres bocetos de portada" >>/run/torre.txt 2>&1
+como python3 "${casa}/agente.py" verso lee "avance=Voy en la quinta: silenciosa, borrosa, mariposa" duerme=45 "entrega=Van doce rimas para «nebulosa», de la más clara a la más rara." >/run/agente.txt 2>&1 &
+sleep 32
+dato torre_vuela "$(tiras)"
+foto 8t-torre 6
+wait $!
+espera 20 aterrizo verso
+dato torre_llego "$(tiras) · $(tr '\n' ' ' </run/agente.txt)"
+sleep 6
+di clic 330 905                          # la tira que aterrizó
+foto 8u-torre-entrega 8
+di pulsa esc
+sleep 3
+di clic 1530 985                         # el botón rojo
+espera 20 paradas persona,persona
+dato torre_alto "$(pausadas)"
+di clic 1530 985
+espera 20 paradas ,
+dato torre_sigue "$(pausadas)"
+# Nadie trabaja solo si no lo pediste. Con piloto, el encargo lo despierta y al entregar se va.
+dato torre_solo "$(como systemctl --user list-units --no-legend --plain 'andromeda-piloto@*' | wc -l)"
+install -D -o "${quien}" -g "${quien}" -m 0755 "${casa}/agente.py" "/var/home/${quien}/.local/bin/claude"
+restorecon -R "/var/home/${quien}/.local" 2>/dev/null
+como andromeda-cabina piloto portada claude >>/run/torre.txt 2>&1
+como andromeda-cabina mandar 2 portada >>/run/torre.txt 2>&1
+espera 40 aterrizo portada
+sleep 3
+dato torre_piloto "$(tiras) quedan=$(como systemctl --user list-units --no-legend --plain --state=active 'andromeda-piloto@*' | wc -l)"
+como andromeda-cabina quedarme 1 >>/run/torre.txt 2>&1
+como andromeda-cabina no-sirve 2 >>/run/torre.txt 2>&1
+como andromeda-cubo salir >/dev/null 2>&1
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-cara'
+for cual in verso portada; do
+    como andromeda-cabina cerrar "${cual}" --json >/dev/null 2>&1
+    como andromeda-cabina borrar "${cual}" --json >/dev/null 2>&1
+done
+sleep 3
+dato torre_salir "$(torre) tiras=$(tiras)"
+dato torre_diario "$(tail -n 6 /run/torre.txt | tr '\n' ' ' | head -c 400) · $(como journalctl --user --no-pager -o cat 2>/dev/null | grep -iE 'andromeda-(cubo|cara|cabina|piloto)|caras/torre' | tail -n 5 | tr '\n' ' ' | head -c 600)"
+
 # ── Actualizar ahora: el botón grande, con una versión inventada en el canal ─
 boton() { como andromeda-actualizar "$@" --json 2>/dev/null; }
 # shellcheck disable=SC2329  # las llama espera

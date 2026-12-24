@@ -72,7 +72,7 @@ static inline float cilindro(V p, float r, float h, float f) { return caja2(hip(
 static inline float dona(V p, float R, float r) { return hip(hip(p.x, p.y) - R, p.z) - r; }
 
 enum { NADA, CERAMICA, ESMALTE, LACA, FERULA, GOMA, MADERA, GRAFITO, CUERO, ALUMINIO, ACERO, EMBLEMA, COJIN, ORO, PLASTICO, HULE, TRENZA, BAQUELITA, LATON, TORNEADO, HULE_NEGRO, RAYA, CROMO, NOGAL, PLASTICO_TV, BRONCE, BISEL, HUECO,
-       PINTURA, HIERRO, PIZARRA, PINO, SEDA, OPALO, VITRAL, NEGRO, GIS, FIELTRO };
+       PINTURA, HIERRO, PIZARRA, PINO, SEDA, OPALO, VITRAL, NEGRO, GIS, FIELTRO, ARRUGADO, ANODIZADO, ANODIZADO_NEGRO, PLASTICO_MATE, AMARILLO, ROJO, FIBRA };
 static V TINTE = {.5f, .5f, .5f};                 /* el color del plástico, para lo que lo lleva */
 typedef struct { float d; int m; } D;
 static inline D une(D a, float d, int m) { if (d < a.d) { a.d = d; a.m = m; } return a; }
@@ -464,6 +464,137 @@ static D dado_parado(V p) {
     return o;
 }
 
+/* ── La torre de Cabinas, de frente. Cien pixeles de su plano por unidad. Los marcos se estiran por la mitad ── */
+static float HUNDE = 0;                          /* qué tan apretado está un botón, de 0 a 1 */
+/* un tornillo de cruz, visto por arriba */
+static D pija(D o, V p, float x, float y, float z, float g) {
+    V q = v(p.x - x, p.y - y, p.z - z); float c = cosf(g), s = sinf(g), X = q.x * c + q.y * s, Y = -q.x * s + q.y * c;
+    float cruz = fminf(caja2(X, Y, .050f, .011f, .003f), caja2(X, Y, .011f, .050f, .003f));
+    o = une(o, fmaxf(hip(q.x, q.y) - .098f, fabsf(q.z) - .004f), HULE_NEGRO);
+    return une(o, fmaxf(fmaxf(lar(v(q.x, q.y, q.z + .060f)) - .098f, -q.z), -fmaxf(cruz, .014f - q.z)), ACERO);
+}
+
+/* El monitor: caja de lámina con pintura arrugada, que baja inclinada hacia la pantalla, y su empaque. */
+static D monitor(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y, z = p.z, fuera = caja2(x, y, 2.f, 1.5f, .17f), dentro = caja2(x, y - .12f, 1.62f, 1.00f, .06f);
+    float alto = .32f - .19f * esc(.20f, .02f, dentro);
+    o = une(o, smax(smax(fuera, -dentro, .02f), z - alto, .06f) * .75f, ARRUGADO);
+    o = une(o, hip(fabsf(dentro) - .004f, z - .125f) - .030f, HULE_NEGRO);
+    for (int i = 0; i < 4; i++) o = pija(o, p, i & 1 ? 1.81f : -1.81f, i & 2 ? 1.31f : -1.31f, .318f, .3f + i * 1.1f);
+    if (z > .02f) o = une(o, fmaxf(dentro - .01f, fabsf(z - .05f) - .02f), HUECO);
+    return o;
+}
+
+/* La bahía de las tiras: una charola de aluminio negro con sus dos rieles. */
+static D bahia(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y, z = p.z, fuera = caja2(x, y, 2.f, 1.5f, .07f), dentro = caja2(x, y, 1.87f, 1.37f, .02f);
+    o = une(o, smax(smax(fuera, -dentro, .01f), z - .17f, .035f) * .85f, ANODIZADO_NEGRO);
+    o = une(o, fmaxf(dentro - .02f, fabsf(z - .015f) - .015f), ANODIZADO_NEGRO);
+    if (dentro < .05f) for (int i = -1; i < 2; i += 2) o = une(o, fmaxf(caja2(x - i * 1.79f, z - .06f, .032f, .030f, .012f), dentro), ACERO);
+    return o;
+}
+
+/* El portatiras: plástico blanco (el color se le pone después), con su agarradera de rayas y dos labios que detienen el papel. */
+static D porta(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y, z = p.z, cuerpo = losa(x, y, z, 2.1f, .225f, .045f, 0, .170f, .030f);
+    float cama = losa(x - .13f, y, z, 1.90f, .175f, .02f, .095f, .6f, .010f);
+    cuerpo = smax(cuerpo, -cama, .012f);
+    for (int i = 0; i < 4; i++) cuerpo = smax(cuerpo, -(caja2(x + 2.015f - i * .058f, z - .175f, .013f, .035f, .010f) - .004f), .012f);
+    return une(o, cuerpo * .85f, PLASTICO_MATE);
+}
+
+/* La impresora de tiras: el papel sale por la ranura de arriba y se corta contra los dientes. */
+static D impresora(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y, z = p.z, cuerpo = losa(x, y + .09f, z, 2.2f, .56f, .13f, 0, .40f, .08f);
+    float tapa = caja2(hip(fmaxf(y - .16f, 0) * 1.0f, z - .06f) , x, .44f, 2.02f, .06f);
+    tapa = fmaxf(tapa, .02f - y);
+    cuerpo = smin(cuerpo, tapa, .05f);
+    float ranura = caja3(v(x + .16f, y - .515f, z - .46f), 1.90f, .034f, .42f, .01f);
+    cuerpo = smax(cuerpo, -ranura, .02f);
+    /* las rejillas de un costado, y donde va la placa */
+    for (int i = 0; i < 7; i++) cuerpo = smax(cuerpo, -caja3(v(x - 1.36f - i * .092f, y + .30f, z - .42f), .022f, .155f, .10f, .016f), .008f);
+    cuerpo = smax(cuerpo, -losa(x + 1.12f, y + .30f, z, .86f, .135f, .03f, .375f, .6f, .01f), .01f);
+    o = une(o, cuerpo * .8f, PLASTICO_TV);
+    if (ranura < .03f) o = une(o, fmaxf(ranura - .01f, fabsf(z - .08f) - .03f), NEGRO);
+    float diente = fabsf(fmodf(x * 11.f + 100.f, 1.f) - .5f) * .060f;
+    o = une(o, fmaxf(caja3(v(x + .16f, y - .600f, z - .315f), 1.93f, .045f, .012f, .004f), (y - .628f) + diente) * .8f, ACERO);
+    o = une(o, lar(v(x - 1.02f, y + .30f, (z - .41f) * 1.3f)) - .052f, OPALO);
+    o = une(o, hip(hip(x - 1.02f, y + .30f) - .066f, z - .402f) - .016f, CROMO);
+    return o;
+}
+
+/* El botón de alto: un hongo rojo sobre su placa amarilla. */
+static D hongo(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y, z = p.z, r = hip(x, y), c = .56f - .17f * HUNDE;
+    o = une(o, losa(x, y, z, .98f, .98f, .12f, 0, .10f, .025f), AMARILLO);
+    for (int i = 0; i < 4; i++) o = pija(o, p, i & 1 ? .80f : -.80f, i & 2 ? .80f : -.80f, .10f, .7f + i * .9f);
+    float aro = caja2(r - .57f, z - .16f, .085f, .10f, .03f);
+    aro += .006f * esc(.05f, .02f, fabsf(z - .16f)) * cosf(atan2f(y, x) * 60);
+    o = une(o, aro * .9f, ACERO);
+    o = une(o, caja2(r, z - .26f, .40f, .22f, .02f), HULE_NEGRO);
+    float domo = lar(v(x, y, z - c + .92f)) - 1.09f, falda = caja2(r, z - c + .02f, .60f, .16f, .075f);
+    o = une(o, smax(domo, falda, .07f), ROJO);
+    return o;
+}
+
+/* Una tecla de tablero de avión: cuadrada, negra y con la letra que se enciende. */
+static D korry(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y, z = p.z, dentro = caja2(x, y, .455f, .285f, .035f);
+    o = une(o, fmaxf(losa(x, y, z, .53f, .36f, .06f, 0, .13f, .025f), -dentro), ANODIZADO);
+    o = une(o, fmaxf(dentro, fabsf(z - .02f) - .015f), NEGRO);
+    o = une(o, losa(x, y, z, .435f, .265f, .035f, 0, .205f - .10f * HUNDE, .030f), BISEL);
+    return o;
+}
+
+/* La repisa del ventanal: un perfil de aluminio con su canal y su hule. Se repite cada dos unidades. */
+static D repisa(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x - 2 * floorf(p.x * .5f + .5f), y = p.y, z = p.z;
+    float perfil = smax(caja2(y - .055f, z - .11f, .215f, .13f, .075f), -caja2(y - .13f, z - .25f, .018f, .04f, .012f), .015f);
+    o = une(o, perfil * .9f, ANODIZADO);
+    o = une(o, caja2(y + .205f, z - .055f, .065f, .075f, .035f), HULE_NEGRO);
+    return pija(o, v(x, y, z), 0, .005f, .238f, .5f + floorf(p.x * .5f + .5f));
+}
+
+/* Lo que separa los vidrios: un tubo pintado, con hule a los dos lados. Se repite cada dos unidades, hacia arriba. */
+static D parteluz(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y - 2 * floorf(p.y * .5f + .5f), z = p.z;
+    o = une(o, caja2(x, z - .15f, .135f, .16f, .045f), PLASTICO_TV);
+    o = une(o, caja2(fabsf(x) - .165f, z - .08f, .040f, .085f, .025f), HULE_NEGRO);
+    return pija(o, v(x, y, z), 0, 0, .305f, 1.1f);
+}
+
+/* Una placa grabada: plástico de dos capas, negro por encima y blanco en el canto. */
+static D placa(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y, z = p.z, d = losa(x, y, z, 1.f, .20f, .035f, 0, .055f, .018f), orilla = caja2(x, y, 1.f, .20f, .035f);
+    o = une(o, d, orilla > -.016f ? RAYA : BAQUELITA);
+    for (int i = -1; i < 2; i += 2) o = pija(o, p, i * .87f, 0, .050f, .9f * i);
+    return o;
+}
+
+/* La tabla de las entregas: fibra prensada y una pinza de acero. */
+static D tabla(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y, z = p.z;
+    o = une(o, losa(x, y, z, 3.2f, 3.9f, .16f, 0, .09f, .03f), FIBRA);
+    float X = x, Y = y - 3.62f, base = losa(X, Y, z, 1.15f, .20f, .05f, .08f, .15f, .02f);
+    o = une(o, base, ACERO);
+    float boca_ = caja2(hip(Y + .15f, z - .20f), X, .085f, 1.12f, .02f);
+    o = une(o, boca_, ACERO);
+    float lengua = smax(losa(X, Y - .16f, z, .50f, .34f, .16f, .19f, .245f, .025f), -(hip(X, Y - .30f) - .095f), .02f);
+    o = une(o, lengua, ACERO);
+    for (int i = -1; i < 2; i += 2) o = une(o, fmaxf(lar(v(X - i * .92f, Y, z - .14f)) - .060f, .15f - z), LATON);
+    return o;
+}
+
 typedef D (*Mapa)(V);
 static Mapa mapa;
 
@@ -610,6 +741,19 @@ static M materia(int m, V p, V *n) {
     else if (m == NEGRO) { a.color = v(.002f, .002f, .002f); a.aspero = 1; }
     else if (m == GIS) { a.color = por(v(.80f, .80f, .77f), .86f + .2f * ruido(por(p, 30))); a.aspero = .95f; }
     else if (m == FIELTRO) { a.color = por(v(.100f, .085f, .120f), .6f + .8f * ruido(por(p, 45))); a.aspero = .98f; }
+    else if (m == ARRUGADO) {
+        /* pintura arrugada, de la que llevan los aparatos: gusanitos con brillo en el lomo */
+        V q = v(p.x * 46.f, p.y * 46.f, p.z * 46.f), w = v(q.x + 2.4f * ruido(por(p, 19)), q.y + 2.4f * ruido(por(mas(p, v(4, 4, 0)), 19)), q.z);
+        float e = .16f, h = fabsf(ruido(w) - .5f) * 2, hx = fabsf(ruido(mas(w, v(e, 0, 0))) - .5f) * 2, hy = fabsf(ruido(mas(w, v(0, e, 0))) - .5f) * 2;
+        a.color = por(v(.052f, .058f, .060f), .55f + .75f * (1 - h)); a.aspero = .42f; a.barniz = .5f;
+        *n = uni(mas(*n, v((hx - h) * 1.25f, (hy - h) * 1.25f, 0)));
+    } else if (m == ANODIZADO || m == ANODIZADO_NEGRO) {
+        float q = ruido(v(p.x * 1.6f, p.y * 170, p.z * 120)) - .5f, h = nube(por(p, 1.9f), 3), negro = m == ANODIZADO_NEGRO;
+        a.color = por(mezv(v(.44f, .46f, .47f), v(.045f, .049f, .053f), negro), .84f + .24f * h + .16f * q); a.aspero = negro ? .40f : .34f; a.metal = 1; n->y += .07f * q; *n = uni(*n);
+    } else if (m == PLASTICO_MATE) { a.color = por(v(.84f, .84f, .84f), .94f + .10f * nube(por(p, 6.f), 3)); a.aspero = .38f; a.barniz = .5f; }
+    else if (m == AMARILLO) { float g = nube(por(p, 3.f), 4), k = esc(.66f, .72f, nube(por(p, 9.f), 4)); a.color = mezv(por(v(.86f, .56f, .045f), .84f + .28f * g), v(.20f, .16f, .10f), k * .55f); a.aspero = .36f; a.barniz = .9f; }
+    else if (m == ROJO) { a.color = por(v(.62f, .026f, .020f), .90f + .20f * nube(por(p, 4.f), 3)); a.aspero = .26f; a.barniz = 1; }
+    else if (m == FIBRA) { float g = ruido(por(p, 34)), h = nube(v(p.x * 9, p.y * 9, 2), 4); a.color = por(mezv(v(.235f, .128f, .064f), v(.340f, .200f, .108f), h), .82f + .30f * g); a.aspero = .62f; n->x += .10f * (g - .5f); *n = uni(*n); }
     return a;
 }
 
@@ -711,6 +855,16 @@ int main(int argc, char **argv) {
         unsigned c = 0x808080; sscanf(argv[1] + 8, "%x", &c);
         TINTE = v(powf((c >> 16 & 255) / 255.f, 2.2f), powf((c >> 8 & 255) / 255.f, 2.2f), powf((c & 255) / 255.f, 2.2f));
     }
+    else if (!strcmp(argv[1], "monitor")) { mapa = monitor; ancho = 4.f; alto = .2f; lejos = 60; SUELO = 0; }
+    else if (!strcmp(argv[1], "bahia")) { mapa = bahia; ancho = 4.f; alto = .1f; lejos = 60; SUELO = 0; }
+    else if (!strcmp(argv[1], "porta")) { mapa = porta; ancho = 4.2f; alto = .1f; lejos = 60; SUELO = 0; }
+    else if (!strcmp(argv[1], "impresora")) { mapa = impresora; ancho = 4.4f; alto = .2f; lejos = 60; SUELO = 0; }
+    else if (!strncmp(argv[1], "hongo", 5)) { mapa = hongo; HUNDE = argv[1][5] == '1'; ancho = 2.f; alto = .3f; lejos = 30; SUELO = 0; }
+    else if (!strncmp(argv[1], "korry", 5)) { mapa = korry; HUNDE = argv[1][5] == '1'; ancho = 1.1f; alto = .1f; lejos = 40; SUELO = 0; }
+    else if (!strcmp(argv[1], "repisa")) { mapa = repisa; ancho = 2.f; alto = .1f; lejos = 400; SUELO = 0; }
+    else if (!strcmp(argv[1], "parteluz")) { mapa = parteluz; ancho = .5f; alto = .1f; lejos = 400; SUELO = 0; TINTE = v(.135f, .190f, .165f); }
+    else if (!strcmp(argv[1], "placa")) { mapa = placa; ancho = 2.f; alto = .05f; lejos = 60; SUELO = 0; }
+    else if (!strcmp(argv[1], "tabla")) { mapa = tabla; ancho = 6.5f; cy = .19f; alto = .1f; lejos = 60; SUELO = 0; }
     else if (!strcmp(argv[1], "dado")) { mapa = dado_parado; ancho = 1.9f; alto = .9f; lejos = 40; SUELO = 0; }
     else return 2;
     if (plano) { en_relieve(W, H, S, ancho, cx, cy, alto, lejos); return 0; }

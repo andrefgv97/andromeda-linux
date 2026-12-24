@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0D0B2A"/><stop offset="0.42" stop-color="#2B2368"/><stop offset="0.66" stop-color="#8A4C86"/><stop offset="0.78" stop-color="#F0956B"/></linearGradient>
+    <linearGradient id="linea" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="0.55" stop-color="#8B5CF6"/><stop offset="1" stop-color="#F472B6"/></linearGradient>
+    <linearGradient id="esmalte" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4C7364"/><stop offset="0.26" stop-color="#9CCBB6"/><stop offset="0.56" stop-color="#6B9A86"/><stop offset="1" stop-color="#2F4A40"/></linearGradient>
+    <linearGradient id="techo" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3B5A4E"/><stop offset="0.28" stop-color="#8DBBA7"/><stop offset="1" stop-color="#263C34"/></linearGradient>
+    <linearGradient id="vidrio" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF6D8"/><stop offset="0.45" stop-color="#FFD98A"/><stop offset="1" stop-color="#E8A247"/></linearGradient>
+    <linearGradient id="campo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#241C3C"/><stop offset="1" stop-color="#0A0A18"/></linearGradient>
+    <radialGradient id="echa" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFDFA0" stop-opacity="0.75"/><stop offset="1" stop-color="#FFDFA0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="faro" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.25" stop-color="#7DFFC4"/><stop offset="1" stop-color="#3DDC97" stop-opacity="0"/></radialGradient>
+    <mask id="disco"><circle fill="#fff" cx="256" cy="256" r="240"/></mask>
+  </defs>
+  <circle cx="256" cy="256" r="244" fill="url(#cielo)"/>
+  <g mask="url(#disco)">
+    <g fill="#fff"><circle cx="104" cy="128" r="3"/><circle cx="150" cy="84" r="2.200"/><circle cx="372" cy="70" r="3"/><circle cx="430" cy="150" r="2.400"/><circle cx="84" cy="196" r="2"/><circle cx="414" cy="224" r="2"/><circle cx="196" cy="52" r="2"/></g>
+    <path d="M0 382L44 356L104 300Q116 292 126 300L186 360L236 382Z" fill="#3A2A55"/><path d="M104 300Q116 292 126 300L146 320L132 330L122 316L110 332L98 318L84 319Z" fill="#E9DDF3"/>
+    <rect y="378" width="512" height="134" fill="url(#campo)"/>
+    <path d="M330 378L512 470V512H410L318 378Z" fill="#1A1830"/>
+    <g fill="#FFE3AE"><circle cx="334" cy="381" r="2.500"/><circle cx="360" cy="393" r="3.500"/><circle cx="398" cy="412" r="5"/><circle cx="452" cy="440" r="7"/><circle cx="326" cy="390" r="2.500"/><circle cx="342" cy="412" r="4"/><circle cx="366" cy="448" r="6"/></g>
+    <circle cx="428" cy="300" r="34" fill="url(#faro)"/><path d="M382 300h92M428 254v92" stroke="#B9FFE0" stroke-width="2" opacity="0.600"/>
+    <ellipse cx="222" cy="206" rx="210" ry="130" fill="url(#echa)"/>
+    <!-- la torre: su fuste, el balcón, el vidrio inclinado y el techo -->
+    <path d="M184 512L194 270H250L260 512Z" fill="url(#esmalte)"/><path d="M194 270H250L251 292H193Z" fill="#12211C" opacity="0.550"/>
+    <path d="M190 356H254M187 430H257" stroke="#22372F" stroke-width="4" opacity="0.700"/>
+    <path d="M150 262H294L282 282H162Z" fill="url(#techo)"/><rect x="138" y="246" width="168" height="18" rx="6" fill="url(#esmalte)"/>
+    <path d="M150 246L128 160H316L294 246Z" fill="url(#vidrio)"/>
+    <path d="M150 246L144 222H300L294 246Z" fill="#7A4A1E" opacity="0.450"/>
+    <path d="M176 246L166 160M210 246L206 160M234 246L238 160M268 246L278 160" stroke="#24392F" stroke-width="7"/>
+    <path d="M150 246L128 160M294 246L316 160" stroke="#1C2E27" stroke-width="8"/>
+    <path d="M112 160Q112 146 126 144L190 128H254L318 144Q332 146 332 160Z" fill="url(#techo)"/><path d="M122 151Q124 148 130 147L192 132H252" fill="none" stroke="#D3F0E2" stroke-width="4" stroke-linecap="round" opacity="0.750"/>
+    <path d="M222 128V70M206 128V96M240 128V88" stroke="#AEB9B4" stroke-width="5" stroke-linecap="round"/><circle cx="222" cy="66" r="8" fill="#FF4D3D"/><circle cx="222" cy="66" r="18" fill="#FF4D3D" opacity="0.300"/>
+  </g>
+  <circle cx="256" cy="256" r="242" fill="none" stroke="url(#linea)" stroke-width="10"/>
+</svg>

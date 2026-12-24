@@ -526,6 +526,12 @@ def juzgar_proteccion(datos):
     pide(int(uno("fantasma_tarda").split(" ")[0] or 99999) <= 10000, f"los cerrojos tardaron en abrirse: {uno('fantasma_tarda')} · {uno('fantasma_diario')}")
     pide(uno("fantasma_tor") == "True []", f"no se le pudo preguntar el camino al Tor del equipo: {uno('fantasma_tor')}")
 
+    for cuando, debe in (("antes", "cara=escritorio avisos=false abiertas=2"), ("dentro", "cara=torre avisos=true abiertas=2"), ("escrita", "1::espera rimas"),
+                         ("vuela", "1:verso:vuela 2::espera"), ("alto", "persona,persona"), ("sigue", ","), ("solo", "0"),
+                         ("piloto", "1:verso:llego 2:portada:llego quedan=0"), ("salir", "cara=escritorio avisos=false abiertas=0 tiras=")):
+        pide(uno(f"torre_{cuando}") == debe, f"la torre, {cuando}: «{uno(f'torre_{cuando}')}» y debía ser «{debe}» · {uno('torre_diario')}")
+    pide(uno("torre_llego").startswith("1:verso:llego 2::espera"), f"el encargo no llegó: {uno('torre_llego')} · {uno('torre_diario')}")
+
     fader = re.match(r"sin tope: (\d+) %, con el fader a 20: (\d+) %", uno("cabina_fader"))
     # En la máquina virtual el escritorio se lleva casi todo: lo que importa es que el fader la baje.
     pide(fader and 8 <= int(fader[2]) <= 25 and int(fader[1]) >= int(fader[2]) + 8, f"el fader de la cabina no limita: {uno('cabina_fader')} · {uno('cabina_nueva')}")

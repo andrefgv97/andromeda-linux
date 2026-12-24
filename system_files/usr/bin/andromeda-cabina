@@ -25,6 +25,11 @@ ratón ni tus ventanas, y de tus archivos solo ve las carpetas que le compartas.
     andromeda cabina elegir NOMBRE 2          te quedas con la toma 2 (se puede deshacer)
     andromeda cabina borrar-toma NOMBRE 2     la manda a la papelera
     andromeda cabina conectar NOMBRE          cómo conectarle un agente de IA (MCP)
+    andromeda cabina encargo "TEXTO"          una tira de vuelo para tus agentes (--a NOMBRE: directo a esa)
+    andromeda cabina encargos                 las que esperan, las que vuelan y las que llegaron
+    andromeda cabina mandar 7 NOMBRE          esa tira, a esa cabina (regresar 7, tirar 7)
+    andromeda cabina entrega 7                qué hizo; y luego: quedarme 7, repetir 7 "NOTA" o no-sirve 7
+    andromeda cabina piloto NOMBRE claude     cada encargo despierta solo a Claude Code (yo: lo conectas tú)
     andromeda cabina borrar NOMBRE            la quita del todo
     andromeda cabina demo                     dos cabinas trabajando solas, para verlo
 
@@ -41,7 +46,7 @@ import threading
 
 sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
 sys.dont_write_bytecode = True
-from andromeda import cabinas, comun, tomas  # noqa: E402
+from andromeda import cabinas, comun, encargos, tomas  # noqa: E402
 from andromeda.cabinas import Fallo  # noqa: E402
 from andromeda.comun import Color, salir, t  # noqa: E402
 
@@ -253,7 +258,68 @@ def cmd_demo():
 
 SINONIMOS = {"list": "lista", "new": "nueva", "open": "abrir", "view": "ver", "pause": "pausa", "resume": "seguir", "close": "cerrar", "changes": "cambios",
              "strength": "fuerza", "undo": "deshacer", "accept": "aceptar", "connect": "conectar", "delete": "borrar", "help": "ayuda", "do": "hacer",
-             "takes": "tomas", "take": "toma", "choose": "elegir", "delete-take": "borrar-toma", "sheet": "hoja"}
+             "takes": "tomas", "take": "toma", "choose": "elegir", "delete-take": "borrar-toma", "sheet": "hoja",
+             "request": "encargo", "requests": "encargos", "send": "mandar", "return": "regresar", "discard": "tirar", "delivery": "entrega", "keep": "quedarme",
+             "again": "repetir", "no-good": "no-sirve", "pilot": "piloto"}
+
+
+# ── Los encargos, en tiras de vuelo ──────────────────────────────────────────
+def como_va_la_tira(e):
+    conf = cabinas.leer(e["cabina"]) or {"titulo": e["cabina"], "color": ""}
+    donde = f"{PUNTOS.get(conf['color'], '')}●{Color.fin} {conf['titulo']}"
+    if e["estado"] == "espera":
+        return t("en la bahía", "in the bay")
+    if e["estado"] == "llego":
+        return f"{donde}  " + (f"{Color.rojo}{e['fallo']}{Color.fin}" if e["fallo"] else f"{Color.verde}{t('aterrizó', 'landed')} {comun.hace(e['llego'])}{Color.fin}")
+    return f"{donde}  " + (e["avance"] or (t("en vuelo", "in flight") if e["leido"] else f"{Color.amarillo}{t('espera a su agente', 'waiting for its agent')}{Color.fin}"))
+
+
+def cmd_encargos():
+    tiras = encargos.lista()
+    comun.titulo(t("Encargos", "Requests"), t("lo que le pides a tus agentes", "what you ask your agents to do"))
+    print()
+    for e in tiras:
+        print(f"  {Color.negrita}{e['numero']:02d}{Color.fin}  {encargos.titulo(e, 60)}\n      {como_va_la_tira(e)}")
+    if not tiras:
+        print("  " + t("No hay ninguno.", "None."))
+    print(f"\n  {Color.tenue}{t('Uno nuevo: andromeda cabina encargo “Ordena mis descargas” --a NOMBRE', 'A new one: andromeda cabina request “Sort my downloads” --to NAME')}{Color.fin}\n")
+
+
+def cmd_encargo(orden, argumentos):
+    """Una orden sobre las tiras. Devuelve la tira."""
+    def numero():
+        if not argumentos or not argumentos[0].isdigit():
+            raise Fallo(f"Dime el número: andromeda cabina {orden} 7", f"Tell me the number: andromeda cabina {orden} 7")
+        return int(argumentos.pop(0))
+    if orden == "encargo":
+        a, resto = "", []
+        while argumentos:
+            uno = argumentos.pop(0)
+            if uno in ("--a", "--to"):
+                a = argumentos.pop(0) if argumentos else ""
+                cabinas.existe(cabinas.nombre_seguro(a))
+            else:
+                resto.append(uno)
+        tira = encargos.nuevo(" ".join(resto))
+        return encargos.mandar(tira["numero"], cabinas.nombre_seguro(a)) if a else tira
+    n = numero()
+    if orden == "mandar":
+        if not argumentos:
+            raise Fallo(f"Dime a cuál: andromeda cabina mandar {n} NOMBRE", f"Tell me where: andromeda cabina send {n} NAME")
+        return encargos.mandar(n, cabinas.nombre_seguro(argumentos[0]))
+    if orden == "repetir":
+        return encargos.repetir(n, " ".join(argumentos))
+    return {"regresar": encargos.regresar, "tirar": encargos.tirar, "entrega": encargos.entrega, "quedarme": encargos.quedarme, "no-sirve": encargos.no_sirve}[orden](n)
+
+
+def cmd_piloto(nombre, argumentos):
+    conf = cabinas.existe(nombre)
+    if argumentos:
+        encargos.poner_piloto(nombre, "" if argumentos[0] in ("yo", "me", "nadie", "none") else argumentos[0])
+        conf = cabinas.existe(nombre)
+    suyo = encargos.piloto_de(conf)
+    print(t(f"Cada encargo despierta a {encargos.PILOTOS[suyo][0]}, con tu cuenta. Solo puede usar esta cabina.", f"Each request wakes up {encargos.PILOTOS[suyo][0]}, with your account. It can only use this booth.") if suyo else
+          t(f"Lo conectas tú: andromeda cabina conectar {nombre}", f"You connect it yourself: andromeda cabina connect {nombre}"))
 
 
 def main():
@@ -355,6 +421,22 @@ def main():
             print(json.dumps({"listo": True}) if "--json" in banderas else t(f"La toma {numero} está en la papelera.", f"Take {numero} is in the trash."))
         elif orden == "conectar":
             cmd_conectar(cual())
+        elif orden == "encargos":
+            print(json.dumps({"encargos": encargos.lista()}, ensure_ascii=False)) if "--json" in banderas else cmd_encargos()
+        elif orden in ("encargo", "mandar", "regresar", "tirar", "entrega", "quedarme", "repetir", "no-sirve"):
+            tira = cmd_encargo(orden, argumentos)
+            if "--json" in banderas:
+                print(json.dumps(tira, ensure_ascii=False))
+            elif orden == "entrega":
+                print(f"\n  {Color.negrita}{tira['numero']:02d}{Color.fin}  {tira['texto']}\n\n  {tira['fallo'] or tira['entrega'] or t('No dejó nada escrito.', 'It left nothing in writing.')}\n")
+                for c in tira["cambios"]:
+                    print(f"    {c['que']:<9} {c['carpeta']}/{c['ruta']}")
+            else:
+                print(f"  {Color.negrita}{tira['numero']:02d}{Color.fin}  {encargos.titulo(tira, 60)}  {como_va_la_tira(tira) if orden in ('encargo', 'mandar', 'regresar', 'repetir') else t('Listo.', 'Done.')}")
+        elif orden == "piloto":
+            cmd_piloto(cual(), argumentos[1:])
+        elif orden == "volar":                    # lo llama andromeda-piloto@.service
+            encargos.se_cayo(cual()) if argumentos[1:] == ["--fin"] else sys.exit(encargos.volar(cual()))
         elif orden == "mcp":
             from andromeda.cabina_mcp import Servidor
             Servidor(cual()).servir()

@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Booths tower
+Name[es]=Torre de Cabinas
+GenericName=A control tower for your agents
+GenericName[es]=Una torre de control para tus agentes
+Comment=Ask for something on a flight strip, send it to a booth and review it when it lands
+Comment[es]=Encarga algo en una tira de vuelo, mándalo a una cabina y revísalo cuando aterrice
+Keywords=booth;tower;agent;ai;task;request;strip;flight;mcp;claude;cube;
+Keywords[es]=cabina;cabinas;torre;agente;ia;tarea;encargo;tira;vuelo;mcp;claude;cubo;
+Exec=/usr/libexec/andromeda-cara torre
+Icon=andromeda-torre
+Categories=Utility;
+StartupNotify=true
+StartupWMClass=andromeda-torre
+SingleMainWindow=true

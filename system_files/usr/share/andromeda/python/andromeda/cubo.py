@@ -10,8 +10,8 @@ juego, el sonido y el silencio, los que te ayudan y donde nadie te ve.
 Al entrar a una cara, andromeda-cubo.service le pide prestado al sistema lo que esa cara necesita
 (silencio, internet, energía) y lo devuelve al salir. Lo que se pide se puede cambiar por cara.
 
-La cara del Estudio se llama «consola» por dentro, porque «estudio» ya es el Modo Estudio, que ella
-enciende. Por lo mismo, Phantom se llama «fantasma».
+Por dentro, la cara del Estudio se llama «consola», porque «estudio» ya es el Modo Estudio, que ella
+enciende. Por lo mismo, Phantom se llama «fantasma» y Cabinas, «torre».
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
@@ -27,11 +27,12 @@ CARPETA = "andromeda-cubo"
 CARAS = {
     "escritorio": ("Escritorio", "Desktop"),
     "consola": ("Estudio", "Studio"),
+    "torre": ("Cabinas", "Booths"),
     "fantasma": ("Phantom", "Phantom"),
     "papel": ("Papel", "Paper"),
     "juegos": ("Juegos", "Games"),
 }
-VENTANAS = ("consola", "fantasma", "papel", "juegos")          # las que son una ventana propia
+VENTANAS = ("consola", "torre", "fantasma", "papel", "juegos")          # las que son una ventana propia
 CERROJOS = ("microfono", "camara", "usb", "portapapeles")      # los de Phantom; el último lo cuida su ventana
 
 # Lo que cada cara le pide al sistema.
@@ -46,6 +47,11 @@ DE_FABRICA = {
         "avisos": False, "internet": "normal", "energia": "toda", "estudio": True,
         "panel": "aluminio", "costados": "nogal",
         "sigue": True,                   # que el ritmo te acompañe a las otras caras
+    },
+    "torre": {
+        "avisos": False, "internet": "normal", "energia": "toda",
+        "pintura": "verde",
+        "grande": "",                    # la cabina que está en el monitor grande
     },
     "fantasma": {
         "avisos": False, "internet": "normal", "energia": "equilibrada",
@@ -71,6 +77,7 @@ DE_FABRICA = {
 }
 OPCIONES = {
     "consola": {"panel": ("aluminio", "negro", "crema"), "costados": ("nogal", "maple", "ebano")},
+    "torre": {"pintura": ("verde", "azul", "arena")},
     "fantasma": {"farol": ("chico", "medio", "grande"), "tinte": ("luna", "vela", "neon")},
     "papel": {"hoja": ("blanca", "crema", "noche"), "letra": ("maquina", "libro", "mano")},
     "juegos": {"tapiz": ("petroleo", "vino", "noche")},

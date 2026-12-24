@@ -6,6 +6,7 @@ internet, la energía. Al salir, todo vuelve a como estaba.
 
     andromeda cubo                       en qué cara estás y qué cambió
     andromeda cubo estudio               entrar al Estudio: una consola, tu ritmo y nada más
+    andromeda cubo cabinas               entrar a Cabinas: una torre de control para tus agentes
     andromeda cubo papel                 entrar a Papel: una mesa, una hoja y un café
     andromeda cubo juegos [selenite]     entrar a Juegos: una pared de teles; con un nombre, directo a ese
     andromeda cubo phantom               entrar a Phantom: a oscuras, y con todo cerrado
@@ -16,6 +17,9 @@ internet, la energía. Al salir, todo vuelve a como estaba.
 
 Al entrar al Estudio se enciende el Modo Estudio, y se apaga al salir si lo encendió él. «Guardar
 idea» deja el ritmo en Música/Ideas: ocho compases en WAV y las notas en MIDI.
+
+En Cabinas escribes un encargo, lo mandas a una cabina y ves despegar su avión; cuando aterriza, lo
+revisas. Ningún agente viene incluido ni corre si no lo pides. También: andromeda cabina ayuda.
 
 En Phantom se calla el micrófono, se suelta la cámara, no entran memorias USB nuevas y lo que escribas
 no se guarda. Al salir, todo se vuelve a abrir. Si el Modo Phantom está activo, enseña por qué países va
@@ -43,7 +47,7 @@ sys.dont_write_bytecode = True
 from andromeda import comun, cubo  # noqa: E402
 from andromeda.comun import Color, fila, t  # noqa: E402
 
-NOMBRES = {"paper": "papel", "desktop": "escritorio", "hoja": "papel", "estudio": "consola", "studio": "consola", "games": "juegos", "juego": "juegos", "phantom": "fantasma"}
+NOMBRES = {"paper": "papel", "desktop": "escritorio", "hoja": "papel", "estudio": "consola", "studio": "consola", "games": "juegos", "juego": "juegos", "phantom": "fantasma", "cabinas": "torre", "tower": "torre", "booths": "torre"}
 SI = ("si", "sí", "yes", "on", "true", "1")
 
 

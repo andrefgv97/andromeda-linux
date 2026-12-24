@@ -216,6 +216,7 @@ Andromeda no trae telemetría ni acceso remoto encendido, y cada compilación lo
 | Steam (variantes x86) | Valve | Cuando abres Steam |
 | Navegador Phantom | torproject.org y la red Tor | Al instalarlo (la primera vez que lo abres) y mientras lo usas |
 | Modo Phantom del sistema | La red Tor; `andromeda phantom probar` consulta check.torproject.org | Solo mientras está activo |
+| Claude Code, si lo pones de piloto en una cabina | Anthropic. Lo hace Claude Code, que instalas tú | Solo si lo eliges en «Quién atiende», y mientras hace un encargo |
 
 Las estadísticas de uso de KDE (*Configuración del sistema → Comentarios del usuario*) vienen apagadas y solo se envían si las enciendes. `avahi-daemon` anuncia el nombre del equipo en tu red local para impresoras y otros equipos; no sale a internet. Los agentes de máquina virtual (QEMU, VMware, VirtualBox) solo arrancan dentro de una máquina virtual.
 
@@ -387,7 +388,7 @@ Las letras son archivos tuyos en `Música/Letras`: `.lrc` (con horas), ChordPro 
 
 ## El Cubo
 
-El Cubo va a ser seis escritorios muy distintos en uno, y cada cara cambia lo que haga falta para lo suyo. Ya se pueden usar cuatro: **Estudio**, **Phantom**, **Papel** y **Juegos**. Están en el menú, y en `andromeda cubo estudio`, `phantom`, `papel` o `juegos`. Se sale con Esc o con el dado de la esquina, y todo vuelve a como estaba, también si la ventana se cierra de golpe.
+El Cubo va a ser seis escritorios muy distintos en uno, y cada cara cambia lo que haga falta para lo suyo. Ya se pueden usar cinco: **Estudio**, **Cabinas**, **Phantom**, **Papel** y **Juegos**. Están en el menú, y en `andromeda cubo estudio`, `cabinas`, `phantom`, `papel` o `juegos`. Se sale con Esc o con el dado de la esquina, y todo vuelve a como estaba, también si la ventana se cierra de golpe.
 
 ### Estudio
 
@@ -400,6 +401,18 @@ Una consola con costados de madera, dos agujas y un ritmo que puedes armar en se
 - **¿Por qué no suena?** sigue el sonido de la consola a tu bocina, enciende un foco por cada parada y se detiene donde se corta, con un botón para arreglarlo.
 - **Al entrar** se enciende el Modo Estudio (y se apaga al salir, si no lo tenías ya encendido), los avisos esperan y el procesador va al máximo. En «Acabados» se cambia eso, el metal (aluminio, negro o crema) y la madera (nogal, maple o ébano).
 - El ritmo te sigue bajito a las otras caras. `andromeda consola tocar`, `parar` y `guardar` lo manejan sin abrir la ventana.
+
+### Cabinas
+
+Una torre de control para tus agentes. Afuera, a la hora que es de verdad, hay un avión por cada cabina: estacionado si está libre, en el aire si su agente trabaja, y de regreso en la pista cuando te trae algo.
+
+- **Encargos:** escribe lo que necesitas y sale impreso en una tira. Arrástrala a una cabina (o toca su flecha) y despega. El agente la lee, va avisando cómo va y te la entrega; la recibes en una tabla con tres sellos: **Me lo quedo** (si trabajó en una copia, pasa a tu carpeta), **Otra vuelta** (le dices qué cambiar) y **No me sirve** (tu carpeta queda como estaba).
+- **Quién atiende** lo decides tú: Andromeda no trae ningún agente ni enciende ninguno. Conecta el tuyo con una línea, si habla MCP, o deja a Claude Code de piloto si ya lo tienes instalado: despierta cuando le llega un encargo, trabaja solo dentro de su cabina y se va al terminar.
+- **El monitor grande** enseña una cabina en vivo. Puedes ponerla en pausa, tomar el control (Ctrl + Alt + Esc te lo devuelve) o abrir la ventana de siempre, con sus tomas y su fader.
+- **El botón rojo** las detiene a todas de un golpe, y con otro toque siguen.
+- **Sudo** saluda desde la repisa cuando aterriza alguien. El tablero viene en verde, azul o arena.
+- **Al entrar** los avisos te esperan en el escritorio y el equipo va con todo el rendimiento.
+- Sin la ventana: `andromeda cabina encargo "Ordena mis descargas" --a verso`, `andromeda cabina encargos`, `andromeda cabina entrega 5`.
 
 ### Papel
 
