@@ -17,6 +17,7 @@
 #   ANDROMEDA tecla NOMBRE          pide un clic en una tecla del rack, que tiene que estar abierto
 #   ANDROMEDA clic X Y              pide un clic ahí
 #   ANDROMEDA pulsa TECLA…          pide que se aprieten esas teclas, una por una
+#   ANDROMEDA memoria mete|saca     pide que se conecte o se quite una memoria USB
 #   ANDROMEDA publica               pide que el canal tenga una versión más nueva (inventada)
 #   ANDROMEDA fase NOMBRE           se reinicia para seguir con la fase NOMBRE
 #   ANDROMEDA fin                   terminó
@@ -749,6 +750,71 @@ como andromeda-cubo salir >/dev/null 2>&1
 sleep 4
 dato juegos_salir "$(juegos)"
 dato juegos_diario "$(como journalctl --user --no-pager -o cat 2>/dev/null | grep -iE 'andromeda-(cubo|cara)|caras/juegos' | tail -n 5 | tr '\n' ' ' | head -c 600)"
+
+# ── Phantom: a oscuras, con el micrófono, la cámara y las memorias cerrados mientras estás ─
+# La cámara es la virtual que trae Bazzite para OBS; la memoria se mete cuando ya está cerrado.
+modprobe v4l2loopback card_label=Camara 2>/dev/null || modprobe vivid 2>/dev/null
+sleep 2
+# Si el micrófono está callado, si la persona puede abrir la cámara y cuántas memorias ve el equipo.
+cerrojos() {
+    local nodo camara=ninguna microfono=si
+    [[ "$(como wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>&1)" == *MUTED* ]] && microfono=no
+    for nodo in /dev/video*; do
+        [[ -c ${nodo} ]] || continue
+        if como test -r "${nodo}"; then camara=si; else camara=no; fi
+    done
+    echo "microfono=${microfono} camara=${camara} memorias=$(find /sys/block -maxdepth 1 -name 'sd*' | wc -l)" \
+        "avisos=$(como busctl --user --no-pager get-property org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications Inhibited 2>/dev/null | cut -d' ' -f2)" \
+        "cara=$(como andromeda-cubo --json 2>/dev/null | jq -r '.cara')"
+}
+# shellcheck disable=SC2329  # las llama espera
+en_fantasma() { [[ "$(como andromeda-cubo --json 2>/dev/null | jq -r '.cara')" == fantasma ]]; }
+# shellcheck disable=SC2329
+abiertos() { [[ ! -e /run/udev/rules.d/72-andromeda-cerrojos.rules && "$(cerrojos)" =~ ^microfono=si\ camara=(si|ninguna)\ memorias=1 ]]; }
+dato fantasma_antes "$(cerrojos)"
+en_sesion /usr/libexec/andromeda-cara fantasma
+espera 40 en_fantasma
+sleep 12
+di memoria mete
+sleep 8
+dato fantasma_dentro "$(cerrojos)"
+dato fantasma_puesto "$(como andromeda-cubo --json 2>/dev/null | jq -c '.puesto')"
+dato fantasma_usb "$(for i in /sys/bus/usb/devices/*:*; do [[ "$(cat "${i}/bInterfaceClass" 2>/dev/null)" == 08 ]] && echo "${i##*/}=$(cat "${i}/authorized")"; done | paste -sd' ')"
+di clic 640 560
+foto 8r-fantasma 8
+di clic 1132 530                         # la lámpara del foro
+foto 8s-fantasma-luz 8
+# De golpe: tiene que regresar todo, y la memoria que estaba esperando, entrar.
+pkill -KILL -u "${quien}" -f '^/usr/libexec/andromeda-cara'
+antes="$(date +%s%3N)"
+espera 20 abiertos
+dato fantasma_tarda "$(($(date +%s%3N) - antes)) ms"
+sleep 2
+dato fantasma_golpe "$(cerrojos)"
+# Otra vez, con la memoria ya puesta: esa sigue.
+en_sesion /usr/libexec/andromeda-cara fantasma
+espera 40 en_fantasma
+sleep 6
+dato fantasma_memoria "$(cerrojos)"
+# Y el Tor del equipo, por su ventanilla (aquí no hay internet: contesta, pero no llega a ningún lado).
+systemctl start andromeda-phantom-tor.service
+espera 30 test -S /var/lib/tor/andromeda-phantom/ventanilla       # Tor la abre un poco después de decir que está listo
+dato fantasma_tor "$(como python3 -c '
+import json, socket
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(10)
+s.connect("/run/andromeda-cerrojos/ventanilla")
+s.sendall(b"camino\n")
+d = json.loads(s.makefile().readline())
+print(d["tor"], d["paises"], d.get("error", ""))' 2>&1 | tail -n 1)"
+systemctl stop andromeda-phantom-tor.service
+como andromeda-cubo salir >/dev/null 2>&1
+espera 20 abiertos
+di memoria saca
+sleep 4
+dato fantasma_salir "$(cerrojos)"
+dato fantasma_camara "$(for i in /dev/video*; do echo "${i##*/} $(stat -c '%A %U' "${i}") $(udevadm info -q property --property=ID_V4L_CAPABILITIES --value "${i}" 2>/dev/null)"; done | paste -sd' ')"
+dato fantasma_diario "$(journalctl -b -q --no-pager -o cat -u andromeda-cerrojos.service | grep -vE '^(Started|Deactivated)|Deactivated successfully' | tail -n 4 | tr '\n' ' ' | head -c 400) · $(como journalctl --user --no-pager -o cat 2>/dev/null | grep -iE 'andromeda-(cubo|cara)|caras/fantasma' | tail -n 5 | tr '\n' ' ' | head -c 600)"
 
 # ── Actualizar ahora: el botón grande, con una versión inventada en el canal ─
 boton() { como andromeda-actualizar "$@" --json 2>/dev/null; }

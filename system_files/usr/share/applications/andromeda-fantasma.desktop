@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Phantom
+GenericName=A dark, empty theatre where nobody sees you
+GenericName[es]=Un teatro vacío y a oscuras, donde nadie te ve
+Comment=Microphone, camera and USB drives locked while you are there; your path through Tor, and a slate that is never saved
+Comment[es]=El micrófono, la cámara y las memorias USB bajo llave mientras estás ahí; tu camino por Tor y una pizarra que no se guarda
+Keywords=phantom;ghost;privacy;private;tor;camera;microphone;usb;clipboard;lock;dark;theatre;cube;
+Keywords[es]=phantom;fantasma;privacidad;privado;tor;cámara;micrófono;usb;portapapeles;cerrojo;oscuro;teatro;cubo;
+Exec=/usr/libexec/andromeda-cara fantasma
+Icon=andromeda-fantasma
+Categories=System;Security;
+StartupNotify=true
+StartupWMClass=andromeda-fantasma
+SingleMainWindow=true

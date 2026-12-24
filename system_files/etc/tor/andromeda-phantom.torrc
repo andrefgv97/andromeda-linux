@@ -18,3 +18,8 @@ DNSPort 127.0.0.1:9053
 # Direcciones .onion para apps que no usan proxy.
 AutomapHostsOnResolve 1
 VirtualAddrNetworkIPv4 10.192.0.0/10
+
+# Para que Phantom, la cara a oscuras del Cubo, enseñe por qué países va tu conexión y pida otro
+# camino (ver andromeda-cerrojos.service). No es un puerto: es un archivo que solo root puede abrir.
+ControlSocket /var/lib/tor/andromeda-phantom/ventanilla
+CookieAuthentication 1

@@ -1,12 +1,14 @@
 /*
- * objetos.c — los objetos que hay sobre las mesas del Cubo, vistos desde arriba y en volumen.
+ * objetos.c — los objetos que hay en las caras del Cubo, en volumen: vistos desde arriba, sobre una
+ * mesa, o de frente, en una pared.
  *
  * Cada objeto es una fórmula de distancia (qué tan lejos queda la superficie más cercana) y un
  * rayo por muestra que camina hasta tocarla. La luz es una lámpara arriba a la izquierda, con
- * sombras suaves, y un cuarto en penumbra con una ventana que se refleja en lo que brilla.
+ * sombras suaves, y un cuarto en penumbra con una ventana redonda que se refleja en lo que brilla.
  *
  *     gcc -O3 -march=native -ffast-math -fopenmp -o objetos objetos.c -lm
  *     ./objetos taza 640 640 4 > taza.raw       RGBA de 16 bits por canal, sin premultiplicar
+ *     ./objetos relieve:puerta 700 1400 3       dos imágenes seguidas, sin luz: ver «En relieve»
  *
  * El alfa trae al objeto y, debajo, su sombra sobre la mesa.
  *
@@ -69,7 +71,8 @@ static inline float caja2(float x, float y, float a, float b, float r) { x = fab
 static inline float cilindro(V p, float r, float h, float f) { return caja2(hip(p.x, p.y), p.z, r, h, f); }
 static inline float dona(V p, float R, float r) { return hip(hip(p.x, p.y) - R, p.z) - r; }
 
-enum { NADA, CERAMICA, ESMALTE, LACA, FERULA, GOMA, MADERA, GRAFITO, CUERO, ALUMINIO, ACERO, EMBLEMA, COJIN, ORO, PLASTICO, HULE, TRENZA, BAQUELITA, LATON, TORNEADO, HULE_NEGRO, RAYA, CROMO, NOGAL, PLASTICO_TV, BRONCE, BISEL, HUECO };
+enum { NADA, CERAMICA, ESMALTE, LACA, FERULA, GOMA, MADERA, GRAFITO, CUERO, ALUMINIO, ACERO, EMBLEMA, COJIN, ORO, PLASTICO, HULE, TRENZA, BAQUELITA, LATON, TORNEADO, HULE_NEGRO, RAYA, CROMO, NOGAL, PLASTICO_TV, BRONCE, BISEL, HUECO,
+       PINTURA, HIERRO, PIZARRA, PINO, SEDA, OPALO, VITRAL, NEGRO, GIS, FIELTRO };
 static V TINTE = {.5f, .5f, .5f};                 /* el color del plástico, para lo que lo lleva */
 typedef struct { float d; int m; } D;
 static inline D une(D a, float d, int m) { if (d < a.d) { a.d = d; a.m = m; } return a; }
@@ -311,6 +314,156 @@ static D tele(V p) {
     return o;
 }
 
+/* ── El teatro vacío de Phantom, de frente. Cien pixeles de su plano por unidad ── */
+/* Un cerrojo: la placa ovalada, el ojo de la cerradura y su tapa, que cuelga de un remache y gira. */
+static float ABRE = 0;
+static D cerrojo(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y, z = p.z, ovalo = caja2(x, y, .50f, .82f, .48f);
+    float ojo = fminf(hip(x, y + .02f) - .105f, fmaxf(fabsf(x) - mez(.040f, .080f, cl((-.02f - y) / .30f, 0, 1)), fabsf(y + .17f) - .16f));
+    float placa = hip(fmaxf(ovalo + .04f, 0), fmaxf(fabsf(z - .04f) - .02f, 0)) - .04f;
+    o = une(o, fmaxf(placa, -ojo), LATON);
+    o = une(o, hip(ovalo + .055f, z - .085f) - .030f, LATON);
+    o = une(o, hip(fmaxf(fabsf(ojo - .035f) - .006f, 0), z - .080f) - .020f, LATON);
+    if (ojo < .02f) o = une(o, fmaxf(ojo - .01f, fabsf(z - .005f) - .01f), NEGRO);
+    for (int i = -1; i < 2; i += 2) {
+        V q = v(x, y - i * .645f, z - .055f); float c = i < 0 ? .8f : .35f, s = sqrtf(1 - c * c);
+        o = une(o, fmaxf(fmaxf(lar(v(q.x, q.y, q.z + .05f)) - .115f, -q.z), -caja2(q.x * c + q.y * s, q.z - .07f, .011f, .025f, 0)), ACERO);
+    }
+    float a = ABRE * 1.95f, ca = cosf(a), sa = sinf(a), X = x * ca + (y - .40f) * sa, Y = -x * sa + (y - .40f) * ca;
+    float gota = smin(hip(X, Y) - .115f, (hip(X / .210f, (Y + .47f) / .315f) - 1) * .210f, .16f), panza = .035f * esc(.0f, -.16f, gota);
+    o = une(o, (hip(fmaxf(gota + .025f, 0), fmaxf(fabsf(z - .150f - panza * .5f) - .012f - panza * .5f, 0)) - .025f) * .8f, ORO);
+    o = une(o, lar(v(X, Y + .80f, z - .155f)) - .055f, ORO);
+    o = une(o, fmaxf(lar(v(X, Y, z - .14f)) - .085f, .14f - z), ACERO);
+    return o;
+}
+
+/* La puerta de los artistas: cinco tablones pintados, herrajes, y una placa abajo para las patadas. */
+static D puerta(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y, z = p.z, t = (x + 1.45f) / .58f, junta = (.5f - fabsf(t - floorf(t) - .5f)) * .58f;
+    float hondo = .040f * esc(.034f, .004f, junta) * (fabsf(x) < 1.40f);
+    o = une(o, caja3(v(x, y, z - .10f + hondo), 1.45f, 3.20f, .10f, .012f) * .8f, PINTURA);
+    /* el marco no pasa por abajo: ahí está el piso */
+    float hoja = fmaxf(fabsf(x) - 1.465f, fabsf(y + .5f) - 3.715f), alto = .17f + .05f * esc(.03f, .05f, hoja) - .06f * esc(.10f, .125f, hoja) + .045f * esc(.195f, .22f, hoja);
+    float marco = fmaxf(fmaxf(-hoja, hoja - .27f), fmaxf(z - alto, -3.2f - y));
+    o = une(o, (marco - .008f) * .8f, PINTURA);
+    for (int i = -1; i < 2; i += 2) {
+        float Y = y - (i > 0 ? 2.62f : -2.28f), punta = fmaxf(fabsf(Y) * .72f - (x + 1.42f) * .70f, 0);
+        o = une(o, caja3(v(x - .04f, Y, z - .215f), 1.40f, .092f, .028f, .018f) * .9f + punta * .5f, HIERRO);
+        float k = cl(floorf(t), 0, 4), bx = x - (-1.45f + (k + .5f) * .58f);
+        o = une(o, fmaxf(lar(v(bx, Y, z - .215f)) - .062f, .235f - z), HIERRO);
+        o = une(o, caja2(hip(x - 1.47f, z - .20f), Y, .062f, .20f, .02f), HIERRO);
+    }
+    o = une(o, caja3(v(x, y + 2.83f, z - .205f), 1.37f, .27f, .014f, .008f), LATON);
+    for (int i = 0; i < 6; i++) o = une(o, fmaxf(lar(v(x - (i % 3 - 1) * 1.28f, y + 2.83f - (i / 3 * 2 - 1) * .20f, z - .195f)) - .040f, .2f - z), ACERO);
+    return o;
+}
+
+static inline float palo(V p, V a, V b, float r) { V ab = men(b, a), ap = men(p, a); return lar(men(ap, por(ab, cl(pun(ap, ab) / pun(ab, ab), 0, 1)))) - r; }
+
+/* La pizarra: colgada de un clavo, con su repisa, dos gises y el borrador. */
+static D pizarra(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y, z = p.z, fuera = caja2(x, y, 1.65f, 2.20f, .03f), dentro = caja2(x, y, 1.40f, 1.95f, .01f);
+    float perfil = .15f - .05f * esc(.10f, .02f, dentro);
+    o = une(o, (fmaxf(fmaxf(fuera, -dentro), z - perfil) - .010f) * .85f, PINO);
+    o = une(o, fmaxf(dentro - .03f, fabsf(z - .035f) - .025f), PIZARRA);
+    o = une(o, caja3(v(x, y + 2.16f, z - .20f), 1.22f, .035f, .19f, .02f), PINO);
+    o = une(o, caja3(v(x, y + 2.105f, z - .375f), 1.22f, .045f, .018f, .012f), PINO);
+    o = une(o, palo(p, v(-.72f, -2.075f, .24f), v(-.40f, -2.075f, .27f), .046f) + .004f * ruido(por(p, 40)), GIS);
+    o = une(o, palo(p, v(-.22f, -2.078f, .22f), v(-.10f, -2.078f, .25f), .043f) + .004f * ruido(por(p, 40)), GIS);
+    o = une(o, caja3(v(x - .72f, y + 2.06f, z - .24f), .26f, .040f, .10f, .02f), FIELTRO);
+    o = une(o, caja3(v(x - .72f, y + 1.985f, z - .24f), .27f, .045f, .105f, .03f), PINO);
+    for (int i = -1; i < 2; i += 2) o = une(o, palo(p, v(i * 1.15f, 2.17f, .10f), v(0, 2.92f, .06f), .017f), GIS);
+    o = une(o, palo(p, v(0, 2.93f, 0), v(0, 2.955f, .14f), .024f), HIERRO);
+    o = une(o, fmaxf(lar(v(x, y - 2.955f, z - .11f)) - .058f, .13f - z), HIERRO);
+    return o;
+}
+
+/* La luz del teatro: un foco pelón en su jaula, sobre un palo. Se ve un poquito desde arriba. */
+static D lampara(V p) {
+    D o = {1e9f, NADA};
+    float c = .985f, s = .174f; V q = v(p.x, p.y * c + (p.z - 1.f) * s, -p.y * s + (p.z - 1.f) * c);
+    float r = hip(q.x, q.z), y = q.y;
+    float base = caja2(r, y + 2.18f, .54f, .055f, .045f), tubo_ = caja2(r, y + .55f, .046f, 1.68f, .01f);
+    o = une(o, smin(base, tubo_, .16f) * .9f, HIERRO);
+    o = une(o, caja2(r, y + .30f, .082f, .11f, .02f), HIERRO);
+    o = une(o, palo(q, v(.07f, -.30f, .03f), v(.20f, -.30f, .08f), .022f), HIERRO);
+    o = une(o, caja3(v(q.x - .225f, y + .30f, q.z - .09f), .035f, .085f, .018f, .015f), HIERRO);
+    o = une(o, caja2(r, y - 1.25f, .125f, .15f, .03f), BAQUELITA);
+    o = une(o, caja2(r, y - 1.41f, .165f, .030f, .02f), LATON);
+    o = une(o, smin(lar(v(q.x, y - 1.82f, q.z)) - .265f, caja2(r, y - 1.52f, .115f, .14f, .04f), .16f), OPALO);
+    /* seis alambres que suben por fuera y dos aros */
+    float an = atan2f(q.z, q.x) + .30f, paso = 1.04720f, da = an - paso * floorf(an / paso + .5f), k = hip(r / .43f, (y - 1.80f) / .52f);
+    float curva = (k - 1) * .43f * cl(k, .6f, 1.f);
+    o = une(o, fmaxf(hip(curva, r * sinf(da)) - .017f, 1.40f - y) * .8f, HIERRO);
+    o = une(o, hip(r - .43f, y - 1.80f) - .017f, HIERRO);
+    o = une(o, hip(r - .325f, y - 2.142f) - .015f, HIERRO);
+    o = une(o, hip(r - .285f, y - 1.42f) - .022f, HIERRO);
+    o = une(o, hip(hip(q.x, y - 2.385f) - .060f, q.z) - .014f, HIERRO);
+    return o;
+}
+
+/* El cordón del telón, con su borla de seda. */
+static D borla(V p) {
+    D o = {1e9f, NADA};
+    V q = v(p.x, p.y, p.z - .32f); float r = hip(q.x, q.z), an = atan2f(q.z, q.x), y = q.y;
+    if (y > -.62f) for (int i = 0; i < 3; i++) { float g = y * 8.5f + i * 2.0944f; o = une(o, fmaxf(hip(q.x - .036f * cosf(g), q.z - .036f * sinf(g)) - .043f, -.60f - y) * .8f, SEDA); }
+    float hilos = .008f * cosf(an * 26 + 1.2f * sinf(y * 4.f)) + .010f * (ruido(v(an * 9, y * 1.5f, 3)) - .5f);
+    o = une(o, (lar(v(q.x, (y + .70f) * .92f, q.z)) - .165f - hilos * .5f) * .8f, SEDA);
+    for (int i = 0; i < 3; i++) o = une(o, hip(r - .108f, y + .855f + i * .040f) - .024f, ORO);
+    float t = cl((-.93f - y) / .95f, 0, 1), ancho = mez(.115f, .235f, 1 - (1 - t) * (1 - t)) + .012f * sinf(t * 9), fin = -1.86f - .06f * ruido(v(an * 7, 1, 1)) - .03f * cosf(an * 26);
+    o = une(o, fmaxf(fmaxf(r - ancho - hilos * (1 + t), y + .90f), fin - y) * .6f, SEDA);
+    return o;
+}
+
+/* La mirilla del telón: por ahí los actores ven al público sin que el público los vea. */
+static D mirilla(V p) {
+    D o = {1e9f, NADA};
+    float r = hip(p.x, p.y);
+    o = une(o, (hip(hip(fmaxf(fabsf(r - .40f) - .045f, 0), p.z - .05f), 0) - .062f) * .9f, LATON);
+    o = une(o, hip(r - .335f, p.z - .11f) - .022f, ORO);
+    if (r < .34f) o = une(o, fmaxf(r - .33f, fabsf(p.z - .02f) - .02f), HUECO);
+    return o;
+}
+
+/* La caja del letrero de salida. El vidrio va aparte, porque da luz. */
+static D letrero(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y, z = p.z, caja = losa(x, y, z, 1.27f, .40f, .06f, 0, .34f, .03f), vidrio = losa(x, y, z, 1.13f, .27f, .03f, .285f, .6f, .01f);
+    o = une(o, fmaxf(caja, -vidrio), HIERRO);
+    for (int i = 0; i < 4; i++) o = une(o, fmaxf(lar(v(x - (i & 1 ? 1.19f : -1.19f), y - (i & 2 ? .33f : -.33f), z - .325f)) - .032f, .33f - z), ACERO);
+    for (int i = -1; i < 2; i += 2) { o = une(o, caja3(v(x - i * .72f, y - .52f, z - .08f), .035f, .16f, .035f, .01f), HIERRO); o = une(o, caja3(v(x - i * .72f, y - .66f, z - .03f), .10f, .055f, .03f, .015f), HIERRO); }
+    return o;
+}
+
+/* Un cristal de color para la luz, con su aro de latón, colgado de su gancho. */
+static D cristal(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y + .07f, z = p.z, r = hip(x, y), orilla = r - .375f;
+    o = une(o, (hip(fmaxf(fabsf(orilla) - .012f, 0), z - .075f) - .036f) * .95f, LATON);
+    o = une(o, fmaxf(orilla + .01f, lar(v(x, y, z + .52f)) - .69f) * .95f, VITRAL);
+    o = une(o, hip(hip(x, y - .455f) - .050f, z - .075f) - .014f, LATON);
+    o = une(o, palo(p, v(0, .425f, 0), v(0, .425f, .13f), .020f), HIERRO);
+    o = une(o, palo(p, v(0, .425f, .13f), v(0, .465f, .145f), .020f), HIERRO);
+    return o;
+}
+
+/* El dado, sobre el tablado: arriba el cuatro, y a los lados el dos y el uno. */
+static D dado_parado(V p) {
+    D o = {1e9f, NADA};
+    float a = .62f, c = cosf(a), s = sinf(a), e = .5f, ce = cosf(e), se = sinf(e);
+    V q = v(p.x, p.y * ce + (p.z - .9f) * se, -p.y * se + (p.z - .9f) * ce); q = v(q.x * c - q.z * s, q.y, q.x * s + q.z * c);
+    float d = caja3(q, .5f, .5f, .5f, .10f), l = .235f, k = .555f, hoyo = 1e9f;
+    for (int i = -1; i < 2; i += 2) for (int j = -1; j < 2; j += 2) hoyo = fminf(hoyo, lar(men(q, v(i * l, k, j * l))));
+    hoyo = fminf(hoyo, fminf(lar(men(q, v(-l, -l, k))), lar(men(q, v(l, l, k)))));
+    hoyo = fminf(hoyo, lar(men(q, v(-k, 0, 0))));
+    hoyo -= .108f;
+    o = une(o, fmaxf(d, -hoyo), -hoyo > d - .001f ? ORO : LACA);
+    return o;
+}
+
 typedef D (*Mapa)(V);
 static Mapa mapa;
 
@@ -333,14 +486,15 @@ static float sombra(V p, V l, float lejos, float k) {
     return s * s * (3 - 2 * s);
 }
 static float hueco(V p, V n) { float o = 0, k = 1; for (int i = 1; i < 6; i++) { float h = .035f * i * i * .5f + .01f; o += (h - mapa(mas(p, por(n, h))).d) * k; k *= .72f; } return cl(1 - 1.5f * o, 0, 1); }
-/* el cuarto: penumbra violeta, una ventana arriba a la izquierda y un filo de luz fría a la derecha */
+/* el cuarto: penumbra violeta, una ventana redonda de nueve vidrios arriba a la izquierda y un filo de luz fría a la derecha */
 static V cuarto(V d, float aspero) {
     float b = .06f + aspero * .5f;
     V c = mezv(v(.050f, .034f, .030f), v(.13f, .105f, .115f), esc(-.4f, 1, d.z));
     float x = d.x / (fabsf(d.z) + .35f), y = d.y / (fabsf(d.z) + .35f), arriba = esc(-.05f, .25f, d.z);
-    float ventana = esc(.34f + b, .34f - b, fabsf(x + .62f)) * esc(.42f + b, .42f - b, fabsf(y - .55f)) * arriba;
-    float cruz = 1 - .75f * esc(.03f + b * .6f, .0f, fabsf(x + .62f)) - .75f * esc(.03f + b * .6f, .0f, fabsf(y - .55f)) ;
-    c = mas(c, por(v(3.1f, 2.62f, 2.05f), ventana * mez(cl(cruz, .1f, 1), .8f, cl(aspero * 2, 0, 1)) / (1 + aspero * 5)));
+    float u = (x + .62f) / .44f, w = (y - .55f) / .44f, g = .05f + b * .8f, barrotes = 1;
+    for (int k = -1; k < 2; k += 2) barrotes *= (1 - .8f * esc(g, .3f * g, fabsf(u - .33f * k))) * (1 - .8f * esc(g, .3f * g, fabsf(w - .33f * k)));
+    float ventana = esc(1 + 2.2f * b, 1 - 2.2f * b, hip(u, w)) * arriba;
+    c = mas(c, por(v(3.1f, 2.62f, 2.05f), ventana * mez(barrotes, .72f, cl(aspero * 2, 0, 1)) / (1 + aspero * 5)));
     float tira = esc(.16f + b, .16f - b, fabsf(x - 1.35f)) * arriba;
     return mas(c, por(v(.34f, .42f, .78f), tira / (1 + aspero * 4)));
 }
@@ -422,6 +576,40 @@ static M materia(int m, V p, V *n) {
         float g = asinf(cl(lado / .092f, -1, 1)) * 2.6f, a1 = sinf(corre * 62.f + g * 3), a2 = sinf(corre * 62.f - g * 3), h = fmaxf(a1, a2);
         a.color = por(a1 > a2 ? v(.155f, .095f, .440f) : v(.090f, .060f, .270f), .55f + .5f * h); a.aspero = .7f;
     } else if (m == BAQUELITA) { a.color = por(v(.040f, .026f, .022f), .6f + .8f * nube(por(p, 5.f), 3)); a.aspero = .28f; a.barniz = .8f; }
+    else if (m == PINTURA) {
+        /* pintura de aceite sobre madera: se le nota la veta, y en los filos ya se cayó */
+        float veta = nube(v(p.x * 26, p.y * 1.1f, p.z * 9), 3), nubes = nube(por(p, 1.7f), 4), t = (p.x + 1.45f) / .58f, junta = (.5f - fabsf(t - floorf(t) - .5f)) * .58f;
+        float filo = fabsf(p.x) < 1.44f ? esc(.075f, .025f, junta) * esc(.018f, .034f, junta) : esc(.05f, .0f, fabsf(p.x) - 1.46f), manos = esc(1.2f, .2f, hip(p.x + 1.35f, (p.y + .5f) * .40f)) * .12f;
+        float queda = nube(v(p.x * 7, p.y * 2.6f, p.z * 5), 5) + filo * .19f + manos + esc(-2.5f, -3.2f, p.y) * .14f - .115f, roto = esc(.60f, .63f, queda);
+        V madera = por(mezv(v(.120f, .066f, .034f), v(.235f, .148f, .082f), veta), .55f + .45f * esc(.62f, .70f, queda));
+        a.color = mezv(por(mezv(v(.014f, .046f, .044f), v(.026f, .072f, .066f), nubes), .72f + .5f * veta), madera, roto);
+        a.aspero = mez(.36f, .85f, roto); a.barniz = roto < .5f; n->x += .16f * (veta - .5f); *n = uni(*n);
+    } else if (m == HIERRO) {
+        float g = nube(por(p, 9.f), 4), o = esc(.62f, .78f, nube(por(p, 4.f), 4));
+        a.color = mezv(por(v(.045f, .044f, .050f), .7f + .8f * g), v(.150f, .062f, .028f), o * .55f); a.aspero = .44f + .3f * o; a.metal = o < .5f;
+        /* martillado: abolladuras suaves */
+        V q = por(p, 6.5f); float h = nube(q, 2), e = .12f;
+        *n = uni(mas(*n, v((h - nube(mas(q, v(e, 0, 0)), 2)) * 1.5f, (h - nube(mas(q, v(0, e, 0)), 2)) * 1.5f, 0)));
+    } else if (m == PIZARRA) {
+        /* lo que borraron ayer todavía se alcanza a ver */
+        float b = nube(v(p.x * 1.1f + p.y * .5f, p.y * 2.3f - p.x * .7f, 1), 4), c = nube(v((p.x + p.y * .35f) * 1.4f, (p.y - p.x * .35f) * 9, 4), 3), f = ruido(por(p, 70));
+        float polvo = esc(.42f, .80f, b) * (.35f + .65f * c) + .25f * esc(-1.3f, -1.95f, p.y) * c;
+        a.color = mezv(por(v(.017f, .021f, .024f), .8f + .4f * f), v(.33f, .34f, .35f), polvo * .15f); a.aspero = .70f;
+        *n = uni(mas(*n, v((f - .5f) * .08f, (ruido(por(mas(p, v(3, 9, 0)), 70)) - .5f) * .08f, 0)));
+    } else if (m == PINO) {
+        int acostada = fabsf(p.y) - 2.20f > fabsf(p.x) - 1.65f; float l = acostada ? p.x : p.y, w = acostada ? p.y : p.x;
+        float f = nube(v(l * 1.3f, w * 24, p.z * 24), 3), an_ = nube(v(l * .5f, w * 4.5f, p.z * 3 + 4 * acostada), 2) * 9.f, vena = esc(.2f, .95f, an_ - floorf(an_)), mugre = nube(por(p, 2.6f), 3);
+        a.color = por(mezv(v(.360f, .205f, .098f), v(.190f, .092f, .040f), cl(vena * .7f + (f - .5f), 0, 1)), .55f + .60f * mugre); a.aspero = .50f; a.barniz = .4f;
+        n->x += .10f * (f - .5f); n->y += .10f * (f - .5f); *n = uni(*n);
+    } else if (m == SEDA) {
+        float an = atan2f(p.z - .32f, p.x), h = ruido(v(an * 34, p.y * 2.2f, 2)), h2 = ruido(v(an * 11, p.y * 4.f, 8));
+        a.color = por(mezv(v(.30f, .175f, .050f), v(.72f, .52f, .21f), h * .7f + h2 * .3f), 1.f); a.aspero = .46f; a.barniz = .7f;
+        n->x += .5f * (h - .5f); *n = uni(*n);
+    } else if (m == OPALO) { a.color = v(.80f, .79f, .76f); a.aspero = .10f; a.barniz = 1; }
+    else if (m == VITRAL) { float r = hip(p.x, p.y + .07f) / .375f; a.color = por(TINTE, (1.05f - .62f * r * r) * (.86f + .28f * nube(por(p, 6.f), 2))); a.aspero = .10f; a.barniz = 1; }
+    else if (m == NEGRO) { a.color = v(.002f, .002f, .002f); a.aspero = 1; }
+    else if (m == GIS) { a.color = por(v(.80f, .80f, .77f), .86f + .2f * ruido(por(p, 30))); a.aspero = .95f; }
+    else if (m == FIELTRO) { a.color = por(v(.100f, .085f, .120f), .6f + .8f * ruido(por(p, 45))); a.aspero = .98f; }
     return a;
 }
 
@@ -451,16 +639,54 @@ static V alumbra(V p, V d, int m, V n) {
     return c;
 }
 
+/* ── En relieve ────────────────────────────────────────────────────────────────
+   Para lo que se alumbra en vivo, con la luz que mueve la persona. Aquí no hay lámpara: sale primero
+   el color de cada punto, ya con la sombra de sus rincones, y luego otra imagen con hacia dónde mira
+   (rojo a la derecha, verde hacia arriba) y qué tanto brilla (azul: hasta la mitad, lo que no es
+   metal; de ahí en adelante, los metales). El alfa de la segunda no trae sombra. */
+static float SUELO = 1;                           /* si detrás hay una pared que reciba su sombra */
+
+static void en_relieve(int W, int H, int S, float ancho, float cx, float cy, float alto, float lejos) {
+    uint16_t *sale = calloc((size_t)W * H * 2, 8);
+#pragma omp parallel for schedule(dynamic, 4)
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+        V c = v(0, 0, 0), nn = v(0, 0, 0); float al = 0, so = 0, br = 0;
+        for (int i = 0; i < S; i++) for (int j = 0; j < S; j++) {
+            float X = ((x + (i + .5f) / S) / W - .5f) * ancho + cx, Y = (.5f * H - (y + (j + .5f) / S)) / W * ancho + cy;
+            V ojo = v(cx, cy, alto + lejos), d = uni(men(v(X, Y, alto), ojo)), p = ojo;
+            float t = lejos * .80f; int m = NADA;
+            for (int k = 0; k < 260; k++) { p = mas(ojo, por(d, t)); if (p.z < 0) break; D q = mapa(p); if (q.d < .0008f) { m = q.m; break; } t += q.d * .80f; }
+            if (m == HUECO && p.z >= 0) continue;
+            if (m != NADA && p.z >= 0) {
+                V n = normal(p, .0011f), g = n; M a = materia(m, p, &n);
+                float w = m == VITRAL ? .74f : 1;             /* el cristal deja ver lo que tiene detrás */
+                c = mas(c, por(a.color, w * mez(.22f, 1, hueco(p, g)))); nn = mas(nn, n); al += w;
+                br += w * (a.metal > .5f ? .5f + .5f * (1 - a.aspero) : .5f * (1 - a.aspero) * (a.barniz > 0 ? 1 : .5f));
+            } else if (SUELO > 0) so += cl((1 - hueco(mas(ojo, por(d, -ojo.z / d.z)), v(0, 0, 1))) * .9f, 0, .85f);
+        }
+        float n = S * S, a = al / n, A = cl(a + so / n, 0, 1), f = A > 0 ? a / A : 0, r[3] = {c.x, c.y, c.z};
+        uint16_t *q = sale + ((size_t)y * W + x) * 4, *w = q + (size_t)W * H * 4;
+        for (int k = 0; k < 3; k++) q[k] = (uint16_t)(65535 * cl(al > 0 ? powf(r[k] / al, 1 / 2.2f) * f : 0, 0, 1));
+        q[3] = (uint16_t)(65535 * A);
+        nn = uni(nn);
+        w[0] = (uint16_t)(65535 * cl(nn.x * .5f + .5f, 0, 1)); w[1] = (uint16_t)(65535 * cl(nn.y * .5f + .5f, 0, 1));
+        w[2] = (uint16_t)(65535 * cl(al > 0 ? br / al : 0, 0, 1)); w[3] = (uint16_t)(65535 * a);
+    }
+    fwrite(sale, 16, (size_t)W * H, stdout);
+}
+
 static inline float tono(float x) { x = fmaxf(x, 0); return cl((x * (2.51f * x + .03f)) / (x * (2.43f * x + .59f) + .14f), 0, 1); }
 
 int main(int argc, char **argv) {
     if (argc < 5) { fprintf(stderr, "uso: objetos taza|lapiz|audifonos|dado1…6|clavija|enchufe|perilla|fader|tornillo0…3|palanca0|palanca1 ANCHO ALTO MUESTRAS\n"); return 2; }
+    int plano = !strncmp(argv[1], "relieve:", 8);
+    if (plano) argv[1] += 8;
     int W = atoi(argv[2]), H = atoi(argv[3]), S = atoi(argv[4]);
     float ancho, cx = 0, cy = 0, alto = 1.2f, lejos = 13, expo = 1.f;
     if (!strcmp(argv[1], "taza")) { mapa = taza; ancho = 4.5f; cx = .62f; cy = -.52f; alto = 1.9f; lejos = 8.5f; }
     else if (!strcmp(argv[1], "lapiz")) { mapa = lapiz; ancho = 8.9f; cx = .06f; cy = -.05f; alto = .3f; lejos = 26; }
     else if (!strcmp(argv[1], "audifonos")) { mapa = audifonos; ancho = 4.1f; cx = .14f; cy = -.06f; alto = .5f; lejos = 11; }
-    else if (!strncmp(argv[1], "dado", 4)) { mapa = dado; NUMERO = atoi(argv[1] + 4); ancho = 2.3f; cx = .22f; cy = -.24f; alto = 1.f; lejos = 7; }
+    else if (!strncmp(argv[1], "dado", 4) && argv[1][4]) { mapa = dado; NUMERO = atoi(argv[1] + 4); ancho = 2.3f; cx = .22f; cy = -.24f; alto = 1.f; lejos = 7; }
     else if (!strcmp(argv[1], "clavija")) { mapa = clavija; ancho = 3.1f; cx = .85f; cy = -.95f; alto = .3f; lejos = 14; }
     else if (!strcmp(argv[1], "enchufe")) { mapa = enchufe; ancho = 1.7f; cx = .06f; cy = -.07f; alto = .4f; lejos = 14; }
     else if (!strncmp(argv[1], "tele", 4)) {
@@ -473,7 +699,21 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[1], "fader")) { mapa = fader; ancho = 1.7f; cx = .06f; cy = -.08f; alto = .4f; lejos = 14; }
     else if (!strncmp(argv[1], "palanca", 7)) { mapa = palanca; LADO = argv[1][7] == '0' ? -1 : 1; ancho = 3.4f; cx = .16f; cy = -.16f; alto = .5f; lejos = 12; }
     else if (!strncmp(argv[1], "tornillo", 8)) { mapa = tornillo; GIRO = .4f + .83f * atoi(argv[1] + 8); ancho = 2.3f; cx = .05f; cy = -.06f; alto = .3f; lejos = 16; }
+    else if (!strncmp(argv[1], "cerrojo", 7)) { mapa = cerrojo; ABRE = atoi(argv[1] + 7) / 7.f; ancho = 1.9f; cx = .22f; alto = .1f; lejos = 30; }
+    else if (!strcmp(argv[1], "puerta")) { mapa = puerta; ancho = 3.7f; cy = .10f; alto = .2f; lejos = 60; }
+    else if (!strcmp(argv[1], "pizarra")) { mapa = pizarra; ancho = 3.7f; cy = .28f; alto = .2f; lejos = 60; }
+    else if (!strcmp(argv[1], "lampara")) { mapa = lampara; ancho = 1.3f; cy = .06f; alto = 1; lejos = 60; SUELO = 0; }
+    else if (!strcmp(argv[1], "borla")) { mapa = borla; ancho = .66f; alto = .3f; lejos = 60; SUELO = 0; }
+    else if (!strcmp(argv[1], "mirilla")) { mapa = mirilla; ancho = 1.3f; alto = .1f; lejos = 30; }
+    else if (!strcmp(argv[1], "letrero")) { mapa = letrero; ancho = 2.8f; cy = .13f; alto = .3f; lejos = 40; }
+    else if (!strncmp(argv[1], "cristal:", 8)) {
+        mapa = cristal; ancho = 1.1f; alto = .1f; lejos = 30;
+        unsigned c = 0x808080; sscanf(argv[1] + 8, "%x", &c);
+        TINTE = v(powf((c >> 16 & 255) / 255.f, 2.2f), powf((c >> 8 & 255) / 255.f, 2.2f), powf((c & 255) / 255.f, 2.2f));
+    }
+    else if (!strcmp(argv[1], "dado")) { mapa = dado_parado; ancho = 1.9f; alto = .9f; lejos = 40; SUELO = 0; }
     else return 2;
+    if (plano) { en_relieve(W, H, S, ancho, cx, cy, alto, lejos); return 0; }
     LAMPARA = v(-4.6f, 5.8f, 13.f);
     uint16_t *sale = malloc((size_t)W * H * 8);
 #pragma omp parallel for schedule(dynamic, 4)

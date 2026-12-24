@@ -6,10 +6,11 @@ Mientras estás en una cara sostiene lo que esa cara necesita, y al salir lo dev
   internet    tus programas no salen, pero el Wi-Fi sigue conectado (cerrojos.py)
   energía     ahorro o todo el rendimiento (la misma vía que el modo de energía de Plasma)
   estudio     el Modo Estudio, si estaba apagado
+  y en Phantom, el micrófono, la cámara y las memorias USB (cerrojos.py)
 
 Cada estancia va por sus propias conexiones. Al cerrarlas, Plasma, el modo de energía y el internet
-recuperan lo suyo solos: también si este programa se cierra de golpe. El Modo Estudio lo apaga
-«andromeda-cubo soltar», que systemd corre siempre al final.
+recuperan lo suyo solos: también si este programa se cierra de golpe. El Modo Estudio lo apaga, y la
+voz de los micrófonos la devuelve, «andromeda-cubo soltar», que systemd corre siempre al final.
 
 La ventana de la cara la acompaña: si se cierra o se cae, la estancia termina. También guarda las
 hojas de Papel (hojas.py), porque una ventana de QML no escribe archivos, y le cuenta a la consola
@@ -37,6 +38,7 @@ PACIENCIA = 25                            # segundos sin caras ni preguntas para
 PERFILES = {"ahorro": "power-saver", "toda": "performance"}
 PAPEL = f"{cubo.NOMBRE_BUS}.Papel"
 JUEGOS = f"{cubo.NOMBRE_BUS}.Juegos"
+FANTASMA = f"{cubo.NOMBRE_BUS}.Fantasma"
 
 
 def propia(bus):
@@ -84,8 +86,8 @@ class Estancia(prestado.Prestamos):
         self.cara, self.pide, self.al_cambiar = cara, pide, al_cambiar
         self.MODO = cubo.CARAS[cara]
         self.preparar("internet", "estudio")
+        self.guardia = self.microfono = None
         self.sesion, self.sistema = propia(dbus.SessionBus), None
-        self.guardia = None
         self.terminada = False
         perfil = PERFILES.get(pide["energia"])
         if perfil:
@@ -96,8 +98,7 @@ class Estancia(prestado.Prestamos):
             self.puesto["estudio"] = encender_estudio()
         if not self.pide["avisos"]:
             self.cuidar(self.sesion, prestado.AVISOS, self.pedir_avisos)
-        if self.pide["internet"] == "no":
-            self.cerrar("internet")
+        self.cerrar()
         try:
             self.sistema = propia(dbus.SystemBus)
         except dbus.DBusException:
@@ -106,17 +107,32 @@ class Estancia(prestado.Prestamos):
             self.cuidar(self.sistema, prestado.ENERGIA, self.pedir_energia)
             self.sistema.add_signal_receiver(self.soltaron_energia, "ProfileReleased", prestado.ENERGIA)
 
-    def cerrar(self, cual):
-        """Lo que solo el sistema puede cerrar. Si no se deja, se dice."""
-        self.guardia = cerrojos.Guardia()
-        self.esperando.add(cual)
+    # ── Lo que solo el sistema puede cerrar, y el micrófono ──────────────────
+    def cerrar(self):
+        """Echa los cerrojos de esta cara, menos los que dejaste abiertos. Lo que no se deje cerrar, se dice."""
+        abiertos = self.pide.get("abiertos", ())
+        suyos = ["internet"] * (self.pide["internet"] == "no")
+        if self.cara == "fantasma":
+            suyos += ["camara", "usb"]
+            self.microfono = self.microfono or cerrojos.Microfono(self.cambio_el_microfono)
+            self.microfono.poner("microfono" not in abiertos)
+            self.puesto["microfono"] = self.microfono.esta_cerrado()
+        if not suyos:
+            return
+        self.guardia = self.guardia or cerrojos.Guardia()
+        self.esperando.update(suyos)
 
         def listo(dice):
-            self.puesto[cual] = (dice.get("cerrado") or {}).get(cual) is True
-            if cual not in self.esperando and not self.terminada:
+            hechos = dice.get("cerrado") or {}
+            self.puesto.update({c: hechos.get(c) is True for c in suyos})
+            if not self.esperando.intersection(suyos) and not self.terminada:
                 self.al_cambiar()        # nadie lo esperaba: quien lo cerraba se cayó y se le volvió a pedir
-            self.esperando.discard(cual)
-        self.guardia.pedir(f"cerrar {cual}", listo)
+            self.esperando.difference_update(suyos)
+        self.guardia.pedir(" ".join(["cerrar", *(c for c in suyos if c not in abiertos)]), listo)
+
+    def cambio_el_microfono(self):
+        self.puesto["microfono"] = self.microfono.esta_cerrado()
+        self.al_cambiar()
 
     def _pedir(self, clave, bus, *resto, **mas):
         if not self.terminada:
@@ -127,7 +143,9 @@ class Estancia(prestado.Prestamos):
         self.terminada = True
         apagar_estudio()
         if self.guardia:
-            self.guardia.terminar()
+            self.guardia.terminar()      # al colgar, el sistema abre lo que cerró
+        if self.microfono:
+            self.microfono.poner(False)
         for conexion in (self.sesion, self.sistema):
             if conexion:
                 conexion.close()
@@ -229,6 +247,9 @@ class Servicio(dbus.service.Object):
         except ValueError:
             pedido = {}
         ahora = cubo.guardar(cara, pedido if isinstance(pedido, dict) else {})
+        if self.estancia and self.estancia.cara == cara and antes.get("abiertos") != ahora.get("abiertos"):
+            self.estancia.pide = ahora
+            self.estancia.cerrar()
         if self.estancia and self.estancia.cara == cara and any(antes.get(c) != ahora.get(c) for c in cubo.CONDICIONES):
             self.cambiar(cara)
         elif self.estancia and self.estancia.cara == cara and antes != ahora:
@@ -272,6 +293,47 @@ class Servicio(dbus.service.Object):
     def ALetras(self, nombre):
         return self._hojas(hojas.a_letras, str(nombre))
 
+    # ── El camino de Phantom ─────────────────────────────────────────────────
+    def _camino(self, orden, listo):
+        self.despierto()
+        guardia = self.estancia and self.estancia.guardia
+        if guardia and cerrojos.phantom_activo():
+            guardia.pedir(orden, lambda dice: listo(json.dumps(cerrojos.contar(dice), ensure_ascii=False)))
+        else:
+            listo(json.dumps(cerrojos.contar({})))
+
+    @dbus.service.method(FANTASMA, in_signature="", out_signature="s", async_callbacks=("listo", "fallo"))
+    def Camino(self, listo, fallo):
+        """Por qué países va tu conexión, si el Modo Phantom está activo."""
+        self._camino("camino", listo)
+
+    @dbus.service.method(FANTASMA, in_signature="", out_signature="s", async_callbacks=("listo", "fallo"))
+    def OtroCamino(self, listo, fallo):
+        self._camino("otro", listo)
+
+    @dbus.service.method(FANTASMA, in_signature="b", out_signature="")
+    def Tor(self, si):
+        """El Modo Phantom, el de todo el sistema. Pide la contraseña en su propia ventana, y no se apaga al salir de aquí."""
+        self._abrir(["andromeda-phantom", "on" if si else "off"])
+
+    @dbus.service.method(FANTASMA, in_signature="", out_signature="")
+    def Navegador(self):
+        self._abrir(["kstart", "--application", "andromeda-phantom-browser"])
+
+    @dbus.service.method(FANTASMA, in_signature="", out_signature="")
+    def CerrarNavegador(self):
+        """La salida rápida. Plasma abre cada app en su propia unidad: al detenerla se va con todo lo suyo."""
+        self._abrir(["systemctl", "--user", "--no-block", "stop", r"app-andromeda\x2dphantom\x2dbrowser@*.service"])
+
+    @staticmethod
+    def _abrir(orden):
+        try:
+            subprocess.Popen(orden, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+        except OSError as error:
+            print(f"{orden[0]}: {error}", file=sys.stderr, flush=True)
+            return False
+
     # ── La pared de Juegos ───────────────────────────────────────────────────
     @dbus.service.method(JUEGOS, in_signature="", out_signature="s", async_callbacks=("listo", "fallo"))
     def Lista(self, listo, fallo):
@@ -291,11 +353,7 @@ class Servicio(dbus.service.Object):
     def Lanzar(self, ident):
         """Abre uno de los de la lista, y solo de esos."""
         orden = juegos.orden_para(str(ident))
-        if not orden:
-            return False
-        try:
-            subprocess.Popen(orden, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except OSError:
+        if not orden or not self._abrir(orden):
             return False
         cubo.guardar("juegos", {"jugados": {**cubo.ajustes("juegos")["jugados"], str(ident): int(time.time())}})
         return True
@@ -327,8 +385,10 @@ class Servicio(dbus.service.Object):
             cubo.ruta_estado().unlink(missing_ok=True)
 
 
-def soltar():
-    """Lo corre systemd al terminar el servicio, también si se cerró de golpe."""
+def soltar(paciencia=2):
+    """Lo corre systemd al terminar el servicio, también si se cerró de golpe. Y al iniciar sesión, si quedó
+    algún micrófono callado porque el equipo se apagó estando en Phantom."""
+    cerrojos.devolver_voz(paciencia)
     apagar_estudio()
     cubo.ruta_estado().unlink(missing_ok=True)
 

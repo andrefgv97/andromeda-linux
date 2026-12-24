@@ -11,7 +11,7 @@ Al entrar a una cara, andromeda-cubo.service le pide prestado al sistema lo que 
 (silencio, internet, energía) y lo devuelve al salir. Lo que se pide se puede cambiar por cara.
 
 La cara del Estudio se llama «consola» por dentro, porque «estudio» ya es el Modo Estudio, que ella
-enciende.
+enciende. Por lo mismo, Phantom se llama «fantasma».
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
@@ -27,10 +27,12 @@ CARPETA = "andromeda-cubo"
 CARAS = {
     "escritorio": ("Escritorio", "Desktop"),
     "consola": ("Estudio", "Studio"),
+    "fantasma": ("Phantom", "Phantom"),
     "papel": ("Papel", "Paper"),
     "juegos": ("Juegos", "Games"),
 }
-VENTANAS = ("consola", "papel", "juegos")          # las que son una ventana propia
+VENTANAS = ("consola", "fantasma", "papel", "juegos")          # las que son una ventana propia
+CERROJOS = ("microfono", "camara", "usb", "portapapeles")      # los de Phantom; el último lo cuida su ventana
 
 # Lo que cada cara le pide al sistema.
 CONDICIONES = {
@@ -44,6 +46,11 @@ DE_FABRICA = {
         "avisos": False, "internet": "normal", "energia": "toda", "estudio": True,
         "panel": "aluminio", "costados": "nogal",
         "sigue": True,                   # que el ritmo te acompañe a las otras caras
+    },
+    "fantasma": {
+        "avisos": False, "internet": "normal", "energia": "equilibrada",
+        "abiertos": [],                  # los cerrojos que dejaste abiertos; los demás se cierran al entrar
+        "farol": "medio", "tinte": "luna",
     },
     "papel": {
         "avisos": False, "internet": "no", "energia": "ahorro",
@@ -64,6 +71,7 @@ DE_FABRICA = {
 }
 OPCIONES = {
     "consola": {"panel": ("aluminio", "negro", "crema"), "costados": ("nogal", "maple", "ebano")},
+    "fantasma": {"farol": ("chico", "medio", "grande"), "tinte": ("luna", "vela", "neon")},
     "papel": {"hoja": ("blanca", "crema", "noche"), "letra": ("maquina", "libro", "mano")},
     "juegos": {"tapiz": ("petroleo", "vino", "noche")},
 }

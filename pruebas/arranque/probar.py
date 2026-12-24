@@ -297,6 +297,17 @@ class Maquina:
             raton({"type": "btn", "data": {"button": "left", "down": abajo}})
             time.sleep(0.1)
 
+    def memoria(self, que):
+        """Conecta o quita una memoria USB (en blanco)."""
+        if que == "mete":
+            archivo = self.carpeta / "memoria.img"
+            with archivo.open("wb") as f:
+                f.truncate(64 << 20)
+            print("   memoria:", self.orden("blockdev-add", **{"driver": "raw", "node-name": "memoria", "file": {"driver": "file", "filename": str(archivo)}}),
+                  self.orden("device_add", driver="usb-storage", drive="memoria", id="memoria"), flush=True)
+        else:
+            print("   memoria:", self.orden("device_del", id="memoria"), flush=True)
+
     def pulsa(self, *teclas):
         for tecla in teclas:
             self.orden("send-key", keys=[{"type": "qcode", "data": tecla}])
@@ -505,6 +516,16 @@ def juzgar_proteccion(datos):
                          ("regreso", "cara=juegos avisos=true ventanas=1 juego=0 jugado=app:prueba-titanes"), ("salir", "cara=escritorio avisos=false ventanas=0 juego=0")):
         pide(uno(f"juegos_{cuando}") == debe, f"la pared de Juegos, {cuando}: «{uno(f'juegos_{cuando}')}» y debía ser «{debe}» · {uno('juegos_control')} · {uno('juegos_diario')}")
 
+    camara = re.search(r"camara=(\w+)", uno("fantasma_antes") + " camara=?")[1]        # «ninguna», si esa imagen no trae cámara de mentira
+    cerrada = "no" if camara == "si" else camara
+    afuera = f"microfono=si camara={camara} memorias=%d avisos=false cara=escritorio"
+    for cuando, debe in (("antes", afuera % 0), ("dentro", f"microfono=no camara={cerrada} memorias=0 avisos=true cara=fantasma"), ("golpe", afuera % 1),
+                         ("memoria", f"microfono=no camara={cerrada} memorias=1 avisos=true cara=fantasma"), ("salir", afuera % 0)):
+        pide(uno(f"fantasma_{cuando}") == debe, f"Phantom, {cuando}: «{uno(f'fantasma_{cuando}')}» y debía ser «{debe}» · {uno('fantasma_puesto')} · {uno('fantasma_usb')} · {uno('fantasma_camara')} · {uno('fantasma_diario')}")
+    pide(re.fullmatch(r"\S+=0", uno("fantasma_usb")), f"la memoria que llegó no se rechazó: {uno('fantasma_usb')}")
+    pide(int(uno("fantasma_tarda").split(" ")[0] or 99999) <= 10000, f"los cerrojos tardaron en abrirse: {uno('fantasma_tarda')} · {uno('fantasma_diario')}")
+    pide(uno("fantasma_tor") == "True []", f"no se le pudo preguntar el camino al Tor del equipo: {uno('fantasma_tor')}")
+
     fader = re.match(r"sin tope: (\d+) %, con el fader a 20: (\d+) %", uno("cabina_fader"))
     # En la máquina virtual el escritorio se lleva casi todo: lo que importa es que el fader la baje.
     pide(fader and 8 <= int(fader[2]) <= 25 and int(fader[1]) >= int(fader[2]) + 8, f"el fader de la cabina no limita: {uno('cabina_fader')} · {uno('cabina_nueva')}")
@@ -710,7 +731,7 @@ def main():
             corte = nuevo.rfind("\n") + 1
             leido = leido_antes + corte
             for renglon in nuevo[:corte].splitlines():
-                m = re.search(r"ANDROMEDA (dato|foto|luz|tecla|clic|pulsa|publica|fin|fase|reinicio) ?(.*)", renglon.rstrip())
+                m = re.search(r"ANDROMEDA (dato|foto|luz|tecla|clic|memoria|pulsa|publica|fin|fase|reinicio) ?(.*)", renglon.rstrip())
                 if not m:
                     continue
                 que, resto = m.groups()
@@ -730,6 +751,8 @@ def main():
                         maquina.clic(joya[1] - JOYA[0] + TECLAS[resto][0], joya[2] - JOYA[1] + TECLAS[resto][1])
                 elif que == "clic":
                     maquina.clic(*map(int, resto.split()))
+                elif que == "memoria":
+                    maquina.memoria(resto.strip())
                 elif que == "pulsa":
                     maquina.pulsa(*resto.split())
                 elif que == "publica":

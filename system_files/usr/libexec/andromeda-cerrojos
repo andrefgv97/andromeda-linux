@@ -4,12 +4,20 @@
   internet    tus programas no salen a internet. No se desconecta nada: el Wi-Fi, la VPN, la hora y las
               cosas de tu casa (la impresora, otro equipo) siguen. Es una regla del cortafuegos, y por
               eso va y viene en un instante
+  camara      las USB se sueltan de su controlador, como si no estuvieran; a las demás se les quita el
+              permiso. Las que lleguen mientras tanto, tampoco entran
+  usb         las memorias y los discos USB que se conecten desde ahora no entran. Los que ya estaban
+              siguen: soltar un disco a media escritura no cuida a nadie
+
+Y además le pregunta a Tor por qué países va tu conexión, si el Modo Phantom está encendido.
 
 Habla por /run/andromeda-cerrojos/ventanilla, un renglón a la vez, y solo con quien está frente al
 equipo. Cada cerrojo es de la conexión que lo pidió: cuando se corta se abre, también si el programa
-se cerró de golpe. No se guarda nada: al reiniciar no queda ninguno.
+se cerró de golpe. No se guarda nada: las reglas viven en la memoria y al reiniciar no queda ninguna.
 
-    cerrar [internet]     lo que esta conexión tiene cerrado, y nada más que eso
+    cerrar [internet] [camara] [usb]     lo que esta conexión tiene cerrado, y nada más que eso
+    camino                               el camino de Tor, en códigos de país
+    otro                                 pedirle a Tor un camino nuevo
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
@@ -18,6 +26,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 import asyncio
 import json
 import os
+import re
 import socket
 import struct
 import subprocess
@@ -26,7 +35,16 @@ from pathlib import Path
 
 RAIZ = Path(os.environ.get("ANDROMEDA_CERROJOS_RAIZ", "/"))
 ASIENTOS = RAIZ / "run/systemd/seats"
-CUALES = {"internet"}
+APARATOS = RAIZ / "sys/bus/usb/devices"
+SONDEO = RAIZ / "sys/bus/usb/drivers_probe"
+REGLAS = RAIZ / "run/udev/rules.d/72-andromeda-cerrojos.rules"
+TOR = RAIZ / "var/lib/tor/andromeda-phantom"
+CLASES = {"camara": "0e", "usb": "08"}    # la clase de interfaz de cada quien, según la norma de USB
+CUALES = {"internet", *CLASES}
+RECHAZA = 'ACTION=="add", SUBSYSTEM=="usb", ENV{{DEVTYPE}}=="usb_interface", ATTR{{bInterfaceClass}}=="{}", ATTR{{authorized}}="0"\n'
+# Las que graban, y también las de mentira (la virtual de OBS): esas se anuncian como salida hasta que alguien las usa.
+DE_VIDEO = (":capture:", ":video_output:")
+SIN_PERMISO = f'SUBSYSTEM=="video4linux", ENV{{ID_V4L_CAPABILITIES}}=="{"|".join(f"*{v}*" for v in DE_VIDEO)}", TAG-="uaccess", MODE="0000"\n'
 PACIENCIA = float(os.environ.get("ANDROMEDA_CERROJOS_PACIENCIA", 20))      # segundos sin nadie para irse a dormir
 TOPE = 8                                  # conexiones a la vez
 
@@ -59,6 +77,27 @@ def frente_al_equipo(uid):
     return False
 
 
+def leer(ruta):
+    try:
+        return ruta.read_text().strip()
+    except OSError:
+        return ""
+
+
+def escribir(ruta, valor):
+    try:
+        ruta.write_text(valor)
+    except OSError as error:              # lo desconectaron en este momento
+        print(f"{ruta}: {error}", file=sys.stderr, flush=True)
+
+
+def udev(*orden):
+    try:
+        return subprocess.run(["udevadm", *orden], timeout=10, stdin=subprocess.DEVNULL).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def nft(*orden, reglas=""):
     try:
         return subprocess.run(["nft", *orden], input=reglas, text=True, stdout=subprocess.DEVNULL, timeout=10).returncode == 0
@@ -81,21 +120,174 @@ class Internet:
         return bool(self.quienes) and nft("list", "table", *TABLA.split())
 
 
+class Aparatos:
+    """Las cámaras y las memorias USB."""
+
+    def __init__(self):
+        self.puestos = set()
+        self.de_antes = {}                # lo que alguien más ya había rechazado (USBGuard, por ejemplo): no es nuestro
+
+    @staticmethod
+    def interfaces(cual):
+        """[(carpeta, si puede usarse), …] de las que son de esa clase."""
+        return [(c, leer(c / "authorized") == "1") for c in sorted(APARATOS.glob("*:*")) if leer(c / "bInterfaceClass") == CLASES[cual]]
+
+    def poner(self, quiere):
+        """Deja cerrado eso, y abierto lo demás."""
+        nuevos, sobran = quiere - self.puestos, self.puestos - quiere
+        if not nuevos and not sobran:
+            return
+        for cual in nuevos:
+            self.de_antes[cual] = {c.name for c, usable in self.interfaces(cual) if not usable}
+        self.puestos = set(quiere)
+        self.escribir_reglas()
+        if "camara" in nuevos:
+            for carpeta, usable in self.interfaces("camara"):
+                if usable:
+                    escribir(carpeta / "authorized", "0")
+        for cual in sobran:
+            suyas = [c for c, usable in self.interfaces(cual) if not usable and c.name not in self.de_antes.get(cual, ())]
+            for carpeta in suyas:         # primero todas: una cámara son varias, y su controlador las quiere juntas
+                escribir(carpeta / "authorized", "1")
+            for carpeta in suyas:
+                escribir(SONDEO, carpeta.name)
+        if "camara" in nuevos | sobran:
+            udev("trigger", "--action=change", "--subsystem-match=video4linux")
+            udev("settle", "--timeout=5")
+
+    def escribir_reglas(self):
+        texto = "".join(RECHAZA.format(CLASES[c]) for c in sorted(self.puestos)) + (SIN_PERMISO if "camara" in self.puestos else "")
+        if texto:
+            REGLAS.parent.mkdir(parents=True, exist_ok=True)
+            REGLAS.write_text("# Cerrojos de Phantom. Se borra al abrirlos y al reiniciar.\n" + texto)
+        else:
+            REGLAS.unlink(missing_ok=True)
+        self.leidas = udev("control", "--reload")
+
+    def cerrado(self, cual):
+        """Mirado otra vez: que de veras haya quedado."""
+        if cual not in self.puestos or not REGLAS.is_file() or not self.leidas:
+            return False
+        return cual != "camara" or not any(usable for _, usable in self.interfaces(cual)) and not any(self.con_permiso())
+
+    @staticmethod
+    def con_permiso():
+        """Las cámaras a las que alguien todavía podría entrar."""
+        for ficha in (RAIZ / "run/udev/data").glob("c81:*"):
+            texto = leer(ficha)
+            if any(v in texto for v in DE_VIDEO):
+                nodo = RAIZ / "dev" / (RAIZ / "sys/dev/char" / ficha.name[1:]).resolve().name
+                try:
+                    yield bool(nodo.stat().st_mode & 0o777)
+                except OSError:
+                    continue
+
+
+# ── Tor ──────────────────────────────────────────────────────────────────────
+class Tor:
+    """Una plática corta con el Tor del Modo Phantom, por su ventanilla (que solo root puede abrir)."""
+
+    gastados = set()                      # los caminos que se dejaron atrás con «otro»
+
+    def __enter__(self):
+        self.enchufe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.enchufe.settimeout(6)
+        self.enchufe.connect(str(TOR / "ventanilla"))
+        self.lector = self.enchufe.makefile("r", encoding="utf-8", errors="replace", newline="\r\n")
+        self.di(f"AUTHENTICATE {(TOR / 'control_auth_cookie').read_bytes().hex()}")
+        return self
+
+    def __exit__(self, *_):
+        self.lector.close()
+        self.enchufe.close()
+
+    def di(self, orden):
+        """Manda una orden y entrega los renglones de la respuesta, sin los números."""
+        self.enchufe.sendall(f"{orden}\r\n".encode())
+        sale = []
+        while True:
+            renglon = self.lector.readline()
+            if not renglon:
+                raise OSError("Tor colgó")
+            renglon = renglon.rstrip("\r\n")
+            clave, signo, resto = renglon[:3], renglon[3:4], renglon[4:]
+            if clave != "250":
+                raise OSError(f"Tor contestó {renglon}")
+            if signo == "+":              # varios renglones, hasta un punto solo
+                sale.append(resto)
+                while (renglon := self.lector.readline()) and renglon.rstrip("\r\n") != ".":
+                    sale.append(renglon.rstrip("\r\n"))
+            elif signo == " ":
+                return sale
+            else:
+                sale.append(resto)
+
+    def saber(self, que):
+        """GETINFO de una sola cosa: sus renglones."""
+        primero, *mas = self.di(f"GETINFO {que}") or [""]
+        valor = primero.partition("=")[2]
+        return [r for r in (valor, *mas) if r]
+
+    def elegido(self):
+        """El circuito por el que va lo tuyo: (su número, [huella de cada relevo])."""
+        circuitos = {}
+        for renglon in self.saber("circuit-status"):
+            numero, estado, *resto = renglon.split()
+            datos = dict(r.split("=", 1) for r in resto if "=" in r and not r.startswith("$"))
+            relevos = re.findall(r"\$([0-9A-F]{40})", resto[0]) if resto else []
+            if estado == "BUILT" and len(relevos) >= 3 and datos.get("PURPOSE") in ("GENERAL", "CONFLUX_LINKED") and "IS_INTERNAL" not in datos.get("BUILD_FLAGS", "") and numero not in self.gastados:
+                circuitos[numero] = (datos.get("TIME_CREATED", ""), relevos)
+        en_uso = [p[2] for r in self.saber("stream-status") if len(p := r.split()) > 2 and p[1] == "SUCCEEDED" and p[2] in circuitos]
+        numero = en_uso[-1] if en_uso else max(circuitos, key=lambda n: circuitos[n][0], default="")
+        return numero, circuitos[numero][1] if numero else []
+
+    def pais(self, huella):
+        ficha = next((r for r in self.saber(f"ns/id/{huella}") if r.startswith("r ")), "")
+        donde = re.search(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b", ficha)
+        codigo = (self.saber(f"ip-to-country/{donde[1]}") or [""])[0].upper() if donde else ""
+        return codigo if re.fullmatch(r"[A-Z]{2}", codigo) else ""
+
+    def camino(self):
+        avance = re.search(r"PROGRESS=(\d+)", " ".join(self.saber("status/bootstrap-phase")))
+        _, relevos = self.elegido()
+        return {"tor": True, "avance": int(avance[1]) if avance else 0, "paises": [self.pais(h) for h in relevos]}
+
+    def otro(self):
+        numero, _ = self.elegido()
+        self.di("SIGNAL NEWNYM")
+        if numero:
+            self.gastados.add(numero)
+
+
+def preguntar_a_tor(que):
+    try:
+        with Tor() as tor:
+            if que == "otro":
+                tor.otro()
+            return tor.camino()
+    except (OSError, ValueError) as error:
+        return {"tor": False, "avance": 0, "paises": [], "error": str(error)}
+
+
+# ── La ventanilla ────────────────────────────────────────────────────────────
 class Ventanilla:
     def __init__(self):
-        self.internet = Internet()
+        self.internet, self.aparatos = Internet(), Aparatos()
         self.piden = {}                   # conexión: (de quién es, lo que tiene cerrado)
         self.nadie = asyncio.Event()
 
     def repasar(self):
         self.internet.poner({uid for uid, cuales in self.piden.values() if "internet" in cuales})
+        self.aparatos.poner(set().union(*(cuales for _, cuales in self.piden.values())) & set(CLASES))
 
     def contestar(self, quien, uid, renglon):
         orden, *cuales = renglon.split() or [""]
         if orden == "cerrar" and set(cuales) <= CUALES:
             self.piden[quien] = (uid, set(cuales))
             self.repasar()
-            return {"cerrado": {c: self.internet.cerrado() for c in cuales}}
+            return {"cerrado": {c: self.internet.cerrado() if c == "internet" else self.aparatos.cerrado(c) for c in cuales}}
+        if orden in ("camino", "otro") and not cuales:
+            return preguntar_a_tor(orden)
         return {"error": "no entendí"}
 
     async def atender(self, lector, escritor):
@@ -139,6 +331,10 @@ class Ventanilla:
 def main():
     if sys.argv[1:] == ["abrir"]:         # lo corre systemd al terminar, por si se cerró de golpe
         nft("-f", "-", reglas=QUITA)
+        aparatos = Aparatos()
+        if REGLAS.is_file():
+            aparatos.puestos = {c for c in CLASES if f'"{CLASES[c]}"' in REGLAS.read_text()}
+            aparatos.poner(set())
         return 0
     asyncio.run(Ventanilla().servir())
     return 0

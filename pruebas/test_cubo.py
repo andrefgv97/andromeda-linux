@@ -28,6 +28,7 @@ class SistemaDeMentira(threading.Thread):
         self.enchufe.bind(str(ruta))
         self.enchufe.listen()
         self.pedidos, self.vivos, self.puede = [], [], True
+        self.camino = {"tor": True, "avance": 100, "paises": ["IS", "RO", "CH"]}
 
     def run(self):
         while True:
@@ -41,9 +42,9 @@ class SistemaDeMentira(threading.Thread):
         self.vivos.append(s)
         with s, s.makefile("r") as lector:
             for renglon in lector:
-                _, *cuales = renglon.split()
+                orden, *cuales = renglon.split()
                 self.pedidos.append(renglon.strip())
-                s.sendall((json.dumps({"cerrado": {c: self.puede for c in cuales}}) + "\n").encode())
+                s.sendall((json.dumps({"cerrado": {c: self.puede for c in cuales}} if orden == "cerrar" else self.camino) + "\n").encode())
         self.vivos.remove(s)
 
 

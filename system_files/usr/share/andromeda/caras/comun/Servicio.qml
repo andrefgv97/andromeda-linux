@@ -15,6 +15,7 @@ Item {
 
     required property string cara
     property var puesto: ({})                    // lo prestado: { avisos: true, internet: true, energia: false }
+    property var esperando: []                   // lo que ya se pidió y todavía no contesta
     property var ajustes: ({})
     property bool listo: false
 
@@ -53,6 +54,7 @@ Item {
             return;
         }
         puesto = d.puesto;
+        esperando = d.esperando || [];
         if (d.ajustes) {
             ajustes = d.ajustes;
         }
