@@ -62,7 +62,10 @@ def guardar(a, carpeta, nombre, colores=None, paleta=False):
     im = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
     if colores:                                       # texturas opacas: con paleta pesan la cuarta parte
         im = im.convert("RGB").quantize(colores, dither=Image.Dither.FLOYDSTEINBERG)
-    if paleta:                                        # con grano encima, 256 colores no se notan
+    if paleta == "fina":                              # la misma idea, sin perder los tonos tenues
+        import imagequant
+        im = imagequant.quantize_pil_image(im, dithering_level=1.0, max_colors=256, min_quality=0, max_quality=100)
+    elif paleta:                                      # con grano encima, 256 colores no se notan
         im = im.quantize(256, method=Image.Quantize.FASTOCTREE)
     im.save(destino / f"{nombre}.png")
     print(f"{carpeta}/{nombre}.png", im.size, (destino / f"{nombre}.png").stat().st_size // 1024, "kB")
@@ -439,7 +442,60 @@ def fader():
     guardar(a, "cabinas", "fader")
 
 
+def hoja():
+    """La hoja de tomas: papel de libro de cuentas, verdoso, con sus dos perforaciones y una mancha de café."""
+    w, h = 1000, 760
+    fibra = ruido(h, w, (3, 24), 2) * 0.5 + ruido(h, w, (24, 3), 2) * 0.5
+    manchas = ruido(h, w, 300, 4)
+    luz = 0.925 + 0.045 * (fibra - 0.5) - 0.04 * np.clip(manchas - 0.55, 0, 1) + grano(h, w, 0.009)
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    orilla = np.minimum(np.minimum(x, w - 1 - x), np.minimum(y, h - 1 - y))
+    luz -= 0.09 * np.exp(-orilla / 24) * (0.6 + 0.8 * manchas)
+    color = np.stack([luz * 0.945, luz * 0.965, luz * 0.855], -1)
+    # La taza que alguien dejó encima: un aro que no cierra, más cargado de un lado.
+    dx, dy = x - (w - 30), y - h * 0.60
+    r, a = np.hypot(dx, dy * 1.03), np.arctan2(dy, dx)
+    aro = (np.exp(-((r - 62 - 1.6 * np.sin(3 * a)) / 2.6) ** 2) + 0.35 * np.exp(-((r - 57) / 5) ** 2)) * np.clip(0.55 + 0.6 * np.sin(a * 1.0 + 0.7) + 0.35 * (ruido(h, w, 26, 2) - 0.5), 0, 1)
+    color = color * (1 - 0.42 * aro[..., None] * np.array([0.34, 0.66, 1.0], np.float32))
+    alfa = np.clip((orilla - 1.6 * ruido(h, w, 12, 3) - 0.8) * 0.8, 0, 1)
+    for hx, hy in ((24, 236), (24, 524)):                      # las perforaciones, con su filo
+        d = np.hypot(x - hx, y - hy)
+        color *= (1 - 0.30 * np.exp(-((d - 10.5) / 1.5) ** 2))[..., None]
+        alfa *= np.clip(d - 9, 0, 1)
+    guardar(np.dstack([np.clip(color, 0, 1), alfa]), "cabinas", "hoja", paleta="fina")
+
+
+def cinta():
+    """Un pedazo de cinta de papel, de la que se usa para rotular la consola: arrugada, translúcida y rota a mano."""
+    w, h = 176, 56
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    arrugas = ruido(h, w, (40, 3), 2)
+    luz = 0.90 + 0.14 * (arrugas - 0.5) + grano(h, w, 0.012)
+    luz -= 0.10 * np.exp(-np.minimum(y - 4, h - 5 - y) / 2.4)
+    rotas = 5 + 5 * ruido(h, w, (400, 3), 2)
+    alfa = np.clip(np.minimum(x - rotas, w - 1 - rotas[:, ::-1] - x), 0, 1) * np.clip(np.minimum(y - 4, h - 5 - y), 0, 1) * (0.80 + 0.10 * arrugas)
+    guardar(np.dstack([np.clip(np.stack([luz, luz * 0.95, luz * 0.80], -1), 0, 1), alfa]), "cabinas", "cinta")
+
+
+def circulo():
+    """El círculo de la toma buena: lápiz de cera rojo, de una sola vuelta y con la punta que se pasa."""
+    w, h = 220, 190
+    a = np.linspace(-2.35, -2.35 + 2 * math.pi * 1.09, 900, dtype=np.float32)
+    avance = (a - a[0]) / (a[-1] - a[0])
+    rx, ry = 88 + 9 * avance, 68 + 7 * avance
+    px, py = w / 2 + rx * np.cos(a) + 3 * np.sin(2 * a), h / 2 + ry * np.sin(a) + 3 * np.cos(3 * a)
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    cerca = np.full((h, w), 1e9, np.float32)
+    for qx, qy, f in zip(px, py, avance):
+        g = 4.6 * (0.55 + 0.45 * min(1, f * 9)) * (1 - 0.45 * max(0, (f - 0.86) / 0.14))          # entra y sale delgado
+        cerca = np.minimum(cerca, np.hypot(x - qx, y - qy) - g)
+    cera = np.clip(0.5 - cerca, 0, 1)
+    poro = ruido(h, w, 2.2, 2) * 0.6 + ruido(h, w, 9, 2) * 0.4                                  # la cera solo toca lo alto del papel
+    alfa = cera * np.clip((poro - 0.30) * 5.5, 0.16, 1) * 0.93
+    guardar(np.dstack([np.full((h, w), 0.78, np.float32), np.full((h, w), 0.10, np.float32), np.full((h, w), 0.12, np.float32), alfa]), "cabinas", "circulo")
+
+
 if __name__ == "__main__":
-    todas = {f.__name__: f for f in (disco, disco_luz, brazo, espuma, marco, vidrio, consola, tornillo, letrero, teclas, capsula, papel, broche, sellos, franjas, canal, fader)}
+    todas = {f.__name__: f for f in (disco, disco_luz, brazo, espuma, marco, vidrio, consola, tornillo, letrero, teclas, capsula, papel, broche, sellos, franjas, canal, fader, hoja, cinta, circulo)}
     for cual in sys.argv[1:] or todas:
         todas[cual]()

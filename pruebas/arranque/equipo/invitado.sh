@@ -453,6 +453,36 @@ foto 8h-cabina
 pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-cabinas'
 como andromeda-cabina cerrar prueba --json >/dev/null 2>&1
 como andromeda-cabina borrar prueba --json >/dev/null 2>&1
+
+# ── Una cabina en tomas: la carpeta no se toca hasta circular una ────────────
+cancion="/var/home/${quien}/Música/Ensayo"
+como mkdir -p "${cancion}"
+como sh -c 'echo original >"$1"/letra.txt' - "${cancion}"
+letra() { echo "$(cat "${cancion}/letra.txt") $(find "${cancion}" -type f | wc -l)"; }
+{
+    como timeout 90 andromeda-cabina nueva ensayo --en-tomas "${cancion}" --sin-internet
+    como timeout 30 andromeda-cabina abrir ensayo sh -c 'echo uno >~/Ensayo/letra.txt'
+    sleep 2
+    como timeout 30 andromeda-cabina hacer ensayo '{"hacer": "toma", "nota": "Coro luminoso, con la letra de la primera idea"}'
+    como timeout 30 andromeda-cabina abrir ensayo sh -c 'echo dos >~/Ensayo/letra.txt; echo coro >~/Ensayo/coro.txt'
+    como timeout 30 andromeda-cabina abrir ensayo konsole
+    sleep 6
+    como timeout 30 andromeda-cabina hacer ensayo '{"hacer": "nota", "nota": "Coro oscuro y más lento, en su propio archivo"}'
+} >/run/cabina.txt 2>&1
+pasos="$(letra)"
+for cual in "elegir ensayo 2" "elegir ensayo 1" "deshacer ensayo --tomas" "elegir ensayo 2"; do
+    # shellcheck disable=SC2086  # son varias palabras a propósito
+    como timeout 60 andromeda-cabina ${cual} --json >>/run/cabina.txt 2>&1
+    pasos+=" · $(letra)"
+done
+dato cabina_tomas "${pasos}"
+dato cabina_tomas_dice "$(tail -c 900 /run/cabina.txt | tr '\n' ' ')"
+como andromeda-cabina hoja ensayo >/dev/null 2>&1
+sleep 12
+foto 8h-tomas
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-cabinas'
+como andromeda-cabina cerrar ensayo --json >/dev/null 2>&1
+como andromeda-cabina borrar ensayo --json >/dev/null 2>&1
 dato cabina_luego "$(como andromeda-cabina lista --json 2>/dev/null | head -c 100) $(pgrep -u "${quien}" -fc 'while :; do :; done')"
 
 # ── Actualizar ahora: el botón grande, con una versión inventada en el canal ─

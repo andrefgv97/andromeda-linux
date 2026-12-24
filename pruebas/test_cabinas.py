@@ -261,6 +261,21 @@ class Conversacion(ConCasa):
         self.assertIn("error", r[5])
         self.assertEqual(r[6]["error"]["code"], -32601)
         self.assertEqual(self.pedidos[0], {"x": 5, "y": 6, "hacer": "clic"})
+        self.assertFalse({"toma_nueva", "toma_nota"} & nombres)
+
+    def test_en_tomas(self):
+        conf = cabinas.leer("mezcla")
+        conf["carpetas"][0]["modo"] = "tomas"
+        cabinas.guardar(conf)
+        cabinas.hablar = lambda nombre, pedido, espera=0: self.pedidos.append(pedido) or {"listo": True, "toma": 2}
+        pedir = lambda n, metodo, **p: {"jsonrpc": "2.0", "id": n, "method": metodo, "params": p}  # noqa: E731
+        r = self.conversar(pedir(1, "initialize"), pedir(2, "tools/list"), pedir(3, "tools/call", name="toma_nueva", arguments={"nota": "Coro más lento", "ver": False, "persona": True}),
+                           pedir(4, "tools/call", name="toma_nota", arguments={"nota": "Con más bajo"}))
+        self.assertIn("~/Canción (una copia: puedes escribir)", r[0]["result"]["instructions"])
+        self.assertIn("toma_nueva", r[0]["result"]["instructions"])
+        self.assertLessEqual({"toma_nueva", "toma_nota"}, {h["name"] for h in r[1]["result"]["tools"]})
+        self.assertIn("toma 2", r[2]["result"]["content"][0]["text"])
+        self.assertEqual(self.pedidos, [{"nota": "Coro más lento", "hacer": "toma"}, {"nota": "Con más bajo", "hacer": "nota"}])        # «persona» no es cosa del agente
 
 
 if __name__ == "__main__":

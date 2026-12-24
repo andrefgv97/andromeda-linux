@@ -484,6 +484,7 @@ def juzgar_proteccion(datos):
     fader = re.match(r"sin tope: (\d+) %, con el fader a 20: (\d+) %", uno("cabina_fader"))
     # En la máquina virtual el escritorio se lleva casi todo: lo que importa es que el fader la baje.
     pide(fader and 8 <= int(fader[2]) <= 25 and int(fader[1]) >= int(fader[2]) + 8, f"el fader de la cabina no limita: {uno('cabina_fader')} · {uno('cabina_nueva')}")
+    pide(uno("cabina_tomas") == "original 1 · dos 2 · uno 1 · original 1 · dos 2", f"las tomas de una cabina no quedan como deben: {uno('cabina_tomas')} · {uno('cabina_tomas_dice')}")
     pide(uno("cabina_luego") == '{"cabinas": []} 0', f"al borrar la cabina queda algo: {uno('cabina_luego')}")
     notas.append(f"una toma borrada volvió en {vuelve[1] if vuelve else '?'} ms; la cabina, {uno('cabina_fader')}; Agujero Negro: {uno('agujero_servicio')}")
     return fallos, [], notas

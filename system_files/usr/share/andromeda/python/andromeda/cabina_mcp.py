@@ -13,7 +13,7 @@ import json
 import sys
 import time
 
-from . import cabinas
+from . import cabinas, tomas
 from .comun import t
 
 VERSIONES = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -24,7 +24,11 @@ def _punto(es="", en=""):
             "y": {"type": "number", "description": t("Píxeles desde arriba" + es, "Pixels from the top" + en)}}
 
 
-def herramientas():
+# Cómo se llama en la cabina lo que aquí tiene otro nombre.
+ORDENES = {"toma_nueva": "toma", "toma_nota": "nota"}
+
+
+def herramientas(conf):
     ver = {"ver": {"type": "boolean", "description": t("Devolver una captura después (de fábrica, sí)", "Return a screenshot afterwards (default true)")}}
     boton = {"type": "string", "enum": ["izquierdo", "derecho", "medio"], "description": t("Botón del ratón", "Mouse button: left, right or middle")}
 
@@ -52,14 +56,26 @@ def herramientas():
             {"programa": {"type": "string"}, "argumentos": {"type": "array", "items": {"type": "string"}}, **ver}, ("programa",)),
         una("apps", "Las apps que hay en la cabina.", "The apps available in the booth.", solo_lee=True),
         una("esperar", "Espera unos segundos a que algo termine.", "Waits a few seconds for something to finish.", {"segundos": {"type": "number", "maximum": 30}, **ver}, ("segundos",)),
+        *([una("toma_nueva", f"Termina esta toma y empieza otra: cierra las apps y te da otra copia de la carpeta, como estaba al principio (o como quedó otra toma). Las anteriores quedan en «~/{tomas.ESTANTE}», solo para leer. Guarda antes lo que tengas abierto.",
+               f"Ends this take and starts another: closes the apps and gives you a new copy of the folder, as it was at the beginning (or as another take left it). Earlier ones stay in “~/{tomas.ESTANTE}”, read only. Save what you have open first.",
+               {"nota": {"type": "string", "description": t("Una frase para la persona: qué tiene de distinto la toma que termina", "One sentence for the person: what is different about the take that ends")},
+                "de": {"type": "integer", "minimum": 0, "description": t("Número de la toma de la que quieres partir; sin él, de la carpeta de la persona", "Number of the take to start from; without it, from the person's folder")}, **ver}, ("nota",)),
+           una("toma_nota", "Escribe qué tiene de distinto la toma en la que estás. La persona lo lee para elegir.", "Writes down what is different about the take you are in. The person reads it to choose.",
+               {"nota": {"type": "string"}}, ("nota",))] if tomas.de_tomas(conf) else []),
     ]
 
 
 def instrucciones(conf):
     """Lo que el agente necesita saber de su cabina."""
-    carpetas = [f"~/{c['dentro']} ({t('puedes escribir', 'you can write') if c['modo'] == 'rw' else t('solo lectura', 'read only')})" for c in conf["carpetas"]]
+    como = {"rw": t("puedes escribir", "you can write"), "ro": t("solo lectura", "read only"), "tomas": t("una copia: puedes escribir", "a copy: you can write")}
+    carpetas = [f"~/{c['dentro']} ({como[c['modo']]})" for c in conf["carpetas"]]
     compartido = t("Carpetas de la persona: ", "The person's folders: ") + ", ".join(carpetas) + ". " if carpetas else \
         t("La persona no compartió carpetas. ", "The person shared no folders. ")
+    if tomas.de_tomas(conf):
+        compartido += t("Trabajas en tomas, como en un estudio: lo que hagas queda en una copia y la persona elige con cuál se queda. Si te pide varias versiones, haz cada una en su propia toma con «toma_nueva». "
+                        "Antes de terminar, di con «toma_nota» qué tiene de distinto la última. ",
+                        "You work in takes, like in a studio: what you do stays in a copy and the person chooses which one to keep. If they ask for several versions, make each one in its own take with “toma_nueva”. "
+                        "Before you finish, use “toma_nota” to say what is different about the last one. ")
     return t(
         f"Esta es la cabina «{conf['titulo']}»: un escritorio de Linux ({conf['ancho']}×{conf['alto']}) solo para ti, con tu propio ratón y teclado. "
         f"Las coordenadas son píxeles de la captura. {compartido}"
@@ -82,17 +98,18 @@ class Servidor:
         if not cabinas.estado(self.nombre):
             cabinas.encender(self.nombre)
         # Solo lo que la herramienta declara: nada más llega a la cabina.
-        suyas = next(h for h in herramientas() if h["name"] == nombre)["inputSchema"]["properties"]
+        suyas = next(h for h in herramientas(self.conf) if h["name"] == nombre)["inputSchema"]["properties"]
         argumentos = {k: v for k, v in (argumentos or {}).items() if k in suyas}
-        quiere_ver = argumentos.pop("ver", True) if nombre != "apps" else False
+        quiere_ver = argumentos.pop("ver", True) if nombre not in ("apps", "toma_nota") else False
         contenido, mal = [], False
         if nombre != "ver":
-            r = cabinas.hablar(self.nombre, {**argumentos, "hacer": nombre}, espera=100)
+            r = cabinas.hablar(self.nombre, {**argumentos, "hacer": ORDENES.get(nombre, nombre)}, espera=100)
             if r.get("error"):
                 return [{"type": "text", "text": r.get("mensaje") or r["error"]}], True
             if nombre == "apps":
                 return [{"type": "text", "text": "\n".join(f"{a['nombre']} ({a['id']})" for a in r.get("apps", []))}], False
-            contenido.append({"type": "text", "text": t(f"Hecho. Tu ratón está en {r.get('x')}, {r.get('y')}.", f"Done. Your mouse is at {r.get('x')}, {r.get('y')}.")
+            contenido.append({"type": "text", "text": t(f"Empezó la toma {r['toma']}. La carpeta es otra copia y no hay apps abiertas.", f"Take {r['toma']} started. The folder is a new copy and no apps are open.")
+                              if nombre == "toma_nueva" else t(f"Hecho. Tu ratón está en {r.get('x')}, {r.get('y')}.", f"Done. Your mouse is at {r.get('x')}, {r.get('y')}.")
                               if "x" in r else t("Hecho.", "Done.")})
             if quiere_ver:
                 time.sleep(1.2 if nombre == "abrir" else 0.35)       # lo que tarda en repintarse
@@ -116,10 +133,10 @@ class Servidor:
         if metodo == "ping":
             return {}
         if metodo == "tools/list":
-            return {"tools": herramientas()}
+            return {"tools": herramientas(self.conf)}
         if metodo == "tools/call":
             nombre = parametros.get("name")
-            if nombre not in {h["name"] for h in herramientas()}:
+            if nombre not in {h["name"] for h in herramientas(self.conf)}:
                 raise LookupError(nombre)
             try:
                 contenido, mal = self.usar(nombre, parametros.get("arguments"))

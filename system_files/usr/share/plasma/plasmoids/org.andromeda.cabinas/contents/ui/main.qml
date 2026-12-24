@@ -33,7 +33,10 @@ PlasmoidItem {
     property var cambios: []
     property bool mezclados: false
     property string sesion: ""
-    property string panel: ""               // "", nueva, apps, cambios o conectar
+    property string panel: ""               // "", nueva, apps, cambios, tomas o conectar
+    property var tomas: []                  // las de la cabina elegida, si trabaja en tomas
+    readonly property bool enTomas: !!actual && actual.carpetas.some((c) => c.modo === "tomas")
+    readonly property var tomaActual: tomas.find((x) => x.actual) || null
     property var apps: []                   // las que se pueden abrir en una cabina
     property bool ocupada: false
     property string aviso: ""
@@ -85,6 +88,23 @@ PlasmoidItem {
         });
     }
 
+    function mirarTomas(alTerminar) {
+        const de = elegida;
+        if (!enTomas) {
+            tomas = [];
+            return;
+        }
+        ordenes.leer([programa, "tomas", de, "--json"], (d) => {
+            // Solo si algo cambió: si no, la lista saltaría al principio en cada repaso.
+            if (de === elegida && d.tomas && JSON.stringify(d.tomas) !== JSON.stringify(tomas)) {
+                tomas = d.tomas;
+            }
+            if (alTerminar) {
+                alTerminar();
+            }
+        });
+    }
+
     function mandar(partes, alTerminar) {
         aviso = "";
         ordenes.leer([programa].concat(partes), (d, codigo) => {
@@ -108,7 +128,8 @@ PlasmoidItem {
         decirle({ hacer: "control", persona: persona });
     }
 
-    onElegidaChanged: mirarCambios()
+    onElegidaChanged: { tomas = []; mirarCambios(); mirarTomas(); }
+    onEnTomasChanged: mirarTomas()
 
     Component.onCompleted: {
         ordenes.correr("echo \"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}\"", (s) => { sesion = s; });
@@ -127,14 +148,24 @@ PlasmoidItem {
     Timer {
         interval: 8000
         repeat: true
-        running: raiz.panel === ""
-        onTriggered: raiz.mirarCambios()
+        running: raiz.panel === "" || raiz.panel === "tomas"
+        onTriggered: { raiz.mirarCambios(); raiz.mirarTomas(); }
     }
 
     fullRepresentation: Escenario {
         id: sala
         nombre: "cabinas"
-        onArgumento: (cual) => { raiz.elegida = cual; raiz.refrescar(); }
+        // «cabinas mezcla» la elige; «cabinas mezcla:tomas» abre además su hoja.
+        onArgumento: (cual) => {
+            raiz.elegida = cual.split(":")[0];
+            raiz.refrescar();
+            if (cual.endsWith(":tomas")) {
+                hojaDeTomas.empezar();
+                raiz.panel = "tomas";
+            }
+        }
+
+        Shortcut { sequence: "Escape"; enabled: raiz.panel !== ""; onActivated: raiz.panel = "" }
 
         // La pared: espuma acústica, con la lámpara arriba y los rincones a oscuras.
         Image {
@@ -458,16 +489,17 @@ PlasmoidItem {
 
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: raiz.cambios.length
+                                text: !raiz.enTomas ? raiz.cambios.length : Estilo.t("TOMA ", "TAKE ") + (raiz.tomaActual ? raiz.tomaActual.numero : 1)
                                 color: "#7FF3FF"
                                 font.family: Estilo.letraTitulos
-                                font.pixelSize: 25
+                                font.pixelSize: raiz.enTomas ? 19 : 25
                                 font.weight: Font.Bold
                             }
 
                             Text {
+                                readonly property int hechos: raiz.enTomas ? (raiz.tomaActual ? raiz.tomaActual.cambios : 0) : raiz.cambios.length
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: raiz.cambios.length === 1 ? Estilo.t("cambio en tus carpetas", "change in your folders") : Estilo.t("cambios en tus carpetas", "changes in your folders")
+                                text: (raiz.enTomas ? hechos + " " : "") + (hechos === 1 ? Estilo.t("cambio", "change") : Estilo.t("cambios", "changes")) + (raiz.enTomas ? Estilo.t(" en la copia", " in the copy") : Estilo.t(" en tus carpetas", " in your folders"))
                                 color: Qt.rgba(0.5, 0.95, 1, 0.8)
                                 font.family: Estilo.letra
                                 font.pixelSize: 12
@@ -500,6 +532,17 @@ PlasmoidItem {
                 }
 
                 Tecla {
+                    visible: raiz.enTomas
+                    luz: "#7CF0C0"
+                    encendida: raiz.tomas.some((x) => x.faltan > 0)
+                    disponible: raiz.tomas.length > 0
+                    icono: "view-list-details"
+                    texto: Estilo.t("Hoja de tomas", "Take sheet")
+                    onClicked: { hojaDeTomas.empezar(); raiz.panel = "tomas"; }
+                }
+
+                Tecla {
+                    visible: !raiz.enTomas || raiz.actual.carpetas.some((c) => c.modo === "rw")
                     luz: "#7CF0C0"
                     encendida: raiz.cambios.length > 0
                     disponible: raiz.cambios.length > 0
@@ -565,7 +608,7 @@ PlasmoidItem {
                 id: alrededor
                 anchors.fill: parent
                 onClicked: (m) => {
-                    const tarjeta = [nueva, estante, revision, conectar].find((t) => t.visible);
+                    const tarjeta = [nueva, estante, revision, hojaDeTomas, conectar].find((t) => t.visible);
                     if (!tarjeta || !tarjeta.contains(mapToItem(tarjeta, m.x, m.y))) {
                         raiz.panel = "";
                     }
@@ -586,7 +629,7 @@ PlasmoidItem {
                 aviso = "";
                 const partes = ["nueva", o.nombre, "--color", o.color, "--json"];
                 if (o.carpeta !== "") {
-                    partes.push(o.escribir ? "--compartir" : "--solo-leer", o.carpeta);
+                    partes.push({ rw: "--compartir", tomas: "--en-tomas", ro: "--solo-leer" }[o.modo], o.carpeta);
                 }
                 if (!o.internet) {
                     partes.push("--sin-internet");
@@ -635,6 +678,39 @@ PlasmoidItem {
             }
             onDeshacer: hacer("deshacer")
             onAceptar: hacer("aceptar")
+        }
+
+        HojaDeTomas {
+            id: hojaDeTomas
+            anchors.centerIn: parent
+            z: 6
+            // En una ventana chica se ve entera, solo que más lejos.
+            scale: Math.min(1, (parent.width - 40) / width, (parent.height - 40) / height)
+            visible: raiz.panel === "tomas"
+            lista: raiz.tomas
+            titulo: raiz.actual ? raiz.actual.titulo : ""
+            abierta: !!raiz.actual && !!raiz.actual.estado
+            ocupada: raiz.ocupada
+            calma: sala.calma
+            onCerrar: raiz.panel = ""
+            onAbrir: (ruta) => ordenes.pedir(["xdg-open", ruta])
+
+            function hacer(partes, luego) {
+                raiz.ocupada = true;
+                raiz.mandar(partes.concat("--json"), (d) => {
+                    raiz.mirarCambios();
+                    raiz.mirarTomas(() => {
+                        raiz.ocupada = false;
+                        if (d.error === undefined && luego) {
+                            luego(d);
+                        }
+                    });
+                });
+            }
+            onElegir: (n) => hacer(["elegir", raiz.actual.nombre, String(n)], (d) => { circulando = n; alRegresar = false; tuyos = d.choques || []; })
+            onOtra: hacer(["toma", raiz.actual.nombre], () => { mirada = 0; tuyos = []; if (abierta) { raiz.panel = ""; } })
+            onBorrar: (n) => hacer(["borrar-toma", raiz.actual.nombre, String(n)], () => { mirada = 0; })
+            onRegresar: hacer(["deshacer", raiz.actual.nombre, "--tomas"], (d) => { alRegresar = true; tuyos = d.tuyos || []; })
         }
 
         Tarjeta {
