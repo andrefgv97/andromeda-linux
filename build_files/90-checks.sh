@@ -158,6 +158,9 @@ done
 mirador=/usr/share/wallpapers/AndromedaMirador
 [[ "$(jq -r '.KPlugin | .Id + " " + .License' "${ROOT}${mirador}/metadata.json")" == 'AndromedaMirador CC-BY-NC-4.0' ]]
 [[ -s "${ROOT}${mirador}/contents/images/3840x2400.jpg" && -s "${ROOT}${mirador}/contents/screenshot.png" ]]
+hoyo=/usr/share/wallpapers/AndromedaAgujero
+[[ "$(jq -r '.KPlugin.Id' "${ROOT}${hoyo}/metadata.json")" == AndromedaAgujero ]]
+[[ -s "${ROOT}${hoyo}/contents/images/3840x2400.jpg" && -s "${ROOT}${hoyo}/contents/screenshot.png" ]]
 [[ "$(find "${ROOT}${lluvia}/contents/images" -name 'tira-[0-9][0-9].png' -size +1k | wc -l)" -eq 24 ]]
 [[ "$(find "${ROOT}${lluvia}/contents/images" -name 'tira-[0-9][0-9]@2x.png' -size +1k | wc -l)" -eq 24 ]]
 grep -q '<entry name="PausarSinAceleracion" type="Bool">' "${ROOT}${lluvia}/contents/config/main.xml"

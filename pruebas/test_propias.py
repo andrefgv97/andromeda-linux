@@ -115,6 +115,8 @@ class Escritorios(ConCasa):
         _, fondos = propias.para_escoger()
         self.assertTrue(all(f["id"] == "" or propias.fondo(f["id"]) for f in fondos))
         self.assertEqual(len(fondos), 1 + len(temas.lista()) + len(propias.OTROS_FONDOS))
+        for otro in propias.OTROS_FONDOS.values():
+            self.assertTrue((RAIZ / "usr/share/wallpapers" / otro["fijo"] / "contents/screenshot.png").is_file(), otro["fijo"])
 
     def test_que_fondo_tiene_puesto_cada_uno(self):
         foto = self.casa / "playa.jpg"

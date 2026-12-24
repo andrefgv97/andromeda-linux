@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Id": "AndromedaAgujero",
+        "License": "CC-BY-SA-4.0",
+        "Name": "The black hole",
+        "Name[es]": "El agujero negro"
+    }
+}

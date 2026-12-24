@@ -8,8 +8,8 @@ Quién la abre y la cierra está en mudanza.py.
                                    "recuerda", "actividad", "puesto"}}
     cubo/mia-1.json     sus ventanas, como las guarda Constelaciones (en la carpeta de datos)
 
-El fondo: "" es el del tema; "tema:lino", el de ese tema; "lluvia" y "mirador", los otros que trae
-Andromeda; y una ruta, una foto suya. «puesto» es el último que se le puso desde el Cubo: si después le
+El fondo: "" es el del tema; "tema:lino", el de ese tema; "lluvia", "mirador" y "agujero", los otros que
+trae Andromeda; y una ruta, una foto suya. «puesto» es el último que se le puso desde el Cubo: si después le
 cambian el fondo desde adentro, como en cualquier escritorio, se respeta.
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
@@ -32,6 +32,7 @@ DE_FABRICA = {"luz": "#8b5cf6", "marco": "cristal", "tema": temas.DE_FABRICA, "f
 OTROS_FONDOS = {
     "lluvia": {"nombre": ("Lluvia de código y notas", "Rain of code and notes"), "plugin": "org.andromeda.lluvia", "ajustes": {}, "fijo": "AndromedaLluvia"},
     "mirador": {"nombre": ("El mirador", "The lookout"), "plugin": "org.kde.image", "ajustes": {"Image": "file:///usr/share/wallpapers/AndromedaMirador"}, "fijo": "AndromedaMirador"},
+    "agujero": {"nombre": ("El agujero negro", "The black hole"), "plugin": "org.kde.image", "ajustes": {"Image": "file:///usr/share/wallpapers/AndromedaAgujero"}, "fijo": "AndromedaAgujero"},
 }
 
 
