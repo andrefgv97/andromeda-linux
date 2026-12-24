@@ -327,7 +327,19 @@ if [[ -x "${ROOT}/usr/libexec/andromeda-cara" ]]; then
         while read -r archivo; do
             [[ -s "${caras}/${cara}/${archivo}" ]]
         done < <(grep -ohE '"(imagenes|sonidos|sombras)/[a-z0-9.-]+\.(webp|wav|qsb)"' "${caras}/${cara}"/*.qml | tr -d '"' | sort -u)
+        # Y su retrato, para verla en el Cubo antes de haber entrado.
+        [[ -s "${caras}/${cara}/retrato-es.webp" && -s "${caras}/${cara}/retrato-en.webp" ]]
     done
+    # El Cubo que gira: el efecto de KWin, encendido de fábrica y con todas sus piezas, y su botón.
+    gira="${ROOT}/usr/share/kwin/effects/andromeda_cubo"
+    [[ "$(jq -r '.KPlugin.Id + " " + .KPackageStructure + " " + (.KPlugin.EnabledByDefault | tostring)' "${gira}/metadata.json")" == "andromeda_cubo KWin/Effect true" ]]
+    while read -r archivo; do
+        [[ -s "${gira}/contents/ui/${archivo}" ]]
+    done < <(grep -ohE '"(imagenes|sombras)/[a-z0-9.-]+\.(webp|qsb)"' "${gira}"/contents/ui/*.qml | tr -d '"' | sort -u)
+    [[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-cubo.svg" ]]
+    grep -qx 'Exec=/usr/bin/andromeda-cubo girar' "${ROOT}/usr/share/applications/andromeda-cubo.desktop"
+    [[ -s "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.cubo/contents/shaders/cubito.frag.qsb" ]]
+    grep -q 'addWidget("org.andromeda.cubo")' "${ROOT}/usr/share/plasma/look-and-feel/org.andromeda.cosmico.desktop/contents/layouts/org.kde.plasma.desktop-layout.js"
     # Lo que solo el sistema puede cerrar: su ventanilla está encendida, y el servicio despierta con ella.
     python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}/usr/libexec/andromeda-cerrojos"
     [[ -x "${ROOT}/usr/libexec/andromeda-cerrojos" && -s "${ROOT}/usr/lib/systemd/system/andromeda-cerrojos.service" ]]
@@ -340,6 +352,7 @@ if [[ -x "${ROOT}/usr/libexec/andromeda-cara" ]]; then
     fi
 else
     [[ ! -e "${ROOT}/usr/share/andromeda/caras" && ! -e "${ROOT}/usr/share/applications/andromeda-papel.desktop" ]]
+    [[ ! -e "${ROOT}/usr/share/kwin/effects/andromeda_cubo" && ! -e "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.cubo" && ! -e "${ROOT}/usr/share/applications/andromeda-cubo.desktop" ]]
     [[ ! -e "${ROOT}/usr/lib/systemd/system/andromeda-cerrojos.socket" ]]
     [[ ! -e "${ROOT}/usr/share/applications/andromeda-consola.desktop" && ! -e "${ROOT}/usr/share/dbus-1/services/org.andromedalinux.Consola.service" ]]
     [[ ! -e "${ROOT}/usr/share/applications/andromeda-juegos.desktop" && ! -e "${ROOT}/usr/share/applications/andromeda-fantasma.desktop" && ! -e "${ROOT}/usr/share/applications/andromeda-torre.desktop" ]]

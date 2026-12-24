@@ -76,14 +76,29 @@ class Equipo(unittest.TestCase):
         self.ventanilla = self.raiz / "ventanilla"
         self.servicio = subprocess.Popen([sys.executable, "-B", str(PROGRAMA)], env=self.entorno())
         self.addCleanup(lambda: self.servicio.poll() is None and (self.servicio.kill(), self.servicio.wait()))
-        espera(self.ventanilla.exists)
+        espera(self.contesta)
+
+    def contesta(self):
+        """El archivo aparece un instante antes de que alguien atienda."""
+        with socket.socket(socket.AF_UNIX) as s:
+            try:
+                s.connect(str(self.ventanilla))
+            except OSError:
+                return False
+        return True
 
     def entorno(self):
         return {**os.environ, "ANDROMEDA_CERROJOS_RAIZ": str(self.raiz), "ANDROMEDA_CERROJOS": str(self.ventanilla), "FINGIDO": str(self.raiz), "PATH": f"{self.raiz / 'bin'}:{os.environ['PATH']}"}
 
+    def lee(self, ruta):
+        """Sin preguntar antes si está: el servicio lo puede borrar justo en medio."""
+        try:
+            return (self.raiz / ruta).read_text()
+        except FileNotFoundError:
+            return ""
+
     def tabla(self):
-        archivo = self.raiz / "tabla"
-        return archivo.read_text() if archivo.exists() else ""
+        return self.lee("tabla")
 
     def conectar(self, nombre, clase, usable="1"):
         carpeta = self.raiz / "sys/bus/usb/devices" / nombre
@@ -95,8 +110,7 @@ class Equipo(unittest.TestCase):
         return {c.name for c in (self.raiz / "sys/bus/usb/devices").iterdir() if (c / "authorized").read_text().strip() == "1"}
 
     def reglas(self):
-        archivo = self.raiz / "run/udev/rules.d/72-andromeda-cerrojos.rules"
-        return archivo.read_text() if archivo.exists() else ""
+        return self.lee("run/udev/rules.d/72-andromeda-cerrojos.rules")
 
     def llamar(self):
         s = socket.socket(socket.AF_UNIX)

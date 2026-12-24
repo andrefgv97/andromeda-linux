@@ -22,12 +22,13 @@ done
 
 # Las caras del Cubo van a pantalla completa, con un programa propio que llega hecho de la etapa
 # «taller» del Containerfile (ver build_files/cubo), junto con el motor de sonido del Estudio. Sin él
-# no hay cómo abrirlas: se quitan enteras, para no dejar en el menú algo que no abre.
+# no hay cómo abrirlas: se quitan enteras, con el Cubo que gira y su botón, para no dejar algo que no abre.
 if [[ -s "${TALLER:-/run/taller}/andromeda-cara" ]]; then
     install -Dm755 -t "${ROOT}/usr/libexec" "${TALLER:-/run/taller}"/andromeda-{cara,consola}
     systemctl --root="${ROOT:-/}" enable andromeda-cerrojos.socket
 else
-    rm -rf "${ROOT}/usr/share/andromeda/caras" "${ROOT}"/usr/share/applications/andromeda-{papel,consola,juegos,fantasma,torre}.desktop \
+    rm -rf "${ROOT}/usr/share/andromeda/caras" "${ROOT}"/usr/share/applications/andromeda-{papel,consola,juegos,fantasma,torre,cubo}.desktop \
+        "${ROOT}/usr/share/kwin/effects/andromeda_cubo" "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.cubo" \
         "${ROOT}/usr/share/dbus-1/services/org.andromedalinux.Consola.service" \
         "${ROOT}"/usr/lib/systemd/system/andromeda-cerrojos.{socket,service} "${ROOT}/usr/libexec/andromeda-cerrojos"
 fi

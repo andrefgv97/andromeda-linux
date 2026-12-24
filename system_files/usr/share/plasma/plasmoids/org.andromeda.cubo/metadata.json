@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "Windows and Tasks",
+        "Description": "Six desktops in one: open the Cube, spin it and step into any of them",
+        "Description[es]": "Seis escritorios en uno: abre el Cubo, gíralo y entra en cualquiera",
+        "Icon": "andromeda-cubo",
+        "Id": "org.andromeda.cubo",
+        "License": "GPL-2.0-or-later",
+        "Name": "The Cube",
+        "Name[es]": "El Cubo",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

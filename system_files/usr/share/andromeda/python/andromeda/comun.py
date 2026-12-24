@@ -100,6 +100,11 @@ def carpeta_estado():
     return _xdg("XDG_STATE_HOME", ".local", "state") / "andromeda"
 
 
+def carpeta_cache():
+    """~/.cache/andromeda: lo que se puede borrar sin perder nada."""
+    return _xdg("XDG_CACHE_HOME", ".cache") / "andromeda"
+
+
 def carpeta_sesion():
     """$XDG_RUNTIME_DIR/andromeda: en memoria, se borra al cerrar sesión."""
     ruta = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "andromeda"

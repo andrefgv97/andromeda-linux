@@ -219,6 +219,12 @@ Window {
         }
     }
 
+    function alCubo() {
+        if (!saliendo) {
+            servicio.girar(raiz, salir);
+        }
+    }
+
     function irse() {
         nota.clear();
         lista = true;
@@ -798,9 +804,9 @@ Window {
                 y: foro.dadoY - 56
                 width: 112
                 height: 112
-                nombre: Estilo.t("Volver al escritorio", "Back to the desktop")
-                dice: Estilo.t("Volver al escritorio. Lo que escribiste se vuelve polvo.", "Back to the desktop. What you wrote turns to dust.")
-                onTocado: raiz.salir()
+                nombre: Estilo.t("Volver al Cubo", "Back to the Cube")
+                dice: Estilo.t("Volver al Cubo. Al irte de aquí, lo que escribiste se vuelve polvo.", "Back to the Cube. When you leave, what you wrote turns to dust.")
+                onTocado: raiz.alCubo()
             }
 
             // Con la pizarra cerca, tocar fuera la regresa a su clavo.
@@ -899,7 +905,7 @@ Window {
         }
 
         focus: true
-        Keys.onEscapePressed: raiz.salir()
+        Keys.onEscapePressed: raiz.alCubo()
     }
 
     // Lo primero que se dice, si la persona todavía no la mueve.

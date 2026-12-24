@@ -176,6 +176,12 @@ Window {
         }
     }
 
+    function alCubo() {
+        if (!saliendo) {
+            servicio.girar(raiz, salir);
+        }
+    }
+
     // Al terminar el programa, Qt le pregunta a la ventana si se puede cerrar: ahora sí.
     function irse() {
         lista = true;
@@ -269,12 +275,12 @@ Window {
                 y: 40 * raiz.u
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
-                Accessible.name: Estilo.t("Volver al escritorio", "Back to the desktop")
-                Accessible.onPressAction: raiz.salir()
-                Keys.onReturnPressed: raiz.salir()
+                Accessible.name: Estilo.t("Volver al Cubo", "Back to the Cube")
+                Accessible.onPressAction: raiz.alCubo()
+                Keys.onReturnPressed: raiz.alCubo()
                 Image { width: parent.width * 1.62; height: width; x: -parent.width * 0.12; y: -parent.width * 0.10; source: "imagenes/dado.webp"; mipmap: true; scale: toqueDado.containsMouse || dado.activeFocus ? 1.05 : 1; Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } } }
                 Rectangle { visible: dado.activeFocus; anchors.fill: parent; anchors.margins: -8 * raiz.u; radius: 12 * raiz.u; color: "transparent"; border.width: 2.5; border.color: "#ff9a3d" }
-                MouseArea { id: toqueDado; anchors.fill: parent; anchors.margins: -8 * raiz.u; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: raiz.salir() }
+                MouseArea { id: toqueDado; anchors.fill: parent; anchors.margins: -8 * raiz.u; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: raiz.alCubo() }
                 Grabado {
                     visible: toqueDado.containsMouse || dado.activeFocus
                     anchors.top: parent.bottom
@@ -746,7 +752,7 @@ Window {
         onCerrada: rejilla.forceActiveFocus()
     }
 
-    Shortcut { sequence: "Escape"; onActivated: acabados.abierta ? acabados.cerrar() : camino.abierta ? camino.cerrar() : raiz.salir() }
+    Shortcut { sequence: "Escape"; onActivated: acabados.abierta ? acabados.cerrar() : camino.abierta ? camino.cerrar() : raiz.alCubo() }
     Shortcut { sequence: "Space"; enabled: mueble.enabled; onActivated: ritmo.tocar(!ritmo.suena) }
     Shortcut { sequence: "T"; enabled: mueble.enabled; onActivated: raiz.golpear() }
     Shortcut { sequences: [StandardKey.Save]; enabled: mueble.enabled; onActivated: raiz.guardarIdea() }

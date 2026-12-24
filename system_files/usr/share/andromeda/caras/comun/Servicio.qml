@@ -75,6 +75,18 @@ Item {
         pedir("", "Salir", "", [], alTerminar);
     }
 
+    // El dado y Esc: el Cubo se abre encima, con esta cara al frente, y ahí se escoge a dónde ir. De paso le toma
+    // su retrato, para que se vea así desde afuera. Si no hay quien lo haga girar, se sale al escritorio.
+    function girar(ventana, siNoGira) {
+        pedir(".Cubos", "Girar", "(s)", [new DBus.string(cara)], (d) => {
+            if (d.gira !== true) {
+                siNoGira();
+            } else if (d.retrato) {
+                ventana.contentItem.grabToImage((r) => r.saveToFile(d.retrato), Qt.size(1280, Math.round(1280 * ventana.height / Math.max(1, ventana.width))));
+            }
+        });
+    }
+
     function ajustar(cambios) {
         ajustes = Object.assign({}, ajustes, cambios);
         pedir("", "Ajustar", "(ss)", [new DBus.string(cara), new DBus.string(JSON.stringify(cambios))], null);

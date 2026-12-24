@@ -5,6 +5,7 @@ Cada cara es otra interfaz, y al entrar cambia lo que haga falta para eso: el si
 internet, la energía. Al salir, todo vuelve a como estaba.
 
     andromeda cubo                       en qué cara estás y qué cambió
+    andromeda cubo girar                 verlo girar y escoger una cara (también con Ctrl + Alt + C)
     andromeda cubo estudio               entrar al Estudio: una consola, tu ritmo y nada más
     andromeda cubo cabinas               entrar a Cabinas: una torre de control para tus agentes
     andromeda cubo papel                 entrar a Papel: una mesa, una hoja y un café
@@ -13,6 +14,7 @@ internet, la energía. Al salir, todo vuelve a como estaba.
     andromeda cubo salir                 volver al escritorio
     andromeda cubo caras                 qué cambia cada cara
     andromeda cubo ajustar papel internet=normal avisos=si energia=equilibrada
+    andromeda cubo vestir papel nombre=Letras luz=#7f7bff marco=laton       cómo se ve por fuera; vacío, como venía
     andromeda cubo consola tocar | parar | guardar      el ritmo del Estudio, sin abrir su ventana
 
 Al entrar al Estudio se enciende el Modo Estudio, y se apaga al salir si lo encendió él. «Guardar
@@ -44,18 +46,18 @@ import sys
 
 sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
 sys.dont_write_bytecode = True
-from andromeda import comun, cubo  # noqa: E402
+from andromeda import comun, cubo, cubos  # noqa: E402
 from andromeda.comun import Color, fila, t  # noqa: E402
 
 NOMBRES = {"paper": "papel", "desktop": "escritorio", "hoja": "papel", "estudio": "consola", "studio": "consola", "games": "juegos", "juego": "juegos", "phantom": "fantasma", "cabinas": "torre", "tower": "torre", "booths": "torre"}
 SI = ("si", "sí", "yes", "on", "true", "1")
 
 
-def llamar(metodo, *argumentos):
+def llamar(metodo, *argumentos, interfaz=""):
     """Un método del servicio; D-Bus lo despierta si está dormido."""
     import dbus
     remoto = dbus.SessionBus().get_object(cubo.NOMBRE_BUS, cubo.OBJETO, introspect=False)
-    return json.loads(remoto.get_dbus_method(metodo, cubo.NOMBRE_BUS)(*argumentos, timeout=30))
+    return json.loads(remoto.get_dbus_method(metodo, cubo.NOMBRE_BUS + interfaz)(*argumentos, timeout=30))
 
 
 def abrir(cara, *argumento):
@@ -163,6 +165,33 @@ def main():
         else:
             for nombre, valor in cambios(ajustes):
                 fila(nombre, valor)
+    elif orden in ("girar", "abrir", "spin", "open"):
+        if not llamar("Girar", "", interfaz=".Cubos")["gira"]:
+            if not sys.stderr.isatty():      # desde el menú no hay dónde leerlo
+                comun.avisar(t("El Cubo que gira no está encendido", "The spinning Cube is off"),
+                             t("Se enciende en Preferencias del sistema, Efectos del escritorio. Las caras se abren igual, desde el menú.",
+                               "Turn it on in System Settings, Desktop Effects. The faces open anyway, from the menu."), icono="andromeda-cubo", app=t("El Cubo", "The Cube"))
+            comun.salir("El Cubo que gira no está encendido. Se enciende en Preferencias del sistema, Efectos del escritorio. Las caras se abren igual: andromeda cubo papel",
+                        "The spinning Cube is off. Turn it on in System Settings, Desktop Effects. The faces open anyway: andromeda cube paper")
+    elif orden in ("vestir", "dress"):
+        cara = NOMBRES.get(argumentos[0], argumentos[0]) if argumentos else ""
+        if cara not in cubo.CARAS or len(argumentos) < 2:
+            comun.salir("Dime qué cara y qué cambia: andromeda cubo vestir papel marco=laton luz=#7f7bff", "Tell me which face and what changes: andromeda cube dress paper marco=laton luz=#7f7bff", 2)
+        pedido = {}
+        for par in argumentos[1:]:
+            clave, _, valor = par.partition("=")
+            clave = {"name": "nombre", "light": "luz", "frame": "marco"}.get(clave, clave)
+            pedido[clave] = valor.lower() if clave != "nombre" else valor
+            if clave not in ("nombre", "luz", "marco") or valor and not cubos.vale(clave, pedido[clave].strip()):
+                comun.salir(f"No entendí «{par}». Los marcos: {', '.join(cubos.MARCOS)}. La luz, como #7f7bff.", f"I did not understand “{par}”. Frames: {', '.join(cubos.MARCOS)}. The light, like #7f7bff.", 2)
+        datos = llamar("Vestir", cara, json.dumps(pedido), interfaz=".Cubos")
+        suya = next(c for c in datos["cubos"][0]["caras"] if c["id"] == cara)
+        if en_json:
+            print(json.dumps(suya, ensure_ascii=False))
+        else:
+            fila(t("Nombre", "Name"), suya["nombre"])
+            fila(t("Luz", "Light"), suya["luz"])
+            fila(t("Marco", "Frame"), suya["marco"])
     elif orden in ("ayuda", "help", "--help", "-h"):
         print(__doc__.split("\nSPDX")[0].strip())
     else:
