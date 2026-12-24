@@ -1,0 +1,10 @@
+[Sound Theme]
+Name=Andromeda: Mercury Light
+Name[es]=Andromeda: Mercury claro
+Comment=Harp and little golden bells, by Andromeda Linux
+Comment[es]=Arpa y campanillas de oro, de Andromeda Linux
+Inherits=ocean,freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

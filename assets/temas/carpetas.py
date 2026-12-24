@@ -15,7 +15,7 @@ import cairocffi as cairo
 import cv2
 import materiales as m
 import numpy as np
-from objetos import BLANCO, NEGRO, Lienzo, m_mezcla
+from objetos import BLANCO, NEGRO, Lienzo, glifo, m_mezcla
 
 # Carpeta de íconos → pixeles. Lo que falta de las de doble densidad son enlaces a las de otro tamaño.
 TAMANOS = {"16": 16, "22": 22, "24": 24, "32": 32, "22@2x": 44, "48": 48, "64": 64, "96": 96, "128": 128, "256": 256}
@@ -1142,7 +1142,243 @@ class Cosmico(Carpetas):
             h.c.stroke()
 
 
-TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel, "cristal": Cristal, "consola": Consola, "cosmico": Cosmico}
+class Fino:
+    """El mismo lápiz con la punta más delgada: para los íconos que son puro trazo."""
+
+    def __init__(self, c, punta):
+        self._c, self._punta = c, punta
+
+    def __getattr__(self, n):
+        return getattr(self._c, n)
+
+    def set_line_width(self, g):
+        self._c.set_line_width(g * self._punta)
+
+
+class Mercury(Carpetas):
+    """Un cartapacio de laca de tinta con filo de oro, con sus hojas de pergamino. De chicos, los íconos son
+    de puro trazo, como los de la app."""
+    id, nombre, color = "mercury", "Mercury", "#24252c"
+    metal = ("#fbeec4", "#d9b46a", "#4a330d")
+    hereda = "breeze-dark,breeze,hicolor"
+    ORO, FILO = "#e0bd74", ("#f7e6b8", "#d9b46a", "#8e6826")
+    HOJAS = ("#b9ad94", "#efe7d6")
+    TINTA, BRILLO, RUBI, LUMBRE, GRANO = "#0c0d10", .16, "#d5322a", .24, .34
+    glifo_ = 1.0                                    # cuánto pesan los trazos del dibujo
+    canto_ = (1.7, .9)                              # la línea de afuera: grueso y fuerza
+
+    def __init__(self):
+        super().__init__()
+        n = 384
+        self.humo = .55 * (m.ruido(n, 1.5, 61) - .5) + .45 * (m.ruido(n, 90, 62, 3) - .5)
+        self.vivos = {}
+
+    def material(self, color):
+        return np.clip(m.rgb(color) * (1 + self.GRANO * self.humo[..., None]) + .020 * self.humo[..., None], 0, 1), 6.0
+
+    OSCURECE, ACLARA = ("#17181c", .42), ("#fff6dc", .34)
+
+    def color_de(self, color):
+        """Una carpeta de otro color: de grande, su laca; de chica, el color vivo."""
+        laca = m_mezcla(color, *self.OSCURECE)
+        self.vivos[laca] = color
+        return laca
+
+    # De chicos: solo el trazo.
+    def linea_(self, h):
+        return h.color(self.ORO)
+
+    def dibuja(self, tam, dibujo=None, color=None):
+        if tam >= 48:
+            return super().dibuja(tam, dibujo, color)
+        h = Lienzo(24, 24, tam / 24)
+        punta = {16: .84, 22: .80, 24: .80, 32: .74, 44: .70}.get(tam, .72)
+        c = Fino(h.c, punta)
+        vivo = self.vivos.get(color, color)
+        c.set_source(self.linea_(h) if color is None else h.color(m_mezcla(vivo, *self.ACLARA)))
+        if dibujo:
+            c.translate(12, 12)
+            c.scale(1.02, 1.02)
+            dibujo(c)
+            return h
+        c.new_path()                                # la carpeta, de una sola línea
+        for i, q in enumerate(((2.6, 18.2), (2.6, 5.8), (2.6, 4.9, 3.2, 4.4, 4.0, 4.4), (8.6, 4.4), (9.5, 4.4, 9.9, 4.8, 10.4, 5.5), (11.4, 6.9), (19.6, 6.9), (20.8, 6.9, 21.4, 7.5, 21.4, 8.7), (21.4, 18.2), (21.4, 19.3, 20.8, 19.9, 19.7, 19.9), (4.3, 19.9), (3.2, 19.9, 2.6, 19.3, 2.6, 18.2))):
+            (c.move_to if i == 0 else c.line_to)(*q) if len(q) == 2 else c.curve_to(*q)
+        c.close_path()
+        c.set_line_width(2.1)
+        c.set_line_join(cairo.LINE_JOIN_ROUND)
+        c.stroke_preserve()
+        if color is not None:
+            linea = c.get_source()
+            c.set_source(h.color(vivo, .50))
+            c.fill_preserve()
+            c.set_source(linea)
+        c.new_path()
+        c.move_to(2.8, 10.6)
+        c.line_to(21.2, 10.6)
+        c.set_line_width(1.5)
+        c.stroke()
+        return h
+
+    # De grandes: el cartapacio.
+    def oro(self, h, op=1.0):
+        a, b, c = self.FILO
+        return h.lineal(4, 8, 58, 58, (0, a, op), (.30, b, op), (.62, c, op), (1, b, op))
+
+    def atras(self, h, color, chico):
+        self.forma_atras(h)
+        h.llena(self.tela(h, m_mezcla(color, self.TINTA, .40), 4, 9), True)
+        h.llena(h.lineal(0, 10, 0, 24, (0, BLANCO, self.BRILLO * .7), (.3, BLANCO, .02), (1, NEGRO, .25)))
+        self.forma_atras(h)
+        h.traza(h.color(self.TINTA, self.canto_[1]), self.canto_[0] - .2)
+        self.forma_atras(h)
+        h.traza(self.oro(h, .92), .85)
+        for x, y, w, giro, q in ((7.4, 17.0, 49, -.5, self.HOJAS[0]), (8.2, 18.0, 47.6, .35, self.HOJAS[1])):      # las hojas
+            h.c.save()
+            h.c.translate(32, 30)
+            h.c.rotate(math.radians(giro))
+            h.c.translate(-32, -30)
+            h.caja(x, y, w, 20, .6)
+            h.llena(h.lineal(0, y, 0, y + 4, (0, q), (1, m_mezcla(q, "#5a4526", .35))), True)
+            h.traza(h.color("#3a2a12", .55), .4)
+            h.c.restore()
+
+    def frente(self, h, color, chico):
+        self.forma_frente(h)
+        h.llena(self.tela(h, color, 3, 20), True)
+        h.llena(h.lineal(0, 20, 0, 55, (0, BLANCO, self.BRILLO), (.40, BLANCO, .02), (.62, self.TINTA, 0), (1, self.TINTA, .46 if self.BRILLO < .5 else .10)), True)
+        h.llena(h.radial(7, 19, 40, (0, "#e9c680", .30), (.5, "#d9b46a", .10), (1, "#d9b46a", 0)), True)
+        h.llena(h.radial(60, 58, 26, (0, self.RUBI, self.LUMBRE), (1, self.RUBI, 0)))
+        self.forma_frente(h)
+        h.traza(h.color(self.TINTA, self.canto_[1]), self.canto_[0])
+        self.forma_frente(h, .15)
+        h.traza(self.oro(h), 1.0)
+        self.forma_frente(h, 2.5)                    # el segundo filete, como en las pastas de un libro
+        h.traza(self.oro(h, .42), .42)
+
+    def herraje(self, h, dibujo, chico):
+        """El dibujo, estampado con pan de oro."""
+        for dx, dy, p in ((0, .9, h.color(NEGRO, .50)), (0, .35, h.color(self.metal[2])), (0, 0, None)):
+            h.c.save()
+            h.c.translate(32 + dx, 38.2 + dy)
+            h.c.scale(1.02, 1.02)
+            h.c.set_source(p or self._paradas(h))
+            dibujo(Fino(h.c, .80 * self.glifo_))
+            h.c.restore()
+
+    def sola(self, h, chico):
+        """El signo de Mercurio."""
+        for dy, p in ((.9, h.color(NEGRO, .50)), (.35, h.color(self.metal[2])), (0, h.lineal(0, 27, 0, 49, (0, self.metal[0]), (.5, self.metal[1]), (1, m_mezcla(self.metal[0], self.metal[1], .5))))):
+            h.c.save()
+            h.c.translate(32, 38.6 + dy)
+            h.c.set_source(p)
+            glifo(h.c, 10.2, 1.28 * self.glifo_)
+            h.c.restore()
+
+    # La papelera es un crisol: con papeles adentro, arde.
+    BRASA = "#ff5a3a"
+
+    def papelera(self, tam, llena):
+        if tam >= 48:
+            return super().papelera(tam, llena)
+        h = Lienzo(24, 24, tam / 24)
+        c = Fino(h.c, {16: .84, 22: .80, 24: .80, 32: .74, 44: .70}.get(tam, .72))
+        c.set_source(self.linea_(h))
+        if llena:                                    # con algo adentro, va lleno
+            c.new_path()
+            for i, q in enumerate(((5.4, 8.2), (18.6, 8.2), (17.5, 19.6), (6.5, 19.6))):
+                (c.move_to if i == 0 else c.line_to)(*q)
+            c.close_path()
+            c.set_source(h.color(self.ORO, .42))
+            c.fill()
+            c.set_source(self.linea_(h))
+        _trazo(c, 2.1, (5.2, 7), (6.2, 18.8), (6.3, 20.1, 7.0, 20.7, 8.2, 20.7), (15.8, 20.7), (17.0, 20.7, 17.7, 20.1, 17.8, 18.8), (18.8, 7))
+        _trazo(c, 2.1, (3.4, 6.8), (20.6, 6.8))
+        _trazo(c, 2.1, (9.0, 6.4), (9.4, 3.7), (14.6, 3.7), (15.0, 6.4))
+        if not llena:
+            _trazo(c, 1.7, (10, 10.6), (10.3, 17))
+            _trazo(c, 1.7, (14, 10.6), (13.7, 17))
+        return h
+
+    def interior(self, h):
+        self.elipse(h, *self.BOCA)
+        h.llena(h.lineal(0, 12, 0, 23, (0, m_mezcla(self.color, NEGRO, .80)), (1, m_mezcla(self.color, NEGRO, .45))))
+
+    def basura(self, h):
+        self.elipse(h, *self.BOCA)
+        h.llena(h.radial(32, 17.5, 20, (0, "#ffd08a", .95), (.35, self.BRASA, .85), (1, "#7a120d", .2)))
+        for q in ((23.4, 14.6, 7.2, 4), (41.2, 14.2, 7.6, 9), (32.4, 10.4, 8.0, 15)):
+            self.bola_de_papel(h, *q, claro="#fffaec", oscuro="#a07a4a")
+        h.llena(h.radial(32, 24, 22, (0, self.BRASA, .55), (1, self.BRASA, 0)))
+
+    def cesto(self, h, chico):
+        a, d = self.material(self.color)
+        self.forma_cesto(h)
+        h.llena(h.textura(a, 12, 14, d), True)
+        self.volumen(h)
+        self.forma_cesto(h)
+        h.dentro()
+        h.caja(0, 0, 64, 64)
+        h.llena(h.radial(46, 60, 26, (0, self.RUBI, self.LUMBRE), (1, self.RUBI, 0)))
+        h.fuera()
+        self.forma_cesto(h)
+        h.traza(self.oro(h, .75), .8)
+        h.c.save()
+        h.c.translate(32, 38.6)
+        h.c.set_source(self._paradas(h))
+        glifo(h.c, 8.2, 1.08 * self.glifo_)
+        h.c.restore()
+        self.aro(h, self.BOCA[1], self.BOCA[2], self.BOCA[3], 2.5)
+        self.aro(h, self.FONDO[1] - 2.8, self.FONDO[2] + .4, self.FONDO[3], 1.9)
+
+    def aro(self, h, y, r, ry, g):
+        a, b, o = self.FILO[0], self.FILO[1], self.metal[2]
+        for dy, p, q in ((.5, h.color(o, .95), g + .8), (0, h.lineal(32 - r, 0, 32 + r, 0, (0, m_mezcla(b, "#3a2608", .45)), (.24, "#fff6da"), (.42, a), (.62, b), (.86, self.FILO[2]), (1, m_mezcla(b, "#3a2608", .55))), g)):
+            self.elipse(h, 32, y + dy, r, ry, 180, 0, alreves=True)
+            h.c.set_line_width(q)
+            h.c.set_line_cap(cairo.LINE_CAP_ROUND)
+            h.c.set_source(p)
+            h.c.stroke()
+
+
+class MercuryClaro(Mercury):
+    """El mismo cartapacio, de pergamino, con oro viejo."""
+    id, nombre, color = "mercuryclaro", "MercuryClaro", "#f5eddb"
+    metal = ("#a9802f", "#7f5c13", "#fffdf6")
+    hereda = "breeze,breeze-dark,hicolor"
+    ORO, FILO = "#7a5810", ("#c79f4d", "#9a7324", "#7a5810")
+    HOJAS = ("#e6dcc4", "#fffefb")
+    TINTA, BRILLO, LUMBRE, GRANO = "#7a6238", .62, .10, .17
+    glifo_, canto_ = 1.12, (1.35, .45)
+    OSCURECE, ACLARA = ("#fbf3e0", .50), ("#1a1206", .10)
+
+    def herraje(self, h, dibujo, chico):
+        """El dibujo, hundido en el pergamino: la luz le queda abajo."""
+        for dy, p in ((.75, h.color("#fffdf6", .95)), (0, None)):
+            h.c.save()
+            h.c.translate(32, 38.2 + dy)
+            h.c.scale(1.02, 1.02)
+            h.c.set_source(p or self._paradas(h))
+            dibujo(Fino(h.c, .80 * self.glifo_))
+            h.c.restore()
+
+    def sola(self, h, chico):
+        for dy, p in ((.75, h.color("#fffdf6", .95)), (0, h.lineal(0, 27, 0, 49, (0, self.metal[0]), (1, self.metal[1])))):
+            h.c.save()
+            h.c.translate(32, 38.6 + dy)
+            h.c.set_source(p)
+            glifo(h.c, 10.2, 1.28 * self.glifo_)
+            h.c.restore()
+
+    def interior(self, h):
+        self.elipse(h, *self.BOCA)
+        h.llena(h.lineal(0, 12, 0, 23, (0, "#6e5a37"), (1, "#c3b18b")))
+
+    def volumen(self, h):
+        h.llena(h.lineal(12, 0, 52, 0, (0, "#6b4f1e", .46), (.10, "#6b4f1e", .16), (.28, BLANCO, .60), (.45, BLANCO, .12), (.75, "#6b4f1e", .16), (1, "#6b4f1e", .50)))
+
+
+TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel, "cristal": Cristal, "consola": Consola, "cosmico": Cosmico, "mercury": Mercury, "mercuryclaro": MercuryClaro}
 
 if __name__ == "__main__":
     TEMAS[sys.argv[1]]().todo(sys.argv[2])

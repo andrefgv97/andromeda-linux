@@ -628,8 +628,8 @@ if [[ -z "${ROOT}" ]]; then
     [[ "$(andromeda-agujero estado --json | jq -c '[.encendido, .nivel, .navegador]')" == '[false,"normal",false]' ]]
 fi
 
-# Los seis temas de sonido traen todos sus sonidos (y los enlaces apuntan a archivos reales).
-for tema in cosmico cristal metal papel lino consola; do
+# Los temas de sonido traen todos sus sonidos (y los enlaces apuntan a archivos reales).
+for tema in cosmico cristal metal papel lino consola mercury mercuryclaro; do
     [[ -s "${ROOT}/usr/share/sounds/andromeda-${tema}/index.theme" ]]
     sonidos="$(find -L "${ROOT}/usr/share/sounds/andromeda-${tema}/stereo" -name '*.oga' -size +1k | wc -l)"
     ((sonidos >= 20))
@@ -644,6 +644,8 @@ if [[ -z "${ROOT}" ]] && command -v fc-list >/dev/null; then
     grep -qx 'Courier Prime' "${familias}"
     grep -qx 'IM FELL English SC' "${familias}"
     grep -qx 'La Belle Aurore' "${familias}"
+    grep -qx 'Marcellus SC' "${familias}"
+    grep -q 'Alegreya Sans Andromeda' "${familias}"
     rm -f "${familias}"
 fi
 if command -v kreadconfig6 >/dev/null; then

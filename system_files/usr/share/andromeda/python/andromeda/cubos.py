@@ -40,7 +40,7 @@ VESTIDOS = {
     "juegos": {"luz": "#ff5470", "marco": "laton", "letra": "Bungee", "tam": 0.94},
 }
 # Cuánto se agranda el nombre de una cara propia, que va con la letra de títulos de su tema.
-TAMANOS = {"cosmico": 0.60, "cristal": 1.05, "metal": 0.86, "papel": 1.0, "lino": 0.80, "consola": 0.72}
+TAMANOS = {"cosmico": 0.60, "cristal": 1.05, "metal": 0.86, "papel": 1.0, "lino": 0.80, "consola": 0.72, "mercury": 0.92, "mercuryclaro": 0.92}
 LEMAS = {
     "escritorio": ("El de siempre: tus ventanas, tus archivos y tus widgets, como los dejaste.", "The usual one: your windows, your files and your widgets, as you left them."),
     "consola": ("Una consola, tu ritmo y nada más que te distraiga.", "A console, your beat and nothing else to distract you."),

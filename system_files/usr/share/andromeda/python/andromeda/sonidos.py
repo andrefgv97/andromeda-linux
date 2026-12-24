@@ -1,4 +1,4 @@
-"""Los sonidos de los seis temas de Andromeda, hechos con síntesis, en cualquier tonalidad.
+"""Los sonidos de los ocho temas de Andromeda, hechos con síntesis, en cualquier tonalidad.
 
 Cada tema está escrito en un tono mayor (CASA). Para afinarlo a una canción, cada nota se
 traslada por el camino más corto y, si la canción está en menor, sus terceras, sextas y
@@ -21,7 +21,8 @@ from pathlib import Path
 import numpy as np
 
 SR = 48000
-CASA = {"cosmico": 9, "cristal": 0, "metal": 0, "papel": 0, "lino": 5, "consola": 9}      # La, Do, Do, Do, Fa y La
+# La, Do, Do, Do, Fa, La, Re y Sol
+CASA = {"cosmico": 9, "cristal": 0, "metal": 0, "papel": 0, "lino": 5, "consola": 9, "mercury": 2, "mercuryclaro": 7}
 
 
 # ── Afinar ───────────────────────────────────────────────────────────────────
@@ -171,6 +172,20 @@ class Mezcla:
         f = self.afinar(f)
         self._tono(f, t, 0.45, vol=vol, ataque=0.002, pan=pan)
         self._tono(f * 3.93, t, 0.08, vol=vol * 0.35, ataque=0.001, pan=pan)
+
+    def cuenco(self, f, t, dur, vol=0.12, pan=0.0):
+        """Un cuenco de metal: dos voces casi iguales que laten entre sí, y arriba el canto del borde."""
+        f = self.afinar(f)
+        for i, (p, fuerza) in enumerate(((1, 1), (2.71, .42), (5.18, .15))):
+            for corre, lado in ((-3.5, -.35), (3.5, .35)):
+                self._tono(f * p, t, dur / (1 + i * .9), vol=vol * fuerza * .55, ataque=.006, detune=corre, pan=max(-1, min(1, pan + lado)))
+
+    def cuerda(self, f, t, dur=1.2, vol=0.13, pan=0.0):
+        """Una cuerda de arpa: el tirón, y la nota que se va volviendo redonda."""
+        f = self.afinar(f)
+        self._tono(f, t, dur, "triangle", vol, .003, pan=pan)
+        self._tono(f * 2, t, dur * .45, vol=vol * .34, ataque=.002, pan=pan)
+        self._tono(f * 3, t, dur * .22, vol=vol * .16, ataque=.002, pan=pan)
 
     def final(self):
         st = np.stack([self.l, self.r], axis=1)
@@ -328,6 +343,62 @@ def receta(tema, evento, tono=None):
             T(659.25, 0, 0.1, "square", 0.06, filtro="lowpass", corte=4500); T(987.77, 0.08, 0.14, "square", 0.06, filtro="lowpass", corte=4500)
         elif evento == "desconectar":
             T(987.77, 0, 0.1, "square", 0.06, filtro="lowpass", corte=4500); T(659.25, 0.08, 0.14, "square", 0.06, filtro="lowpass", corte=4500)
+    elif tema == "mercury":                          # un cuenco que canta y gotas de azogue
+        gota = lambda t, vol=.10, pan=0.0: T(905, t, .10, vol=vol, ataque=.004, hasta=1810, rampa=.055, pan=pan)
+        if evento == "encender":
+            gota(0, .10)
+            m.cuenco(146.83, .10, 3.0, .15)
+            for i, f in enumerate([440, 587.33, 739.99, 880]):
+                m.cuenco(f, .34 + i * .15, 1.9, .060, pan=-.3 + i * .2)
+        elif evento == "apagar":
+            for i, f in enumerate([880, 739.99, 587.33, 440]):
+                m.cuenco(f, i * .11, 1.2, .060, pan=.3 - i * .2)
+            m.cuenco(146.83, .36, 1.7, .13)
+        elif evento == "notificacion":
+            gota(0)
+            m.cuenco(880, .05, 1.1, .10, pan=-.1)
+            m.cuenco(1174.66, .19, 1.5, .10, pan=.1)
+        elif evento == "aviso":
+            m.cuenco(739.99, 0, 1.2, .12)
+            T(293.66, .01, .6, "triangle", .06, .01)
+        elif evento == "error":
+            T(146.83, 0, .34, "triangle", .17, filtro="lowpass", corte=720)
+            T(138.59, .17, .5, "triangle", .17, filtro="lowpass", corte=640)
+        elif evento in ("volumen", "campana"):
+            gota(0, .11)
+        elif evento == "conectar":
+            m.cuenco(880, 0, .6, .10)
+            m.cuenco(1318.51, .09, .9, .10)
+        elif evento == "desconectar":
+            m.cuenco(1318.51, 0, .6, .10)
+            m.cuenco(880, .09, .9, .10)
+    elif tema == "mercuryclaro":                     # un arpa y campanillas de oro
+        oro = (1, 2.01, 3.02, 4.17)
+        if evento == "encender":
+            for i, f in enumerate([196, 293.66, 392, 493.88, 587.33, 783.99, 987.77]):
+                m.cuerda(f, i * .085, 1.9, .10, pan=-.45 + i * .15)
+            m.campana(1567.98, .68, 1.7, .07, oro)
+        elif evento == "apagar":
+            for i, f in enumerate([987.77, 783.99, 587.33, 493.88, 392, 293.66, 196]):
+                m.cuerda(f, i * .075, 1.4, .10, pan=.45 - i * .15)
+        elif evento == "notificacion":
+            m.cuerda(587.33, 0, 1.0, .12, pan=-.15)
+            m.cuerda(783.99, .10, 1.2, .12, pan=.05)
+            m.campana(1567.98, .20, 1.3, .075, oro, pan=.2)
+        elif evento == "aviso":
+            m.cuerda(493.88, 0, 1.1, .13)
+            m.cuerda(739.99, .02, 1.0, .09)
+        elif evento == "error":
+            m.cuerda(196, 0, .7, .17)
+            m.cuerda(185, .16, .9, .17)
+        elif evento in ("volumen", "campana"):
+            m.campana(1567.98, 0, .22, .08, oro[:2])
+        elif evento == "conectar":
+            m.cuerda(587.33, 0, .7, .12)
+            m.cuerda(880, .09, .9, .12)
+        elif evento == "desconectar":
+            m.cuerda(880, 0, .7, .12)
+            m.cuerda(587.33, .09, .9, .12)
     return m.final()
 
 
@@ -338,6 +409,8 @@ TEMAS = {
     "papel": ("Andromeda: Cuero y papel", "Andromeda: Leather and Paper", "Papel, un sello y madera", "Paper, a stamp and wood"),
     "lino": ("Andromeda: Cuero y lino", "Andromeda: Leather and Linen", "Latón, tela y cuero", "Brass, cloth and leather"),
     "consola": ("Andromeda: Consola luminosa", "Andromeda: Glowing Console", "Sintetizador y barridos", "Synth and sweeps"),
+    "mercury": ("Andromeda: Mercury oscuro", "Andromeda: Mercury Dark", "Un cuenco y gotas de azogue", "A singing bowl and drops of quicksilver"),
+    "mercuryclaro": ("Andromeda: Mercury claro", "Andromeda: Mercury Light", "Arpa y campanillas de oro", "Harp and little golden bells"),
 }
 # Evento de la receta → nombres del estándar freedesktop que lo usan
 EVENTOS = {

@@ -27,9 +27,9 @@ Item {
         },
         {
             icono: "preferences-desktop-theme-global",
-            titulo: Estilo.t("Seis temas", "Six themes"),
-            texto: Estilo.t("Cuero, lino, metal, papel, cristal o consola: cambian las ventanas, las carpetas, el fondo, la letra y los sonidos.",
-                            "Leather, linen, metal, paper, crystal or console: they change windows, folders, wallpaper, type and sounds.")
+            titulo: Estilo.t("Ocho temas", "Eight themes"),
+            texto: Estilo.t("Cuero, metal, papel, cristal, neón y los dos de Mercury, claro y oscuro: cambian las ventanas, las carpetas, el fondo, la letra y los sonidos.",
+                            "Leather, metal, paper, crystal, neon and the two from Mercury, light and dark: they change windows, folders, wallpaper, type and sounds.")
         },
         {
             icono: "andromeda-actualizar",

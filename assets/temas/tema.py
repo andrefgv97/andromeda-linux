@@ -18,6 +18,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 
 import importlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -304,10 +305,12 @@ class Tema:
         self.escribe(f"{d}/metadata.json", json.dumps({"KPlugin": {"Authors": [{"Name": "Andromeda Linux"}], "Description": self.descripcion["en"], "Description[es]": self.descripcion["es"], "Id": self.Nombre,
                      "License": "Apache-2.0", "Name": self.nombre["en"], "Name[es]": self.nombre["es"], "Version": "1.0"}}, ensure_ascii=False, indent=4) + "\n")
 
-    def sombra_ventana(self, h, capas, color=(0, 0, 0)):
+    color_sombra = (0, 0, 0)    # de qué color caen las sombras de ventanas, menús y avisos
+
+    def sombra_ventana(self, h, capas):
         """La sombra de una ventana, lista para ir detrás de cada pieza del marco."""
         k = self.marco_
-        return sombra_en_piezas(h, k["sombra"], self.margen_ventana(), k["radio"], capas, color)
+        return sombra_en_piezas(h, k["sombra"], self.margen_ventana(), k["radio"], capas, self.color_sombra)
 
     def margen_ventana(self):
         """Las esquinas del marco se meten bajo la ventana: así cabe entera la curva de la sombra."""
@@ -344,7 +347,7 @@ class Tema:
     def sombra_kwin(self, h, radio, orilla, capas, dentro=34, prefijo="shadow"):
         """La sombra de un menú o de la barra: la dibuja KWin alrededor de la ventana."""
         lado = 2 * (orilla + dentro) + 24
-        s = sombra(lado - 2 * orilla, lado - 2 * orilla, radio, orilla, 0, 0, capas=capas)
+        s = sombra(lado - 2 * orilla, lado - 2 * orilla, radio, orilla, 0, 0, color=self.color_sombra, capas=capas)
         if self.resplandor:
             color, luces = self.resplandor
             s = encima(s, sombra(lado - 2 * orilla, lado - 2 * orilla, radio, orilla, 0, 0, color=[int(v) for v in rgb255(color).split(",")], capas=luces))
@@ -395,8 +398,9 @@ class Tema:
         for i in range(8):
             s |= {f"Color{i}": tono(k["colores"][i]), f"Color{i}Intense": tono(k["colores"][i + 8]), f"Color{i}Faint": tono(mezcla(k["colores"][i], k["fondo"], 0.35))}
         self.escribe(f"konsole/Andromeda{self.clave}.colorscheme", ini(s))
-        self.escribe(f"konsole/{nombre}.profile", ini({"Appearance": {"ColorScheme": f"Andromeda{self.clave}", "TabColor": "invalid"} | ({"Font": f"{k['letra'][0]},{k['letra'][1]},-1,5,400,0,0,0,0,0,0,0,0,0,0,1"} if "letra" in k else {}), "General": {"Name": f"Andromeda {self.clave}", "Parent": "FALLBACK/", "TerminalMargin": k.get("margen", 10)},
-                                                       "Scrolling": {"HighlightScrolledLines": False}, "Terminal Features": {"BlinkingCursorEnabled": True}, "Cursor Options": {"CursorShape": k.get("cursor", 0)}}))
+        self.escribe(f"konsole/{nombre}.profile", ini({"Appearance": {"ColorScheme": f"Andromeda{self.clave}", "TabColor": "invalid"} | ({"Font": f"{k['letra'][0]},{k['letra'][1]},-1,5,400,0,0,0,0,0,0,0,0,0,0,1"} if "letra" in k else {}), "General": {"Name": re.sub(r"(?<=[a-z])(?=[A-Z])", " ", nombre), "Parent": "FALLBACK/", "TerminalMargin": k.get("margen", 10)},
+                                                       "Scrolling": {"HighlightScrolledLines": False}, "Terminal Features": {"BlinkingCursorEnabled": True},
+                                                       "Cursor Options": {"CursorShape": k.get("cursor", 0)} | ({"UseCustomCursorColor": True, "CustomCursorColor": rgb255(k["cursor_color"]), "CustomCursorTextColor": rgb255(k["fondo"])} if "cursor_color" in k else {})}))
         for i, c in enumerate(k["colores"]):
             if i % 8 and contraste(c, k["fondo"]) < 4.5:
                 print(f"  ojo: {self.id}: el color {i} de la terminal solo tiene {contraste(c, k['fondo']):.2f} de contraste")
@@ -482,6 +486,6 @@ if __name__ == "__main__":
     if partes == ["muestras"]:
         muestras(quien, donde)
     else:
-        obra = getattr(importlib.import_module(quien), quien.capitalize())(donde)
+        obra = next(c for c in vars(importlib.import_module(quien)).values() if isinstance(c, type) and getattr(c, "id", "") == quien)(donde)
         for parte in partes or TODO:
             getattr(obra, parte)()

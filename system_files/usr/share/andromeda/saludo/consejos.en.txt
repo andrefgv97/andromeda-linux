@@ -12,8 +12,9 @@ Someone sent you an .exe, an .rpm or a .deb? `andromeda quarantine FILE` install
 Want several versions of something? With `andromeda booth new Mixing --takes FOLDER` the agent records takes and you circle the good one.
 `andromeda phantom on` sends the whole computer through the Tor network. If Tor goes down, nothing gets out.
 `andromeda theme linen` dresses the whole computer in stitched leather, linen and brass; `andromeda theme cosmic` brings the galaxy back.
-`andromeda theme` shows the themes there are: the galaxy, leather, metal, paper, crystal or neon.
-In the crystal and console themes, the wallpaper moves with your pointer.
+`andromeda theme` shows the themes there are: the galaxy, leather, metal, paper, crystal, neon and the two from Mercury.
+`andromeda theme mercury` dresses the computer in ink and gold; `andromeda theme mercury light`, in parchment.
+In the crystal, console and Mercury themes, the wallpaper moves with your pointer.
 `andromeda theme wallpaper rain` swaps the galaxy for a rain of code and musical notes.
 Updates download on their own and go in when you reboot. Never mid-song.
 If a new version goes wrong, the previous one is still there: pick it in the boot menu.

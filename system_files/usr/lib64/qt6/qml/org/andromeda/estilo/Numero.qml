@@ -14,7 +14,7 @@ Text {
     color: Estilo.numero
     style: Estilo.grabado(color)
     styleColor: Estilo.este.relieve || "transparent"
-    font.family: Estilo.letraTitulos
+    font.family: /\p{L}/u.test(text) ? Estilo.letraTitulos : Estilo.letraNumeros
     font.pixelSize: Math.round(puntos * (Estilo.este.talla || 1))
     font.weight: Estilo.este.pesoTitulos || Font.Normal
 }

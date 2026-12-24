@@ -354,7 +354,8 @@ class Nombres(unittest.TestCase):
         for dicho, ident in {"lino": "lino", "Lino y cuero": "lino", "linen": "lino", "Linen & Leather": "lino", "cuero": "lino", "cosmico": "cosmico", "Cósmico": "cosmico",
                              "Andromeda cósmico": "cosmico", "cosmic": "cosmico", "org.andromeda.lino.desktop": "lino", "metal": "metal", "Metal y tela": "metal",
                              "Metal & Fabric": "metal", "papel": "papel", "Cuero y papel": "papel", "paper": "papel", "Leather & Paper": "papel",
-                             "cristal": "cristal", "Cristal brillante": "cristal", "crystal": "cristal", "consola": "consola", "Consola luminosa": "consola", "console": "consola", "Glowing Console": "consola"}.items():
+                             "cristal": "cristal", "Cristal brillante": "cristal", "crystal": "cristal", "consola": "consola", "Consola luminosa": "consola", "console": "consola", "Glowing Console": "consola",
+                             "mercury": "mercury", "Mercury": "mercury", "Mercury oscuro": "mercury", "mercury dark": "mercury", "mercury claro": "mercuryclaro", "Mercury Light": "mercuryclaro", "mercuryclaro": "mercuryclaro"}.items():
             with self.subTest(dicho):
                 self.assertEqual(temas.buscar(dicho)["id"], ident)
         for dicho in ("", "   ", "terciopelo"):

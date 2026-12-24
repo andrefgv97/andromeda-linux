@@ -1,0 +1,40 @@
+{
+  "id": "mercuryclaro",
+  "corto": {
+    "es": "mercury claro",
+    "en": "mercury light"
+  },
+  "nombre": {
+    "es": "Mercury claro",
+    "en": "Mercury Light"
+  },
+  "descripcion": {
+    "es": "Pergamino y marfil, con filetes de oro viejo y el sigilo de Alchemia Arcana",
+    "en": "Parchment and ivory, with old gold fillets and the Alchemia Arcana sigil"
+  },
+  "global": "org.andromeda.mercuryclaro.desktop",
+  "colores": "AndromedaMercuryClaro",
+  "estilo": "andromeda-mercuryclaro",
+  "kvantum": "AndromedaMercuryClaro",
+  "iconos": "Andromeda-MercuryClaro",
+  "marco": {
+    "library": "org.kde.kwin.aurorae.v2",
+    "theme": "__aurorae__svg__AndromedaMercuryClaro",
+    "BorderSize": "Large"
+  },
+  "sonidos": "andromeda-mercuryclaro",
+  "terminal": "AndromedaMercuryClaro",
+  "letras": {
+    "texto": "Alegreya Sans Andromeda",
+    "titulos": "Marcellus SC",
+    "ventana": "Alegreya Sans Andromeda"
+  },
+  "fondo": {
+    "plugin": "org.andromeda.capas",
+    "ajustes": {
+      "Material": "mercuryclaro"
+    },
+    "fijo": "AndromedaMercuryClaro"
+  },
+  "dock": 64
+}

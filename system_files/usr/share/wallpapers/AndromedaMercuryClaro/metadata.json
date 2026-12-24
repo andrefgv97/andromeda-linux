@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Id": "AndromedaMercuryClaro",
+        "License": "CC-BY-NC-ND-4.0",
+        "Name": "Mercury's sky, by day",
+        "Name[es]": "Cielo de Mercury, de día"
+    }
+}

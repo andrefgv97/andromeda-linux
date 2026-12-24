@@ -551,7 +551,113 @@ class Cosmico(Objetos):
         return np.clip(c + polvo[..., None] * np.array([.55, .52, .75], np.float32), 0, 1)
 
 
-TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel, "cristal": Cristal, "consola": Consola, "cosmico": Cosmico}
+def glifo(c, r, g=None):
+    """El signo de Mercurio, con su centro en (0, 0): los cuernos, el disco y la cruz. Mide 2 r de alto."""
+    k = r / 10
+    c.set_line_width(g or 1.9 * k)
+    c.set_line_cap(cairo.LINE_CAP_ROUND)
+    c.save()
+    c.scale(k, k)
+    c.new_path()
+    c.arc(0, -8.9, 4.2, math.radians(12), math.radians(168))
+    c.new_sub_path()
+    c.arc(0, -.6, 4.1, 0, 2 * math.pi)
+    c.new_sub_path()
+    c.move_to(0, 3.5)
+    c.line_to(0, 9.4)
+    c.move_to(-3.4, 6.5)
+    c.line_to(3.4, 6.5)
+    c.restore()
+    c.stroke()
+
+
+class Mercury(Objetos):
+    """Laca de tinta con filo de oro, y las piezas del sigilo de Alchemia Arcana."""
+    metal = ("#f7e6b8", "#a87a30", "#3f2b0b")
+    ORO = "#d9b46a"
+    placa = ("#191a1f", "#0e0f12")
+    tinta = "#ecd59b"
+    tinta_caratula = "#1d1710"
+    disco = ("#0e0e11", "#2d2a28")
+    etiqueta = ("#a3231b", "#6b110c", "#f0dca6")
+    noche = ("#0a0b0d", "#1a1d2a")
+    caratula = ("#f3ecdc", "#dccfb3")
+    rojo = "#c9281f"
+    laca, canto = ("#26272e", "#16171b"), .92
+
+    def caja_metronomo(self):
+        """Laca: el grano fino de la tinta, y una luz que se junta como en un charco."""
+        n = 512
+        nube, grano = m.ruido(n, 190, 51, 3)[..., None], m.ruido(n, 1.6, 52)[..., None] - .5
+        return np.clip(m.rgb(self.laca[1]) * (1 - nube) + m.rgb(self.laca[0]) * nube + grano * .030, 0, 1)
+
+    def sigilo(self, h, cual, x, y, r):
+        """Una pieza del sigilo, tal cual, de radio r."""
+        a = cv2.cvtColor(cv2.imread(str(Path(__file__).parent / f"sigilo/{cual}.webp"), cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA).astype(np.float32) / 255
+        a[..., :3] *= a[..., 3:]
+        n = max(4, round(2 * r * h.e))
+        a = cv2.resize(a, (n, n), interpolation=cv2.INTER_AREA)
+        a[..., :3] /= np.maximum(a[..., 3:], 1e-4)
+        h.pega(np.clip(a, 0, 1), x - r, y - r, 2 * r, 2 * r)
+
+    def metronomo(self, e):
+        """El de siempre, con las aristas doradas."""
+        h = super().metronomo(e)
+        oro = h.lineal(20, 0, 80, 140, (0, self.metal[0]), (.35, self.ORO), (.7, self.metal[1]), (1, self.ORO))
+        for puntos, r in ((((38.6, 7.6), (61.4, 7.6), (86.6, 130.2), (13.4, 130.2)), 1.6), (((43, 18), (57, 18), (72, 98), (28, 98)), 1.6)):
+            h.poligono(*puntos, r=r)
+            h.traza(oro, .85)
+        h.caja(7.5, 133.5, 85, 9.6, 2.3)
+        h.traza(oro, .85)
+        return h
+
+    def emblema(self, h, x, y, r):
+        """El sigilo, colgado en su caja."""
+        r = r * 1.32
+        h.circulo(x, y - 1, r * .95)
+        h.llena(h.radial(x, y - 1, r * .95, (0, "#0b0c0e" if self.canto > .5 else "#fffdf6", .85), (.8, "#0b0c0e" if self.canto > .5 else "#fffdf6", .6), (1, "#0b0c0e" if self.canto > .5 else "#fffdf6", 0)))
+        self.sigilo(h, "frente", x, y - 1, r)
+
+    @staticmethod
+    def espiral(h, x, y, r, pintura):
+        """Donde los demás llevan la galaxia, este lleva el signo de Mercurio."""
+        h.c.save()
+        h.c.translate(x, y)
+        h.c.set_source(pintura)
+        glifo(h.c, r)
+        h.c.restore()
+
+    def grabar(self, e):
+        """La piedra filosofal, en su engaste."""
+        h = Lienzo(72, 72, e)
+        h.sombra(lambda t: (t.circulo(36, 36, 33), t.llena(NEGRO)), 1.6, .5, 0, 1.8)
+        self.sigilo(h, "piedra", 36, 35.4, 34.6)
+        return h
+
+
+class MercuryClaro(Mercury):
+    """Marfil y oro viejo."""
+    metal = ("#f7e6b8", "#a87a30", "#4a330d")
+    ORO = "#b18a3c"
+    placa = ("#fffdf8", "#efe6d2")
+    tinta = "#5f430a"
+    etiqueta = ("#b8271f", "#7c1610", "#fbeecb")
+    noche = ("#10131c", "#2c3450")
+    caratula = ("#fffdf6", "#eee4cd")
+    laca, canto = ("#fbf6ea", "#e6dbc3"), .4
+
+    def metronomo(self, e):
+        """El marfil hace sombras de miel, no grises."""
+        h = super().metronomo(e)
+        a = h.arreglo()
+        luz = a[..., :3].mean(-1, keepdims=True)
+        a[..., :3] = np.clip(a[..., :3] * (1 - np.clip(1 - luz, 0, 1) * np.array([-.10, .08, .34], np.float32)), 0, 1)
+        tibio = Lienzo(h.w, h.h, h.e)
+        tibio.pega(a)
+        return tibio
+
+
+TEMAS = {"lino": Lino, "metal": Metal, "papel": Papel, "cristal": Cristal, "consola": Consola, "cosmico": Cosmico, "mercury": Mercury, "mercuryclaro": MercuryClaro}
 
 if __name__ == "__main__":
     TEMAS[sys.argv[1]]().todo(sys.argv[2])

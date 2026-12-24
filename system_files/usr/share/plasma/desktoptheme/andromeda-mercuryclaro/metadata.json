@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Theme",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "",
+        "Description": "Parchment and ivory, with old gold fillets and the Alchemia Arcana sigil",
+        "Description[es]": "Pergamino y marfil, con filetes de oro viejo y el sigilo de Alchemia Arcana",
+        "Id": "andromeda-mercuryclaro",
+        "License": "Apache-2.0",
+        "Name": "Mercury Light",
+        "Name[es]": "Mercury claro",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "5.0"
+}

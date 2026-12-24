@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "",
+        "Description": "Parchment and ivory, with old gold fillets and the Alchemia Arcana sigil",
+        "Description[es]": "Pergamino y marfil, con filetes de oro viejo y el sigilo de Alchemia Arcana",
+        "Id": "org.andromeda.mercuryclaro.desktop",
+        "License": "Apache-2.0",
+        "Name": "Andromeda Mercury Light",
+        "Name[es]": "Andromeda Mercury claro",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    }
+}

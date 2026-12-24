@@ -7,11 +7,15 @@
 
   <group name="General">
     <entry name="Material" type="String">
-      <label>What the layers are made of: cristal, consola</label>
+      <label>What the layers are made of: cristal, consola, mercury, mercuryclaro</label>
       <default>cristal</default>
     </entry>
     <entry name="Sigue" type="Bool">
       <label>The layers follow the pointer</label>
+      <default>true</default>
+    </entry>
+    <entry name="Vive" type="Bool">
+      <label>What moves on its own (the stars of Mercury) is allowed to</label>
       <default>true</default>
     </entry>
   </group>

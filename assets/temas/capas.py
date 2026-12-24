@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Los fondos por capas: láminas de vidrio y anillos de neón que se mueven un poco con el puntero,
-cada uno a su profundidad.
+"""Los fondos por capas: láminas de vidrio, anillos de neón y el cielo de Mercury, que se mueven un poco
+con el puntero, cada cosa a su profundidad.
 
   python3 capas.py TEMA CARPETA_DEL_FONDO_VIVO CARPETA_DE_FONDOS
 
@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import cairocffi as cairo
+import cielos
 import cv2
 import materiales as m
 import numpy as np
@@ -269,20 +270,41 @@ def jpg(ruta, a, calidad=88):
     cv2.imwrite(str(ruta), m.ocho(a)[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, calidad, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])
 
 
-if __name__ == "__main__":
-    nombre, vivo, quieto = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
-    if nombre not in MESAS:
-        sys.exit()
-    hace, hace_capas, (es, en) = MESAS[nombre]
-    base, capas = hace(), hace_capas()
-    vivo.mkdir(parents=True, exist_ok=True)
-    jpg(vivo / f"{nombre}.jpg", base, 90)
-    for cual, a, _ in capas:
-        webp(vivo / f"{nombre}-{cual}.webp", a)
-    todo = fijo(base, capas)
-    d = quieto / f"Andromeda{nombre.capitalize()}" / "contents"
+def guarda_fijo(quieto, carpeta, todo, es, en, licencia="CC-BY-SA-4.0"):
+    """El fondo de la lista, en tres tamaños."""
+    d = quieto / carpeta / "contents"
     jpg(d / "images/3840x2160.jpg", cv2.resize(todo, (3840, 2160), interpolation=cv2.INTER_CUBIC), 86)
     jpg(d / "images/2560x1440.jpg", todo, 88)
     jpg(d / "images/1920x1080.jpg", cv2.resize(todo, (1920, 1080), interpolation=cv2.INTER_AREA), 90)
     jpg(d / "screenshot.jpg", cv2.resize(todo, (640, 360), interpolation=cv2.INTER_AREA), 88)
-    (d.parent / "metadata.json").write_text(json.dumps({"KPlugin": {"Authors": [{"Name": "Andromeda Linux"}], "Id": f"Andromeda{nombre.capitalize()}", "License": "CC-BY-SA-4.0", "Name": en, "Name[es]": es}}, ensure_ascii=False, indent=4) + "\n")
+    (d.parent / "metadata.json").write_text(json.dumps({"KPlugin": {"Authors": [{"Name": "Andromeda Linux"}], "Id": carpeta, "License": licencia, "Name": en, "Name[es]": es}}, ensure_ascii=False, indent=4) + "\n")
+
+
+def hace_cielo(nombre, vivo, quieto):
+    """El cielo de Mercury: su fondo, sus dibujos sueltos y dónde va cada uno."""
+    base = cielos.fondo(nombre)
+    jpg(vivo / f"{nombre}.jpg", base, 92)
+    for cual, dibuja in cielos.DIBUJOS.items():
+        webp(vivo / f"cielo-{cual}.webp", dibuja(), 92)
+    for cual in ("izquierda", "frente", "derecha"):
+        a = cielos.sigilo(cual)
+        a[..., :3] *= a[..., 3:]
+        a = cv2.resize(a, (1024, 1024), interpolation=cv2.INTER_AREA)
+        webp(vivo / f"sigilo-{cual}.webp", np.dstack([a[..., :3] / np.maximum(a[..., 3:], 1e-4), a[..., 3:]]), 88)
+    (vivo.parent / "ui/cielos.js").write_text(cielos.guion(), encoding="utf-8")
+    guarda_fijo(quieto, "AndromedaMercury" + "Claro" * nombre.endswith("claro"), cielos.quieto(nombre, base), *cielos.PINTA[nombre]["nombre"], "CC-BY-NC-ND-4.0")
+
+
+if __name__ == "__main__":
+    nombre, vivo, quieto = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
+    vivo.mkdir(parents=True, exist_ok=True)
+    if nombre in cielos.PINTA:
+        hace_cielo(nombre, vivo, quieto)
+    if nombre not in MESAS:
+        sys.exit()
+    hace, hace_capas, (es, en) = MESAS[nombre]
+    base, capas = hace(), hace_capas()
+    jpg(vivo / f"{nombre}.jpg", base, 90)
+    for cual, a, _ in capas:
+        webp(vivo / f"{nombre}-{cual}.webp", a)
+    guarda_fijo(quieto, f"Andromeda{nombre.capitalize()}", fijo(base, capas), es, en)

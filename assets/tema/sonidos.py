@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Andromeda Linux — los sonidos de fábrica de los seis temas, cada uno en su tono de casa.
+"""Andromeda Linux — los sonidos de fábrica de los ocho temas, cada uno en su tono de casa.
 
     python3 assets/tema/sonidos.py DESTINO     escribe DESTINO/andromeda-TEMA/stereo/*.oga
 

@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "",
+        "Description": "Ink and smoked glass, with gold fillets and the Alchemia Arcana sigil",
+        "Description[es]": "Tinta y vidrio ahumado, con filetes de oro y el sigilo de Alchemia Arcana",
+        "Id": "org.andromeda.mercury.desktop",
+        "License": "Apache-2.0",
+        "Name": "Andromeda Mercury Dark",
+        "Name[es]": "Andromeda Mercury oscuro",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    }
+}

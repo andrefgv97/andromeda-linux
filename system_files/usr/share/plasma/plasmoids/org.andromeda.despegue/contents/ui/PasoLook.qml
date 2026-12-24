@@ -74,7 +74,7 @@ Item {
             Layout.fillHeight: true
             Layout.maximumHeight: filas * alto + (filas - 1) * rowSpacing
             Layout.verticalStretchFactor: 1000
-            columns: paso.temas.length <= 2 ? 2 : 3
+            columns: paso.temas.length <= 2 ? 2 : paso.temas.length > 6 ? 4 : 3
             columnSpacing: 12
             rowSpacing: 12
 
@@ -163,6 +163,10 @@ Item {
                             font.family: opcion.modelData.letras.titulos
                             font.weight: opcion.letra.pesoTitulos || Font.Normal
                             font.pixelSize: opcion.modelData.letras.titulos === "Syncopate" ? 12 : Math.round(15 * (opcion.letra.talla || 1))
+                            // Un nombre largo pasa a otro renglón donde no va la descripción.
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: opcion.height >= 190 ? 1 : 2
+                            lineHeight: 0.96
                             elide: Text.ElideRight
                         }
 
