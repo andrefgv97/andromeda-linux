@@ -559,6 +559,8 @@ Los programas están en `system_files/usr/bin/andromeda-*` y `system_files/usr/s
    - En GitHub: *Settings → Secrets and variables → Actions → New repository secret*. Nombre: `SIGNING_SECRET`; valor: pega lo copiado.
    - Sube `cosign.pub` a la carpeta `keys/` del repositorio (*Add file → Upload files*).
    - Guarda `cosign.key` en un lugar seguro y nunca la subas al repositorio.
+
+   Desde ese momento, los equipos solo aceptan versiones firmadas con ella. El camino completo se ensaya en cada pull request con una llave que se inventa para la ocasión.
 3. **Paquetes públicos.** Después de la primera compilación, en tu perfil → *Packages*, abre `andromeda`, `andromeda-nvidia` y `andromeda-arm`. Si dicen *Private*: *Package settings → Change visibility → Public* (este cambio es definitivo).
 
 Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cosign.pub`), y en cada equipo ya instalado copia la llave pública nueva a `/etc/pki/containers/andromeda.pub` antes de actualizar.
@@ -580,7 +582,7 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | `Containerfile` | Receta de la imagen: parte de Bazzite, corre los pasos de `build_files/` y publica el resultado en capas chicas (`partir.py`) |
 | `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `42` saludo de la terminal, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `76` ventanas propias, `77` Despegue, `78` pantalla de arranque, `79` listas de Agujero Negro, `80` programas del estudio, `81` controladores para Mac con chip T2, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso. `partir.py` reparte lo construido en capas y comprueba que juntas sean lo mismo; `relevar.py`, al publicar, saca las capas de Bazzite que la nuestra reemplaza; `injertar.py` añade el tema al arranque; `listas.py` baja y compacta las listas de Agujero Negro (quedan en `listas/`, que no se sube). `forro/` y `mac/` tienen lo que se compila aparte: el forro de Archivos y los controladores para Mac (`mac/traer.sh` los actualiza) |
 | `mac/` | El guion que se corre en macOS, antes de instalar, para apartar el firmware del Wi-Fi |
-| `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo y las frases del arranque. `maquina.sh` prueba la Cuarentena completa, con los paquetes de juguete que hace `fabrica.py` (nunca con programas malos de verdad). `arranque/` instala en una máquina virtual la versión publicada, la actualiza a la nueva, revisa el escritorio, el Modo Estudio y «Actualizar ahora», y vuelve atrás (`arrancar.sh`). Las dos corren en los pull requests |
+| `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo y las frases del arranque. `maquina.sh` prueba la Cuarentena completa, con los paquetes de juguete que hace `fabrica.py` (nunca con programas malos de verdad). `arranque/` instala en una máquina virtual la versión publicada, la actualiza a la nueva (firmada con una llave de mentira: lo que nadie firmó no entra), revisa el escritorio, el Modo Estudio y «Actualizar ahora», y vuelve atrás (`arrancar.sh`). Las dos corren en los pull requests |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
