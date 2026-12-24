@@ -9,6 +9,7 @@ Cada tema (lino.py, cristal.py…) dice de qué material es cada cosa; aquí se 
   apps()       Kvantum/Andromeda*/                     botones, listas, menús… de las apps
   terminal()   konsole/Andromeda*.{colorscheme,profile}
   editor()     org.kde.syntax-highlighting/themes/andromeda-*.theme
+  forro()      andromeda/forros/COLOR/                 el material de la vista de carpetas, si es otro
   global_()    plasma/look-and-feel/org.andromeda.*/   lo que se elige en Ajustes
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
@@ -169,6 +170,11 @@ class Tema:
 
     # ── Apps (Kvantum) ──────────────────────────────────────────────────────
     ajustes_apps = {}           # lo que cambia de [%General]
+
+    @property
+    def franja(self):
+        """Los renglones alternos de una lista: una sombra que deja ver el material de abajo, no un color plano."""
+        return "#0000002e" if self.oscuro else "#0000000f"
     secciones_apps = {}         # lo que cambia de cada sección
 
     def pieza_apps(self, h, que):
@@ -188,7 +194,7 @@ class Tema:
                    "menu_separator_height": 9, "layout_spacing": 6, "layout_margin": 9, "small_icon_size": 16, "large_icon_size": 32, "button_icon_size": 16, "toolbar_icon_size": 22, "submenu_overlap": 4,
                    "dark_titlebar": self.oscuro, "respect_DE": True, "no_inactiveness": True,
                    "opaque": "kaffeine,kmplayer,subtitlecomposer,kdenlive,vlc,smplayer,avidemux,digikam,VirtualBox,VirtualBoxVM,QtCreator,ardour,obs"} | self.ajustes_apps
-        colores = {"window.color": c["ventana"], "base.color": c["vista"], "alt.base.color": c["vista2"], "button.color": c["boton"], "light.color": mezcla(c["ventana"], "#ffffff", 0.22),
+        colores = {"window.color": c["ventana"], "base.color": c["vista"], "alt.base.color": self.franja, "button.color": c["boton"], "light.color": mezcla(c["ventana"], "#ffffff", 0.22),
                    "mid.light.color": mezcla(c["ventana"], "#ffffff", 0.12), "dark.color": mezcla(c["ventana"], "#000000", 0.55), "mid.color": mezcla(c["ventana"], "#000000", 0.22), "shadow.color": "#000000",
                    "highlight.color": c["seleccion"], "inactive.highlight.color": c["seleccion2"], "tooltip.base.color": c["globo"], "text.color": c["texto"], "window.text.color": c["texto"],
                    "button.text.color": c["sobre_boton"], "disabled.text.color": mezcla(c["texto"], c["ventana"], 0.52), "tooltip.text.color": c["sobre_globo"], "highlight.text.color": c["sobre_seleccion"],
@@ -346,6 +352,23 @@ class Tema:
         h.suelta(f"{prefijo}-center", 4, 4, "")
         h.margenes(prefijo, orilla, orilla, orilla, orilla)
 
+    # ── El forro de Archivos ────────────────────────────────────────────────
+    # La vista de carpetas puede llevar otro material que el resto de la ventana. Kvantum no sabe: lo
+    # pone nuestro complemento de Dolphin (forro/forro.cpp).
+    forro_ = None               # {"sombra": la que echa el marco (0 a 100), "hilo": la costura de la barrita de abajo}
+
+    def telas(self):
+        """(el de la vista, el de la barrita de abajo): mosaicos RGB, al doble de tamaño."""
+
+    def forro(self):
+        """Lo guarda con el color de sus listas por nombre: así se quita solo si se cambia de colores."""
+        if not self.forro_:
+            return
+        donde = f"andromeda/forros/{self.c['vista'].lstrip('#')}"
+        self.escribe(f"{donde}/forro.ini", ini({"Vista": {"Material": "vista.jpg", "Sombra": self.forro_["sombra"]}, "Etiqueta": {"Material": "etiqueta.jpg", "Hilo": self.forro_["hilo"]}}))
+        for nombre, a in zip(("vista", "etiqueta"), self.telas(), strict=True):
+            cv2.imwrite(str(self.salida / donde / f"{nombre}.jpg"), a[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 90, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])
+
     # ── Terminal (Konsole) ──────────────────────────────────────────────────
     # fondo, texto y los 16 colores: ocho normales y ocho intensos. `papel` dibuja su fondo, en mosaico.
     terminal_ = {}
@@ -451,7 +474,7 @@ def muestras(ident, salida):
     cv2.imwrite(str(v / "preview.png"), chica, [cv2.IMWRITE_PNG_COMPRESSION, 9])
 
 
-TODO = ("colores", "apps", "marcos", "plasma", "terminal", "editor", "global_")
+TODO = ("colores", "apps", "marcos", "plasma", "terminal", "editor", "forro", "global_")
 
 if __name__ == "__main__":
     # tema.py TEMA CARPETA [parte…]: dibuja el tema de ese archivo; «muestras» hace solo las fotos.

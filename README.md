@@ -272,7 +272,7 @@ Un tema cambia el equipo completo, no solo los colores: ventanas, botones, barra
 | Tema | De qué está hecho |
 |---|---|
 | **Andromeda cósmico** (el de fábrica) | Vidrio violeta con nebulosas adentro, orbes, cometas, constelaciones y la galaxia girando |
-| **Lino y cuero** | Lino oscuro con una lámpara que sigue al puntero y se entibia de noche, cuero cosido, botones de gel, placas de latón atornilladas, carpetas de piel y una terminal de cristal líquido verde |
+| **Lino y cuero** | Lino oscuro con una lámpara que sigue al puntero y se entibia de noche, cuero cosido, botones de gel, placas de latón atornilladas, carpetas de piel sobre una tela de lino y una terminal de cristal líquido verde |
 | **Metal y tela** | Placas de aluminio cepillado con sus tornillos, tela de bocina, teclas de goma con luz ámbar, perillas y faders de verdad, y una terminal ámbar. Es claro |
 | **Cuero y papel** | Hojas de cuaderno sobre un escritorio de roble, pastas de cuero con filete dorado, sellos de lacre, una regla por barra, el dock en estampillas, lápices para desplazarse y una terminal escrita a máquina. Es claro |
 | **Cristal brillante** | Vidrio grueso con cantos biselados y reflejos, botones que son gotas, carpetas y cesto transparentes, tubos con agua y hojas de cristal que se deslizan detrás cuando mueves el puntero. Es claro |
@@ -291,6 +291,7 @@ andromeda tema aplicar    # el escritorio de fábrica, con su barra, su dock y s
 - **Al volver, no queda rastro:** los ajustes regresan a como estaban.
 - **De día y de noche:** si en *Tema global* enciendes el cambio automático, de día se pone Metal y tela y de noche, Andromeda cósmico. Ahí mismo puedes escoger otros dos.
 - **El vidrio esmerila de verdad:** en los temas de cristal, lo que queda detrás de una ventana se ve borroso. Lo hace la tarjeta gráfica (el desenfoque de KWin); sin aceleración, el vidrio solo se ve un poco más liso.
+- **El forro de Archivos:** en Lino y cuero, la ventana es de cuero y las carpetas descansan sobre lino. Kvantum solo sabe ponerle un material a la ventana entera, así que esa tela la pone un complemento propio de Dolphin, [`build_files/forro/`](build_files/forro/forro.cpp): lo único de Andromeda que se compila. Va por el color de las listas, de modo que si cambias los colores del tema se quita solo.
 - **Las ventanas grandes de Andromeda** (Despegue, Ecos, Cuarentena, Modo Estudio…) conservan su propio mundo en todos los temas.
 
 Todo se dibuja con código en `assets/temas/`: los materiales (cuero, latón, madera, tela y papel) salen de fórmulas, no de fotos, y cada tema es un archivo corto que dice de qué está hecha cada cosa. `assets/temas/generar.sh` los vuelve a dibujar. Las apps se pintan con [Kvantum](https://github.com/tsujan/Kvantum) y los marcos, con Aurorae, el motor de KWin.

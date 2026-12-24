@@ -108,6 +108,12 @@ if [[ -f "${ROOT}/usr/share/applications/kvantummanager.desktop" ]]; then
         "${ROOT}/usr/share/applications/kvantummanager.desktop"
 fi
 
+# El forro de Archivos: la tela de la vista de carpetas, en los temas que la piden (Lino y cuero). Es lo
+# único que se compila, y llega hecho de la etapa «taller» del Containerfile (ver build_files/forro).
+if [[ -s /run/taller/andromeda_forro.so ]]; then
+    install -Dm755 /run/taller/andromeda_forro.so "${ROOT}/usr/lib64/qt6/plugins/kf6/overlayicon/andromeda_forro.so"
+fi
+
 # Las carpetas de cada tema son de su material, también en chico. Pero a los íconos de una sola tinta
 # («folder-music-symbolic», los de botones y menús) KDE les quita el apellido si el tema no los
 # tiene, y saldría una silueta de carpeta: aquí van enlaces a los de Breeze.

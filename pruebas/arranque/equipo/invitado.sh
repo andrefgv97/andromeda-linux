@@ -343,6 +343,8 @@ como systemd-run --user --quiet --collect --wait --pipe --slice=app.slice --sete
 dato tema_lino "$(($(date +%s%3N) - desde)) ms: $(sed 's/\x1b\[[0-9;]*m//g' /run/tema.txt | head -c 500)"
 sleep 8
 dato tema_con "$(vestido)"
+# La tela de sus carpetas la pone un complemento: que Archivos lo haya abierto.
+dato tema_forro "$(find /usr/lib64/qt6/plugins/kf6/overlayicon -name andromeda_forro.so | wc -l) $(grep -c andromeda_forro "/proc/$(pgrep -u "${quien}" -x dolphin | head -n 1)/maps")"
 foto 8i-tema-lino
 for otro in $(jq -r .id /usr/share/andromeda/temas/*.json | grep -vxE 'cosmico|lino'); do
     como systemd-run --user --quiet --collect --wait --pipe --slice=app.slice --setenv=LANG=es_MX.UTF-8 andromeda tema "${otro}" >/run/tema.txt 2>&1

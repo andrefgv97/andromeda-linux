@@ -106,7 +106,7 @@ iso $variant=image_name $channel=default_tag:
 # Revisa los scripts con shellcheck
 [group('Utility')]
 lint:
-    shellcheck -x -P build_files build_files/*.sh system_files/usr/bin/andromeda \
+    shellcheck -x -P build_files build_files/*.sh build_files/forro/*.sh system_files/usr/bin/andromeda \
         system_files/usr/libexec/andromeda-{ventana,saludo}
     shellcheck iso/*.sh iso/test/*.sh pruebas/arranque/*.sh pruebas/arranque/equipo/*.sh
 

@@ -10,6 +10,8 @@ from pathlib import Path
 from unittest import mock
 from xml.etree import ElementTree
 
+from PIL import Image
+
 from apoyo import RAIZ, CasaDePrueba, cargar
 
 os.environ["ANDROMEDA_TEMAS"] = str(RAIZ / "usr/share/andromeda/temas")
@@ -17,6 +19,8 @@ os.environ["ANDROMEDA_TEMAS"] = str(RAIZ / "usr/share/andromeda/temas")
 from andromeda import comun, temas
 
 COMPARTIDO = RAIZ / "usr/share"
+FORROS = COMPARTIDO / "andromeda/forros"
+COMPLEMENTO = RAIZ / "usr/lib64/qt6/plugins/kf6/overlayicon/andromeda_forro.so"
 PLASMA = Path("/usr/share/plasma/desktoptheme/default")         # el estilo de fábrica, si está
 
 
@@ -111,6 +115,36 @@ class Piezas(unittest.TestCase):
                 with self.subTest(f"{tema['id']}: {grupo}"):
                     self.assertGreaterEqual(contraste(c["ForegroundNormal"], c["BackgroundNormal"]), 4.5)
                     self.assertGreaterEqual(contraste(c["ForegroundInactive"], c["BackgroundNormal"]), 3)
+
+    def test_las_carpetas_se_leen_sobre_su_forro(self):
+        """Cada forro lleva por nombre el fondo de las listas de su tema: así lo encuentra Archivos."""
+        de = {}
+        for tema in temas.lista():
+            colores = ajustes(COMPARTIDO / "color-schemes" / f"{tema['colores']}.colors")["[Colors:View]"]
+            de["".join(f"{int(x):02x}" for x in colores["BackgroundNormal"].split(","))] = (tema["id"], colores)
+        hechos = sorted(x.name for x in FORROS.iterdir())
+        self.assertIn("lino", [de[x][0] for x in hechos])
+        for nombre in hechos:
+            tema, colores = de[nombre]
+            with self.subTest(tema):
+                forro = ajustes(FORROS / nombre / "forro.ini")
+                with Image.open(FORROS / nombre / forro["[Vista]"]["Material"]) as imagen:
+                    self.assertGreaterEqual(min(imagen.size), 512)
+                    # Del tamaño de una letra: lo que importa es lo claro o lo oscuro de lo que tiene detrás.
+                    puntos = imagen.convert("RGB").resize([x // 16 for x in imagen.size], Image.Resampling.BOX).tobytes()
+                manchas = list(zip(puntos[::3], puntos[1::3], puntos[2::3], strict=True))
+                for clave, minimo in (("ForegroundNormal", 4.5), ("ForegroundInactive", 3)):
+                    self.assertGreaterEqual(min(contraste(colores[clave], ",".join(map(str, x))) for x in manchas), minimo, clave)
+                with Image.open(FORROS / nombre / forro["[Etiqueta]"]["Material"]) as imagen:
+                    self.assertGreaterEqual(min(imagen.size), 256)
+
+    @unittest.skipUnless(COMPLEMENTO.is_file(), "sin el complemento de Archivos, que se compila con la imagen")
+    def test_el_forro_abre_con_el_qt_de_la_imagen(self):
+        """Un complemento lleva escrito con qué Qt se hizo, y uno más viejo se niega a abrirlo."""
+        mayor, menor = COMPLEMENTO.read_bytes().split(b"qt-project!\0", 1)[1][1:3]
+        aqui = re.search(r"\.so\.(\d+)\.(\d+)", str((RAIZ / "usr/lib64/libQt6Core.so.6").resolve()))
+        self.assertEqual(mayor, int(aqui[1]))
+        self.assertLessEqual(menor, int(aqui[2]))
 
     def test_los_dibujos_estan_bien_hechos(self):
         """Sin nombres repetidos: Qt se queda con uno de los dos y avisa por cada uno."""
