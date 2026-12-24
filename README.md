@@ -39,6 +39,11 @@ Andromeda Linux es una distribución atómica para músicos, lista también para
     <td width="33%"><a href="assets/fotos/consola.jpg"><img src="assets/fotos/consola.jpg" alt="Tema Consola luminosa"></a><br><sub><b>Consola luminosa</b></sub></td>
     <td width="33%"><a href="assets/fotos/suena.jpg"><img src="assets/fotos/suena.jpg" alt="¿Por qué no suena?: una pedalera que se enciende hasta donde se corta el sonido"></a><br><sub><b><a href="#por-qué-no-suena--sigue-la-luz-hasta-donde-se-corta">¿Por qué no suena?</a></b></sub></td>
   </tr>
+  <tr>
+    <td width="33%"><a href="assets/fotos/repisa.jpg"><img src="assets/fotos/repisa.jpg" alt="La repisa, con los cubos que agregues"></a><br><sub><b><a href="#la-repisa-hasta-seis-cubos">La repisa</a></b>: hasta seis cubos</sub></td>
+    <td width="33%"><a href="assets/fotos/constelaciones.jpg"><img src="assets/fotos/constelaciones.jpg" alt="Constelaciones: un atlas con tus canciones"></a><br><sub><b><a href="#constelaciones--cada-canción-vuelve-como-la-dejaste">Constelaciones</a></b>: cada canción, como la dejaste</sub></td>
+    <td width="33%"><a href="assets/fotos/agujero.jpg"><img src="assets/fotos/agujero.jpg" alt="Agujero Negro: se traga anuncios, rastreadores y estafas"></a><br><sub><b><a href="#agujero-negro">Agujero Negro</a></b>: se traga los anuncios</sub></td>
+  </tr>
 </table>
 
 Son fotos del sistema encendido, tal como sale de la compilación, en la máquina virtual donde se prueba.
@@ -74,7 +79,7 @@ Cada variante tiene su ISO de instalación directa: se arranca desde ella, se el
 
 **Cómo se consigue.** Las versiones publicadas están en [Releases](https://github.com/andrefgv97/andromeda-linux/releases) y se bajan sin iniciar sesión: la ISO `x86_64` (variante andromeda) y la `aarch64` (andromeda-arm). Cada una va partida en pedazos de 1900 MiB, porque GitHub no acepta archivos de más de 2 GiB, con un manifiesto `.json` que Andromeda Capsule lee para bajarla, comprobarla y unirla sola. A mano: baja las partes y `SHA256SUMS`, únelas con `cat andromeda-linux-0.1-x86_64.iso.part* > andromeda-linux-0.1-x86_64.iso` y compruébala como dicen las notas del Release. También instala bien una ISO de hace semanas: el sistema se pone al día solo al conectarse.
 
-**Publicar una versión.** *Actions → Publicar ISO → Run workflow*, con la versión (`0.1` → etiqueta `v0.1`). Compila y prueba las dos ISO, las parte, sube todo a un Release en borrador y lo publica como «latest»; al final baja lo publicado sin sesión, como Capsule, y lo compara con los manifiestos (si algo no coincide, el Release vuelve a borrador). Tarda alrededor de una hora. Lo nuevo de cada versión se escribe antes en `iso/publicar/novedades/<versión>.md` y sale en las notas del Release. Una versión publicada no se cambia: una ISO nueva lleva otro número.
+**Publicar una versión.** *Actions → Publicar ISO → Run workflow*, con la versión (`0.1` → etiqueta `v0.1`). Compila y prueba las dos ISO, las parte, sube todo a un Release en borrador y lo publica como «latest»; al final baja lo publicado sin sesión, como Capsule, y lo compara con los manifiestos (si algo no coincide, el Release vuelve a borrador). Tarda alrededor de una hora. Lo nuevo de cada versión se escribe antes en `iso/publicar/novedades/<versión>.md` y sale en las notas del Release; su foto la arma `assets/fotos/mesa.py`, con las de la prueba en la máquina virtual. Una versión publicada no se cambia: una ISO nueva lleva otro número.
 
 **Sin publicarla.** *Actions → Compilar ISO → Run workflow* genera y prueba la ISO de cualquier variante, también la de NVIDIA, en unos 40 minutos. La página de esa corrida muestra el enlace de descarga (pide la sesión de GitHub iniciada) y la suma SHA-256; se guarda 30 días.
 
