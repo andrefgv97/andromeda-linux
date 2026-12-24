@@ -78,3 +78,15 @@ fi
 if [[ -z "${ROOT}" ]] && ! rpm -q kvantum >/dev/null 2>&1; then
     dnf5 install -y --setopt=install_weak_deps=False kvantum
 fi
+
+# Una Mac con chip T2 (solo la variante andromeda; ver el paso 81): los plugins con los que se
+# corrige el sonido de sus bocinas. 7zip abre la descarga de Apple donde viene el firmware del Wi-Fi.
+if [[ -z "${ROOT}" && "${IMAGE_NAME:-}" == andromeda ]]; then
+    faltan=()
+    for paquete in pipewire-module-filter-chain-lv2 lv2-bankstown lsp-plugins-lv2 7zip; do
+        rpm -q "${paquete}" >/dev/null 2>&1 || faltan+=("${paquete}")
+    done
+    if ((${#faltan[@]} > 0)); then
+        dnf5 install -y --setopt=install_weak_deps=False "${faltan[@]}"
+    fi
+fi

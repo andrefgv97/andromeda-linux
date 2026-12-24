@@ -152,11 +152,13 @@ done
 podman run --rm --security-opt label=disable \
     --volume "${trabajo}:/work" \
     --volume "${raiz}/iso:/src:ro" \
+    --volume "${raiz}/build_files:/construccion:ro" \
     --env FEDORA_VERSION="${fedora}" \
     --env ISO_ARCH="${arq}" \
     --env ISO_VOLID="${etiqueta_volumen}" \
     --env ISO_NAME="${nombre_iso}" \
     --env ISO_FEDORA_MIRROR="${ISO_FEDORA_MIRROR:-}" \
+    --env ISO_MAC="$([[ "${variante}" == andromeda ]] && echo 1 || echo 0)" \
     "${contenedor}" bash /src/remaster.sh
 
 [[ -s "${trabajo}/${nombre_iso}" ]] || falla "no se generó la ISO"

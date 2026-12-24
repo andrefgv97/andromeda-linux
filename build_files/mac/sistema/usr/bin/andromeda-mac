@@ -1,0 +1,149 @@
+#!/usr/bin/python3
+"""Andromeda en una Mac con chip T2 (las Intel de 2018 a 2020).
+
+    andromeda mac                 qué Mac es y qué trabaja ya
+    andromeda mac wifi            deja listo el Wi-Fi: baja su firmware de Apple (unos 790 MB) y lo guarda.
+                                  Para tener internet mientras tanto, conecta tu teléfono por USB y comparte
+                                  su conexión, o usa un adaptador de red
+    andromeda mac wifi ARCHIVO    lo mismo, con el archivo que guardaste desde macOS (sin internet)
+    andromeda mac ajustes         pone los argumentos de arranque para esta Mac, si faltan
+
+El teclado, el trackpad, la Touch Bar, el sonido y la cámara no necesitan nada: sus controladores
+vienen incluidos. Son del proyecto KaiT2en (https://kait2en.org).
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import comun, mac  # noqa: E402
+from andromeda.comun import Color, salir, t  # noqa: E402
+from andromeda.recuperacion_apple import MEGAS, NoSePudo  # noqa: E402
+
+SINONIMOS = {"settings": "ajustes", "greeting": "saludo", "help": "ayuda", "status": ""}
+
+
+def ver():
+    comun.titulo(mac.nombre() or t("Una Mac", "A Mac"), mac.modelo())
+    for pieza, bien, detalle in mac.revisar():
+        marca = f"{Color.verde}✓{Color.fin}" if bien else f"{Color.amarillo}·{Color.fin}"
+        comun.fila(pieza, f"{marca} {detalle or (t('trabaja', 'works') if bien else t('no aparece', 'not found'))}")
+    print()
+
+
+def barra(llevados, total):
+    if not sys.stdout.isatty():
+        return
+    ancho = max(min(shutil.get_terminal_size().columns - 30, 40), 10)
+    lleno = round(ancho * llevados / total) if total else 0
+    print(f"\r  {Color.violeta}{'━' * lleno}{Color.tenue}{'━' * (ancho - lleno)}{Color.fin} {llevados / 1e6:4.0f} / {total / 1e6:.0f} MB ", end="", flush=True)
+
+
+def wifi(archivo=None):
+    if archivo:
+        paquete = Path(archivo).expanduser().resolve()
+        if not paquete.is_file():
+            salir(f"No existe {archivo}", f"{archivo} does not exist")
+        guardar(paquete)
+        return
+    if mac.tiene_firmware() and not comun.preguntar("Esta Mac ya tiene su firmware. ¿Lo bajo otra vez?", "This Mac already has its firmware. Download it again?"):
+        return
+    print(t(f"\n  El firmware del Wi-Fi es de Apple y no puede venir con Andromeda. Lo bajo de sus servidores,\n"
+            f"  dentro de la recuperación de macOS: unos {MEGAS + 40} MB, de los que se quedan 10.\n",
+            f"\n  The Wi-Fi firmware belongs to Apple and cannot ship with Andromeda. I will get it from their\n"
+            f"  servers, inside the macOS recovery: about {MEGAS + 40} MB, of which 10 stay.\n"))
+    if sys.stdin.isatty() and not comun.preguntar("¿Empiezo?", "Shall I start?"):
+        return
+    lugar = "/var/tmp"
+    if not mac.hay_sitio(lugar, (MEGAS + 300) << 20):
+        salir("Hace falta 1 GB libre en el disco.", "1 GB of free disk space is needed.")
+    with tempfile.TemporaryDirectory(prefix="andromeda-mac-", dir=lugar) as carpeta:
+        try:
+            paquete = mac.bajar_de_apple(carpeta, barra)
+        except NoSePudo as error:
+            print()
+            salir(f"No se pudo bajar: {error}\nRevisa que haya internet: con el teléfono conectado por USB y su conexión compartida basta.",
+                  f"The download failed: {error}\nCheck that there is internet: a phone connected by USB sharing its connection is enough.")
+        except mac.SinFirmware as error:
+            print()
+            salir(f"La descarga no trae el firmware ({error})", f"The download does not include the firmware ({error})")
+        print()
+        guardar(paquete)
+
+
+def guardar(paquete):
+    if mac.instalar(paquete) != 0:
+        salir("El Wi-Fi se quedó como estaba.", "The Wi-Fi was left as it was.")
+    for _ in range(20):
+        if any(Path("/sys/class/net").glob("*/wireless")):
+            print(f"  {Color.verde}✓{Color.fin} " + t("Listo: ya puedes conectarte a tu Wi-Fi desde la barra.", "Done: you can join your Wi-Fi from the taskbar."))
+            return
+        time.sleep(0.5)
+    print("  " + t("Quedó guardado. Reinicia para que el Wi-Fi lo tome.", "Saved. Restart so the Wi-Fi picks it up."))
+
+
+def ajustes():
+    faltan = mac.argumentos_que_faltan()
+    if not faltan:
+        print("  " + t("Esta Mac ya tiene sus ajustes de arranque.", "This Mac already has its boot settings."))
+        return
+    print("  " + t("Al siguiente reinicio, esta Mac arranca también con:", "From the next restart, this Mac also boots with:") + f"\n    {Color.cian}{' '.join(faltan)}{Color.fin}")
+    if subprocess.run(["pkexec", mac.AYUDANTE, "ajustes"]).returncode != 0:
+        salir("No se cambió nada.", "Nothing was changed.")
+
+
+def saludo():
+    """Al entrar, si a esta Mac le falta el Wi-Fi: cómo dárselo, con un botón que empieza."""
+    if not mac.hay_t2() or mac.tiene_firmware():
+        return
+    hecho = subprocess.run(
+        ["notify-send", "--app-name=Andromeda", "--icon=andromeda-logo", "--expire-time=0", "--wait",
+         f"--action=bajar={t('Traer el Wi-Fi', 'Get the Wi-Fi')}", t("A tu Mac le falta el Wi-Fi", "Your Mac is missing its Wi-Fi"),
+         t("Su firmware es de Apple y se baja de sus servidores. Conecta tu teléfono por USB, comparte su internet y dale al botón.",
+           "Its firmware belongs to Apple and comes from their servers. Connect your phone by USB, share its internet and press the button.")],
+        capture_output=True, text=True)
+    if hecho.stdout.strip() == "bajar":
+        subprocess.Popen(["konsole", "--hold", "-e", "/usr/bin/andromeda-mac", "wifi"], start_new_session=True)
+
+
+def main():
+    orden, *resto = [*(sys.argv[1:] or [""])]
+    orden = SINONIMOS.get(orden, orden)
+    if orden in ("ayuda", "-h", "--help"):
+        print(__doc__.split("SPDX")[0].rstrip())
+        return
+    if not mac.hay_t2():
+        if orden == "saludo":
+            return
+        salir("Esto es para las Mac con chip T2 (las Intel de 2018 a 2020), y este equipo no es una de ellas.",
+              "This is for Macs with a T2 chip (Intel, 2018 to 2020), and this computer is not one of them.")
+    match orden, resto:
+        case "", []:
+            ver()
+        case "wifi", []:
+            wifi()
+        case "wifi", [archivo]:
+            wifi(archivo)
+        case "ajustes", []:
+            ajustes()
+        case "saludo", []:
+            saludo()
+        case _:
+            salir("No conozco esa orden. Mira: andromeda mac ayuda", "I do not know that command. See: andromeda mac help", 2)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        print()
+        sys.exit(130)

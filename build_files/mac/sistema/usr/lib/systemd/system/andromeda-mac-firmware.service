@@ -1,0 +1,16 @@
+# Si en macOS se corrió mac/firmware-para-linux.sh, el firmware espera en la partición EFI y el
+# Wi-Fi queda listo desde el primer arranque. Si no está, no hace nada: lo dice el saludo.
+[Unit]
+Description=Firmware del Wi-Fi de la Mac (chip T2), si está en la partición EFI
+Documentation=https://github.com/andrefgv97/andromeda-linux#en-una-mac-con-chip-t2
+ConditionFirmware=|smbios-field(sys_vendor = "Apple Inc.")
+ConditionKernelCommandLine=|andromeda.mac=1
+ConditionPathExists=!/etc/andromeda/mac/firmware/brcm
+After=local-fs.target andromeda-mac.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/andromeda-mac-raiz firmware-del-disco
+
+[Install]
+WantedBy=multi-user.target

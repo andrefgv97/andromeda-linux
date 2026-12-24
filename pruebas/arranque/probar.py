@@ -497,6 +497,28 @@ def juzgar_proteccion(datos):
     return fallos, [], notas
 
 
+def juzgar_mac(datos):
+    """La Mac con chip T2: que en una PC no aparezca, y que en una Mac carguen todos sus controladores."""
+    fallos = []
+
+    def uno(clave):
+        return datos.get(clave, ["(nada)"])[-1]
+
+    def pide(condicion, texto):
+        if not condicion:
+            fallos.append(texto)
+
+    pide(uno("sin_mac") == "no 0", f"en un equipo que no es una Mac se movió algo de la Mac: {uno('sin_mac')}")
+    pide(uno("mac_escritorio") == "si", "con los controladores de la Mac no cargó el escritorio")
+    pide(re.fullmatch(r"faltan=\[\] temprano=8 active", uno("mac_modulos")), f"no cargaron todos los controladores de la Mac: {uno('mac_modulos')} · {uno('mac_quejas')}")
+    pide(uno("mac_quejas") == "", f"el núcleo se queja con los controladores de la Mac: {uno('mac_quejas')}")
+    pide(uno("mac_negados") == "", f"SELinux detuvo algo de la Mac: {uno('mac_negados')}")
+    sonido = " ".join(f"{lado}.t2-161-{cual}" for lado, cual in (("audio_effect", "mic"), ("audio_effect", "speakers"), ("effect_input", "mic"), ("effect_output", "speakers")))
+    pide(uno("mac_sonido") == sonido, f"PipeWire no armó el sonido de la Mac: {uno('mac_sonido')}")
+    pide(uno("mac_firmware") == "brcmfmac4364b3-pcie.apple,bali.bin brcmfmac4364b3-pcie.apple,bali.txt /etc/andromeda/mac/firmware", f"el firmware de la Mac no quedó en su lugar: {uno('mac_firmware')}")
+    return fallos, [], [f"en la Mac: {uno('mac_dice')} · {uno('mac_argumentos')} argumentos"]
+
+
 def juzgar_temas(datos):
     """Cambiar de tema y volver: que cambie todo, y que al regresar quede como estaba."""
     fallos = []
@@ -714,7 +736,7 @@ def main():
         maquina.apagar()
         disco.unlink(missing_ok=True)
 
-    fallos, avisos, notas = (sum(partes, []) for partes in zip(juzgar_cambio(datos, vieja, nueva), juzgar_boton(datos, inventada, nueva), juzgar_proteccion(datos), juzgar_temas(datos), juzgar(datos), strict=True))
+    fallos, avisos, notas = (sum(partes, []) for partes in zip(juzgar_cambio(datos, vieja, nueva), juzgar_boton(datos, inventada, nueva), juzgar_proteccion(datos), juzgar_temas(datos), juzgar_mac(datos), juzgar(datos), strict=True))
     if not fin:
         fallos.insert(0, "la máquina no terminó sus pruebas")
         print("── Final del puerto serie", flush=True)

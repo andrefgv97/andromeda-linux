@@ -1,0 +1,18 @@
+# Argumentos de arranque para una Mac con chip T2: los que usa KaiT2en en todas las que prueba.
+# Los pone el instalador si está en una de ellas, y «andromeda mac ajustes» en un sistema ya
+# instalado. Uno por renglón.
+
+# El T2 trabaja directo sobre la memoria: el traductor de direcciones encendido y transparente.
+intel_iommu=on
+iommu=pt
+# Suspender de verdad (S3), y despertar los aparatos uno por uno: varios cuelgan del T2.
+mem_sleep_default=deep
+pm_async=off
+# El reloj: el del T2, en lugar del de siempre.
+initcall_blacklist=cmos_init
+# Que lo que no se usa se duerma, para que rinda la batería.
+pcie_aspm=force
+pcie_aspm.policy=powersave
+pci=noaer
+amdgpu.aspm=1
+i915.enable_guc=2

@@ -1,0 +1,18 @@
+# Antes que udev: así los aparatos del T2 se quedan con su controlador, y no con el primero que pase.
+[Unit]
+Description=Controladores de la Mac (chip T2)
+Documentation=https://github.com/andrefgv97/andromeda-linux#en-una-mac-con-chip-t2
+DefaultDependencies=no
+ConditionFirmware=|smbios-field(sys_vendor = "Apple Inc.")
+ConditionKernelCommandLine=|andromeda.mac=1
+After=systemd-remount-fs.service
+Before=systemd-udev-trigger.service sysinit.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/andromeda-mac-controladores completo
+
+[Install]
+WantedBy=sysinit.target

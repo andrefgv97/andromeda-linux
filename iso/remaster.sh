@@ -5,7 +5,8 @@
 #   /work/container   la imagen del sistema, en formato OCI
 #   /work/ks.cfg      el kickstart ya rellenado
 #
-# Deja en /work la ISO terminada y el nombre del instalador de Fedora que usó.
+# Deja en /work la ISO terminada y el nombre del instalador de Fedora que usó. Con ISO_MAC=1, el
+# instalador también responde al teclado y al trackpad de una Mac con chip T2.
 set -euo pipefail
 
 : "${FEDORA_VERSION:?}" "${ISO_ARCH:?}" "${ISO_VOLID:?}" "${ISO_NAME:?}"
@@ -149,6 +150,35 @@ echo "andromeda.img: $(stat -c %s andromeda.img) bytes"
 rm -rf "${marca}"
 fin_grupo
 
+# Una Mac con chip T2 no tiene teclado ni trackpad para Linux sin sus controladores, y el instalador
+# de Fedora no los trae. Son los mismos de la imagen, hechos para el núcleo del instalador.
+base="${iso_base}"
+if [[ "${ISO_MAC:-0}" == 1 ]]; then
+    grupo "Teclado y trackpad de una Mac con chip T2"
+    dnf -y install --setopt=install_weak_deps=False file >/dev/null
+    osirrox -indev "${iso_base}" -extract /images/pxeboot/vmlinuz vmlinuz -extract /images/pxeboot/initrd.img initrd.img >/dev/null 2>&1 ||
+        falla "no encontré el núcleo del instalador"
+    chmod u+w vmlinuz initrd.img
+    nucleo="$(file -b vmlinuz | sed -n 's/.*version \([^ ]*\).*/\1/p')"
+    echo "núcleo del instalador: ${nucleo}"
+    dnf -y install --setopt=install_weak_deps=False gcc make elfutils-libelf-devel kmod "kernel-devel-${nucleo}" >/tmp/dnf.log 2>&1 || {
+        tail -n 20 /tmp/dnf.log
+        falla "no pude instalar las cabeceras del núcleo ${nucleo}"
+    }
+    bash /construccion/mac/compila.sh "/usr/src/kernels/${nucleo}" /tmp/controladores
+    bash /construccion/mac/injerta.sh initrd.img "${nucleo}" /tmp/controladores
+    base=instalador-mac.iso
+    rm -f "${base}"
+    # «replay» conserva las dos maneras de arrancar de la ISO original (como CD y como USB).
+    xorriso -indev "${iso_base}" -outdev "${base}" -boot_image any replay \
+        -map initrd.img /images/pxeboot/initrd.img -commit >/tmp/xorriso.log 2>&1 || {
+        tail -n 20 /tmp/xorriso.log
+        falla "no se pudo cambiar el arranque del instalador"
+    }
+    rm -f vmlinuz initrd.img "${iso_base}"
+    fin_grupo
+fi
+
 grupo "Armado de ${ISO_NAME}"
 rm -f "${ISO_NAME}"
 # El mkefiboot de lorax anterior a 45.5 pide ser root de verdad; ver el guion.
@@ -164,8 +194,8 @@ mkksiso --ks ks.cfg --add container --updates andromeda.img --volid "${ISO_VOLID
     --replace "Install Fedora ${v}" "Instalar Andromeda Linux" \
     --replace "Troubleshooting -->" "Solucion de problemas -->" \
     --replace "Rescue a Fedora system" "Rescatar un sistema instalado" \
-    "${iso_base}" "${ISO_NAME}"
-rm -f "${iso_base}" andromeda.img
+    "${base}" "${ISO_NAME}"
+rm -f "${base}" andromeda.img
 fin_grupo
 
 grupo "Comprobaciones"
@@ -177,6 +207,11 @@ osirrox -indev "${ISO_NAME}" \
     falla "a la ISO le falta el kickstart o la imagen"
 cmp -s ks.cfg "${revisar}/ks.cfg" || falla "el kickstart de la ISO no es el esperado"
 cmp -s container/index.json "${revisar}/index.json" || falla "la imagen de la ISO no es la esperada"
+
+if [[ "${ISO_MAC:-0}" == 1 ]]; then
+    osirrox -indev "${ISO_NAME}" -extract /images/pxeboot/initrd.img "${revisar}/initrd.img" >/dev/null 2>&1
+    grep -qa andromeda-mac-temprano.service "${revisar}/initrd.img" || falla "el arranque de la ISO no trae los controladores para Mac"
+fi
 
 # El menú de arranque (UEFI); si esta ISO lo guarda en otro sitio, el de BIOS.
 for menu in /EFI/BOOT/grub.cfg /boot/grub2/grub.cfg; do

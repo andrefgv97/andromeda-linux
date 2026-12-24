@@ -22,3 +22,18 @@ path = [
 ]
 SPDX-FileCopyrightText = "2026 Andromeda Phantom"
 SPDX-License-Identifier = "CC-BY-NC-4.0"
+
+# Los controladores para Mac con chip T2 y sus ajustes de sonido, de KaiT2en, tal cual
+# (build_files/mac/traer.sh). Los archivos que dicen su licencia en el encabezado mandan; los que
+# no, siguen la tabla de su LICENSING.md.
+[[annotations]]
+path = "build_files/mac/kait2en/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 André Eikmeyer y quienes aparecen en AUTHORS (KaiT2en)"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "build_files/mac/kait2en/modules/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 André Eikmeyer y quienes aparecen en AUTHORS (KaiT2en)"
+SPDX-License-Identifier = "GPL-2.0-only"

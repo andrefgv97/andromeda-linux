@@ -1,0 +1,15 @@
+# Solo corre dentro del initramfs, donde la injerta build_files/81-mac.sh.
+[Unit]
+Description=Teclado y trackpad de la Mac (chip T2)
+Documentation=https://github.com/andrefgv97/andromeda-linux#en-una-mac-con-chip-t2
+DefaultDependencies=no
+ConditionPathExists=/etc/initrd-release
+ConditionFirmware=|smbios-field(sys_vendor = "Apple Inc.")
+ConditionKernelCommandLine=|andromeda.mac=1
+Before=systemd-udevd.service systemd-udev-trigger.service initrd-switch-root.target
+Conflicts=initrd-switch-root.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/andromeda-mac-controladores temprano

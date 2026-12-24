@@ -648,3 +648,25 @@ if [[ -z "${ROOT}" ]]; then
     tor --verify-config -f /etc/tor/andromeda-phantom.torrc --DataDirectory "${datos_de_prueba}" || true
     getent passwd toranon || grep -rs toranon /usr/lib/sysusers.d/
 fi
+
+# La Mac con chip T2 (paso 81): va en la variante andromeda, y en las otras no queda ni rastro.
+if [[ "${IMAGE_NAME:-andromeda}" == andromeda ]]; then
+    for programa in andromeda-mac-raiz andromeda-mac; do
+        ruta="$(ls -d "${ROOT}"/usr/{bin,libexec}/"${programa}" 2>/dev/null)"
+        [[ -x "${ruta}" ]]
+        python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ruta}"
+    done
+    [[ -x "${ROOT}/usr/libexec/andromeda-mac-controladores" ]]
+    bash -n "${ROOT}/usr/libexec/andromeda-mac-controladores"
+    grep -q '<allow_active>auth_admin</allow_active>' "${ROOT}/usr/share/polkit-1/actions/org.andromedalinux.mac.policy"
+    [[ -s "${ROOT}/usr/share/licenses/andromeda-mac/LICENSING.md" ]]
+    if [[ -z "${ROOT}" ]]; then
+        systemd-analyze verify /usr/lib/systemd/system/andromeda-mac{,-temprano,-firmware}.service
+        command -v 7z >/dev/null
+        for plugin in bankstown lsp-plugins; do
+            compgen -G "/usr/lib64/lv2/${plugin}.lv2" >/dev/null
+        done
+    fi
+else
+    [[ ! -e "${ROOT}/usr/bin/andromeda-mac" ]]
+fi

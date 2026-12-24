@@ -5,6 +5,7 @@
 #
 #   vieja      lo publicado, recién instalado: carga el escritorio, se actualiza y se reinicia
 #   nueva      lo que se quiere publicar: aquí van todas las revisiones
+#   mac        la misma, creyendo que está en una Mac con chip T2: con sus controladores
 #   regreso    de vuelta a la versión anterior, que tiene que seguir funcionando
 #
 # (Sin versión anterior de la cual actualizar, empieza y termina en «nueva».)
@@ -133,6 +134,42 @@ if [[ ${fase} == regreso ]]; then
     dato regreso_versiones "$(versiones)"
     foto 9-regreso
     terminar
+fi
+
+# De vuelta a la versión anterior, si la hay; si no, hasta aquí.
+atras() {
+    if [[ -e ${casa}/actualizada ]]; then
+        rpm-ostree cleanup -p >/dev/null 2>&1     # lo que dejó pendiente «arreglar»
+        dato volver "$(bootc rollback 2>&1 | tail -n 1)"
+        seguir_en regreso
+    fi
+    terminar
+}
+
+# ── Como si fuera una Mac con chip T2 ────────────────────────────────────────
+# Aquí no hay T2, así que nadie estrena los controladores; pero tienen que abrir todos en este
+# núcleo, los del teclado desde el initramfs, y no estorbarle a nada.
+AJUSTE_MAC=/etc/pipewire/pipewire.conf.d/51-t2-dsp.conf
+if [[ ${fase} == mac ]]; then
+    sleep 15
+    nuestros="$(awk '{ print $2 }' "/usr/lib/modules/$(uname -r)/andromeda-mac/orden" | tr - _ | sort)"
+    puestos="$(cut -d' ' -f1 /proc/modules | sort)"
+    dato mac_modulos "faltan=[$(comm -23 <(echo "${nuestros}") <(echo "${puestos}") | paste -sd' ')] temprano=$(journalctl -b -q --no-pager -o cat -u andromeda-mac-temprano.service | grep -cE '^(t2|apple)') $(systemctl show -P ActiveState andromeda-mac.service)"
+    dato mac_quejas "$(journalctl -b -k -q --no-pager -o cat --grep='Unknown symbol|disagrees about version|BUG:|Oops' 2>/dev/null | head -n 4 | tr '\n' ' ')"
+    dato mac_negados "$(journalctl -b -q --no-pager -o cat --grep='avc:.*denied' 2>/dev/null | grep -E 'module_load|andromeda-mac|firmware_class|51-t2' | head -n 2 | tr '\n' ' ')"
+    # El sonido de una MacBook Pro de 16 pulgadas: PipeWire tiene que encontrar sus plugins y armarlo.
+    dato mac_sonido "$(como pw-dump 2>/dev/null | jq -r '[.[].info.props // {} | select((."node.name" // "") | test("t2-161")) | ."node.name"] | unique | join(" ")')"
+    # Un firmware inventado, como el que deja el guion de macOS en la partición EFI.
+    mkdir -p /run/fw/wifi/C-4364__s-B3
+    printf radio >/run/fw/wifi/C-4364__s-B3/bali.trx
+    printf 'a=1\n' >/run/fw/wifi/C-4364__s-B3/P-bali_M-HRPN_V-u__m-7.7.txt
+    tar -czf /boot/efi/andromeda-firmware.tar.gz -C /run/fw wifi
+    systemctl start andromeda-mac-firmware.service
+    dato mac_firmware "$(find /etc/andromeda/mac/firmware/brcm -type f -printf '%f ' | tr ' ' '\n' | sort | paste -sd' ') $(cat /sys/module/firmware_class/parameters/path)"
+    dato mac_dice "$(como andromeda-mac 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tr -s ' \n' ' ')"
+    dato mac_argumentos "$(/usr/libexec/andromeda-mac-raiz argumentos | wc -l)"
+    rm -f /boot/efi/andromeda-firmware.tar.gz "${AJUSTE_MAC}"
+    atras
 fi
 
 sleep 45
@@ -590,10 +627,18 @@ journalctl -b -q --no-pager -o cat --grep='avc: +denied' 2>/dev/null |
     sed -nE 's/.*denied +\{ ([^}]+) \} for +(pid=[0-9]+ )?(.*) scontext=[^:]*:[^:]*:([^: ]+)[^ ]* tcontext=[^:]*:[^:]*:([^: ]+)[^ ]* tclass=([a-z0-9_]+)( permissive=([01]))?.*/{ \1 } \4 → \5 : \6 \8 | \3/p' |
     sed -E 's/ (ino|dev)=[^ ]+//g; s/(audit\([^)]*\)|pid=[0-9]+)//g' | sort | uniq -c | sort -rn | head -n 40 | while read -r renglon; do dato selinux "${renglon:0:330}"; done
 
-# ── Y se puede volver atrás ──────────────────────────────────────────────────
-if [[ -e ${casa}/actualizada ]]; then
-    rpm-ostree cleanup -p >/dev/null 2>&1     # lo que dejó pendiente «arreglar»
-    dato volver "$(bootc rollback 2>&1 | tail -n 1)"
-    seguir_en regreso
+# En un equipo que no es una Mac, sus controladores ni se asoman.
+dato sin_mac "$(systemctl show -P ConditionResult andromeda-mac.service) $(cut -d' ' -f1 /proc/modules | grep -cE '^(t2|apple_t2|snd_apple_t2)')"
+if [[ -x /usr/libexec/andromeda-mac-controladores ]]; then
+    # Con una palabra más en la entrada con la que arrancó, y sin versión nueva de por medio, para que
+    # después se pueda volver atrás.
+    con="$(grep -o 'ostree=[^ ]*' /proc/cmdline)"
+    mount -o remount,rw /boot 2>/dev/null
+    grep -l -- "${con}" /boot/loader/entries/*.conf | xargs -r sed -i '/^options /s/$/ andromeda.mac=1/'
+    mkdir -p "${AJUSTE_MAC%/*}"
+    ln -sfn /usr/share/t2-dsp/pipewire/16_1.conf "${AJUSTE_MAC}"
+    seguir_en mac
 fi
-terminar
+
+# ── Y se puede volver atrás ──────────────────────────────────────────────────
+atras

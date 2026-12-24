@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Andromeda Linux: el firmware del Wi-Fi corre dentro del chip y los ajustes cambian el arranque,
+     así que piden la contraseña de un administrador. -->
+<policyconfig>
+  <vendor>Andromeda Linux</vendor>
+  <action id="org.andromedalinux.mac">
+    <description>Set up the Wi-Fi and the boot settings of a Mac with a T2 chip</description>
+    <description xml:lang="es">Preparar el Wi-Fi y el arranque de una Mac con chip T2</description>
+    <message>Authentication is required to set up this Mac</message>
+    <message xml:lang="es">Escribe tu contraseña para terminar de preparar esta Mac</message>
+    <icon_name>andromeda-logo</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/andromeda-mac-raiz</annotate>
+  </action>
+</policyconfig>

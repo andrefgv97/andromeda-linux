@@ -15,6 +15,7 @@ SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: Apache-2.0
 """
 
+import lzma
 import os
 import stat
 import sys
@@ -74,6 +75,14 @@ def abrir(datos):
             aqui += largo
         elif bytes(datos[aqui:aqui + 4]) == b"\x28\xb5\x2f\xfd":
             marco = zstd.ZstdDecompressor()
+            suelto = marco.decompress(datos[aqui:])
+            if not marco.eof:
+                raise ValueError("el cpio comprimido está cortado")
+            aqui = len(datos) - len(marco.unused_data)
+            yield memoryview(suelto)
+        elif bytes(datos[aqui:aqui + 6]) == b"\xfd7zXZ\0":
+            # El del instalador de Fedora.
+            marco = lzma.LZMADecompressor(lzma.FORMAT_XZ)
             suelto = marco.decompress(datos[aqui:])
             if not marco.eof:
                 raise ValueError("el cpio comprimido está cortado")

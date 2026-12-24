@@ -37,7 +37,7 @@ Cada variante tiene su ISO de instalación directa: se arranca desde ella, se el
 
 | ISO | Para |
 |---|---|
-| `andromeda-…-x86_64.iso` | Máquinas virtuales en una Mac Intel (Andromeda Capsule) o en una PC, y PCs con tarjeta AMD o Intel |
+| `andromeda-…-x86_64.iso` | Máquinas virtuales en una Mac Intel (Andromeda Capsule) o en una PC, PCs con tarjeta AMD o Intel, y [las Mac Intel de 2018 a 2020](#en-una-mac-con-chip-t2) |
 | `andromeda-nvidia-…-x86_64.iso` | PC con NVIDIA GTX 900 o 1000 (como la GTX 1060) |
 | `andromeda-arm-…-aarch64.iso` | Máquinas virtuales en una Mac con Apple Silicon (la Mac Studio) |
 
@@ -96,6 +96,28 @@ El núcleo de Bazzite va firmado con la llave de Universal Blue, que la PC todav
 3. *Reboot*.
 
 Si eliges *Continue boot* sin inscribirla, el sistema no arranca: apaga y enciende de nuevo para que la pantalla vuelva a salir, o desactiva el arranque seguro en la configuración de la PC. En máquinas virtuales y en la variante ARM esto no aparece.
+
+### En una Mac con chip T2
+
+Las Mac Intel de 2018 a 2020 llevan un segundo chip, el T2, y de él cuelgan el teclado, el trackpad, la Touch Bar, el sonido y la cámara. La variante `andromeda` trae los controladores para hablarle, y la ISO también: el instalador responde al teclado y al trackpad de la propia Mac. Son del proyecto [KaiT2en](https://kait2en.org), que los prueba en estos modelos: MacBook Air (2018 a 2020), MacBook Pro (2018 a 2020), iMac de 27 pulgadas de 2020 e iMac Pro. En cualquier otro equipo no se cargan.
+
+> **Falta probarla en una Mac de verdad.** En una máquina virtual ya se comprobó que todo carga, en el instalador y en el sistema, pero ahí no hay un T2 que conteste. Antes de empezar, haz una copia de tus cosas y ten a mano un teclado y un ratón USB.
+
+1. **En macOS, aparta el firmware del Wi-Fi.** Es de Apple y no puede venir con Andromeda, pero ya está en tu Mac. Abre Terminal y pega esto; copia esos archivos a la partición de arranque, donde Andromeda los encuentra sola:
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/andrefgv97/andromeda-linux/main/mac/firmware-para-linux.sh | bash
+   ```
+
+   Si vas a borrar macOS por completo, sáltate este paso: después se baja de Apple (abajo dice cómo).
+2. **Hazle lugar.** En Utilidad de Discos → *Particionar*, agrega una **partición** (no un volumen) de 60 GB o más, en formato ExFAT. Deja al menos 50 GB para macOS: de ahí salen las actualizaciones del T2.
+3. **Permite arrancar otro sistema.** Apaga, enciende con <kbd>Comando</kbd>+<kbd>R</kbd> y abre Utilidades → *Utilidad de Seguridad de Arranque*: **Sin seguridad** y **Permitir el arranque desde medios externos**.
+4. **Arranca desde la USB** con <kbd>Opción</kbd> apretada al encender y elige el disco naranja «EFI Boot». El instalador es el de siempre ([Instalar](#instalar)); en *Destino de la instalación* elige *Personalizada* y usa solo la partición que hiciste. **Si eliges el disco entero, se borra macOS.**
+5. Al terminar, enciende otra vez con <kbd>Opción</kbd> para elegir entre macOS y Andromeda.
+
+`andromeda mac` dice qué trabaja ya en tu Mac y qué le falta. **Si no tiene Wi-Fi**, conecta tu teléfono por USB, comparte su internet y escribe `andromeda mac wifi`: baja de los servidores de Apple la recuperación de macOS (unos 790 MB), comprueba que la firmó Apple, saca el firmware y borra lo demás. A Apple no le llega ni la serie ni el modelo de tu Mac.
+
+Hasta dónde llega: la Touch Bar muestra las teclas de función, o las de brillo y volumen, no controles de cada app; Touch ID no se usa, y qué tan bien duerme depende del modelo. El T2 pide además unos [ajustes de arranque](build_files/mac/sistema/usr/share/andromeda/mac/argumentos): el instalador los deja puestos, y si llegaste a Andromeda de otra forma, los pone `andromeda mac ajustes`.
 
 ## Probarla sin reinstalar
 
@@ -436,7 +458,8 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | Ruta | Qué es |
 |---|---|
 | `Containerfile` | Receta de la imagen: parte de Bazzite, corre los pasos de `build_files/` y publica el resultado en capas chicas (`partir.py`) |
-| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `42` saludo de la terminal, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `76` ventanas propias, `77` Despegue, `78` pantalla de arranque, `79` listas de Agujero Negro, `80` programas del estudio, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso. `partir.py` reparte lo construido en capas y comprueba que juntas sean lo mismo; `relevar.py`, al publicar, saca las capas de Bazzite que la nuestra reemplaza; `injertar.py` añade el tema al arranque; `listas.py` baja y compacta las listas de Agujero Negro (quedan en `listas/`, que no se sube) |
+| `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `42` saludo de la terminal, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `76` ventanas propias, `77` Despegue, `78` pantalla de arranque, `79` listas de Agujero Negro, `80` programas del estudio, `81` controladores para Mac con chip T2, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso. `partir.py` reparte lo construido en capas y comprueba que juntas sean lo mismo; `relevar.py`, al publicar, saca las capas de Bazzite que la nuestra reemplaza; `injertar.py` añade el tema al arranque; `listas.py` baja y compacta las listas de Agujero Negro (quedan en `listas/`, que no se sube). `forro/` y `mac/` tienen lo que se compila aparte: el forro de Archivos y los controladores para Mac (`mac/traer.sh` los actualiza) |
+| `mac/` | El guion que se corre en macOS, antes de instalar, para apartar el firmware del Wi-Fi |
 | `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo y las frases del arranque. `maquina.sh` prueba la Cuarentena completa, con los paquetes de juguete que hace `fabrica.py` (nunca con programas malos de verdad). `arranque/` instala en una máquina virtual la versión publicada, la actualiza a la nueva, revisa el escritorio, el Modo Estudio y «Actualizar ahora», y vuelve atrás (`arrancar.sh`). Las dos corren en los pull requests |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
@@ -459,10 +482,12 @@ Para compilar en un equipo con Linux y podman: `just build`, `just build androme
 - El Navegador Phantom es [Tor Browser](https://www.torproject.org/), del Proyecto Tor; la llave con la que se comprueba su firma viene de [torbrowser-launcher](https://gitlab.torproject.org/tpo/applications/torbrowser-launcher) (MIT). Andromeda Linux no está afiliada al Proyecto Tor.
 - Letras: [Syncopate](https://fonts.google.com/specimen/Syncopate) (Astigmatic, Apache 2.0), [Tomorrow](https://github.com/MonicaRizzolli/Tomorrow) (Tony de Marco y Monica Rizzolli, SIL OFL 1.1), [Permanent Marker](https://fonts.google.com/specimen/Permanent+Marker) (Font Diner, Apache 2.0) y [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime) (Alan Dague-Greene, SIL OFL 1.1), tomadas de google/fonts.
 - Las listas de Agujero Negro son las [DNS Blocklists de HaGeZi](https://github.com/hagezi/dns-blocklists) (GPL-3.0), compactadas por `build_files/listas.py`; su licencia va en `/usr/share/licenses/hagezi-dns-blocklists/`.
+- Los controladores para Mac con chip T2 y sus ajustes de sonido son de [KaiT2en](https://kait2en.org) (André Eikmeyer y colaboradores; GPL-2.0 los del núcleo, GPL-3.0-or-later lo demás), copiados en `build_files/mac/kait2en/`. Los nombres del firmware siguen el método de [Asahi Linux](https://github.com/AsahiLinux/asahi-installer) y [t2linux](https://wiki.t2linux.org) (MIT), y la descarga de Apple, el de [macrecovery](https://github.com/acidanthera/OpenCorePkg) (BSD). Andromeda Linux no está afiliada a KaiT2en ni a Apple.
 - La ISO usa el instalador de Fedora ([Anaconda](https://github.com/rhinstaller/anaconda)) y se arma con `mkksiso`, de [lorax](https://github.com/weldr/lorax).
 - Sudo en 3D: modelo de Andromeda Phantom hecho con [Tripo](https://www.tripo3d.ai/) (plan con uso comercial); plumas, trajes, esqueleto, animaciones y retratos hechos con [Blender](https://www.blender.org/).
 - Licencia: [Apache-2.0](LICENSE), salvo:
   - **Sudo Space Penguin**, la mascota oficial de Andromeda Linux: su imagen en 2D y 3D es [CC BY-NC 4.0](LICENSES/CC-BY-NC-4.0.txt). Se puede usar y modificar sin fines comerciales dando crédito; cualquier uso comercial necesita permiso. Detalles en [MASCOTA.md](MASCOTA.md).
   - Los archivos de Plasma que dicen GPL-2.0-or-later en su encabezado (widgets, fondos animados, tema y sus ayudantes): son [GPL-2.0-or-later](LICENSES/GPL-2.0-or-later.txt), como los de KDE.
+  - Lo de KaiT2en (`build_files/mac/kait2en/`), con la licencia de cada archivo; sus textos van en `/usr/share/licenses/andromeda-mac/`.
 
 Linux® es marca registrada de Linus Torvalds en EE. UU. y otros países.

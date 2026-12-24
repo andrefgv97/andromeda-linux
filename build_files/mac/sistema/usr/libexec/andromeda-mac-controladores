@@ -1,0 +1,85 @@
+#!/usr/bin/bash
+# andromeda-mac-controladores temprano|completo
+#
+# En las Mac Intel de 2018 a 2020, el teclado, el trackpad, la Touch Bar, el sonido y la cámara no
+# cuelgan de la computadora sino de otro chip, el T2. Linux todavía no trae con qué hablarle; estos
+# controladores, del proyecto KaiT2en, sí. Aquí se cargan, y solo en una de esas Mac: en cualquier
+# otro equipo no se tocan, y ni siquiera aparecen en los índices del núcleo.
+#
+#   temprano   desde el initramfs, antes de pedir la contraseña del disco: lo que hace falta para
+#              escribirla
+#   completo   ya con el sistema: lo demás, el sonido a la medida de cada modelo y el firmware del
+#              Wi-Fi
+#
+# Con «andromeda.mac=1» en los argumentos de arranque lo hace aunque no haya T2; es para las pruebas.
+#
+# SPDX-FileCopyrightText: 2026 Andromeda Linux
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -u
+
+cuando="${1:?temprano o completo}"
+raiz="${ANDROMEDA_MAC_RAIZ:-}"              # las pruebas usan una de mentira
+read -r nucleo <"${raiz}/proc/sys/kernel/osrelease"
+carpeta="${raiz}/usr/lib/modules/${nucleo}/andromeda-mac"
+
+hay_t2() {
+    local renglon aparato fabricante modelo
+    read -r renglon <"${raiz}/proc/cmdline"
+    [[ " ${renglon} " == *" andromeda.mac=1 "* ]] && return 0
+    for aparato in "${raiz}"/sys/bus/pci/devices/*; do
+        [[ -r "${aparato}/device" ]] || continue
+        read -r fabricante <"${aparato}/vendor"
+        read -r modelo <"${aparato}/device"
+        [[ "${fabricante}:${modelo}" == 0x106b:0x1801 ]] && return 0
+    done
+    return 1
+}
+
+if ! hay_t2; then
+    echo "No hay chip T2: no hace falta nada."
+    exit 0
+fi
+if [[ ! -f "${carpeta}/orden" ]]; then
+    echo "Este núcleo no trae los controladores para Mac (${carpeta})" >&2
+    exit 1
+fi
+
+# Los que trae el núcleo para estos mismos aparatos, o para los de otras Mac: hacen menos y se les
+# adelantarían. /run se conserva al pasar del initramfs al sistema.
+mkdir -p "${raiz}/run/modprobe.d"
+printf 'blacklist %s\n' acpi_tad applesmc macsmc hid_apple hid_appletb_bl hid_appletb_kbd appletbdrm \
+    apple_bce apple_mfi_fastcharge apple_gmux sbs >"${raiz}/run/modprobe.d/andromeda-mac.conf"
+
+fallas=0
+while read -r etapa nombre pide; do
+    [[ "${cuando}" == completo || "${etapa}" == "${cuando}" ]] || continue
+    [[ -d "${raiz}/sys/module/${nombre//-/_}" ]] && continue
+    for otro in ${pide}; do
+        modprobe -q "${otro}" || echo "${nombre} pide ${otro} y no se pudo cargar" >&2
+    done
+    if insmod "${carpeta}/${nombre}.ko"; then
+        echo "${nombre}"
+    else
+        fallas=$((fallas + 1))
+    fi
+done <"${carpeta}/orden"
+
+if [[ "${cuando}" == completo ]]; then
+    # macOS ecualiza y cuida las bocinas de cada modelo a su manera; este ajuste hace lo mismo, y
+    # PipeWire lo lee de aquí. Si pusiste otro archivo en su lugar, se respeta.
+    ajuste="${raiz}/etc/pipewire/pipewire.conf.d/51-t2-dsp.conf"
+    de_fabrica=/usr/share/t2-dsp
+    modelo=""
+    [[ -r "${raiz}/sys/class/dmi/id/product_name" ]] && read -r modelo <"${raiz}/sys/class/dmi/id/product_name"
+    perfil="$(jq -r --arg m "${modelo}" '.[$m] // empty' "${raiz}${de_fabrica}/models.json")"
+    if [[ -n "${perfil}" && -f "${raiz}${de_fabrica}/pipewire/${perfil}.conf" ]] &&
+        [[ ! -e "${ajuste}" && ! -L "${ajuste}" || "$(readlink "${ajuste}")" == "${de_fabrica}"/* ]]; then
+        mkdir -p "${ajuste%/*}"
+        ln -sfn "${de_fabrica}/pipewire/${perfil}.conf" "${ajuste}"
+    fi
+    # El firmware del Wi-Fi es de Apple y no viene con el sistema: «andromeda mac wifi» lo guarda aquí.
+    if [[ -d "${raiz}/etc/andromeda/mac/firmware" ]]; then
+        printf '%s' /etc/andromeda/mac/firmware >"${raiz}/sys/module/firmware_class/parameters/path"
+    fi
+fi
+exit "$((fallas > 0))"
