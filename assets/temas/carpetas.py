@@ -285,6 +285,8 @@ class Carpetas:
     """Las de un tema: cambia el material, la costura y el herraje."""
     id, nombre, color = "", "", "#6a4128"
     metal = ("#fdf0cc", "#d6b06a", "#7a5724")
+    color_cesto = None                               # la papelera, si no es del color de las carpetas
+    luz = ((0, BLANCO, .17), (.4, BLANCO, .03), (1, NEGRO, .24))        # la que cae sobre el frente
 
     def material(self, color):
         """La textura del frente, de color `color` (un arreglo de 0 a 1), y cuántos pixeles mide un punto de ícono de 64."""
@@ -347,7 +349,7 @@ class Carpetas:
     def frente(self, h, color, chico):
         self.forma_frente(h)
         h.llena(self.tela(h, color, 3, 20), True)
-        h.llena(h.lineal(0, 20, 0, 55, (0, BLANCO, .17), (.4, BLANCO, .03), (1, NEGRO, .24)), True)
+        h.llena(h.lineal(0, 20, 0, 55, *self.luz), True)
         h.traza(h.color(m_mezcla(color, NEGRO, .72), .95), .8 if not chico else 1.1)
         h.c.save()                                   # luz en el canto de arriba
         self.forma_frente(h, .7)
@@ -425,11 +427,11 @@ class Carpetas:
     def interior(self, h):
         """El hueco oscuro de la boca."""
         self.elipse(h, *self.BOCA)
-        h.llena(h.lineal(0, self.BOCA[1] - 5, 0, self.BOCA[1] + 5, (0, m_mezcla(self.color, NEGRO, .82)), (1, m_mezcla(self.color, NEGRO, .55))))
+        h.llena(h.lineal(0, self.BOCA[1] - 5, 0, self.BOCA[1] + 5, (0, m_mezcla(self.color_cesto or self.color, NEGRO, .82)), (1, m_mezcla(self.color_cesto or self.color, NEGRO, .55))))
 
     def cesto(self, h, chico):
         """El cuerpo del cesto, con el material de las carpetas."""
-        a, d = self.material(self.color)
+        a, d = self.material(self.color_cesto or self.color)
         self.forma_cesto(h)
         h.llena(h.textura(a, 12, 14, d * 1.5), True)     # más fino que en las carpetas
         self.volumen(h)
@@ -519,7 +521,10 @@ def guarda(ruta, h):
 
 
 class Lino(Carpetas):
-    id, nombre, color = "lino", "Lino", "#94603a"
+    """Del cuero del marco de la ventana. Un punto más oscuro que «cabeza», el color del tema: con la costura y el latón encima, el ojo los ve iguales."""
+    id, nombre, color = "lino", "Lino", "#472a1a"
+    color_cesto = "#94603a"
+    luz = ((0, "#ffc890", .10), (.4, "#ffc890", .01), (1, NEGRO, .26))
 
     def __init__(self):
         super().__init__()
@@ -546,7 +551,10 @@ class Lino(Carpetas):
 
     def frente(self, h, color, chico):
         super().frente(h, color, chico)
-        if chico:
+        if chico:                                    # la costura no cabe: un filo de un pixel, para que no se pierda sobre el cuero
+            px = 1 / h.e
+            self.forma_frente(h, px)
+            h.traza(h.color("#e8cfa2", .34), px)
             return
         # La costura, puntada por puntada.
         c = h.c
