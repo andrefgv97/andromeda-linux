@@ -114,9 +114,10 @@ def _wifi(archivos):
 
 
 def _bluetooth(archivos):
+    """Solo el del BCM4377. En las otras Mac con T2, el chip de Bluetooth trae el suyo adentro."""
     for ruta, contenido in archivos:
         partes = ruta.stem.split("_")
-        chip = re.fullmatch(r"BCM(43[0-9]{2})([A-Z][0-9])", partes[0], re.I)
+        chip = re.fullmatch(r"BCM(4377)([A-Z][0-9])", partes[0], re.I)
         if ruta.suffix not in (".bin", ".ptb") or not chip or "PCIE" not in partes or "DEV" in partes:
             continue
         resto = partes[partes.index("PCIE") + 1:]
@@ -130,25 +131,35 @@ def _bluetooth(archivos):
                f"{f'-{fabricante}' if fabricante else ''}{ruta.suffix}"), contenido
 
 
+def _sirve(ruta):
+    return ruta.parent.name in CHIPS or "bluetooth" in ruta.parts or NOMBRE_BUENO.fullmatch(ruta.name)
+
+
 def de_carpeta(carpeta):
-    """[(ruta, contenido)] del firmware de una carpeta «firmware» de macOS."""
-    carpeta = Path(carpeta)
+    """[(ruta, contenido)] del firmware de una carpeta «firmware» de macOS.
+
+    Varios son enlaces a otro de la misma carpeta: se siguen, mientras no se salgan de ella.
+    """
+    carpeta = Path(carpeta).resolve()
     for ruta in sorted(carpeta.rglob("*")):
-        if ruta.is_file() and not ruta.is_symlink() and ruta.stat().st_size <= TOPE and \
-                (ruta.parent.name in CHIPS or "bluetooth" in ruta.parts):
-            yield PurePosixPath(ruta.relative_to(carpeta)), ruta.read_bytes()
+        corta = PurePosixPath(ruta.relative_to(carpeta))
+        if _sirve(corta) and ruta.is_file() and ruta.resolve().is_relative_to(carpeta) and ruta.stat().st_size <= TOPE:
+            yield corta, ruta.read_bytes()
 
 
 def de_archivo(archivo):
     """Lo mismo, de un .tar o .tar.gz. Solo se leen los archivos: nada se desempaca en el disco."""
     try:
         with tarfile.open(archivo) as tar:
-            for ficha in tar:
+            # Todas las fichas primero: un enlace puede ir antes que el archivo al que lleva.
+            for ficha in tar.getmembers():
                 ruta = PurePosixPath(ficha.name)
-                if ficha.isreg() and ficha.size <= TOPE and (ruta.parent.name in CHIPS or "bluetooth" in ruta.parts
-                                                             or NOMBRE_BUENO.fullmatch(ruta.name)):
-                    yield ruta, tar.extractfile(ficha).read()
-    except (tarfile.TarError, EOFError, OSError) as error:
+                if not _sirve(ruta) or not (ficha.isreg() or ficha.issym() or ficha.islnk()):
+                    continue
+                contenido = tar.extractfile(ficha).read(TOPE + 1)
+                if len(contenido) <= TOPE:
+                    yield ruta, contenido
+    except (tarfile.TarError, EOFError, OSError, KeyError, AttributeError) as error:
         raise SinFirmware(str(error)) from error
 
 
