@@ -6,6 +6,8 @@
 # IMAGEN es la que se acaba de construir, en el podman de quien lo corre. Con PUBLICADA (por
 # ejemplo ghcr.io/andrefgv97/andromeda:testing) la máquina instala esa y se actualiza a IMAGEN,
 # que es como le llega a la gente; sin ella, instala IMAGEN directo.
+# Todo va firmado con una llave de mentira, hecha para la ocasión, y la máquina solo acepta lo firmado
+# con ella: así el camino de la firma está probado, haya o no una llave de verdad (keys/cosign.pub).
 # Necesita podman, skopeo, curl, nc, sudo y lo que pide probar.py.
 set -euo pipefail
 
@@ -33,7 +35,13 @@ for _ in {1..50}; do
     sleep 0.2
 done
 
-argumentos=("${carpeta}" --destino "${destino}")
+# La misma versión de cosign que firma al publicar (build.yml).
+cosign="${carpeta}/cosign"
+curl -fsSL --retry 4 -o "${cosign}" https://github.com/sigstore/cosign/releases/download/v3.1.5/cosign-linux-amd64
+echo "912502def4baf810eaf36b210a4f51e1da214f9f6d664e2a9a2154cfc67ee0d6  ${cosign}" | sha256sum --check --quiet
+chmod 755 "${cosign}"
+
+argumentos=("${carpeta}" --destino "${destino}" --cosign "${cosign}")
 if [[ -n "${publicada}" ]]; then
     # Copiada tal cual: sus capas conservan su huella, y las que comparten las dos versiones no
     # se suben ni se bajan otra vez. Así, lo que descarga la máquina es lo que descargaría un equipo.

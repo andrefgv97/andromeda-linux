@@ -12,7 +12,8 @@ muere de golpe, que Guitarix y Ardour abran, que «¿Por qué no suena?» encuen
 se corta, que el Modo Escenario ponga la letra y los visuales y calle todo lo demás, que el dock
 reconozca las ventanas propias, que la terminal salude y que el botón «Actualizar ahora» traiga una
 versión inventada, con los permisos de una cuenta normal. La máquina tiene UEFI y una tarjeta de
-audio con entrada y salida (muda); de la red solo ve el registro con las dos versiones.
+audio con entrada y salida (muda); de la red solo ve el registro con las dos versiones, y con
+--cosign solo acepta las que van firmadas: una que nadie firmó tiene que rechazarla.
 
 Las imágenes no se tocan: lo que la prueba necesita por dentro (pruebas/arranque/equipo) se escribe
 en el disco ya instalado, donde van las cosas de cada equipo.
@@ -39,6 +40,7 @@ import socket
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 import urllib.parse
 import urllib.request
@@ -134,6 +136,35 @@ class Version:
         return self.letreros.get(base) is not None and self.letreros.get(base) == otra.letreros.get(base)
 
 
+# ── La firma ─────────────────────────────────────────────────────────────────
+class Firma:
+    """Una llave de mentira, solo para esta prueba. Con ella se firma como al publicar (build.yml)."""
+
+    def __init__(self, cosign, carpeta, destino):
+        self.cosign, self.nombre = cosign.resolve(), destino.rsplit(":", 1)[0]
+        self.carpeta = Path(tempfile.mkdtemp(prefix="firma-", dir=carpeta))
+        corre(self.cosign, "generate-key-pair", cwd=self.carpeta, env={**os.environ, "COSIGN_PASSWORD": ""})
+
+    def firmar(self, version):
+        # Aquí la imagen está en el registro de al lado, pero se firma con el nombre que la máquina conoce. Y no
+        # se apunta en el registro público de Sigstore: es de mentira.
+        corre(self.cosign, "sign", "-y", "--new-bundle-format=false", "--use-signing-config=false", "--tlog-upload=false", "--allow-insecure-registry",
+              "--sign-container-identity", self.nombre, "--key", self.carpeta / "cosign.key", f"{REGISTRO}/{version.repo}@{version.huella}",
+              env={**os.environ, "COSIGN_PASSWORD": ""})
+
+    def exigir(self, etc):
+        """El paso 30 de la compilación, con esta llave, sobre el equipo ya instalado: desde ahora solo acepta lo firmado con ella."""
+        contexto = self.carpeta / "contexto"
+        (contexto / "keys").mkdir(parents=True)
+        shutil.copy(self.carpeta / "cosign.pub", contexto / "keys")
+        shutil.copy(REPO / "build_files/lib.sh", contexto)
+        corre("bash", REPO / "build_files/30-signing.sh", env={**os.environ, "CTX": str(contexto), "ROOT": str(etc.parent), "IMAGE_REGISTRY": self.nombre.rsplit("/", 1)[0]})
+        etiquetar(etc / "pki/containers/andromeda.pub", "cert_t")
+        etiquetar(etc / "containers/registries.d/andromeda.yaml", "etc_t")
+        # Las firmas viven junto a la imagen, y la imagen, en el registro de al lado.
+        escribir(etc / "containers/registries.d/99-prueba.yaml", f"docker:\n  {POR_DENTRO}:\n    use-sigstore-attachments: true\n", "etc_t")
+
+
 # ── El disco ─────────────────────────────────────────────────────────────────
 def instalar(repo, etiqueta, destino, carpeta):
     """Lo mismo que hace un equipo de verdad: bootc instala la imagen en un disco vacío."""
@@ -191,7 +222,7 @@ def etiquetar(ruta, etiqueta):
     os.setxattr(ruta, "security.selinux", f"system_u:object_r:{etiqueta}:s0\0".encode(), follow_symlinks=False)
 
 
-def preparar_equipo(disco, destino, fase):
+def preparar_equipo(disco, destino, fase, firma=None):
     """Lo que la prueba necesita por dentro, donde van las cosas de cada equipo: /etc y /var."""
     with abierto(disco) as raiz:
         etc = next((raiz / "ostree/deploy/default/deploy").glob("*.0/etc"))
@@ -218,6 +249,8 @@ def preparar_equipo(disco, destino, fase):
         servidor = destino.rsplit("/", 1)[0]
         escribir(etc / "containers/registries.conf.d/99-prueba.conf",
                  f'[[registry]]\nprefix = "{servidor}"\nlocation = "{POR_DENTRO}/{servidor.split("/", 1)[1]}"\ninsecure = true\n', "etc_t")
+        if firma:
+            firma.exigir(etc)
         # Sin internet, la pregunta «¿hay internet?» diría que no y la actualización ni empezaría.
         escribir(etc / "NetworkManager/conf.d/99-prueba.conf", "[connectivity]\nenabled=false\n", "NetworkManager_etc_t")
         casa = var / "lib/andromeda-prueba"
@@ -236,6 +269,8 @@ def preparar_equipo(disco, destino, fase):
         etiquetar(consola, "systemd_unit_file_t")
         shutil.copytree(AQUI / "org.prueba.tareas", casa / "share/plasma/plasmoids/org.prueba.tareas")
         (casa / "fase").write_text(f"{fase}\n")
+        if firma:
+            (casa / "con-firma").touch()
         for ruta in (casa, *casa.rglob("*")):
             if ruta.suffix != ".sh":
                 etiquetar(ruta, "var_lib_t")
@@ -434,6 +469,16 @@ def juzgar_cambio(datos, vieja, nueva):
     if nueva.misma_base(vieja) and capas > 120:
         avisos.append(f"con la misma base, actualizar debería bajar menos de {capas:.0f} MB: ¿cambió algún paquete, o una capa dejó de salir idéntica? Cambian: {', '.join(f'{p / 1e6:.1f}' for p in nueva.cambian(vieja))} MB")
     return fallos, avisos, notas
+
+
+def juzgar_firma(datos, firma):
+    """Una versión que nadie firmó no entra, y se dice por qué. Que las firmadas sí entran lo prueba todo lo demás."""
+    debe = 'sigstoreSigned ["fallo","firma"]'
+    if not firma:
+        return [], ["sin --cosign: el camino de la firma no se probó"], []
+    if datos.get("firma", [""])[-1] != debe:
+        return [f"una versión sin firma: «{datos.get('firma')}» y debía ser «{debe}» · {datos.get('firma_registro')}"], [], []
+    return [], [], ["las versiones firmadas entran; la que nadie firmó, no"]
 
 
 def juzgar_boton(datos, inventada, nueva):
@@ -716,6 +761,7 @@ def main():
     entrada.add_argument("carpeta", type=Path, help="donde deja los retratos y el resultado")
     entrada.add_argument("--destino", default="ghcr.io/andrefgv97/andromeda:testing", help="el nombre con que queda instalada, y de donde se actualiza")
     entrada.add_argument("--actualizar", action="store_true", help="instala la etiqueta «vieja» del registro local y se actualiza a la «nueva»")
+    entrada.add_argument("--cosign", type=Path, help="el programa cosign: todo va firmado con una llave de mentira y la máquina solo acepta eso")
     pedido = entrada.parse_args()
     carpeta = pedido.carpeta.resolve()
     carpeta.mkdir(parents=True, exist_ok=True)
@@ -725,11 +771,16 @@ def main():
     print(f"   nueva: {nueva.huella} {nueva.letreros.get('org.opencontainers.image.version')}", flush=True)
     if vieja:
         print(f"   vieja: {vieja.huella} {vieja.letreros.get('org.opencontainers.image.version')}", flush=True)
+    firma = Firma(pedido.cosign, carpeta, pedido.destino) if pedido.cosign else None
     disco = instalar(repo, "vieja" if vieja else "nueva", pedido.destino, carpeta)
-    preparar_equipo(disco, pedido.destino, "vieja" if vieja else "nueva")
+    preparar_equipo(disco, pedido.destino, "vieja" if vieja else "nueva", firma)
     # Ya instalada la anterior, el canal pasa a tener la nueva: lo que encontrará al actualizarse.
     nueva.etiquetar(etiqueta)
     inventada = nueva.inventar("inventada", "99.20270101", 120, "Una cosa inventada")
+    if firma:
+        firma.firmar(nueva)
+        firma.firmar(inventada)
+        intrusa = nueva.inventar("intrusa", "99.20261231", 1, "Una que nadie firmó")
 
     datos, luz, fin = {}, None, False
     arranque = PantallaDeArranque()
@@ -750,7 +801,7 @@ def main():
             corte = nuevo.rfind("\n") + 1
             leido = leido_antes + corte
             for renglon in nuevo[:corte].splitlines():
-                m = re.search(r"ANDROMEDA (dato|foto|luz|tecla|clic|memoria|pulsa|publica|fin|fase|reinicio) ?(.*)", renglon.rstrip())
+                m = re.search(r"ANDROMEDA (dato|foto|luz|tecla|clic|memoria|pulsa|publica|intrusa|fin|fase|reinicio) ?(.*)", renglon.rstrip())
                 if not m:
                     continue
                 que, resto = m.groups()
@@ -774,6 +825,9 @@ def main():
                     maquina.memoria(resto.strip())
                 elif que == "pulsa":
                     maquina.pulsa(*resto.split())
+                elif que == "intrusa" and firma:
+                    intrusa.etiquetar(etiqueta)
+                    print(f"   el canal tiene ahora una sin firma: {intrusa.huella}", flush=True)
                 elif que == "publica":
                     inventada.etiquetar(etiqueta)
                     print(f"   el canal tiene ahora la {inventada.letreros['org.opencontainers.image.version']}: {inventada.huella}", flush=True)
@@ -797,7 +851,7 @@ def main():
         maquina.apagar()
         disco.unlink(missing_ok=True)
 
-    fallos, avisos, notas = (sum(partes, []) for partes in zip(juzgar_cambio(datos, vieja, nueva), juzgar_boton(datos, inventada, nueva), juzgar_proteccion(datos), juzgar_temas(datos), juzgar_mac(datos), juzgar(datos), strict=True))
+    fallos, avisos, notas = (sum(partes, []) for partes in zip(juzgar_cambio(datos, vieja, nueva), juzgar_firma(datos, firma), juzgar_boton(datos, inventada, nueva), juzgar_proteccion(datos), juzgar_temas(datos), juzgar_mac(datos), juzgar(datos), strict=True))
     if not fin:
         fallos.insert(0, "la máquina no terminó sus pruebas")
         print("── Final del puerto serie", flush=True)

@@ -19,6 +19,7 @@
 #   ANDROMEDA pulsa TECLA…          pide que se aprieten esas teclas, una por una
 #   ANDROMEDA memoria mete|saca     pide que se conecte o se quite una memoria USB
 #   ANDROMEDA publica               pide que el canal tenga una versión más nueva (inventada)
+#   ANDROMEDA intrusa               pide que el canal tenga una versión que nadie firmó
 #   ANDROMEDA fase NOMBRE           se reinicia para seguir con la fase NOMBRE
 #   ANDROMEDA fin                   terminó
 set -uo pipefail
@@ -1039,6 +1040,22 @@ fase_va() { jq -r '.fase' /run/andromeda/actualizar.json 2>/dev/null; }
 va_en() { [[ "$(fase_va)" =~ ^($1)$ ]]; }
 # Quien no está frente al equipo (aquí, otra cuenta sin sesión en pantalla) no lo puede encender.
 dato boton_ajeno "$(runuser -u nobody -- env LANG=es_MX.UTF-8 andromeda-actualizar ya --json 2>/dev/null | jq -r '.motivo')"
+# Una versión que nadie firmó: no entra, y se dice por qué.
+if [[ -e /var/lib/andromeda-prueba/con-firma ]]; then
+    di intrusa
+    sleep 4
+    systemctl start --no-block andromeda-actualizar.service
+    sleep 3
+    espera 180 va_en 'lista|fallo|al-dia'
+    pide_firma="$(jq -r '[.transports.docker | to_entries[] | select(.key | endswith("/andromeda")) | .value[0].type] | join(",")' /etc/containers/policy.json)"
+    dato firma "${pide_firma} $(jq -c '[.fase, .motivo]' /run/andromeda/actualizar.json) $(versiones | jq -r '.[1]')"
+    dato firma_registro "$(journalctl -b -q --no-pager -o cat -u andromeda-actualizar.service | tail -n 4 | tr '\n' ' ' | head -c 700)"
+    en_sesion /usr/libexec/andromeda-ventana actualizar
+    sleep 14
+    foto 8a0-actualizar-sin-firma
+    pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-actualizar'
+    sleep 2
+fi
 di publica
 sleep 4
 dato boton_busca "$(boton buscar | jq -c '{hay, lista, version, baja, novedades}')"
