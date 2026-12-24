@@ -129,8 +129,8 @@ def devolver(paquete):
         hecho = herramienta and temas._corre(herramienta, valor)
         if not hecho or hecho.returncode:  # las que no tienen herramienta, y la que la suya no haya podido poner
             temas._escribir(archivo, grupo, clave, valor)
-    # Para que lo estrenen las apps abiertas: los colores (0), la letra (1) y el estilo (2).
-    for que in ("0", "1", "2"):
+    # Para que lo estrenen las apps abiertas: los colores (0) y el estilo (2); la letra va por su cuenta.
+    for que in ("0", "2"):
         temas._corre("busctl", "--user", "--no-pager", "emit", "/KGlobalSettings", "org.kde.KGlobalSettings", "notifyChange", "ii", que, "0")
     temas._corre("busctl", "--user", "--no-pager", "emit", "/KDEPlatformTheme", "org.kde.KDEPlatformTheme", "refreshFonts")
     temas._corre("busctl", "--user", "--no-pager", "call", "org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure")
