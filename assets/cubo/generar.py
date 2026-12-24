@@ -22,6 +22,14 @@ Juegos, la cara 6: una pared de teles de tubo, de noche.
   repisa, letrero, penumbra, rosa
   prende, canal, elige   sus sonidos
 
+Phantom, la cara 4: un teatro vacío y a oscuras, que se alumbra en vivo (sombras/fantasma/noche.frag).
+Por eso sus cosas salen en dos imágenes, sin luz: su color, y con «-r» su relieve (ver objetos.c).
+
+  puerta, pizarra, lampara, borla, mirilla, letrero, cristal-…, dado, cerrojos    las cosas del foro
+  sudo          Sudo debajo de su sábana: la imagen es de assets/sudo3d/escenas.py; aquí sale su relieve
+  grano         pelusa, nubes y fibra: lo que usan el telón, el muro y el tablado; se repite
+  cierra, abre, cordon, foco, polvo, asoma    sus sonidos
+
 Papel, la cara 5: una mesa de madera con la luz de una lámpara, una hoja y lo que hay alrededor.
 
   mesa          los tablones, con sus vetas, sus nudos y la luz que llega de arriba a la izquierda
@@ -99,12 +107,13 @@ def guardar(a, ruta, calidad=90):
 
 
 def objeto(nombre, ancho, alto, muestras=4):
-    """Un objeto de objetos.c, en RGBA de 0 a 1."""
+    """Un objeto de objetos.c, en RGBA de 0 a 1. Con «relieve:» son dos imágenes: su color y su relieve."""
     with tempfile.TemporaryDirectory() as carpeta:
         programa = Path(carpeta) / "objetos"
         subprocess.run(["gcc", "-O3", "-march=native", "-ffast-math", "-fopenmp", "-o", programa, AQUI / "objetos.c", "-lm"], check=True)
         crudo = subprocess.run([programa, nombre, str(ancho), str(alto), str(muestras)], check=True, capture_output=True).stdout
-    return np.frombuffer(crudo, np.uint16).reshape(alto, ancho, 4).astype(np.float32) / 65535
+    cuantas = (2,) if nombre.startswith("relieve:") else ()
+    return np.frombuffer(crudo, np.uint16).reshape(*cuantas, alto, ancho, 4).astype(np.float32) / 65535
 
 
 # ── La mesa ──────────────────────────────────────────────────────────────────
@@ -711,7 +720,7 @@ def repisa():
 
 
 def letrero():
-    """La plaquita de latón, para estirarla: los tornillos van en las puntas."""
+    """La plaquita de laton, para estirarla: los tornillos van en las puntas."""
     w, h, m, r = 300, 100, 14, 7
     y, x = np.mgrid[0:h, 0:w].astype(np.float32) + 0.5
     qx, qy = np.abs(x - w / 2) - (w / 2 - m - r), np.abs(y - h / 2) - (h / 2 - m - r)
@@ -770,6 +779,53 @@ def neon():
 
 
 tasa = 48000
+
+
+# ── El teatro de Phantom ─────────────────────────────────────────────────────
+FANTASMA = CARAS / "fantasma/imagenes"
+
+
+def en_dos(nombre, par, calidad=88):
+    """El color y el relieve. En el relieve, un color de más o de menos es otra inclinación: va con más cuidado."""
+    guardar(par[0], FANTASMA / f"{nombre}.webp", calidad)
+    # Donde no hay nada, lo mismo que en la orilla: al achicarla no se mete un filo que no existe.
+    relieve, hay = par[1].copy(), par[1][..., 3] > 0.02
+    lejos = cv2.distanceTransformWithLabels((~hay).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)[1]
+    vecinos = np.zeros((lejos.max() + 1, 3), np.float32)
+    vecinos[lejos[hay]] = relieve[hay][:, :3]
+    relieve[..., :3] = np.where(hay[..., None], relieve[..., :3], vecinos[lejos])
+    guardar(relieve, FANTASMA / f"{nombre}-r.webp", calidad + 5)
+
+
+def teatro():
+    """Las cosas del foro, al doble de su tamaño: 200 pixeles por cada cien unidades."""
+    for nombre, ancho, alto in (("puerta", 740, 1480), ("pizarra", 740, 1180), ("lampara", 300, 1130), ("borla", 132, 880), ("mirilla", 240, 240), ("letrero", 560, 220), ("dado", 280, 280)):
+        en_dos(nombre, objeto(f"relieve:{nombre}", ancho, alto, 3))
+    for nombre, cual in (("luna", "b59dff"), ("vela", "ff9d33"), ("neon", "1fd6f5")):
+        en_dos(f"cristal-{nombre}", objeto(f"relieve:cristal:{cual}", 180, 200, 4))
+    # El cerrojo, en ocho cuadros: de la tapa puesta a la tapa de lado.
+    en_dos("cerrojos", np.concatenate([objeto(f"relieve:cerrojo{n}", 240, 240, 4) for n in range(8)], 2))
+
+
+def espectro():
+    """El relieve de Sudo debajo de su sábana, sacado de su imagen: panzón en medio, y con los pliegues que ya trae."""
+    a = cv2.imread(str(FANTASMA / "sudo.webp"), cv2.IMREAD_UNCHANGED).astype(np.float32)[..., [2, 1, 0, 3]] / 255
+    lejos = cv2.distanceTransform((a[..., 3] > 0.5).astype(np.uint8), cv2.DIST_L2, 5)
+    panza = np.sqrt(np.clip(1 - (1 - np.clip(lejos / 95, 0, 1)) ** 2, 0, 1)) * 62
+    claro = a[..., :3].mean(-1) * a[..., 3]
+    pliegue = cv2.GaussianBlur(claro, (0, 0), 2.2) - cv2.GaussianBlur(claro, (0, 0), 16)
+    dy, dx = np.gradient(cv2.GaussianBlur(panza, (0, 0), 3) + 34 * pliegue)
+    largo = np.sqrt(dx ** 2 + dy ** 2 + 0.81)
+    guardar(np.dstack([0.5 - 0.5 * dx / largo, 0.5 + 0.5 * dy / largo, np.full_like(dx, 0.10), a[..., 3]]), FANTASMA / "sudo-r.webp", 93)
+
+
+def grano():
+    """Rojo, la pelusa del terciopelo; verde, nubes; azul, la fibra de la madera. Se repite sin costura."""
+    n = 512
+    pelo = periodico(n, lambda fx, fy: np.exp(-((np.hypot(fx, fy) - 0.17) / 0.12) ** 2)) * 0.7 + periodico(n, lambda fx, fy: 1 / (0.03 + np.hypot(fx, fy)) ** 0.8 * (np.hypot(fx, fy) > 0.01)) * 0.5
+    nubes = periodico(n, lambda fx, fy: (np.hypot(fx, fy) > 0.001) / (0.006 + np.hypot(fx, fy)) ** 1.9)
+    fibra = periodico(n, lambda fx, fy: (np.abs(fx) > 0.0015) / (0.012 + np.hypot(fx, fy * 16)) ** 1.15)
+    guardar(np.dstack([0.5 + 0.19 * pelo, 0.5 + 0.20 * nubes, 0.5 + 0.20 * fibra]), FANTASMA / "grano.webp", 90)
 
 
 def escribir(cara, nombre, onda, pico):
@@ -847,10 +903,63 @@ def sonidos():
     escribir("papel", "cafe", fin, 0.24)
 
 
+def bastidores():
+    """Los del teatro: el cerrojo que cierra y el que abre, la campanita del cordón, el interruptor, el polvo y Sudo."""
+    def cola(x, dura=0.9, cuanto=0.34):
+        """El teatro está vacío: todo retumba un poquito."""
+        largo = int(tasa * dura)
+        t = np.arange(largo) / tasa
+        cuarto = azar.standard_normal(largo) * np.exp(-t / (dura / 5)) * np.minimum(1, t / 0.012)
+        cuarto = np.convolve(cuarto, np.ones(9) / 9, "same")
+        sale = np.zeros(len(x) + largo)
+        sale[:len(x)] = x
+        moja = np.convolve(x, cuarto)[:len(sale) - 1]
+        sale[:len(moja)] += cuanto * moja / np.abs(moja).max() * np.abs(x).max()
+        sale[-4800:] *= np.linspace(1, 0, 4800)
+        return sale
+
+    def metal(largo, modos, seco=0.0008):
+        t = np.arange(int(tasa * largo)) / tasa
+        golpe = azar.standard_normal(len(t)) * np.exp(-t / seco)
+        return sum(k * resonador(golpe, f, c) for k, f, c in modos)
+    laton = ((1, 1310, 0.020), (0.8, 2240, 0.013), (0.6, 3570, 0.008), (0.9, 310, 0.016))
+    caida = metal(0.25, laton)
+    # Cerrar: la tapa cae y rebota apenas. Abrir: el remache rechina y la tapa se detiene.
+    cierra = caida.copy()
+    cierra[int(tasa * 0.055):] += 0.34 * caida[:-int(tasa * 0.055)]
+    escribir("fantasma", "cierra", cola(cierra), 0.24)
+    t = np.arange(int(tasa * 0.30)) / tasa
+    fase = 2 * np.pi * np.cumsum(620 + 240 * np.sin(np.pi * t / 0.24)) / tasa
+    chirrido = np.sign(np.sin(fase)) * np.exp(-((t - 0.10) / 0.055) ** 2) * (0.5 + 0.5 * azar.random(len(t)))
+    abre = 0.05 * resonador(chirrido, 1900, 0.004)
+    abre[int(tasa * 0.21):] += 0.5 * metal(0.30, laton, 0.0006)[:len(abre) - int(tasa * 0.21)] / np.abs(caida).max() * np.abs(abre).max() * 3
+    escribir("fantasma", "abre", cola(abre), 0.17)
+    # El cordón: la seda que se estira y, muy arriba, la campana de los tramoyistas.
+    t = np.arange(int(tasa * 1.8)) / tasa
+    campana = sum(k * np.exp(-t / c) * np.sin(2 * np.pi * 987.77 * m * t) for k, m, c in ((1, 1, 0.62), (0.55, 2.0, 0.34), (0.35, 3.01, 0.20), (0.22, 4.2, 0.11), (0.4, 0.5, 0.7))) * np.minimum(1, t / 0.001)
+    seda = np.convolve(azar.standard_normal(len(t)), np.ones(24) / 24, "same") * np.exp(-((t - 0.05) / 0.04) ** 2)
+    cordon = 0.25 * seda / np.abs(seda).max()
+    cordon[int(tasa * 0.11):] += campana[:-int(tasa * 0.11)] / np.abs(campana).max()
+    escribir("fantasma", "cordon", cola(cordon, 1.4, 0.40), 0.15)
+    escribir("fantasma", "foco", cola(metal(0.16, ((1, 420, 0.010), (0.9, 1650, 0.005), (0.5, 3900, 0.002), (0.8, 140, 0.018)))), 0.26)
+    # El polvo: granitos de gis que caen, cada vez menos.
+    t = np.arange(int(tasa * 1.3)) / tasa
+    granos = (azar.random(len(t)) < 0.010 * np.exp(-((t - 0.25) / 0.36) ** 2)) * azar.standard_normal(len(t))
+    polvo = resonador(granos, 5200, 0.0012) + 0.7 * resonador(granos, 3400, 0.0016)
+    polvo[-9600:] *= np.linspace(1, 0, 9600)
+    escribir("fantasma", "polvo", polvo, 0.12)
+    # Sudo se esconde: un silbidito que baja.
+    t = np.arange(int(tasa * 0.42)) / tasa
+    fase = 2 * np.pi * np.cumsum(880 * 2 ** (-0.55 * escalon(0.05, 0.36, t)) * (1 + 0.012 * np.sin(2 * np.pi * 7 * t))) / tasa
+    aire = np.convolve(azar.standard_normal(len(t)), np.ones(6) / 6, "same")
+    asoma = (np.sin(fase) + 0.18 * np.sin(2 * fase) + 0.10 * aire) * np.sin(np.pi * np.clip(t / 0.40, 0, 1)) ** 1.4
+    escribir("fantasma", "asoma", cola(asoma, 1.1, 0.5), 0.075)
+
+
 TODO = {"mesa": mesa, "papel": papel, "sombra": sombra, "aros": aros, "cafe": cafe, "taza": taza, "audifonos": audifonos, "lapiz": lapiz, "dado": dado, "red": red, "sonidos": sonidos,
         "paneles": paneles, "maderas": maderas, "teclas": teclas, "vu": vu, "marco": marco, "botones": botones, "cinta": cinta, "focos": focos,
         "calcomania": calcomania, "mandos": mandos, "teles": teles, "tubo": tubo, "tapices": tapices, "penumbra": penumbra, "repisa": repisa,
-        "letrero": letrero, "neon": neon, "ruidos": ruidos}
+        "letrero": letrero, "neon": neon, "ruidos": ruidos, "teatro": teatro, "espectro": espectro, "grano": grano, "bastidores": bastidores}
 
 if __name__ == "__main__":
     for cual in sys.argv[1:] or TODO:

@@ -10,10 +10,10 @@
     <linearGradient id="goma" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2A79C"/><stop offset="0.45" stop-color="#E88578"/><stop offset="1" stop-color="#9C443C"/></linearGradient>
     <linearGradient id="madera" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D9A868"/><stop offset="0.4" stop-color="#F3CF98"/><stop offset="1" stop-color="#8E5F2C"/></linearGradient>
     <linearGradient id="grafito" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55535F"/><stop offset="0.4" stop-color="#8B8996"/><stop offset="1" stop-color="#1A1920"/></linearGradient>
-    <clipPath id="disco"><circle cx="256" cy="256" r="240"/></clipPath>
+    <mask id="disco"><circle fill="#fff" cx="256" cy="256" r="240"/></mask>
   </defs>
   <circle cx="256" cy="256" r="244" fill="url(#fondo)"/>
-  <g clip-path="url(#disco)">
+  <g mask="url(#disco)">
     <g transform="rotate(4 256 256)"><rect x="134.0" y="88.0" width="258" height="354" rx="14.0" fill="#05030F" opacity="0.13"/><rect x="139.0" y="93.0" width="248" height="344" rx="9.0" fill="#05030F" opacity="0.17"/><rect x="144.0" y="98.0" width="238" height="334" rx="4.0" fill="#05030F" opacity="0.24"/><rect x="138" y="86" width="236" height="332" rx="3" fill="url(#abajo)"/></g>
     <g transform="rotate(-6 256 256)">
       <rect x="128.0" y="84.0" width="260" height="358" rx="14.0" fill="#05030F" opacity="0.13"/><rect x="133.0" y="89.0" width="250" height="348" rx="9.0" fill="#05030F" opacity="0.17"/><rect x="138.0" y="94.0" width="240" height="338" rx="4.0" fill="#05030F" opacity="0.24"/>

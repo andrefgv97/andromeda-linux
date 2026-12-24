@@ -387,7 +387,7 @@ Las letras son archivos tuyos en `Música/Letras`: `.lrc` (con horas), ChordPro 
 
 ## El Cubo
 
-El Cubo va a ser seis escritorios muy distintos en uno, y cada cara cambia lo que haga falta para lo suyo. Ya se pueden usar tres: **Estudio**, **Papel** y **Juegos**. Están en el menú, y en `andromeda cubo estudio`, `andromeda cubo papel` y `andromeda cubo juegos`. Se sale con Esc o con el dado de la esquina, y todo vuelve a como estaba, también si la ventana se cierra de golpe.
+El Cubo va a ser seis escritorios muy distintos en uno, y cada cara cambia lo que haga falta para lo suyo. Ya se pueden usar cuatro: **Estudio**, **Phantom**, **Papel** y **Juegos**. Están en el menú, y en `andromeda cubo estudio`, `phantom`, `papel` o `juegos`. Se sale con Esc o con el dado de la esquina, y todo vuelve a como estaba, también si la ventana se cierra de golpe.
 
 ### Estudio
 
@@ -422,6 +422,18 @@ Una sala de noche con una pared de teles de tubo. Cada canal es un juego.
 - **Con lo que tengas a la mano:** ratón, flechas o un control. La cruceta o la palanca eligen, A juega, B regresa, Y saca las opciones y Start el menú de la sala. El control solo se lee mientras la pared está al frente, y sin quitárselo a nadie.
 - **Al entrar** los avisos esperan y el equipo va con todo el rendimiento. En «La sala» se cambia eso, el papel tapiz (petróleo, vino o noche) y si las teles son de tubo.
 - `andromeda juegos selenite` te lleva directo a uno.
+
+### Phantom
+
+Un teatro vacío y a oscuras, para cuando no quieres que nadie te vea. Solo se ve lo que toca tu luz.
+
+- **Cuatro cerrojos** en la puerta, que se cierran al entrar: el micrófono (se callan todos, también los que conectes después), la cámara (ningún programa puede abrirla), las memorias USB (las que conectes no entran; las que ya estaban, siguen) y el portapapeles (de la pizarra no se copia nada). Con un clic se abre cualquiera, y la próxima vez se acuerda. Si uno no se deja cerrar, te lo dice. Al salir, o si algo se cierra de golpe, se abren solos.
+- **Tu camino por Tor** va bordado en el telón: los países por los que pasa tu conexión en ese momento y, al pasar la luz, qué sabe de ti cada quien. El cordón cambia de camino. Con Tor apagado, el bordado es una línea directa, y el cordón lo enciende: es el Modo Phantom de siempre, para todo el equipo, así que sigue encendido al salir.
+- **La mirilla** del telón, por donde los actores ven al público sin que los vean, abre el Navegador Phantom.
+- **La pizarra** es una nota que no se guarda en ningún lado: al salir se vuelve polvo. Si abres el portapapeles, lo que copies de ella no entra al historial y se olvida en medio minuto.
+- **Tu luz** es el ratón: la rueda la agranda, y el clic derecho o los cristales de la pared le cambian el color. El foco del teatro lo alumbra todo.
+- **Salida rápida**, el letrero rojo: borra la pizarra, cierra el Navegador Phantom y te saca de un golpe.
+- No es magia: no esconde lo que hiciste antes de entrar ni lo que hagas en otras ventanas, y en el registro del sistema queda que la abriste.
 
 `andromeda cubo` dice en qué cara estás y qué cambió; `andromeda cubo ajustar papel internet=normal`, por si la quieres con internet.
 

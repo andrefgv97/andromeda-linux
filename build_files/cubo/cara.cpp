@@ -12,6 +12,7 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+#include <QClipboard>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
@@ -20,6 +21,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QMimeData>
 #include <QQmlApplicationEngine>
 #include <QQuickTextDocument>
 #include <QQuickWindow>
@@ -27,6 +29,7 @@
 #include <QTextBlockFormat>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTimer>
 
 #include <cstdio>
 
@@ -52,7 +55,25 @@ class Ayudante : public QObject
     Q_OBJECT
 
 public:
-    using QObject::QObject;
+    explicit Ayudante(QObject *padre = nullptr)
+        : QObject(padre)
+    {
+        m_seOlvida.setSingleShot(true);
+        m_seOlvida.setInterval(30000);
+        connect(&m_seOlvida, &QTimer::timeout, this, &Ayudante::olvidar);
+        connect(QGuiApplication::clipboard(), &QClipboard::selectionChanged, this, [this] {
+            if (m_reservada && QGuiApplication::clipboard()->ownsSelection()) {
+                QGuiApplication::clipboard()->clear(QClipboard::Selection);
+            }
+        });
+    }
+
+    /* Qt le ofrece a los demás programas todo lo que se escoge con el ratón, sin copiarlo (es lo que
+       pega el botón de en medio). En una cara reservada, no. */
+    Q_INVOKABLE void reservada(bool si)
+    {
+        m_reservada = si;
+    }
 
     /* El espacio entre renglones de un TextEdit, en porcentaje. Los que se escriban después lo
        heredan; hay que repetirlo al cambiar todo el texto. Deshacer empieza de cero. */
@@ -68,6 +89,33 @@ public:
         cursor.mergeBlockFormat(formato);
         documento->textDocument()->clearUndoRedoStacks();
     }
+
+    /* Copia algo que no debe quedarse. Lleva la marca que usan los gestores de contraseñas, y con ella
+       los historiales del portapapeles no lo guardan; al medio minuto se olvida solo. */
+    Q_INVOKABLE void copiarEnSecreto(const QString &texto)
+    {
+        auto *datos = new QMimeData;
+        datos->setText(texto);
+        datos->setData(u"x-kde-passwordManagerHint"_s, "secret");
+        QGuiApplication::clipboard()->setMimeData(datos);
+        m_secreto = true;
+        m_seOlvida.start();
+    }
+
+    /* Vacía el portapapeles, si lo que tiene sigue siendo eso. Lo que hayas copiado después no se toca. */
+    Q_INVOKABLE void olvidar()
+    {
+        m_seOlvida.stop();
+        if (m_secreto && QGuiApplication::clipboard()->ownsClipboard()) {
+            QGuiApplication::clipboard()->clear();
+        }
+        m_secreto = false;
+    }
+
+private:
+    QTimer m_seOlvida;
+    bool m_secreto = false;
+    bool m_reservada = false;
 };
 
 namespace

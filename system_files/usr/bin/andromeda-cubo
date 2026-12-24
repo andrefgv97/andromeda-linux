@@ -8,6 +8,7 @@ internet, la energía. Al salir, todo vuelve a como estaba.
     andromeda cubo estudio               entrar al Estudio: una consola, tu ritmo y nada más
     andromeda cubo papel                 entrar a Papel: una mesa, una hoja y un café
     andromeda cubo juegos [selenite]     entrar a Juegos: una pared de teles; con un nombre, directo a ese
+    andromeda cubo phantom               entrar a Phantom: a oscuras, y con todo cerrado
     andromeda cubo salir                 volver al escritorio
     andromeda cubo caras                 qué cambia cada cara
     andromeda cubo ajustar papel internet=normal avisos=si energia=equilibrada
@@ -15,6 +16,10 @@ internet, la energía. Al salir, todo vuelve a como estaba.
 
 Al entrar al Estudio se enciende el Modo Estudio, y se apaga al salir si lo encendió él. «Guardar
 idea» deja el ritmo en Música/Ideas: ocho compases en WAV y las notas en MIDI.
+
+En Phantom se calla el micrófono, se suelta la cámara, no entran memorias USB nuevas y lo que escribas
+no se guarda. Al salir, todo se vuelve a abrir. Si el Modo Phantom está activo, enseña por qué países va
+tu conexión; no lo enciende ni lo apaga por su cuenta.
 
 En Juegos salen los que ya tienes en Steam, en Lutris y en el menú, y siete jueguitos que ya vienen:
 nochebuena, orbitas, serpiente, laberinto, selenite, automata y marea.
@@ -38,7 +43,7 @@ sys.dont_write_bytecode = True
 from andromeda import comun, cubo  # noqa: E402
 from andromeda.comun import Color, fila, t  # noqa: E402
 
-NOMBRES = {"paper": "papel", "desktop": "escritorio", "hoja": "papel", "estudio": "consola", "studio": "consola", "games": "juegos", "juego": "juegos"}
+NOMBRES = {"paper": "papel", "desktop": "escritorio", "hoja": "papel", "estudio": "consola", "studio": "consola", "games": "juegos", "juego": "juegos", "phantom": "fantasma"}
 SI = ("si", "sí", "yes", "on", "true", "1")
 
 
@@ -84,6 +89,9 @@ def cambios(ajustes, puesto=None):
         ("Internet", t("como siempre", "as usual") if ajustes["internet"] == "normal" else t("apagado", "off") + ("" if logrado("internet") else no)),
         (t("Energía", "Power"), {"ahorro": t("ahorro", "power saver"), "equilibrada": t("como siempre", "as usual"), "toda": t("todo el rendimiento", "full performance")}[ajustes["energia"]] + ("" if ajustes["energia"] == "equilibrada" or logrado("energia") else no)),
     ]
+    if "abiertos" in ajustes:
+        cuales = {"microfono": t("Micrófono", "Microphone"), "camara": t("Cámara", "Camera"), "usb": t("Memorias USB", "USB drives"), "portapapeles": t("Portapapeles", "Clipboard")}
+        renglones += [(cuales[c], t("como siempre", "as usual") if c in ajustes["abiertos"] else t("cerrado", "closed") + ("" if c == "portapapeles" or logrado(c) else no)) for c in cubo.CERROJOS]
     if "estudio" in ajustes:
         renglones.append((t("Modo Estudio", "Studio Mode"), (t("encendido", "on") + ("" if logrado("estudio") else no)) if ajustes["estudio"] else t("como siempre", "as usual")))
     return renglones
@@ -113,7 +121,7 @@ def main():
         return cubo_servicio.servir()
     if orden == "soltar":
         from andromeda import cubo_servicio
-        return cubo_servicio.soltar()
+        return cubo_servicio.soltar(*(15,) * ("al-iniciar" in argumentos))
     if orden in ("consola", "console") and argumentos:
         return consola(argumentos[0])
     if orden in cubo.VENTANAS:
@@ -141,7 +149,8 @@ def main():
         pedido = {}
         for par in argumentos[1:]:
             clave, _, valor = par.partition("=")
-            pedido[clave] = valor.lower() in SI if isinstance(cubo.DE_FABRICA[cara].get(clave), bool) else valor
+            fabrica = cubo.DE_FABRICA[cara].get(clave)
+            pedido[clave] = valor.lower() in SI if isinstance(fabrica, bool) else [v for v in valor.split(",") if v] if isinstance(fabrica, list) else valor
             if not cubo.vale(cara, clave, pedido[clave]):
                 comun.salir(f"No entendí «{par}».", f"I did not understand “{par}”.", 2)
         ajustes = llamar("Ajustar", cara, json.dumps(pedido))

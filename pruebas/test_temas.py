@@ -163,6 +163,13 @@ class Piezas(unittest.TestCase):
                         if re.search(r"hint-\w+-margin$", e.get("id") or ""):
                             self.assertGreater(float(e.get("width")) * float(e.get("height")), 0, e.get("id"))
 
+    def test_los_iconos_se_recortan_como_qt_sabe(self):
+        """Qt no hace caso de «clip-path», y lo que debía quedar adentro se sale. Con «mask» sí."""
+        iconos = sorted((COMPARTIDO / "icons/hicolor/scalable/apps").glob("andromeda-*.svg"))
+        self.assertGreater(len(iconos), 10)
+        for ruta in iconos:
+            self.assertNotIn("clip-path", ruta.read_text(encoding="utf-8"), ruta.name)
+
     @unittest.skipUnless(PLASMA.is_dir(), "sin el estilo de fábrica de Plasma")
     def test_las_hojas_miden_lo_mismo_que_las_de_fabrica(self):
         """Si no, la barra crece al cambiar de tema. Aquí solo se avisa: que Plasma cambie un dibujo no
