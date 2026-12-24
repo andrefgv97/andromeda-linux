@@ -29,7 +29,7 @@ Item {
         id: material
 
         Item {
-            readonly property string pieza: tarjeta.placa && Estilo.este.placa ? "widgets/andromeda-placa" : "widgets/background"
+            readonly property string pieza: Estilo.mudando ? "" : tarjeta.placa && Estilo.este.placa ? "widgets/andromeda-placa" : "widgets/background"
 
             KSvg.FrameSvgItem {
                 anchors.fill: parent

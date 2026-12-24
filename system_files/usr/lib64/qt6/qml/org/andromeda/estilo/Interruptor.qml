@@ -33,7 +33,7 @@ Item {
         anchors.fill: parent
         anchors.margins: 1
         visible: Estilo.vestido
-        imagePath: "widgets/switch"
+        imagePath: Estilo.mudando ? "" : "widgets/switch"
         prefix: "inactive"
     }
 
@@ -42,7 +42,7 @@ Item {
         anchors.margins: 1
         visible: Estilo.vestido && opacity > 0
         opacity: interruptor.encendido ? 1 : 0
-        imagePath: "widgets/switch"
+        imagePath: Estilo.mudando ? "" : "widgets/switch"
         prefix: "active"
         Behavior on opacity { NumberAnimation { duration: 160 } }
     }

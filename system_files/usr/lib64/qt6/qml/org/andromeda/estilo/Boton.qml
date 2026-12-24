@@ -50,7 +50,7 @@ Item {
             KSvg.FrameSvgItem {
                 anchors.fill: parent
                 visible: !boton.redondo && !boton.liso
-                imagePath: "widgets/button"
+                imagePath: Estilo.mudando ? "" : "widgets/button"
                 prefix: (boton.destacado ? "principal-" : "") + (area.pressed ? "pressed" : "normal")
             }
 

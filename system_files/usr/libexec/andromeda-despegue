@@ -22,7 +22,7 @@
 set -uo pipefail
 
 # Súbela cuando haya novedades que contar (y escríbelas en Novedades.qml).
-VERSION=2
+VERSION=3
 estado_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/andromeda"
 marca="${estado_dir}/despegue"
 

@@ -11,6 +11,7 @@ path = [
     "assets/sudo3d/vivo/datos/**",
     "assets/sudo3d/Sudo.glb",
     "system_files/usr/share/plasma/plasmoids/org.andromeda.despegue/contents/images/sudo-*.png",
+    "system_files/usr/share/plasma/plasmoids/org.andromeda.despegue/contents/images/cubo.jpg",
     "system_files/usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images/calcomania.png",
     "system_files/usr/share/plasma/plasmoids/org.andromeda.suena/contents/images/sudo.png",
     "system_files/usr/share/plasma/plasmoids/org.andromeda.constelaciones/contents/images/sudo.png",

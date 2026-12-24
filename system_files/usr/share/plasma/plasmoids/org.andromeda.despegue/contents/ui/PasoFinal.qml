@@ -121,8 +121,8 @@ Item {
                 Text {
                     width: parent.width
                     textFormat: Text.StyledText
-                    text: Estilo.t("Despegue vive en el menú: ábrelo cuando quieras cambiar algo.<br>En la terminal, <b>andromeda</b> te ayuda con el sistema: actualizar, el tema, el Modo Phantom y más.",
-                                   "Despegue lives in the menu: open it whenever you want to change something.<br>In the terminal, <b>andromeda</b> helps with the system: updates, the theme, Phantom Mode and more.")
+                    text: Estilo.t("El Cubo se abre con <b>Ctrl + Alt + C</b>, o con el cubito de la barra.<br>Despegue vive en el menú: ábrelo cuando quieras cambiar algo.<br>En la terminal, <b>andromeda</b> te ayuda con el sistema: actualizar, el tema, el Modo Phantom y más.",
+                                   "The Cube opens with <b>Ctrl + Alt + C</b>, or with the little cube on the bar.<br>Despegue lives in the menu: open it whenever you want to change something.<br>In the terminal, <b>andromeda</b> helps with the system: updates, the theme, Phantom Mode and more.")
                     color: Estilo.textoSuave
                     font.family: Estilo.letra
                     font.pixelSize: 13
