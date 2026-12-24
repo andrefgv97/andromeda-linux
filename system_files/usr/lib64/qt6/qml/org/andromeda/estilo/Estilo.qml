@@ -21,10 +21,11 @@ QtObject {
     id: estilo
 
     // El nombre del estilo de Plasma: andromeda-lino → lino. Cambia solo al cambiar de tema.
-    readonly property string deplasma: Qt.application.name === "plasmashell" ? String(KSvg.ImageSet.imageSetName) : ""
+    readonly property string puesto: Qt.application.name === "plasmashell" ? String(KSvg.ImageSet.imageSetName) : ""
+    property string deplasma: ""
     readonly property string tema: {
-        const puesto = deplasma.replace("andromeda-", "");
-        return vestidos[puesto] !== undefined ? puesto : "cosmico";
+        const corto = deplasma.replace("andromeda-", "");
+        return vestidos[corto] !== undefined ? corto : "cosmico";
     }
     // Vestidos, los widgets usan las piezas de ese estilo: su tarjeta, sus botones, su interruptor.
     // Con un estilo ajeno, y en las ventanas propias, el cristal violeta que dibujan ellos mismos.
@@ -33,11 +34,19 @@ QtObject {
 
     // KSvg reconoce un marco por su nombre, su tamaño y la fecha de su archivo, y en un sistema de imagen todos llevan
     // la misma: al cambiar de tema da por buenas las medidas del anterior. Por un instante no se dibuja ninguno, para
-    // que las olvide.
+    // que las olvide, y el tema nuevo se estrena hasta que KSvg ya terminó de cambiar.
     property bool mudando: false
-    onTemaChanged: {
+    onPuestoChanged: {
+        if (deplasma === "") {
+            deplasma = puesto;
+            return;
+        }
         mudando = true;
-        Qt.callLater(() => { estilo.mudando = false; });
+        Qt.callLater(estrenar);
+    }
+    function estrenar() {
+        deplasma = puesto;
+        mudando = false;
     }
 
     // La letra del sistema en este momento, y las que ha habido en esta sesión. Plasma no avisa cuando cambia: una
@@ -86,7 +95,10 @@ QtObject {
         repaso = { raiz: raiz, letra: letraDelSistema, hora: Date.now() };
         return true;
     }
-    Component.onCompleted: oirLetra()
+    Component.onCompleted: {
+        deplasma = puesto;
+        oirLetra();
+    }
 
     // Cada tema dice solo lo que cambia. «violeta», «cian» y «rosa» son los nombres de siempre:
     // lo principal, lo que está bien o encendido, y lo que llama la atención.

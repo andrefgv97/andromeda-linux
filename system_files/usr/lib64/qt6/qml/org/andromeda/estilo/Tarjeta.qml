@@ -22,28 +22,44 @@ Item {
 
     Loader {
         anchors.fill: parent
-        sourceComponent: Estilo.vestido ? material : cristal
+        sourceComponent: !Estilo.vestido ? cristal : placa && Estilo.este.placa ? metal : material
     }
 
     Letra {}
 
+    // Cada marco es de un solo archivo: si pasa de uno a otro, KSvg mide el borde de arriba con el tamaño del primero
+    // y lo estira.
+    component Marco: Item {
+        id: marco
+
+        property string pieza
+
+        KSvg.FrameSvgItem {
+            anchors.fill: parent
+            anchors.margins: -38
+            imagePath: Estilo.mudando ? "" : marco.pieza
+            prefix: "shadow"
+        }
+
+        KSvg.FrameSvgItem {
+            anchors.fill: parent
+            imagePath: Estilo.mudando ? "" : marco.pieza
+        }
+    }
+
     Component {
         id: material
 
-        Item {
-            readonly property string pieza: Estilo.mudando ? "" : tarjeta.placa && Estilo.este.placa ? "widgets/andromeda-placa" : "widgets/background"
+        Marco {
+            pieza: "widgets/background"
+        }
+    }
 
-            KSvg.FrameSvgItem {
-                anchors.fill: parent
-                anchors.margins: -38
-                imagePath: parent.pieza
-                prefix: "shadow"
-            }
+    Component {
+        id: metal
 
-            KSvg.FrameSvgItem {
-                anchors.fill: parent
-                imagePath: parent.pieza
-            }
+        Marco {
+            pieza: "widgets/andromeda-placa"
         }
     }
 
