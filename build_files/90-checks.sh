@@ -289,9 +289,9 @@ for ventana in despegue ecos cabinas cuarentena estudio suena escenario actualiz
     grep -qx 'SingleMainWindow=true' "${acceso}"
 done
 [[ -s "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.ideas/contents/ui/SeMeFue.qml" ]]
-declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Canal Cursor Letrero Rotulo Tecla Nueva Cambios" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid"
+declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Canal Cursor Letrero Rotulo Tecla Nueva Selector Cambios HojaDeTomas" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid"
     [suena]="Pedalera Pedal Cable Bafle Letrero")
-declare -A dibujos=([ecos]="disco disco-luz brazo" [cabinas]="espuma marco vidrio consola tornillo letrero letrero-vidrio tecla tecla-luz boton-rojo canal ranura fader"
+declare -A dibujos=([ecos]="disco disco-luz brazo" [cabinas]="espuma marco vidrio consola tornillo letrero letrero-vidrio tecla tecla-luz boton-rojo canal ranura fader hoja cinta circulo"
     [cuarentena]="capsula-atras capsula-frente papel broche franjas sello-peligroso-es sello-sospechoso-es sello-nada-raro-es sello-sin-probar-es sello-peligroso-en"
     [suena]="tablero pedal-entrada pedal-programa pedal-suyo pedal-equipo perilla perilla-marca mirilla mirilla-vidrio aguja aguja-vidrio pisada pisada-abajo
         foco-apagado foco-encendido foco-ambar foco-rojo cinta-1 cinta-2 cinta-3 clavija clavija-suelta bafle cono cono-luz letrero sudo nota-1 nota-2")

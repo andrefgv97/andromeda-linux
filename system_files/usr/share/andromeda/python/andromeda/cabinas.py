@@ -7,6 +7,7 @@ compartas.
     ~/.local/share/andromeda/cabinas/NOMBRE/cabina.json   cómo es
                                            /casa          su carpeta personal
                                            /antes         tus carpetas compartidas, como estaban
+                                           /tomas         las copias en las que trabaja (ver tomas.py)
     $XDG_RUNTIME_DIR/andromeda/cabinas/NOMBRE/            sus enchufes mientras está abierta
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
@@ -24,6 +25,7 @@ import subprocess
 import time
 import unicodedata
 from pathlib import Path
+from urllib.parse import quote
 
 from . import comun
 from .comun import t
@@ -262,6 +264,9 @@ def borrar(nombre):
 # ── Antes y después de lo que hizo el agente ─────────────────────────────────
 # «antes/» guarda cómo estaban tus carpetas al abrir la cabina y «cierre.json», cómo quedaron
 # al cerrarla. Lo que cambie después de cerrarla ya es tuyo: ni se lista ni se deshace.
+#
+# Una carpeta que se trabaja en tomas (modo «tomas») no la toca la cabina: su «antes» y su
+# «cierre» se guardan al elegir una toma, que es cuando cambia.
 def _copiar_arbol(origen, destino):
     """Copia con fechas y permisos; en btrfs es instantánea y no ocupa más espacio."""
     subprocess.run(["cp", "-a", "--reflink=auto", "-T", str(origen), str(destino)], check=True, capture_output=True)
@@ -293,14 +298,16 @@ def _pesa_mas_que(ruta, tope):
     return False
 
 
-def guardar_antes(conf):
-    """Al abrir: guarda cómo están las carpetas compartidas, salvo que queden cambios sin revisar."""
+def _de_modo(conf, modo):
+    return [c for c in conf["carpetas"] if c["modo"] == modo]
+
+
+def guardar_antes(conf, modo="rw"):
+    """Al abrir (o al elegir una toma): guarda cómo están las carpetas compartidas, salvo que queden cambios sin revisar."""
     base = carpeta(conf["nombre"]) / "antes"
     cierre = leer_cierre(conf["nombre"])
     sin_copia = []
-    for c in conf["carpetas"]:
-        if c["modo"] != "rw":
-            continue
+    for c in _de_modo(conf, modo):
         lugar = base / c["dentro"]
         if lugar.exists():
             # Lo de la vez pasada sigue sin aceptarse: se conserva, con lo tuyo puesto al día.
@@ -317,16 +324,21 @@ def guardar_antes(conf):
         except (subprocess.CalledProcessError, OSError):
             shutil.rmtree(lugar, ignore_errors=True)
             sin_copia.append(c["dentro"])
-    (carpeta(conf["nombre"]) / "cierre.json").unlink(missing_ok=True)
+    _apuntar_cierre(conf, modo, {})
     return sin_copia
 
 
-def guardar_cierre(conf):
-    """Al cerrar: apunta cómo quedó cada archivo, para distinguir lo que cambies tú después."""
-    nombre = conf["nombre"]
-    comun.escribir_json(carpeta(nombre) / "cierre.json", {
-        c["dentro"]: {rel: _firma(s) for rel, s in _arbol(c["ruta"]).items()}
-        for c in conf["carpetas"] if c["modo"] == "rw" and (carpeta(nombre) / "antes" / c["dentro"]).is_dir()})
+def guardar_cierre(conf, modo="rw"):
+    """Al cerrar (o al elegir una toma): apunta cómo quedó cada archivo, para distinguir lo que cambies tú después."""
+    _apuntar_cierre(conf, modo, {c["dentro"]: {rel: _firma(s) for rel, s in _arbol(c["ruta"]).items()}
+                                 for c in _de_modo(conf, modo) if (carpeta(conf["nombre"]) / "antes" / c["dentro"]).is_dir()})
+
+
+def _apuntar_cierre(conf, modo, nuevo):
+    """Cambia lo apuntado de las carpetas de ese modo; lo de las demás se queda."""
+    suyas, archivo = {c["dentro"] for c in _de_modo(conf, modo)}, carpeta(conf["nombre"]) / "cierre.json"
+    todo = {d: f for d, f in leer_cierre(conf["nombre"]).items() if d not in suyas} | nuevo
+    comun.escribir_json(archivo, todo) if todo else archivo.unlink(missing_ok=True)
 
 
 def leer_cierre(nombre):
@@ -417,21 +429,19 @@ def cambios_de(c, lugar, cierre=None):
 
 def cambios(nombre):
     """Lo que cambió en las carpetas compartidas mientras la cabina estuvo abierta (o desde lo último que aceptaste)."""
-    conf = existe(nombre)
-    cierre = {} if estado(nombre) else leer_cierre(nombre)
-    salida = []
+    conf, cierre, abierta, salida = existe(nombre), leer_cierre(nombre), estado(nombre), []
     for c in conf["carpetas"]:
         lugar = carpeta(nombre) / "antes" / c["dentro"]
-        if c["modo"] == "rw" and lugar.is_dir() and os.path.isdir(c["ruta"]):
-            salida += [{"que": que, "carpeta": c["dentro"], "ruta": rel, "completa": os.path.join(c["ruta"], rel)}
-                       for que, rel in cambios_de(c, lugar, cierre.get(c["dentro"]))]
+        if c["modo"] != "ro" and lugar.is_dir() and os.path.isdir(c["ruta"]):
+            hasta = None if abierta and c["modo"] == "rw" else cierre.get(c["dentro"])
+            salida += [{"que": que, "carpeta": c["dentro"], "ruta": rel, "completa": os.path.join(c["ruta"], rel)} for que, rel in cambios_de(c, lugar, hasta)]
     return salida
 
 
 def mal_cerrada(nombre):
     """Se apagó de golpe: no se sabe qué cambió después, así que entre los cambios puede haber tuyos."""
-    base = carpeta(nombre)
-    return not estado(nombre) and (base / "antes").is_dir() and not (base / "cierre.json").exists()
+    conf, cierre = existe(nombre), leer_cierre(nombre)
+    return not estado(nombre) and any((carpeta(nombre) / "antes" / c["dentro"]).is_dir() and c["dentro"] not in cierre for c in _de_modo(conf, "rw"))
 
 
 def aceptar(nombre):
@@ -450,15 +460,41 @@ def a_la_papelera(ruta):
         os.rename(ruta, apartado)
 
 
-def deshacer(nombre):
-    """Deja las carpetas como estaban. Lo nuevo va a la papelera; nada se borra de verdad."""
+def a_la_papelera_como(cosa, lugar):
+    """Lleva a la papelera algo que guardábamos nosotros, apuntado como si lo hubieras tirado desde «lugar»: ahí regresa al restaurarlo."""
+    base, lugar, n = comun.carpeta_datos().parent / "Trash", Path(lugar), 1
+    for parte in ("files", "info"):
+        (base / parte).mkdir(parents=True, mode=0o700, exist_ok=True)
+    while True:
+        como = lugar.name if n == 1 else f"{lugar.stem}.{n}{lugar.suffix}"
+        try:
+            with open(base / "info" / f"{como}.trashinfo", "x", encoding="utf-8") as f:
+                f.write(f"[Trash Info]\nPath={quote(str(lugar))}\nDeletionDate={time.strftime('%Y-%m-%dT%H:%M:%S')}\n")
+            break
+        except FileExistsError:
+            n += 1
+    shutil.move(cosa, base / "files" / como)
+
+
+def _retocadas(c, lugar, cierre):
+    """Lo que cambió la cabina y después volviste a cambiar tú."""
+    hoy, antes = _arbol(c["ruta"]), _arbol(lugar)
+    return [rel for rel in sorted(hoy.keys() & antes.keys() & cierre.keys())
+            if not stat.S_ISDIR(antes[rel].st_mode) and _firma(antes[rel]) != cierre[rel] != _firma(hoy[rel])]
+
+
+def deshacer(nombre, modo=""):
+    """Deja las carpetas como estaban (todas, o solo las de un modo). Lo nuevo va a la papelera; nada se borra de verdad.
+
+    Lo que retocaste tú después de elegir una toma se queda como lo dejaste, y va en la lista como «tuyo»: cómo
+    estaba antes de la toma queda en la papelera."""
     conf = existe(nombre)
     abierta = estado(nombre)
     if abierta:
         sistema("freeze", ambito(nombre))    # que nadie escriba mientras tanto
     try:
-        hechos = cambios(nombre)
         por_dentro = {c["dentro"]: c for c in conf["carpetas"]}
+        hechos = [x for x in cambios(nombre) if modo in ("", por_dentro[x["carpeta"]]["modo"])]
         for cambio in hechos:
             lugar = carpeta(nombre) / "antes" / cambio["carpeta"] / cambio["ruta"]
             destino = Path(por_dentro[cambio["carpeta"]]["ruta"]) / cambio["ruta"]
@@ -469,6 +505,16 @@ def deshacer(nombre):
                 _copiar_arbol(lugar, destino)
         if not abierta:
             guardar_cierre(conf)
+        if modo != "rw" and conf.get("elegida"):                      # tu carpeta vuelve a ser la de antes de la toma
+            for c in _de_modo(conf, "tomas"):
+                lugar = carpeta(nombre) / "antes" / c["dentro"]
+                for rel in _retocadas(c, lugar, leer_cierre(nombre).get(c["dentro"], {})) if lugar.is_dir() else []:
+                    a_la_papelera_como(lugar / rel, Path(c["ruta"]) / rel)
+                    hechos.append({"que": "tuyo", "carpeta": c["dentro"], "ruta": rel, "completa": os.path.join(c["ruta"], rel)})
+                shutil.rmtree(lugar, ignore_errors=True)
+            _apuntar_cierre(conf, "tomas", {})
+            conf["elegida"] = 0
+            guardar(conf)
         return hechos
     finally:
         if abierta and not abierta.get("pausa"):

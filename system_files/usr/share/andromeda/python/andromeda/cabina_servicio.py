@@ -30,7 +30,7 @@ import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 
-from . import cabinas, comun, cursores, ei, ocupado, wayland
+from . import cabinas, comun, cursores, ei, ocupado, tomas, wayland
 from .comun import t
 
 BUS_PRIVADO = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
@@ -83,6 +83,8 @@ class Servicio(dbus.service.Object):
         self.ambiente = {}                   # el de su KWin
         self.gastado = self.uso = 0
         self.medido = 0.0
+        self.toma = 0                        # en cuál se trabaja; 0 si no comparte carpetas en tomas
+        self.cambiando = False               # entre una toma y otra, sin apps
         self.bucle = GLib.MainLoop()
 
     # ── Armar ────────────────────────────────────────────────────────────────
@@ -110,6 +112,8 @@ class Servicio(dbus.service.Object):
             (self.dir / sub).mkdir(parents=True, mode=0o700, exist_ok=True)
         self.publicar()
         self.sin_antes = cabinas.guardar_antes(self.conf)
+        if tomas.de_tomas(self.conf):
+            self.toma = tomas.puesta(self.conf)
 
         # Sin tarjeta, KWin dibuja con el procesador, pero necesita /dev/udmabuf. Si falta todo,
         # arranca y se cierra a los pocos segundos: mejor decirlo antes.
@@ -199,8 +203,16 @@ class Servicio(dbus.service.Object):
         for nodo in ("/dev/dri", "/dev/nvidia0", "/dev/nvidiactl", "/dev/nvidia-modeset", "/dev/nvidia-uvm", "/dev/nvidia-uvm-tools"):
             orden += ["--dev-bind-try", nodo, nodo]
         for c in self.conf["carpetas"]:
-            if os.path.isdir(c["ruta"]):
-                orden += ["--bind" if c["modo"] == "rw" else "--ro-bind", c["ruta"], f"{cabinas.CASA_DENTRO}/{c['dentro']}"]
+            origen = str(tomas.copia(self.nombre, self.toma, c["dentro"])) if c["modo"] == "tomas" else c["ruta"]
+            if os.path.isdir(origen):
+                orden += ["--ro-bind" if c["modo"] == "ro" else "--bind", origen, f"{cabinas.CASA_DENTRO}/{c['dentro']}"]
+        otras = [n for n in tomas.numeros(self.nombre) if n != self.toma][-8:] if self.toma else []
+        if otras:                            # las otras tomas se pueden consultar, no cambiar
+            estante = f"{cabinas.CASA_DENTRO}/{tomas.ESTANTE}"
+            orden += ["--tmpfs", estante]
+            for n in otras:
+                for c in tomas.de_tomas(self.conf):
+                    orden += ["--ro-bind-try", str(tomas.copia(self.nombre, n, c["dentro"])), f"{estante}/{n}/{c['dentro']}"]
         orden += ["--clearenv"]
         propio = {"HOME": cabinas.CASA_DENTRO, "USER": "cabina", "LOGNAME": "cabina", "SHELL": "/bin/bash", "PATH": "/usr/local/bin:/usr/bin:/usr/sbin",
                   "XDG_RUNTIME_DIR": corre, "WAYLAND_DISPLAY": "wayland-0", "XDG_SESSION_TYPE": "wayland", "XDG_CURRENT_DESKTOP": "KDE",
@@ -261,7 +273,7 @@ class Servicio(dbus.service.Object):
         return {"pid": os.getpid(), "nombre": self.nombre, "titulo": self.conf["titulo"], "color": self.conf["color"], "lista": self.lista,
                 "ancho": self.ancho, "alto": self.alto, "nodo": self.nodo, "serie": self.serie, "control": self.control, "pausa": self.pausa,
                 "x": round(self.x), "y": round(self.y), "actividad": self.actividad, "haciendo": self.haciendo, "apps": self.apps,
-                "internet": self.conf["internet"], "fuerza": self.fuerza,
+                "internet": self.conf["internet"], "fuerza": self.fuerza, "toma": self.toma,
                 "carpetas": [c["dentro"] for c in self.conf["carpetas"]], "sin_deshacer": self.sin_antes}
 
     def publicar(self):
@@ -334,7 +346,7 @@ class Servicio(dbus.service.Object):
             return self.ver(p)
         if que == "apps":
             return self.al_interior({"hacer": "apps"})
-        self.permiso(persona=que == "abrir" and p.get("persona") is True)
+        self.permiso(persona=que in ("abrir", "toma") and p.get("persona") is True)
         if que == "mover":
             self.llevar(p["x"], p["y"])
         elif que == "clic":
@@ -383,6 +395,14 @@ class Servicio(dbus.service.Object):
                 time.sleep(0.02)
         elif que == "abrir":
             return self.abrir(p.get("programa", ""), p.get("argumentos") or [])
+        elif que == "toma":
+            return self.otra_toma(str(p.get("nota") or ""), int(p.get("de") or 0))
+        elif que == "nota":
+            if not self.toma:
+                return self.sin_tomas()
+            tomas.anotar(self.nombre, self.toma, p.get("nota", ""))
+            self.retratar()                  # es lo último que hace el agente en una toma: así ya tiene su foto
+            return {"listo": True, "toma": self.toma}
         elif que == "esperar":
             limite = time.monotonic() + max(0.0, min(30.0, float(p.get("segundos") or 1)))
             while time.monotonic() < limite:
@@ -427,6 +447,61 @@ class Servicio(dbus.service.Object):
                     break
             dentro.append(a)
         return self.al_interior({"hacer": "abrir", "programa": str(programa), "argumentos": dentro})
+
+    # ── Las tomas ────────────────────────────────────────────────────────────
+    @staticmethod
+    def sin_tomas():
+        return {"error": "sin-tomas", "mensaje": t("Esta cabina no trabaja en tomas.", "This booth does not work in takes.")}
+
+    def otra_toma(self, nota="", de=0):
+        """Termina la toma en la que se trabaja y empieza otra: apps cerradas y la carpeta como al principio."""
+        if not self.toma:
+            return self.sin_tomas()
+        if nota:
+            tomas.anotar(self.nombre, self.toma, nota)
+        self.retratar()
+        self.cambiando, error = True, None
+        try:
+            self.cerrar_interior()
+            tomas.terminar(self.nombre, self.toma)
+            self.conf = cabinas.existe(self.nombre)
+            try:
+                self.toma = tomas.empezar(self.conf, de)
+            except cabinas.Fallo as f:       # sin espacio, por ejemplo: se sigue en la misma
+                error = {"error": f.clave, "mensaje": str(f)}
+            self.apps = 0
+            self.armar_interior()
+            if self.fuerza < 100:            # el grupo de las apps es nuevo: hay que repartirle otra vez
+                cabinas.repartir(self.nombre, self.fuerza)
+        finally:
+            self.cambiando = False
+        for texto in self.conf.get("al_abrir") or []:
+            self.abrir(texto)
+        self.publicar()
+        return error or {"listo": True, "toma": self.toma}
+
+    def cerrar_interior(self):
+        """El interior se despide de sus apps y termina. Espera a que su grupo se desocupe, para poder armar otro."""
+        cabinas.sistema("thaw", cabinas.ambito(self.nombre))
+        try:
+            self.interior.stdin.close()
+            self.interior.wait(6)
+        except (OSError, subprocess.TimeoutExpired):
+            cabinas.sistema("stop", cabinas.ambito(self.nombre))
+        limite = time.monotonic() + 8
+        while cabinas.sistema("is-active", cabinas.ambito(self.nombre)).stdout.strip() in ("active", "deactivating") and time.monotonic() < limite:
+            time.sleep(0.05)
+
+    def retratar(self):
+        """La pantalla de la cabina al terminar la toma, en chico, para reconocerla después."""
+        from PIL import Image
+        try:
+            foto = self.ver({"sin_cursor": True})
+            with Image.open(foto["archivo"]) as imagen:
+                imagen.thumbnail((640, 640), Image.Resampling.LANCZOS)
+                imagen.save(tomas.carpeta(self.nombre, self.toma) / "foto.png", "PNG")
+        except Exception as e:               # noqa: BLE001 — sin foto la toma vale lo mismo
+            print("sin foto de la toma:", repr(e), flush=True)
 
     def ver(self, p=None):
         """Una captura de la cabina, en PNG, con el cursor dibujado del color de la cabina."""
@@ -600,7 +675,7 @@ class Servicio(dbus.service.Object):
     def vigilar(self):
         """Cada tanto: si KWin o el interior se cerraron, termina; si la persona graba, congela."""
         for clave in ("kwin", "interior"):
-            if self.procesos[clave].poll() is not None:
+            if self.procesos[clave].poll() is not None and not (clave == "interior" and self.cambiando):
                 print(clave, "terminó", flush=True)
                 self.tropiezo = t("Su escritorio (KWin) se cerró solo.", "Its desktop (KWin) quit by itself.") if clave == "kwin" else \
                     t("El espacio de sus apps se cerró solo.", "Its app space quit by itself.")
@@ -612,7 +687,7 @@ class Servicio(dbus.service.Object):
                 if self.pausa != "persona" and motivo != self.pausa and not self.cerrando.is_set():
                     self.poner_pausa(motivo)
             threading.Thread(target=mirar, daemon=True).start()
-        if not self.pausa:                   # congelado no contesta
+        if not self.pausa and not self.cambiando:                    # congelado no contesta
             threading.Thread(target=self.al_interior, args=({"hacer": "hola"}, 4), daemon=True).start()
         return True
 
@@ -745,15 +820,12 @@ class Servicio(dbus.service.Object):
         return 0
 
     def desarmar(self):
+        if self.lista and self.toma and not self.tropiezo:
+            self.retratar()
         self.cerrando.set()
         self.lista = False
         if self.interior:
-            cabinas.sistema("thaw", cabinas.ambito(self.nombre))
-            try:
-                self.interior.stdin.close()      # el interior se despide de sus apps y termina
-                self.interior.wait(6)
-            except (OSError, subprocess.TimeoutExpired):
-                cabinas.sistema("stop", cabinas.ambito(self.nombre))
+            self.cerrar_interior()
             try:
                 cabinas.guardar_cierre(self.conf)
             except OSError as e:

@@ -16,7 +16,7 @@ Tarjeta {
     property var colores: ({})
     property string color: "violeta"
     property string carpeta: ""
-    property bool escribir: true
+    property string modo: "rw"              // rw, tomas o ro
     property bool internet: true
     property bool ocupada: false
     property string aviso: ""
@@ -26,7 +26,7 @@ Tarjeta {
     function empezar(sugerido) {
         nombre.text = "";
         carpeta = "";
-        escribir = true;
+        modo = "rw";
         internet = true;
         aviso = "";
         color = sugerido;
@@ -38,7 +38,7 @@ Tarjeta {
             aviso = Estilo.t("Ponle un nombre.", "Give it a name.");
             return;
         }
-        crear({ nombre: nombre.text.trim(), color: color, carpeta: carpeta, escribir: escribir, internet: internet });
+        crear({ nombre: nombre.text.trim(), color: color, carpeta: carpeta, modo: modo, internet: internet });
     }
 
     relleno: 26
@@ -129,7 +129,7 @@ Tarjeta {
                 spacing: 2
                 Text {
                     width: parent.width
-                    text: nueva.carpeta === "" ? Estilo.t("No ve ninguna de tus carpetas", "It sees none of your folders") : nueva.carpeta
+                    text: nueva.carpeta === "" ? Estilo.t("No ve ninguna de tus carpetas", "It sees none of your folders") : nueva.carpeta.replace(/^(\/var)?\/home\/[^/]+(?=\/)/, "~")
                     color: Estilo.texto
                     font.family: Estilo.letra
                     font.pixelSize: 15
@@ -138,7 +138,9 @@ Tarjeta {
                 Text {
                     width: parent.width
                     text: nueva.carpeta === "" ? Estilo.t("Compártele una si tiene que trabajar en algo tuyo.", "Share one if it has to work on something of yours.")
-                                               : nueva.escribir ? Estilo.t("Puede cambiarla, y tú puedes deshacerlo.", "It can change it, and you can undo it.") : Estilo.t("Solo puede leerla.", "It can only read it.")
+                                               : ({ "rw": Estilo.t("Trabaja directo en ella, y tú puedes deshacerlo.", "It works right in it, and you can undo it."),
+                                                    "tomas": Estilo.t("Trabaja en copias y te quedas con la que elijas.", "It works on copies and you keep the one you pick."),
+                                                    "ro": Estilo.t("Solo puede leerla.", "It can only read it.") })[nueva.modo]
                     color: Estilo.textoSuave
                     font.family: Estilo.letra
                     font.pixelSize: 12
@@ -153,17 +155,13 @@ Tarjeta {
             }
         }
 
-        RowLayout {
+        Selector {
             Layout.fillWidth: true
             visible: nueva.carpeta !== ""
-            Text {
-                Layout.fillWidth: true
-                text: Estilo.t("Puede cambiar los archivos", "It can change the files")
-                color: Estilo.texto
-                font.family: Estilo.letra
-                font.pixelSize: 15
-            }
-            Interruptor { encendido: nueva.escribir; descripcion: Estilo.t("Puede cambiar los archivos", "It can change the files"); onCambiado: (v) => { nueva.escribir = v; } }
+            descripcion: Estilo.t("Qué puede hacer con la carpeta", "What it can do with the folder")
+            opciones: [{ clave: "rw", texto: Estilo.t("Directo", "Direct") }, { clave: "tomas", texto: Estilo.t("En tomas", "In takes") }, { clave: "ro", texto: Estilo.t("Solo leer", "Read only") }]
+            puesta: nueva.modo
+            onElegida: (clave) => { nueva.modo = clave; }
         }
 
         RowLayout {

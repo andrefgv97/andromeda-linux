@@ -1,4 +1,5 @@
 [
+ {"id": "tomas", "es": "Cabinas en tomas: el agente trabaja en copias de tu carpeta y tú circulas la buena en su hoja", "en": "Booths in takes: the agent works on copies of your folder and you circle the good one on its sheet"},
  {"id": "instaladores", "es": "La Cuarentena ya prueba instaladores (.rpm, .deb, Flatpak) y programas de Windows, y te dice qué le harían a tu equipo", "en": "Quarantine now tests installers (.rpm, .deb, Flatpak) and Windows programs, and tells you what they would do to your computer"},
  {"id": "forro", "es": "En Lino y cuero, tus carpetas son del cuero del marco y descansan sobre lino", "en": "In Linen & Leather, your folders are made of the frame's leather and rest on linen"},
  {"id": "cristal", "es": "Ventanas de cristal con una nebulosa adentro, y la galaxia girando también al iniciar sesión y al bloquear", "en": "Glass windows with a nebula inside, and the galaxy spinning on the login and lock screens too"},
