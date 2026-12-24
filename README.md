@@ -4,13 +4,49 @@
 
 # Andromeda Linux
 
-**A studio for musicians that is ready to play.** Andromeda Linux is an atomic, image-based Linux distribution built on [Bazzite](https://bazzite.gg) (Fedora Atomic + KDE Plasma) with [bootc](https://bootc.dev). This repository builds the images (x86_64 and ARM) and publishes them to the GitHub Container Registry. Status: **phase 2, the audio studio** (personal testing).
+**A studio for musicians that is ready to play.** Andromeda Linux is an atomic, image-based Linux distribution built on [Bazzite](https://bazzite.gg) (Fedora Atomic + KDE Plasma) with [bootc](https://bootc.dev). This repository builds the images (x86_64 and ARM) and publishes them to the GitHub Container Registry. Status: **personal testing**. The audio studio, six full themes, the Cube and the protection tools are in; next comes measuring it all on real hardware.
 
 ---
 
 Andromeda Linux es una distribución atómica para músicos, lista también para jugar, construida sobre Bazzite con bootc. Este repositorio compila las imágenes y las publica en GitHub Container Registry (GHCR).
 
-**Estado: fase 2, el estudio de audio.** El sistema ya se presenta como Andromeda, trae el comando `andromeda` y los canales testing y stable, y con el [Modo Estudio](#modo-estudio) se dedica a grabar. Falta medirlo con interfaces de audio de verdad.
+**Estado: en pruebas.** Ya trae el [estudio de audio](#modo-estudio), [seis temas completos](#más-temas), [el Cubo](#el-cubo) y las herramientas para [protegerte](#privacidad-y-seguridad). Cada cambio se compila, se instala y se enciende en una máquina virtual antes de llegar a los equipos. Falta medirlo con interfaces de audio y en equipos de verdad.
+
+## Así se ve
+
+<p align="center">
+  <a href="assets/fotos/escritorio.jpg"><img src="assets/fotos/escritorio.jpg" alt="El escritorio con el tema Andromeda cósmico: la galaxia, los widgets y el dock"></a>
+</p>
+
+<table>
+  <tr>
+    <td width="33%"><a href="assets/fotos/cubo.jpg"><img src="assets/fotos/cubo.jpg" alt="El Cubo, abierto"></a><br><sub><b><a href="#el-cubo">El Cubo</a></b>: seis escritorios en uno</sub></td>
+    <td width="33%"><a href="assets/fotos/estudio.jpg"><img src="assets/fotos/estudio.jpg" alt="Estudio: una consola con teclas de luz"></a><br><sub><b>Estudio</b>: arma un ritmo y guárdalo</sub></td>
+    <td width="33%"><a href="assets/fotos/juegos.jpg"><img src="assets/fotos/juegos.jpg" alt="Juegos: una pared de teles de tubo"></a><br><sub><b>Juegos</b>: una pared de teles de tubo</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="assets/fotos/papel.jpg"><img src="assets/fotos/papel.jpg" alt="Papel: una mesa, una hoja y un café"></a><br><sub><b>Papel</b>: una hoja que te cuenta las sílabas</sub></td>
+    <td width="33%"><a href="assets/fotos/phantom.jpg"><img src="assets/fotos/phantom.jpg" alt="Phantom: un teatro a oscuras"></a><br><sub><b>Phantom</b>: micrófono, cámara y USB cerrados</sub></td>
+    <td width="33%"><a href="assets/fotos/cabinas.jpg"><img src="assets/fotos/cabinas.jpg" alt="Cabinas: una torre de control"></a><br><sub><b>Cabinas</b>: una torre para tus agentes</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="assets/fotos/lino.jpg"><img src="assets/fotos/lino.jpg" alt="Tema Lino y cuero"></a><br><sub><b><a href="#más-temas">Lino y cuero</a></b></sub></td>
+    <td width="33%"><a href="assets/fotos/cristal.jpg"><img src="assets/fotos/cristal.jpg" alt="Tema Cristal brillante"></a><br><sub><b>Cristal brillante</b></sub></td>
+    <td width="33%"><a href="assets/fotos/metal.jpg"><img src="assets/fotos/metal.jpg" alt="Tema Metal y tela"></a><br><sub><b>Metal y tela</b></sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="assets/fotos/cuero.jpg"><img src="assets/fotos/cuero.jpg" alt="Tema Cuero y papel"></a><br><sub><b>Cuero y papel</b></sub></td>
+    <td width="33%"><a href="assets/fotos/consola.jpg"><img src="assets/fotos/consola.jpg" alt="Tema Consola luminosa"></a><br><sub><b>Consola luminosa</b></sub></td>
+    <td width="33%"><a href="assets/fotos/suena.jpg"><img src="assets/fotos/suena.jpg" alt="¿Por qué no suena?: una pedalera que se enciende hasta donde se corta el sonido"></a><br><sub><b><a href="#por-qué-no-suena--sigue-la-luz-hasta-donde-se-corta">¿Por qué no suena?</a></b></sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="assets/fotos/repisa.jpg"><img src="assets/fotos/repisa.jpg" alt="La repisa, con los cubos que agregues"></a><br><sub><b><a href="#la-repisa-hasta-seis-cubos">La repisa</a></b>: hasta seis cubos</sub></td>
+    <td width="33%"><a href="assets/fotos/constelaciones.jpg"><img src="assets/fotos/constelaciones.jpg" alt="Constelaciones: un atlas con tus canciones"></a><br><sub><b><a href="#constelaciones--cada-canción-vuelve-como-la-dejaste">Constelaciones</a></b>: cada canción, como la dejaste</sub></td>
+    <td width="33%"><a href="assets/fotos/agujero.jpg"><img src="assets/fotos/agujero.jpg" alt="Agujero Negro: se traga anuncios, rastreadores y estafas"></a><br><sub><b><a href="#agujero-negro">Agujero Negro</a></b>: se traga los anuncios</sub></td>
+  </tr>
+</table>
+
+Son fotos del sistema encendido, tal como sale de la compilación, en la máquina virtual donde se prueba.
 
 ## Variantes
 
@@ -43,7 +79,7 @@ Cada variante tiene su ISO de instalación directa: se arranca desde ella, se el
 
 **Cómo se consigue.** Las versiones publicadas están en [Releases](https://github.com/andrefgv97/andromeda-linux/releases) y se bajan sin iniciar sesión: la ISO `x86_64` (variante andromeda) y la `aarch64` (andromeda-arm). Cada una va partida en pedazos de 1900 MiB, porque GitHub no acepta archivos de más de 2 GiB, con un manifiesto `.json` que Andromeda Capsule lee para bajarla, comprobarla y unirla sola. A mano: baja las partes y `SHA256SUMS`, únelas con `cat andromeda-linux-0.1-x86_64.iso.part* > andromeda-linux-0.1-x86_64.iso` y compruébala como dicen las notas del Release. También instala bien una ISO de hace semanas: el sistema se pone al día solo al conectarse.
 
-**Publicar una versión.** *Actions → Publicar ISO → Run workflow*, con la versión (`0.1` → etiqueta `v0.1`). Compila y prueba las dos ISO, las parte, sube todo a un Release en borrador y lo publica como «latest»; al final baja lo publicado sin sesión, como Capsule, y lo compara con los manifiestos (si algo no coincide, el Release vuelve a borrador). Tarda alrededor de una hora. Lo nuevo de cada versión se escribe antes en `iso/publicar/novedades/<versión>.md` y sale en las notas del Release. Una versión publicada no se cambia: una ISO nueva lleva otro número.
+**Publicar una versión.** *Actions → Publicar ISO → Run workflow*, con la versión (`0.1` → etiqueta `v0.1`). Compila y prueba las dos ISO, las parte, sube todo a un Release en borrador y lo publica como «latest»; al final baja lo publicado sin sesión, como Capsule, y lo compara con los manifiestos (si algo no coincide, el Release vuelve a borrador). Tarda alrededor de una hora. Lo nuevo de cada versión se escribe antes en `iso/publicar/novedades/<versión>.md` y sale en las notas del Release; su foto la arma `assets/fotos/mesa.py`, con las de la prueba en la máquina virtual. Una versión publicada no se cambia: una ISO nueva lleva otro número.
 
 **Sin publicarla.** *Actions → Compilar ISO → Run workflow* genera y prueba la ISO de cualquier variante, también la de NVIDIA, en unos 40 minutos. La página de esa corrida muestra el enlace de descarga (pide la sesión de GitHub iniciada) y la suma SHA-256; se guarda 30 días.
 
@@ -280,6 +316,7 @@ El escritorio de fábrica: barra arriba con el menú de la app, dock flotante ab
 - **Estrellas fugaces de verdad:** de noche, en el fondo de la galaxia caen tantas como verías afuera con el cielo oscuro: seis u ocho por hora una noche cualquiera, una cada medio minuto en las Gemínidas. Las fechas, las tasas y los radiantes salen del calendario de la [Organización Internacional de Meteoros](https://www.imo.net/resources/calendar/), y las de una misma lluvia nacen todas del mismo punto, como en el cielo. «Cielo de esta noche» avisa cuál cae y a qué hora. Nada se consulta en internet: el lugar sale de la zona horaria. Se apagan en *Configurar escritorio y fondo*.
 - **Lluvia de código y notas:** el segundo fondo animado. Caen columnas de código en cian con notas musicales en violeta y rosa; las lejanas, más chicas y tenues. Se elige en *Configurar escritorio y fondo* (tipo de fondo) o con `andromeda tema fondo lluvia` (y `andromeda tema fondo galaxia` para volver). Se pausa igual que la galaxia y también tiene versión fija. Sus imágenes salen de `assets/lluvia/generar.sh`, que baja la letra Martian Mono (licencia OFL).
 - **Sudo en el mirador:** un fondo fijo con Sudo de espaldas, con la constelación de Andrómeda en la capa, viendo la galaxia desde la orilla de un disco enorme. Está entre los fondos normales, en *Configurar escritorio y fondo*.
+- **El agujero negro:** otro fondo fijo, trazado rayo por rayo con la gravedad de verdad (la de Schwarzschild), como la ventana de Agujero Negro. Por eso el disco se ve por encima y por debajo a la vez, un lado brilla más que el otro y la galaxia sale repetida: grande a la izquierda y chiquita del otro lado del anillo. Lo hace `assets/agujero/fondo.py`.
 - **Despegue, la bienvenida:** se abre sola la primera vez que entra cada cuenta (y cuando hay novedades) y vive en el menú. Una intro con sonido propio y **Sudo, el pingüino espacial**, y cinco estaciones unidas como constelación: conoce Andromeda, tu look (el tema, y en Andromeda cósmico el fondo y su movimiento), tus apps (juegos, Android y creatividad desde Flathub), tu privacidad (Modo Phantom) y ¡despegamos! Sustituye al Portal y los anuncios de Bazzite y a la bienvenida de KDE. Sudo parpadea y mueve el pico mientras habla. Las luces y el sonido salen de `assets/despegue/generar.sh`; Sudo, de sus retratos en 3D (`assets/sudo3d/`).
 - **Sudo en 3D** (`assets/sudo3d/`): parte del modelo hecho en Tripo 3D (en `original/`) y lo vuelve a armar por código: plumas con estrellas, ojos con una galaxia adentro que parpadean, pico que se abre, patas con membrana y cuatro trajes (piloto, superusuario, DJ y Navidad). Tiene 16 huesos y 19 movimientos, escritos una sola vez en `poses.js`. `Sudo.glb` sirve para la web, Godot o Unity (cada animación con su nombre) y `Sudo.blend` para editarlo en Blender, en proyectos sin fines comerciales: Sudo tiene su propia licencia (ver [MASCOTA.md](MASCOTA.md)). Se rehacen con `assets/sudo3d/generar.sh`, que también hace los retratos con plumas de Despegue; `vivo/` lo pone con plumas y en tiempo real en una página: `python3 -m http.server -d assets/sudo3d/vivo` y abre el ejemplo.
 - **Widgets** (en *Añadir widgets*; los seis primeros ya en el escritorio si caben sobre el dock): **Sonando ahora** (lo que suena en cualquier app, en un vinilo que gira con la galaxia), **Afinador** (aguja de centésimas, nota y cuerda más cercana; guitarra, Drop D, bajo, ukelele o cromático; el micrófono se cierra solo), **Grabadora de ideas** (un toque graba a FLAC en Música/Ideas; clic para escuchar, doble clic para nombrar, Supr a la papelera), **Metrónomo** (el clic es un compás de audio en bucle, así que no se desfasa; tempo con toques y compases), **Medidores del sistema** (procesador, memoria y temperatura en agujas de consola de grabación), **Cielo de esta noche** (cuándo y hacia dónde ver la galaxia de Andrómeda, con mapa de estrellas y la Luna; el lugar sale de la zona horaria, sin internet), **Letra** (la letra de lo que suena, de tus archivos .lrc o .txt junto a la canción o en Música/Letras; con .lrc el verso que se canta se ilumina), **Próximas sesiones** (tiempo apartado para grabar o ensayar, con aviso antes de empezar) y **Tonalidad** (la rueda del [Sistema afinado](#sistema-afinado--los-avisos-en-la-tonalidad-de-tu-canción)). Todo se queda en el equipo. Comparten el estilo del módulo QML `org.andromeda.estilo`, cuyas imágenes salen de `assets/widgets/`.
@@ -309,7 +346,7 @@ andromeda tema lino       # ponerlo; «andromeda tema cosmico» para volver
 andromeda tema aplicar    # el escritorio de fábrica, con su barra, su dock y sus widgets en su lugar
 ```
 
-- **Tarda un par de segundos** y no hay que cerrar sesión: las apps abiertas se visten al momento. La letra nueva la estrenan al volver a abrirlas.
+- **Tarda un par de segundos** y no hay que cerrar sesión: el escritorio y las apps abiertas se visten al momento. La letra nueva la estrenan de una vez la barra, los menús y el escritorio; las apps, al volver a abrirlas.
 - **Lo tuyo no se toca:** si tienes una foto de fondo, un dock de otro tamaño, tu propio perfil de Konsole o los sonidos de otro tema, ahí se quedan. Con `andromeda tema lino --con-fondo` también cambia la foto.
 - **Al volver, no queda rastro:** los ajustes regresan a como estaban.
 - **De día y de noche:** si en *Tema global* enciendes el cambio automático, de día se pone Metal y tela y de noche, Andromeda cósmico. Ahí mismo puedes escoger otros dos.
@@ -401,8 +438,9 @@ Cada cara cambia lo que haga falta para lo suyo: el **Escritorio** de siempre, *
 
 Con «Mis cubos» (o la tecla M), el Cubo sube a una repisa de nogal donde caben otros cinco. Los agregas vacíos, les pones nombre en su placa de latón, y cada una de sus caras es un lienzo para otro escritorio tuyo: una canción, un cliente o un estado de ánimo. Son hasta 36.
 
-- **Estrenar un lienzo** es entrar en él: nace un escritorio con el tema que tengas puesto, y el taller se abre para ponerle nombre, marco, luz, uno de los seis temas, su fondo (el de cualquier tema, la lluvia, el mirador o, ya adentro, una foto tuya) y lo que quieras apagar al entrar: avisos, internet, energía.
+- **Estrenar un lienzo** es entrar en él: nace un escritorio con el tema que tengas puesto, y el taller se abre para ponerle nombre, marco, luz, uno de los seis temas, su fondo (el de cualquier tema, la lluvia, el mirador, el agujero negro o, ya adentro, una foto tuya) y lo que quieras apagar al entrar: avisos, internet, energía.
 - **Lo que abras ahí, ahí se queda.** Sus ventanas, sus widgets y su fondo no se mezclan con los de los demás, y al volver siguen como los dejaste. Si apagaste el equipo, se abren otra vez las apps que tenía, cada una en su lugar. Eso también se puede apagar.
+- **Tu tema, como lo dejaste.** Si a un tema le cambias a mano los colores, la letra, los íconos, el cursor o los marcos, pasar por un escritorio con otro tema no te lo borra: al volver, ahí sigue.
 - **Vaciar una cara o quitar un cubo** pregunta antes. Tus archivos no se tocan, y lo que siguiera abierto pasa al escritorio de siempre.
 - **Por dentro** cada uno es una Actividad de Plasma: también te cambias con Meta + Tab, y el tema va contigo. Si algo se cierra de golpe estando en uno, vuelves al escritorio de siempre con tu tema.
 - **Desde la terminal:** `andromeda cubo agregar Canciones`, `andromeda cubo estrenar 2 1 nombre="Órbita lenta" tema=lino fondo=lluvia` y, para entrar, `andromeda cubo "Órbita lenta"`. `andromeda cubo repisa` los enseña todos.

@@ -161,6 +161,9 @@ PlasmoidItem {
             despierto: boton.containsMouse || boton.activeFocus
             Behavior on scale { NumberAnimation { duration: Kirigami.Units.shortDuration } }
         }
+
+        // Está en la barra de fábrica: de paso, le pone la letra del tema a lo que ya estaba en ella.
+        Letra {}
     }
 
     // ── Las seis, sin vuelo ──

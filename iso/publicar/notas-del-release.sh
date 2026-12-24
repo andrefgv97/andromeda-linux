@@ -47,7 +47,9 @@ echo
 if [[ -s "${novedades}" ]]; then
     echo "### Novedades"
     echo
-    cat "${novedades}"
+    # Sus fotos se enlazan en el commit de esta versión: no cambian cuando salga otra.
+    fotos="https://raw.githubusercontent.com/${GITHUB_REPOSITORY:-andrefgv97/andromeda-linux}/${GITHUB_SHA:-main}"
+    sed "s|\.\./\.\./\.\./assets/|${fotos}/assets/|g" "${novedades}"
     echo
 fi
 echo "| Arquitectura | Para | ISO completa | Partes | Manifiesto |"
