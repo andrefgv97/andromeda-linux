@@ -8,6 +8,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
 import org.andromeda.estilo
 
 Item {
@@ -19,24 +20,34 @@ Item {
 
     readonly property var cambios: [
         {
-            titulo: Estilo.t("Modo Estudio", "Studio Mode"),
-            texto: Estilo.t("La luz morada de la barra: un clic y el equipo se dedica a grabar. Con Ardour y Guitarix.",
-                            "The purple light on the top bar: one click and the computer is all about recording. With Ardour and Guitarix.")
+            icono: "andromeda-cubo",
+            titulo: Estilo.t("El Cubo", "The Cube"),
+            texto: Estilo.t("Seis escritorios en uno: Estudio, Cabinas, Phantom, Papel, Juegos y el de siempre. Se abre con Ctrl + Alt + C, y en su repisa caben cinco cubos más, con escritorios tuyos.",
+                            "Six desktops in one: Studio, Booths, Phantom, Paper, Games and the usual one. It opens with Ctrl + Alt + C, and its shelf holds five more cubes, with desktops of your own.")
         },
         {
-            titulo: Estilo.t("«Se me fue»", "“Got away”"),
-            texto: Estilo.t("Guarda lo que tocaste aunque no estuvieras grabando. Está en la Grabadora de ideas.",
-                            "Keeps what you just played even if you were not recording. It is in the Idea recorder.")
+            icono: "preferences-desktop-theme-global",
+            titulo: Estilo.t("Seis temas", "Six themes"),
+            texto: Estilo.t("Cuero, lino, metal, papel, cristal o consola: cambian las ventanas, las carpetas, el fondo, la letra y los sonidos.",
+                            "Leather, linen, metal, paper, crystal or console: they change windows, folders, wallpaper, type and sounds.")
         },
         {
-            titulo: "Ecos",
-            texto: Estilo.t("Tu carpeta personal, copiada y cifrada en un disco externo, en un vinilo que se gira al pasado.",
-                            "Your home folder, copied and encrypted to an external drive, on a vinyl you spin into the past.")
+            icono: "andromeda-actualizar",
+            titulo: Estilo.t("Actualizar ahora", "Update now"),
+            texto: Estilo.t("El botón de la barra baja la versión nueva en el momento, y te dice qué trae.",
+                            "The button on the bar gets the new version right away, and tells you what is in it.")
         },
         {
-            titulo: Estilo.t("Cabinas y Cuarentena", "Booths and Quarantine"),
-            texto: Estilo.t("Un escritorio aparte para cada agente de IA, y una máquina desechable para abrir lo dudoso.",
-                            "A separate desktop for each AI agent, and a disposable machine to open anything suspicious.")
+            icono: "andromeda-constelaciones",
+            titulo: Estilo.t("Para tus canciones", "For your songs"),
+            texto: Estilo.t("Constelaciones reabre una canción con todas sus ventanas. «¿Por qué no suena?» encuentra dónde se corta el sonido, y el Modo Escenario es para tocar en vivo.",
+                            "Constellations reopens a song with all its windows. “Why is there no sound?” finds where it gets cut, and Stage Mode is for playing live.")
+        },
+        {
+            icono: "andromeda-agujero",
+            titulo: Estilo.t("Más protección", "More protection"),
+            texto: Estilo.t("Agujero Negro se traga los anuncios y rastreadores, Ecos guarda una copia cada hora y la Cuarentena también abre .exe, .rpm, .deb y Flatpak.",
+                            "Black Hole swallows ads and trackers, Ecos keeps a copy every hour, and Quarantine also opens .exe, .rpm, .deb and Flatpak.")
         }
     ]
 
@@ -78,19 +89,19 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: columna.implicitHeight + 26
 
-                    Image {
-                        id: estrella
-                        x: 10
-                        y: 10
-                        width: 30
-                        height: 30
-                        source: Qt.resolvedUrl("../images/destello.png")
+                    Kirigami.Icon {
+                        id: icono
+                        anchors { left: parent.left; leftMargin: 13; verticalCenter: parent.verticalCenter }
+                        width: 38
+                        height: 38
+                        source: modelData.icono
+                        fallback: "andromeda-logo"
                     }
 
                     Column {
                         id: columna
-                        anchors { left: estrella.right; right: parent.right; top: parent.top }
-                        anchors.leftMargin: 8
+                        anchors { left: icono.right; right: parent.right; top: parent.top }
+                        anchors.leftMargin: 13
                         anchors.rightMargin: 14
                         anchors.topMargin: 13
                         spacing: 3

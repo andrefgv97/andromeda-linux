@@ -1,5 +1,5 @@
 /*
-    Estación 1, «Conoce»: lo que hace distinta a Andromeda, en cuatro ventanitas.
+    Estación 1, «Conoce»: lo que hace distinta a Andromeda, en seis ventanitas.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -16,10 +16,17 @@ Item {
     readonly property var cosas: [
         {
             tipo: "imagen",
-            imagen: "file:///usr/share/wallpapers/AndromedaCosmico/contents/screenshot.png",
-            titulo: Estilo.t("Escritorio cósmico", "Cosmic desktop"),
-            texto: Estilo.t("La galaxia de Andrómeda gira en tu fondo y se pausa sola con juegos o batería baja.",
-                            "The Andromeda galaxy spins on your desktop and pauses itself for games or low battery.")
+            imagen: Qt.resolvedUrl("../images/cubo.jpg"),
+            titulo: Estilo.t("El Cubo", "The Cube"),
+            texto: Estilo.t("Seis escritorios en uno, y lugar para los tuyos. Se abre con Ctrl + Alt + C.",
+                            "Six desktops in one, and room for your own. It opens with Ctrl + Alt + C.")
+        },
+        {
+            tipo: "imagen",
+            imagen: "file:///usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images/vista.jpg",
+            titulo: Estilo.t("Modo Estudio", "Studio Mode"),
+            texto: Estilo.t("La luz morada de la barra: un clic y el equipo se dedica a grabar.",
+                            "The purple light on the top bar: one click and the computer is all about recording.")
         },
         {
             tipo: "widgets",
@@ -29,10 +36,17 @@ Item {
         },
         {
             tipo: "imagen",
-            imagen: "file:///usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images/vista.jpg",
-            titulo: Estilo.t("Modo Estudio", "Studio Mode"),
-            texto: Estilo.t("La luz morada de la barra: un clic y el equipo se dedica a grabar.",
-                            "The purple light on the top bar: one click and the computer is all about recording.")
+            imagen: Qt.resolvedUrl("../images/constelaciones.jpg"),
+            titulo: Estilo.t("Constelaciones", "Constellations"),
+            texto: Estilo.t("Abre una canción y vuelven todas sus ventanas, con tu nota para hoy.",
+                            "Open a song and all its windows come back, with your note for today.")
+        },
+        {
+            tipo: "imagen",
+            imagen: "file:///usr/share/wallpapers/AndromedaCosmico/contents/screenshot.png",
+            titulo: Estilo.t("Escritorio cósmico", "Cosmic desktop"),
+            texto: Estilo.t("La galaxia gira en tu fondo y descansa con juegos o batería baja.",
+                            "The galaxy spins on your desktop and rests for games or low battery.")
         },
         {
             tipo: "phantom",
@@ -56,7 +70,7 @@ Item {
         GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            columns: 2
+            columns: 3
             rowSpacing: 14
             columnSpacing: 14
 
@@ -102,7 +116,7 @@ Item {
                             Row {
                                 anchors.centerIn: parent
                                 spacing: 18
-                                scale: zona.containsMouse ? 1.06 : 1
+                                scale: Math.min(1, (pantalla.width - 20) / width) * (zona.containsMouse ? 1.06 : 1)
 
                                 Behavior on scale { NumberAnimation { duration: 900; easing.type: Easing.OutCubic } }
 

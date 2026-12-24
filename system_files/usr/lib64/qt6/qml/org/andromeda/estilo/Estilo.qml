@@ -31,6 +31,15 @@ QtObject {
     readonly property bool vestido: deplasma === "andromeda-" + tema
     readonly property var este: tema === "cosmico" ? vestidos.cosmico : Object.assign({}, vestidos.cosmico, vestidos[tema])
 
+    // KSvg reconoce un marco por su nombre, su tamaño y la fecha de su archivo, y en un sistema de imagen todos llevan
+    // la misma: al cambiar de tema da por buenas las medidas del anterior. Por un instante no se dibuja ninguno, para
+    // que las olvide.
+    property bool mudando: false
+    onTemaChanged: {
+        mudando = true;
+        Qt.callLater(() => { estilo.mudando = false; });
+    }
+
     // Cada tema dice solo lo que cambia. «violeta», «cian» y «rosa» son los nombres de siempre:
     // lo principal, lo que está bien o encendido, y lo que llama la atención.
     readonly property var vestidos: ({
