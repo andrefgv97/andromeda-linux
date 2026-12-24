@@ -1044,15 +1044,15 @@ dato boton_ajeno "$(runuser -u nobody -- env LANG=es_MX.UTF-8 andromeda-actualiz
 if [[ -e /var/lib/andromeda-prueba/con-firma ]]; then
     di intrusa
     sleep 4
-    systemctl start --no-block andromeda-actualizar.service
-    sleep 3
+    en_sesion /usr/libexec/andromeda-ventana actualizar
+    sleep 14
+    di pulsa ret
     espera 180 va_en 'lista|fallo|al-dia'
+    sleep 3
+    foto 8a0-actualizar-sin-firma
     pide_firma="$(jq -r '[.transports.docker | to_entries[] | select(.key | endswith("/andromeda")) | .value[0].type] | join(",")' /etc/containers/policy.json)"
     dato firma "${pide_firma} $(jq -c '[.fase, .motivo]' /run/andromeda/actualizar.json) $(versiones | jq -r '.[1]')"
     dato firma_registro "$(journalctl -b -q --no-pager -o cat -u andromeda-actualizar.service | tail -n 4 | tr '\n' ' ' | head -c 700)"
-    en_sesion /usr/libexec/andromeda-ventana actualizar
-    sleep 14
-    foto 8a0-actualizar-sin-firma
     pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-actualizar'
     sleep 2
 fi
