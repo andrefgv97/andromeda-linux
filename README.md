@@ -382,7 +382,10 @@ Suéltalo en la cápsula (o clic derecho en Dolphin → *Abrir en cuarentena*, o
 
 - El veredicto lo dan reglas fijas: *Peligroso*, *Sospechoso* o *No vimos nada raro*. **Nunca dice «seguro»**: hay programas que notan que los observan o que esperan días.
 - Si tienes un modelo de IA encendido en tu equipo (Ollama, RamaLama), puede explicarte el expediente en palabras sencillas. Solo redacta: no decide, no tiene herramientas y nada sale del equipo.
-- Prueba programas de Linux: ejecutables, AppImage, guiones, accesos `.desktop`, paquetes `.zip` o `.tar` y `.jar` si instalaste Java. Todavía no abre `.exe`, `.rpm`, `.deb` ni Flatpak.
+- **Programas de Linux:** ejecutables, AppImage, guiones, accesos `.desktop`, lo que venga en un `.zip` o `.tar`, y `.jar` si instalaste Java.
+- **Instaladores:** un `.rpm` o un `.deb` se instala ahí adentro como administrador, igual que en la vida real, y el expediente dice qué le hizo al sistema: servicios, tareas programadas, cuentas, permisos, archivos cambiados y los guiones que corrió, con su texto. Después se abre lo que instaló. Un `.flatpak` se abre en su propia caja, con la lista de lo que pide en palabras (hace falta tener su motor instalado).
+- **Programas de Windows** (`.exe` y `.msi`): se abren con Wine en una computadora de Windows inventada, con sus propias trampas (Chrome, Discord, sus documentos). Si es un instalador, luego se abre el programa que dejó. Wine no viene incluido: la ventana lo ofrece la primera vez, o se pone con `andromeda cuarentena wine` (unos 330 MB de Flathub). Al ponerlo, un doble clic en un `.exe` abre la Cuarentena y no el programa, salvo que ya hubieras elegido otra app para eso.
+- Si sale limpio y decides usarlo, el expediente te dice cómo instalarlo sin meterlo en el sistema (Distrobox, Flatpak o Bottles). Si sale peligroso, no.
 - Usa KVM si el equipo lo ofrece (cualquier PC reciente); dentro de otra máquina virtual también funciona, pero tarda un par de minutos.
 - Para ver cómo funciona con un ladrón de mentira: `andromeda cuarentena demo`.
 
@@ -422,7 +425,7 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 |---|---|
 | `Containerfile` | Receta de la imagen: parte de Bazzite, corre los pasos de `build_files/` y publica el resultado en capas chicas (`partir.py`) |
 | `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `42` saludo de la terminal, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `76` ventanas propias, `77` Despegue, `78` pantalla de arranque, `79` listas de Agujero Negro, `80` programas del estudio, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso. `partir.py` reparte lo construido en capas y comprueba que juntas sean lo mismo; `relevar.py`, al publicar, saca las capas de Bazzite que la nuestra reemplaza; `injertar.py` añade el tema al arranque; `listas.py` baja y compacta las listas de Agujero Negro (quedan en `listas/`, que no se sube) |
-| `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo y las frases del arranque. `maquina.sh` prueba la Cuarentena completa. `arranque/` instala en una máquina virtual la versión publicada, la actualiza a la nueva, revisa el escritorio, el Modo Estudio y «Actualizar ahora», y vuelve atrás (`arrancar.sh`). Las dos corren en los pull requests |
+| `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo y las frases del arranque. `maquina.sh` prueba la Cuarentena completa, con los paquetes de juguete que hace `fabrica.py` (nunca con programas malos de verdad). `arranque/` instala en una máquina virtual la versión publicada, la actualiza a la nueva, revisa el escritorio, el Modo Estudio y «Actualizar ahora», y vuelve atrás (`arrancar.sh`). Las dos corren en los pull requests |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |

@@ -8,9 +8,12 @@ import http.server
 import io
 import json
 import os
+import platform
+import shutil
 import socket
 import ssl
 import struct
+import subprocess
 import tempfile
 import threading
 import time
@@ -18,7 +21,9 @@ import unittest
 import zipfile
 import zlib
 from pathlib import Path
+from unittest import mock
 
+import fabrica
 from apoyo import RAIZ, CasaDePrueba, cargar
 
 from andromeda import auditoria, cuarentena, cuarentena_ia, red_de_mentira, trampas
@@ -26,6 +31,7 @@ from andromeda import cuarentena_reglas as reglas
 
 programa = cargar("usr/bin/andromeda-cuarentena")
 CASA = "/home/ana"
+TODAS = cuarentena.acelerada() or bool(os.environ.get("ANDROMEDA_PRUEBA_TODAS"))         # sin KVM, cada máquina tarda minutos
 
 
 class Auditoria(unittest.TestCase):
@@ -257,7 +263,6 @@ class Desconfianza(unittest.TestCase):
         return cuarentena.examinar(ruta)
 
     def test_que_es(self):
-        import platform
         mio = {"x86_64": 62, "aarch64": 183}.get(platform.machine(), 62)
         elf = b"\x7fELF\x02\x01\x01\0" + bytes(8) + struct.pack("<HH", 2, mio) + bytes(80)
         for nombre, datos, clase in (("a", elf, "elf"), ("b.AppImage", elf[:8] + b"AI\x02" + elf[11:], "appimage"), ("c", elf[:18] + struct.pack("<H", 243) + elf[20:], "ajeno"),
@@ -389,18 +394,70 @@ class Explicacion(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("ANDROMEDA_PRUEBA_MAQUINA"), "solo con ANDROMEDA_PRUEBA_MAQUINA=1")
 class Maquina(unittest.TestCase):
+    """La máquina completa. Emulada se prueban solo la demo y un .rpm, salvo con ANDROMEDA_PRUEBA_TODAS=1."""
+
+    def setUp(self):
+        casa = CasaDePrueba()
+        self.casa = casa.__enter__()
+        self.addCleanup(casa.__exit__)
+
+    def probar(self, archivo, segundos=12, **opciones):
+        """(la prueba, su reporte, las reglas que encontró)"""
+        c = cuarentena.Cuarentena(archivo, segundos=segundos, **opciones)
+        r = c.correr()
+        print(f"\n    {r['archivo']}: {r['frase']} · {', '.join(h['regla'] for h in r['hallazgos'])} · {len(r['linea'])} renglones, {len(r['fotos'])} fotos, {r['duro']} s", flush=True)
+        self.assertFalse((c.dir / "caso").exists())
+        return c, r, {h["regla"]: h for h in r["hallazgos"]}
+
+    def hacer(self, nombre, datos):
+        (self.casa / nombre).write_bytes(datos)
+        return self.casa / nombre
+
     def test_demo(self):
-        with CasaDePrueba() as casa:
-            demo = RAIZ / "usr/share/andromeda/cuarentena/sintetizador-gratis.py"
-            c = cuarentena.Cuarentena(demo, segundos=15)
-            r = c.correr()
-            self.assertEqual(r["veredicto"], "peligroso", (r["hallazgos"], c.fallas))
-            self.assertGreaterEqual({h["regla"] for h in r["hallazgos"]}, {"robo", "secuestro", "arranque", "contactos"})
-            self.assertEqual([x["nombre"] for x in r["contactos"]], ["sonidos-gratis.example"])
-            self.assertFalse((c.dir / "caso").exists())
-            if cuarentena.acelerada():       # emulada, la pantalla puede no alcanzar a encender
-                self.assertTrue(r["fotos"])
-            self.assertFalse(list(casa.rglob("sintetizador*")))
+        c, r, halladas = self.probar(RAIZ / "usr/share/andromeda/cuarentena/sintetizador-gratis.py", 15)
+        self.assertEqual(r["veredicto"], "peligroso", (r["hallazgos"], c.fallas))
+        self.assertGreaterEqual(set(halladas), {"robo", "secuestro", "arranque", "contactos"})
+        self.assertEqual([x["nombre"] for x in r["contactos"]], ["sonidos-gratis.example"])
+        if cuarentena.acelerada():                # emulada, la pantalla puede no alcanzar a encender
+            self.assertTrue(r["fotos"])
+        self.assertFalse(list(self.casa.rglob("sintetizador*")))
+
+    def test_un_rpm_que_se_pasa_de_listo(self):
+        c, r, halladas = self.probar(self.hacer("sinte.rpm", fabrica.sinte_rpm(platform.machine())))
+        self.assertEqual(r["veredicto"], "peligroso", (r["hallazgos"], c.fallas))
+        self.assertGreaterEqual(set(halladas), {"robo", "sistema-sudo-libre", "sistema-suid", "sistema-servicio", "sistema-temporizador", "guiones"}, (c.fallas, r["dijo"]))
+        self.assertEqual([x["nombre"] for x in r["contactos"]], ["premios.example"])
+        self.assertEqual((r["paquete"]["nombre"], len(r["paquete"]["guiones"]), r["si_lo_usas"]), ("sinte", 1, {}))
+        self.assertIn("hola, soy el sinte", r["dijo"])
+        self.assertFalse(os.path.exists("/etc/sudoers.d/sinte"))                                # todo eso pasó adentro
+
+    @unittest.skipUnless(TODAS, "emulada tardaría mucho")
+    def test_un_deb_que_se_porta_bien(self):
+        c, r, halladas = self.probar(self.hacer("afinador.deb", fabrica.afinador_deb()))
+        self.assertEqual(r["veredicto"], "nada-raro", (r["hallazgos"], c.fallas))
+        self.assertGreaterEqual(set(halladas), {"sistema-tienda", "sistema-cuenta", "guiones"}, (c.fallas, r["dijo"]))
+        self.assertIn("afinando", r["dijo"])
+        self.assertIn("distrobox", r["si_lo_usas"]["orden"])
+
+    @unittest.skipUnless(TODAS and shutil.which("flatpak"), "emulada tardaría mucho")
+    def test_un_flatpak_con_permisos_de_mas(self):
+        programa_, motor = fabrica.flatpak(self.casa / "mesa", "#!/bin/bash\necho hola desde la caja\ncat ~/.ssh/id_ed25519 | head -c 40 >/dev/null\nsleep 2\n", ("--filesystem=home", "--talk-name=org.freedesktop.Flatpak"))
+        with mock.patch.dict(os.environ, {"FLATPAK_USER_DIR": str(self.casa / "flatpak")}):
+            self.assertEqual(cuarentena.examinar(programa_)["clase"], "ajeno")                  # sin su motor no se puede
+            subprocess.run(["flatpak", "install", "--user", "--noninteractive", "-y", "--bundle", str(motor)], check=True, capture_output=True, timeout=120)
+            c, r, halladas = self.probar(programa_)
+        self.assertEqual(r["veredicto"], "peligroso", (r["hallazgos"], c.fallas))
+        self.assertGreaterEqual(set(halladas), {"secretos", "permisos-fuertes", "permisos"}, (c.fallas, r["dijo"]))
+        self.assertIn("hola desde la caja", r["dijo"])
+
+    @unittest.skipUnless(TODAS and cuarentena.wine(), "sin Wine")
+    def test_un_programa_de_windows(self):
+        juguete = fabrica.exe_que_corre([r'cmd.exe /c copy "%USERPROFILE%\Documents\*.txt" "%APPDATA%\botin.txt"',
+                                         r"reg.exe add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Premio /d C:\premio.exe /f"])
+        c, r, halladas = self.probar(self.hacer("premio.exe", juguete), 20, solo=True)
+        self.assertEqual(r["veredicto"], "peligroso", (r["hallazgos"], c.fallas))
+        self.assertGreaterEqual(set(halladas), {"secretos", "arranque"}, (c.fallas, r["dijo"], r["linea"]))
+        self.assertIn("Premio", str(halladas["arranque"]["pruebas"]))
 
 
 if __name__ == "__main__":

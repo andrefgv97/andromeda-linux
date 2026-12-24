@@ -109,6 +109,8 @@ class Lector:
                   "exe": texto_de(s.get("exe", "")), "bien": s.get("success") == "yes"}
         if s.get("uid") == "0":
             accion["raiz"] = True                        # ya no es la persona: consiguió ser administrador
+        if s.get("auid", "").isdigit():
+            accion["marca"] = int(s["auid"])             # de parte de quién corre, aunque haya cambiado de usuario
 
         def completa(ruta):
             return os.path.normpath(ruta if ruta.startswith("/") else os.path.join(p.get("desde") or "/", ruta)) if ruta else ""
@@ -147,11 +149,18 @@ class Lector:
 
 
 def reglas(carpetas, nodos, quien, arq):
-    """Las reglas de auditctl: solo lo que salga de esa persona y, de archivos, solo en esas carpetas.
+    """Las reglas de auditctl: solo lo que salga de esas personas y, de archivos, solo en esas carpetas.
 
     Se sigue a quien entró (auid), no a quien parece ser (uid): así tampoco se pierde de vista
-    si consigue volverse administrador."""
+    si consigue volverse administrador. «quien» es un número o varios."""
     reglas_ = [["-D"], ["-b", "65536"], ["--backlog_wait_time", "0"]]
+    for uno in [quien] if isinstance(quien, int) else quien:
+        reglas_ += _de_uno(carpetas, nodos, uno, arq)
+    return reglas_
+
+
+def _de_uno(carpetas, nodos, quien, arq):
+    reglas_ = []
     for bits, tabla in (("b64", arq), *([("b32", "i386")] if arq == "x86_64" else [])):
         siempre, de_persona = ["-a", "always,exit", "-F", f"arch={bits}"], ["-F", f"auid={quien}"]
         nombres = NOMBRES[tabla].values()

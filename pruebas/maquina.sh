@@ -4,15 +4,22 @@
 # persona cualquiera. Con /dev/kvm tarda segundos; sin él (ARM), unos minutos.
 #
 #   podman run --rm --privileged --device /dev/kvm -v ./pruebas:/pruebas:ro IMAGEN bash /pruebas/maquina.sh
+#
+# Con CON_WINE=si baja Wine de Flathub y prueba también un programa de Windows. Los paquetes y los
+# programas que se prueban son de juguete, hechos por fabrica.py: nunca programas malos de verdad.
 set -euo pipefail
 
 persona=prueba
 id "${persona}" >/dev/null 2>&1 || useradd --create-home --home-dir "/var/lib/${persona}" "${persona}"
 copia="$(mktemp -d)"
-cp -r "$(dirname "$0")/." "${copia}/"
+cp -R "$(dirname "$0")/." "${copia}/"
 chmod -R a+rX "${copia}"
 cd "${copia}"
 if [[ -w /dev/kvm ]]; then echo "Con KVM"; else echo "Sin KVM: emulada"; fi
+if [[ "${CON_WINE:-}" == si && -w /dev/kvm && "$(uname -m)" == x86_64 ]]; then
+    flatpak install -y --noninteractive --system --no-related flathub org.winehq.Wine//stable ||
+        echo "::warning title=Cuarentena::Flathub no contestó: sin probar los programas de Windows"
+fi
 time setpriv --reuid "${persona}" --regid "${persona}" --init-groups env -i PATH=/usr/bin:/usr/sbin HOME="/var/lib/${persona}" USER="${persona}" \
     LANG=es_MX.UTF-8 ANDROMEDA_RAIZ=/ ANDROMEDA_PRUEBA_MAQUINA=1 ANDROMEDA_CUARENTENA_CONSOLA="/tmp/consola-${persona}.txt" \
     python3 -B -W ignore::ResourceWarning -m unittest -v test_cuarentena.Maquina || {

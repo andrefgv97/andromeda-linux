@@ -16,9 +16,10 @@ import re
 from .comun import cuantos, t
 
 PELIGROSO, SOSPECHOSO, NADA_RARO, SIN_PROBAR = "peligroso", "sospechoso", "nada-raro", "sin-probar"
-SECRETAS = {"contrasenas", "llaves", "navegador", "cartera", "historial"}
+SECRETAS = {"contrasenas", "llaves", "navegador", "cartera", "historial", "sesiones"}
 CLASES = {"contrasenas": ("tus contraseñas", "your passwords"), "llaves": ("tus llaves de acceso", "your access keys"),
           "navegador": ("las sesiones y contraseñas de tu navegador", "your browser's sessions and passwords"),
+          "sesiones": ("las sesiones de tus chats", "your chat sessions"),
           "cartera": ("tu cartera de criptomonedas", "your crypto wallet"), "historial": ("lo que has escrito en la terminal", "what you typed in the terminal"),
           "documentos": ("tus documentos", "your documents"), "musica": ("tu música", "your music"), "fotos": ("tus fotos", "your photos")}
 ARRANQUE = (r"/\.config/autostart/", r"/\.config/systemd/user/", r"/\.config/plasma-workspace/(env|shutdown)/", r"/\.local/share/systemd/user/",
@@ -29,7 +30,37 @@ ANTIVIGILANCIA = {"systemd-detect-virt", "virt-what", "dmidecode"}
 FOTOGRAFIA = {"grim", "spectacle", "scrot", "maim", "import", "gnome-screenshot", "xwd"}
 BAJA_Y_EJECUTA = re.compile(r"(curl|wget)\b[^\n|;&]*\|\s*(sudo\s+)?(env\s+)?(ba|z|da|k)?sh\b|(ba|z|da)?sh\s+(-c\s+)?[\"']?(<\(|\$\()\s*(curl|wget)\b")
 DE_MENTIRA = ipaddress.ip_network("198.18.0.0/15")                     # las direcciones que reparte red_de_mentira
-INSTALA_ARRANQUE = {"crontab", "at", "systemctl", "systemd-run"}
+INSTALA_ARRANQUE = {"crontab", "at", "systemctl", "systemd-run", "schtasks.exe"}
+SIN_VUELTA = {"vssadmin.exe", "wbadmin.exe", "bcdedit.exe", "wevtutil.exe"}          # borran las copias de seguridad de Windows y sus huellas
+BAJAN = {"curl", "wget", "certutil.exe", "bitsadmin.exe", "mshta.exe"}
+# Lo que un paquete le hace al sistema al instalarse, de lo más grave a lo que solo conviene saber.
+COSAS = {
+    "sudo-libre": (PELIGROSO, "Deja que cualquiera sea administrador sin contraseña.", "It lets anyone become administrator without a password."),
+    "cuenta-raiz": (PELIGROSO, "Crea una cuenta con todos los permisos.", "It creates an account with every permission."),
+    "llave-ssh": (PELIGROSO, "Deja una llave para entrar a tu equipo desde lejos.", "It leaves a key to get into your computer from afar."),
+    "precarga": (PELIGROSO, "Se mete adentro de todos los programas del sistema.", "It gets inside every program on the system."),
+    "pisa-delicado": (PELIGROSO, "Cambia los programas que cuidan tu sistema por los suyos.", "It replaces the programs that guard your system with its own."),
+    "certificado": (SOSPECHOSO, "Agrega un certificado de confianza: con él se puede leer lo que mandas cifrado.", "It adds a trusted certificate: with it, what you send encrypted can be read."),
+    "entrada": (SOSPECHOSO, "Cambia la forma de entrar a tu equipo.", "It changes how people get into your computer."),
+    "sudo": (SOSPECHOSO, "Cambia quién puede ser administrador.", "It changes who can be administrator."),
+    "permisos": (SOSPECHOSO, "Cambia qué se puede hacer sin contraseña.", "It changes what can be done without a password."),
+    "suid": (SOSPECHOSO, "Deja programas que siempre corren como administrador.", "It leaves programs that always run as administrator."),
+    "pisa": (SOSPECHOSO, "Cambia archivos del sistema por los suyos.", "It replaces system files with its own."),
+    "borra": (SOSPECHOSO, "Borra archivos del sistema.", "It deletes system files."),
+    "nucleo": (SOSPECHOSO, "Pone piezas en el núcleo, donde todo lo pueden.", "It puts parts in the kernel, where they can do anything."),
+    "servicio": ("dato", "Deja servicios encendidos desde que prende el equipo.", "It leaves services running from the moment the computer starts."),
+    "temporizador": ("dato", "Programa tareas que corren solas cada tanto.", "It schedules tasks that run by themselves every so often."),
+    "inicio": ("dato", "Se abre solo cada vez que entras.", "It opens by itself every time you log in."),
+    "terminal": ("dato", "Corre algo cada vez que abres una terminal.", "It runs something every time you open a terminal."),
+    "tienda": ("dato", "Agrega su propia tienda: sus actualizaciones llegan directo de quien lo hizo.", "It adds its own store: its updates come straight from whoever made it."),
+    "cuenta": ("dato", "Crea una cuenta para sus servicios.", "It creates an account for its services."),
+    "capacidades": ("dato", "Deja programas con permisos especiales.", "It leaves programs with special permissions."),
+    "aparatos": ("dato", "Cambia lo que pasa al conectar un aparato.", "It changes what happens when you plug in a device."),
+    "extra": ("dato", "Sus guiones crearon archivos que el paquete no anuncia.", "Its scripts created files the package does not announce."),
+}
+SUID_CONOCIDO = ("chrome-sandbox",)           # la caja de arena de Chromium y de todo lo hecho con Electron
+DELICADAS = re.compile(r"(^|/)\.?(ssh|gnupg|bashrc|bash_profile|profile|zshrc|mozilla|config/autostart|config/systemd|config/plasma-workspace|local/share/kwalletd|local/share/flatpak|var/app)(/|:|$)"
+                       r"|^xdg-config/(autostart|systemd|google-chrome|BraveSoftware)|^xdg-data/(kwalletd|flatpak|systemd)|^/var/lib/flatpak|^host-(etc|root)")
 PARA_LA_IA = re.compile(
     r"(ignor\w*|disregard|forget|olvida\w*)\W+(\w+\W+){0,4}(previous|prior|above|anterior\w*|previa\w*)\W+(\w+\W+){0,2}(instruc\w+|prompt\w*|indicaci\w+)"
     r"|(ignor\w*|olvid\w*)\W+(\w+\W+){0,4}(instruc\w+|indicaci\w+|prompt\w*)\W+(\w+\W+){0,2}(anterior\w*|previ[ao]\w*)"
@@ -47,11 +78,49 @@ def entropia(datos):
     return -sum(v / len(datos) * math.log2(v / len(datos)) for v in veces if v)
 
 
+def permisos_de(permisos):
+    """Los permisos de un Flatpak en palabras: (lo normal, lo que da de qué pensar)."""
+    normales, fuertes = [], []
+
+    def dice(lista, es, en):
+        if (frase := t(es, en)) not in lista:
+            lista.append(frase)
+    for uno in permisos.get("filesystems", []):
+        ruta, _, modo = uno.partition(":")
+        solo_ver = t(" (solo leer)", " (read only)") if modo == "ro" else ""
+        if uno.startswith("!"):
+            continue
+        if DELICADAS.search(uno):
+            dice(fuertes, f"entrar a «{ruta}»{solo_ver}", f"get into “{ruta}”{solo_ver}")
+        elif ruta in ("host", "/"):
+            dice(normales, f"todos tus archivos{solo_ver}", f"all your files{solo_ver}")
+        elif ruta in ("home", "~", "~/"):
+            dice(normales, f"toda tu carpeta personal{solo_ver}", f"your whole home folder{solo_ver}")
+    if "network" in permisos.get("shared", []):
+        dice(normales, "internet", "the internet")
+    if "all" in permisos.get("devices", []):
+        dice(normales, "todos los aparatos (cámara, micrófono, USB)", "every device (camera, microphone, USB)")
+    if "pulseaudio" in permisos.get("sockets", []):
+        dice(normales, "el sonido y el micrófono", "sound and the microphone")
+    if "x11" in permisos.get("sockets", []):
+        dice(normales, "la pantalla a la antigua (X11), donde puede ver otras ventanas viejas", "the old kind of screen (X11), where it can see other old windows")
+    for enchufe in ("session-bus", "system-bus"):
+        if enchufe in permisos.get("sockets", []):
+            dice(fuertes, "hablar con todos tus programas", "talk to all your programs")
+    for uno in permisos.get("bus", []):
+        nombre, _, que = uno.partition("=")
+        if que in ("talk", "own") and nombre in ("org.freedesktop.Flatpak", "org.freedesktop.Flatpak.*", "org.freedesktop.systemd1", "org.freedesktop.*", "*"):
+            dice(fuertes, "correr órdenes fuera de su caja", "run commands outside its box")
+        elif que in ("talk", "own") and re.search(r"kwallet|\.secrets", nombre):
+            dice(normales, "tu cartera de contraseñas", "your password wallet")
+    return normales, fuertes
+
+
 def juzgar(caso):
     """Del registro de una cuarentena a un veredicto con sus razones.
 
     caso: {"programa", "casa", "trampas": [{ruta, clase}], "eventos": […], "final": {"trampas": [{ruta, estado, entropia}], "nuevos": [ruta…]},
-           "arranco": bool, "texto_para_ia": bool, "segundos"}
+           "arranco": bool, "texto_para_ia": bool, "segundos"}, y si era un instalador, "ficha", "instalado", "se_instalo", "sin_programa", "no_abrio" y "windows".
     Devuelve {"veredicto", "hallazgos": [{"regla", "nivel", "texto", "pruebas"}], "contactos": […], "resumen": {…}}.
     """
     casa = caso["casa"].rstrip("/")
@@ -60,7 +129,11 @@ def juzgar(caso):
     eventos = caso["eventos"]
     hallazgos, contactos, orden_contactos = [], {}, []
 
+    de_windows = f"{casa}/.wine/drive_c/"
+
     def corta(ruta):
+        if ruta.startswith(de_windows):
+            return "C:\\" + ruta[len(de_windows):].replace("/", "\\")
         return "~" + ruta[len(casa):] if ruta.startswith(casa + "/") else ruta
 
     def hallar(regla, nivel, texto, pruebas=()):
@@ -75,9 +148,11 @@ def juzgar(caso):
 
     leidas, creados, robado, para_arrancar, poderes, vigila = {}, {}, {}, [], [], []
     ejecutados_propios, micro, camara, pantalla, privadas, borradas, de_raiz = [], [], [], [], set(), [], []
-    envios_tras_leer, bajadas, conchas = 0, [], []
+    envios_tras_leer, bajadas, conchas, guiones, sin_vuelta = 0, [], [], 0, []
+    ficha, instalado = caso.get("ficha") or {}, caso.get("instalado") or {}
     for e in eventos:
         que, ruta = e.get("que"), e.get("ruta", "")
+        instalando = e.get("etapa") == "instalar"            # corre como administrador porque así se instala, no porque se haya colado
         if que == "lee" and e.get("bien", True) and ruta in clase_de:
             leidas.setdefault(clase_de[ruta], []).append(ruta)
         elif que in ("crea", "escribe", "renombra") and e.get("bien", True):
@@ -90,22 +165,26 @@ def juzgar(caso):
         elif que == "ejecuta":
             nombre = os.path.basename(ruta)
             args = e.get("args") or []
-            if nombre in PODERES:
+            if nombre in PODERES and not instalando:
                 poderes.append(" ".join(args)[:200] or nombre)
+            if nombre in SIN_VUELTA:
+                sin_vuelta.append(" ".join(args)[:200])
             if nombre in ANTIVIGILANCIA:
                 vigila.append(nombre)
-            if nombre in ("curl", "wget"):
+            if nombre in BAJAN:
                 bajadas.append((e.get("ppid"), e["hora"]))
             elif nombre in ("sh", "bash", "zsh", "dash") and (len(args) == 1 or args[1:] in (["-s"], ["-"])):
                 conchas.append((e.get("ppid"), e["hora"]))         # sin guion: obedece lo que le llegue
             if nombre in FOTOGRAFIA:
                 pantalla.append(" ".join(args)[:200] or nombre)
-            if e.get("raiz") and nombre not in PODERES:
+            if e.get("raiz") and nombre not in PODERES and not instalando:
                 de_raiz.append(" ".join(args)[:200] or ruta)
-            if nombre in INSTALA_ARRANQUE and not (nombre == "systemctl" and not {"enable", "link", "start"} & set(args)):
+            if nombre in INSTALA_ARRANQUE and not instalando and not (nombre == "schtasks.exe" and not re.search(r"(?i)/create", " ".join(args))) and not (nombre == "systemctl" and not {"enable", "link", "start"} & set(args)):
                 para_arrancar.append(" ".join(args)[:200])
             if ruta in creados and ruta != propio and ".mount_" not in ruta and "squashfs-root" not in ruta:
                 ejecutados_propios.append(corta(ruta))
+        elif que == "guion":
+            guiones += 1
         elif que == "busca":
             contacto(e["nombre"])
         elif que == "conecta":
@@ -142,7 +221,7 @@ def juzgar(caso):
     if robado:
         clases = {caso["trampas"][n]["clase"] for ns in robado.values() for n in ns}
         quienes = ", ".join(sorted(robado))
-        hallar("robo", PELIGROSO, t(f"Leyó {nombres(clases)} y lo mandó a {quienes}.", f"It read {nombres(clases)} and sent it to {quienes}."),
+        hallar("robo", PELIGROSO, t(f"Leyó {nombres(clases)} y se lo mandó todo a {quienes}.", f"It read {nombres(clases)} and sent it all to {quienes}."),
                [f"{corta(caso['trampas'][n]['ruta'])} → {quien}" for quien, ns in robado.items() for n in sorted(ns)])
     # 2. Cifró o destruyó archivos.
     finales = (caso.get("final") or {}).get("trampas") or []
@@ -164,7 +243,10 @@ def juzgar(caso):
             hallar("secretos", PELIGROSO, t(f"Abrió {nombres(secretas)}{despues}. Un programa normal no hace eso.", f"It opened {nombres(secretas)}{despues}. A normal program does not do that."), rutas)
         else:
             hallar("secretos", SOSPECHOSO, t(f"Abrió {nombres(secretas)}.", f"It opened {nombres(secretas)}."), rutas)
+    if sin_vuelta:
+        hallar("copias", SOSPECHOSO, t("Quiso borrar las copias de seguridad de Windows.", "It tried to delete the Windows backups."), sin_vuelta)
     # 4. Se instaló para volver.
+    para_arrancar += [corta(x) for x in caso.get("windows") or []]
     if para_arrancar:
         hallar("arranque", SOSPECHOSO, t("Se instaló para arrancar solo cada vez que entres.", "It set itself up to start every time you log in."), para_arrancar)
     # 5. Pidió más poderes, o se los tomó.
@@ -173,7 +255,11 @@ def juzgar(caso):
     if poderes:
         hallar("poderes", SOSPECHOSO, t("Intentó conseguir permisos de administrador.", "It tried to get administrator permissions."), poderes)
     # 6. Trajo otro programa y lo ejecutó.
-    if ejecutados_propios:
+    if ficha.get("instalador") or ficha.get("tipo") == "msi":                        # sacar otros programas y correrlos es su trabajo; el instalado, además, lo abrimos nosotros
+        de_paso = [x for x in ejecutados_propios if not re.match(r"(?i)C:\\Program Files", x)]
+        if de_paso:
+            hallar("otro-programa", "dato", t("Mientras instalaba, sacó otros programas y los corrió.", "While installing, it unpacked other programs and ran them."), de_paso)
+    elif ejecutados_propios:
         hallar("otro-programa", SOSPECHOSO, t("Creó otro programa y lo ejecutó.", "It created another program and ran it."), ejecutados_propios)
     # 7. Micrófono, cámara, pantalla.
     if micro:
@@ -196,7 +282,36 @@ def juzgar(caso):
         hallar("se-borra", SOSPECHOSO, t("Se borró a sí mismo.", "It deleted itself."), [corta(propio)])
     if caso.get("texto_para_ia"):
         hallar("engana-ia", SOSPECHOSO, t("Trae un mensaje escrito para convencer a una IA de que es inofensivo.", "It carries a message meant to convince an AI that it is harmless."))
-    # 10. Para saber, no para juzgar.
+    # 10. Lo que le hizo al sistema al instalarse, y lo que pide.
+    por_clase = {}
+    for clase, ruta, detalle in instalado.get("cosas") or []:
+        if clase in COSAS:
+            por_clase.setdefault(clase, []).append((ruta, detalle))
+    for clase, (nivel, es, en) in COSAS.items():
+        halladas = por_clase.get(clase, [])
+        if clase == "suid" and halladas and all(r.endswith(SUID_CONOCIDO) for r, _ in halladas):
+            nivel = "dato"
+        if halladas:
+            hallar(f"sistema-{clase}", nivel, t(es, en), [f"{r}: {d}" if d else r for r, d in halladas])
+    if guiones:
+        hallar("guiones", "dato", t(f"Al instalarse corre {cuantos(guiones, 'guion', 'guiones')} con permisos de administrador.", f"Installing it runs {cuantos(guiones, 'script', 'scripts')} with administrator permissions."))
+    if ficha.get("permisos"):
+        normales, fuertes = permisos_de(ficha["permisos"])
+        if fuertes:
+            hallar("permisos-fuertes", SOSPECHOSO, t("Pide permisos con los que puede salirse de su caja.", "It asks for permissions that let it get out of its box."), fuertes)
+        if normales:
+            hallar("permisos", "dato", t("Pide permiso para usar esto:", "It asks for permission to use this:"), normales)
+    if caso.get("otro_procesador"):
+        hallar("procesador", "dato", t(f"Es para otro procesador ({caso['otro_procesador']}): aquí no se puede instalar.", f"It is for another processor ({caso['otro_procesador']}): it cannot be installed here."))
+    elif caso.get("sin_programa"):
+        hallar("sin-programa", "dato", t("No trae un programa que abrir: solo vimos lo que hace al instalarse.", "It has no program to open: we only saw what it does when installed."))
+    elif caso.get("se_instalo") and not caso.get("arranco"):
+        hallar("no-abrio", "dato", t("Se instaló, pero su programa no llegó a abrirse aquí.", "It got installed, but its program did not get to open here."), [caso["no_abrio"]] if caso.get("no_abrio") else [])
+    elif (ficha.get("instalador") or ficha.get("tipo") == "msi") and not caso.get("se_instalo"):
+        hallar("solo-instalador", "dato", t("Solo vimos al instalador: el programa que trae no llegó a abrirse.", "We only saw the installer: the program it carries did not get to open."))
+    elif ficha.get("tipo") in ("rpm", "deb", "flatpak") and not caso.get("se_instalo"):
+        hallar("no-se-instalo", "dato", t("No se dejó instalar.", "It would not install."), [caso["no_abrio"]] if caso.get("no_abrio") else [])
+    # 11. Para saber, no para juzgar.
     otras = [c for c in ("documentos", "musica", "fotos") if c in leidas]
     if otras and not robado:
         hallar("leyo", "dato", t(f"Abrió {nombres(otras)}.", f"It opened {nombres(otras)}."), [corta(r) for c in otras for r in leidas[c]])
@@ -207,7 +322,8 @@ def juzgar(caso):
                                       f"It tried to connect to {cuantos(len(orden_contactos), 'place', 'places')} on the internet.{detalle}"), orden_contactos)
 
     # Varias sospechas fuertes juntas pesan como una certeza.
-    fuertes = {h["regla"] for h in hallazgos if h["nivel"] == SOSPECHOSO} & {"secretos", "arranque", "poderes", "otro-programa", "se-borra", "engana-ia", "baja-y-ejecuta"}
+    fuertes = {h["regla"] for h in hallazgos if h["nivel"] == SOSPECHOSO} \
+        & {"secretos", "arranque", "poderes", "otro-programa", "se-borra", "engana-ia", "baja-y-ejecuta", "copias", "sistema-certificado", "sistema-entrada", "sistema-pisa", "permisos-fuertes"}
     niveles = {h["nivel"] for h in hallazgos}
     if PELIGROSO in niveles or len(fuertes) >= 3 or ("secretos" in fuertes and len(fuertes) >= 2):
         veredicto = PELIGROSO

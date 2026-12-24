@@ -248,7 +248,9 @@ jobs:
             sudo chmod 666 /dev/kvm
             dispositivos+=(--device /dev/kvm)
           fi
-          podman run --rm --privileged "${dispositivos[@]}" -v ./pruebas:/pruebas:ro,z "localhost/${IMAGE_NAME}:${CHANNEL}" bash /pruebas/maquina.sh
+          # Wine solo se baja una vez, en la variante andromeda.
+          podman run --rm --privileged "${dispositivos[@]}" -e CON_WINE="${{ matrix.image_name == 'andromeda' && 'si' || '' }}" \
+            -v ./pruebas:/pruebas:ro,z "localhost/${IMAGE_NAME}:${CHANNEL}" bash /pruebas/maquina.sh
 
       # Solo en los pull requests y en la variante andromeda: una máquina virtual con tarjeta de
       # audio instala la versión publicada, se actualiza a esta y al final vuelve atrás. Ahí se

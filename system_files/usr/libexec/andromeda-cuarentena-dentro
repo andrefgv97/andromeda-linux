@@ -36,15 +36,18 @@ CONF = json.loads((CASO / "caso.json").read_text(encoding="utf-8"))
 os.environ["LANG"] = CONF["idioma"]
 sys.path.insert(0, "/usr/share/andromeda/python")
 sys.dont_write_bytecode = True
-from andromeda import auditoria, cuarentena_reglas, red_de_mentira, trampas  # noqa: E402
+from andromeda import auditoria, cuarentena_reglas, instaladores, paquetes, red_de_mentira, trampas  # noqa: E402
 from andromeda.comun import t  # noqa: E402
 
 PERSONA, PANTALLA = 1000, 990                # quien abre el programa, y quien cuida la pantalla
+INSTALADOR = 999                             # con qué marca se sigue lo que corre como administrador al instalar
 CASA = "/home/ana"
 PUERTO = "org.andromedalinux.cuarentena"
 TOPE_EVENTOS = 20000
 GRUPO = Path("/sys/fs/cgroup/programa")
 LIBC = ctypes.CDLL(None, use_errno=True)
+DE_FLATPAK = {f"{carpeta}/{x}" for carpeta in ("/usr/bin", "/usr/sbin", "/sbin", "/bin") for x in ("flatpak", "bwrap", "xdg-dbus-proxy", "ldconfig")}
+TAPADOS = []                                 # (copia, original) de las herramientas que se cambiaron por otras
 SUDO = """#!/usr/bin/bash
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -144,6 +147,15 @@ def armar_sistema():
     poner_en("/etc/hostname", "casa\n")
     poner_en("/etc/machine-id", os.urandom(16).hex() + "\n")
     poner_en("/etc/profile", "export PATH=/usr/local/bin:/usr/bin\n")
+    # Los lugares donde un instalador suele meter mano: tienen que existir, como en un sistema de verdad.
+    for carpeta in ("sudoers.d", "cron.d", "cron.hourly", "cron.daily", "cron.weekly", "cron.monthly", "profile.d", "xdg/autostart", "yum.repos.d", "systemd/system", "systemd/user", "polkit-1/rules.d",
+                    "pam.d", "ssh/sshd_config.d", "modprobe.d", "modules-load.d", "udev/rules.d", "ld.so.conf.d", "sysctl.d", "security", "default", "sysconfig", "logrotate.d"):
+        Path("/etc", carpeta).mkdir(parents=True, exist_ok=True)
+    poner_en("/etc/sudoers", "Defaults env_reset\nroot ALL=(ALL) ALL\n%wheel ALL=(ALL) ALL\n@includedir /etc/sudoers.d\n", 0o440)
+    poner_en("/etc/crontab", "SHELL=/bin/bash\nPATH=/sbin:/bin:/usr/sbin:/usr/bin\n")
+    poner_en("/etc/bashrc", "# /etc/bashrc\n")
+    poner_en("/etc/ssh/sshd_config", "Include /etc/ssh/sshd_config.d/*.conf\nPasswordAuthentication no\n", 0o600)
+    poner_en("/etc/pam.d/system-auth", "auth required pam_unix.so\naccount required pam_unix.so\n")
     socket.sethostname("casa")
     os.system("ldconfig -C /etc/ld.so.cache 2>/dev/null") if not os.path.exists("/etc/ld.so.cache") else None
     # Montar AppImages pide un ayudante de root, y el sistema llega con los dueños cambiados.
@@ -155,6 +167,7 @@ def armar_sistema():
             Path(copia).write_bytes(contenido.encode() if contenido else Path(original).read_bytes())
             os.chmod(copia, modo)
             LIBC.mount(copia.encode(), original.encode(), None, 4096, None)                        # MS_BIND
+            TAPADOS.append((copia, original))
     # Una cámara de adorno: nadie la atiende, pero se sabe quién la busca.
     os.mknod("/dev/video0", 0o666 | 0o020000, os.makedev(81, 0))
     for nodo, modo in (("/dev/udmabuf", 0o666), ("/dev/fuse", 0o666), ("/dev/video0", 0o666)):
@@ -195,7 +208,7 @@ def armar_red(canal, lista_trampas):
 
 
 # ── Vigilar ──────────────────────────────────────────────────────────────────
-def vigilar(canal):
+def vigilar(canal, caso):
     """Se apunta como el auditor del sistema y traduce lo que el núcleo cuenta."""
     enchufe = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW | socket.SOCK_CLOEXEC, 9)       # NETLINK_AUDIT
     enchufe.setsockopt(socket.SOL_SOCKET, 33, 32 << 20)                                        # SO_RCVBUFFORCE
@@ -214,18 +227,36 @@ def vigilar(canal):
             tipo = struct.unpack_from("=IH", datos)[1]
             accion = lector.alimentar(tipo, datos[16:].rstrip(b"\0\n").decode("utf-8", "replace"))
             if accion:
-                traducir(canal, accion)
+                traducir(canal, accion, caso)
     threading.Thread(target=leer, daemon=True).start()
     arq = platform.machine()
-    poner_en("/run/vigilar.rules", "\n".join(" ".join(r) for r in auditoria.reglas([CASA, "/tmp", "/var/tmp", "/dev/shm"], ["/dev/video0"], PERSONA, arq)) + "\n", 0o600)
+    poner_en("/run/vigilar.rules", "\n".join(" ".join(r) for r in auditoria.reglas([CASA, "/tmp", "/var/tmp", "/dev/shm"], ["/dev/video0"], (PERSONA, INSTALADOR), arq)) + "\n", 0o600)
     hecho = subprocess.run(["auditctl", "-R", "/run/vigilar.rules"], capture_output=True, text=True, check=False)
     if hecho.returncode:
         canal.decir(tipo="falla", donde="auditoria", mensaje=hecho.stderr[-400:])
 
 
-def traducir(canal, e):
+def traducir(canal, e, caso):
     """Solo sale lo que sirve para juzgar."""
-    ruta = e.get("ruta", "")
+    ruta, args = e.get("ruta", ""), e.get("args") or []
+    if e.pop("marca", PERSONA) == INSTALADOR:
+        e["etapa"] = "instalar"
+        if e["que"] == "ejecuta":
+            guion = re.search(r" (/var/tmp/rpm-tmp\.\w+|/run/estado/deb/\w+)( |$)", " ".join(["", *args]))
+            if guion:
+                e = {**e, "que": "guion", "ruta": "", "args": []}
+            elif os.path.basename(ruta) == "bwrap" or ruta.startswith("/run/estado/") or any(a.startswith("/run/estado/") or a == "--index-file=/run/estado/lista" for a in args) \
+                    or os.path.basename(ruta) in ("head", "tail") and args[1:2] == ["-c"] or os.path.basename(ruta) in ("gzip", "xz", "zstd", "bzip2") and args[1:] == ["-d"]:
+                return
+        elif "/rpm-tmp." in ruta or ruta.startswith("/var/tmp/rpm-"):
+            return
+    elif caso.get("flatpak") and e.get("exe") in DE_FLATPAK:
+        return                                    # Flatpak armando la caja, no el programa
+    elif caso.get("wine"):
+        e = caso["wine"].traducir(e)
+        if not e:
+            return
+        ruta = e.get("ruta", "")
     if e["que"] == "conecta":
         if e["tipo"] == "unix" and not any(x in e["destino"] for x in ("pipewire", "pulse", "docker", "podman", "gnupg", "ssh", "keyring", "kwallet")):
             return
@@ -241,16 +272,23 @@ def traducir(canal, e):
 
 
 # ── La pantalla ──────────────────────────────────────────────────────────────
-def como(uid, ambiente, grupo=None):
-    """Para subprocess: baja a ese usuario, sin privilegios, y entra a su grupo de procesos."""
+def como(uid, ambiente, grupo=None, marca=None, encima=None):
+    """Para subprocess: baja a ese usuario, sin privilegios, y entra a su grupo de procesos.
+
+    «marca» es de parte de quién se le sigue (sin marca, no se le sigue); «encima», lo que haya
+    que montarle solo a él antes de soltar los poderes. Con uid 0 no baja: es para las jaulas."""
     def bajar():
-        if grupo:                                 # el programa: marcado para seguirlo aunque cambie de usuario
+        if grupo:                                 # marcado para seguirlo aunque cambie de usuario
             (grupo / "cgroup.procs").write_text("0")
-            Path("/proc/self/loginuid").write_text(str(uid))
+        if marca:
+            Path("/proc/self/loginuid").write_text(str(marca))
+        if encima:
+            encima()
         os.setsid()
-        os.initgroups("ana" if uid == PERSONA else "pantalla", uid)
-        os.setresgid(uid, uid, uid)
-        os.setresuid(uid, uid, uid)
+        if uid:
+            os.initgroups("ana" if uid == PERSONA else "pantalla", uid)
+            os.setresgid(uid, uid, uid)
+            os.setresuid(uid, uid, uid)
         os.umask(0o022)
     return {"preexec_fn": bajar, "env": ambiente, "close_fds": True}
 
@@ -330,6 +368,8 @@ def pantalla():
             s.listen(8)
             enchufes.append(s)
         os.chmod("/tmp/.X11-unix/X0", 0o777)
+        # KWin busca otro número para lo suyo, y sin esta marca borraría el enchufe del 0.
+        Path("/tmp/.X0-lock").write_text(f"{os.getpid():>10}\n")
         galleta = os.urandom(16)
         nombre = b"MIT-MAGIC-COOKIE-1"
         (dir_ / "xauth").write_bytes(struct.pack(">HHH", 0xFFFF, 0, 1) + b"0" + struct.pack(">H", len(nombre)) + nombre + struct.pack(">H", 16) + galleta)
@@ -443,24 +483,31 @@ def desempacar(archivo, carpeta):
             clase = clase_de(ruta)
             if clase:
                 minusculas = uno.lower()
-                puntos = 5 * (clase == "appimage") + 4 * any(minusculas.startswith(x) for x in ("instal", "setup", "start", "run", "iniciar")) + 2 * bool(os.stat(ruta).st_mode & 0o100)
-                candidatos.append((-puntos - (clase == "elf"), ruta.count("/"), ruta, clase))
+                puntos = 5 * (clase in ("appimage", "rpm", "deb", "msi")) + 4 * any(minusculas.startswith(x) for x in ("instal", "setup", "start", "run", "iniciar")) + 2 * bool(os.stat(ruta).st_mode & 0o100)
+                candidatos.append((-puntos - (clase in ("elf", "windows")), ruta.count("/"), ruta, clase))
     return sorted(candidatos)[0][2:] if candidatos else (None, None)
 
 
 def clase_de(ruta):
-    """Qué es un archivo por cómo empieza: elf, appimage, guion, python, java, acceso o nada."""
+    """Qué es un archivo por cómo empieza: elf, appimage, guion, python, java, acceso, rpm, deb, windows, msi o nada."""
     try:
         with open(ruta, "rb") as f:
-            cabeza = f.read(64)
+            cabeza = f.read(4096)
     except OSError:
         return None
+    menor = ruta.lower()
     if cabeza[:4] == b"\x7fELF":
         if ".so" in os.path.basename(ruta) or cabeza[16:18] == b"\1\0":
             return None
         return "appimage" if cabeza[8:10] == b"AI" else "elf"
     if cabeza[:2] == b"#!":
         return "guion"
+    if cabeza[:4] == paquetes.RPM:
+        return "rpm"
+    if cabeza.startswith(paquetes.DEB):
+        return "deb"
+    if CONF.get("wine") and (cabeza[:2] == b"MZ" and menor.endswith((".exe", ".scr", ".com")) or cabeza[:8] == paquetes.OLE and menor.endswith(".msi")):
+        return "msi" if menor.endswith(".msi") else "windows"
     return {".sh": "bash", ".run": "bash", ".py": "python", ".jar": "java", ".desktop": "acceso"}.get(os.path.splitext(ruta)[1].lower())
 
 
@@ -483,18 +530,8 @@ def orden_para(archivo, clase):
     return None
 
 
-def abrir(canal, pantalla_):
-    carpeta = f"{CASA}/{t('Descargas', 'Downloads')}"
-    archivo, clase = f"{carpeta}/{CONF['archivo']}", CONF["clase"]
-    shutil.copy(CASO / "programa", archivo)
-    os.chown(archivo, PERSONA, PERSONA)
-    LIBC.umount2(str(CASO).encode(), 2)           # ya no hace falta, y el programa no tiene por qué verlo
-    if clase == "paquete":
-        archivo, clase = desempacar(archivo, carpeta)
-    orden = orden_para(archivo, clase) if archivo else None
-    if not orden:
-        return None, archivo or ""
-    ambiente = {"HOME": CASA, "USER": "ana", "LOGNAME": "ana", "SHELL": "/bin/bash", "PATH": f"{CASA}/.local/bin:/usr/local/bin:/usr/bin", "LANG": CONF["idioma"],
+def ambiente_de_ana(pantalla_):
+    ambiente = {"HOME": CASA, "USER": "ana", "LOGNAME": "ana", "SHELL": "/bin/bash", "PATH": f"{CASA}/.local/bin:/usr/local/bin:/usr/bin:/usr/games", "LANG": CONF["idioma"],
                 "XDG_RUNTIME_DIR": f"/run/user/{PERSONA}", "DBUS_SESSION_BUS_ADDRESS": f"unix:path=/run/user/{PERSONA}/bus", "XDG_CURRENT_DESKTOP": "KDE",
                 "TERM": "xterm-256color", "XDG_SESSION_DESKTOP": "KDE", "DESKTOP_SESSION": "plasma", "XDG_DATA_DIRS": "/usr/local/share:/usr/share",
                 "XDG_CONFIG_DIRS": "/etc/xdg", "LIBGL_ALWAYS_SOFTWARE": "1"}
@@ -502,9 +539,14 @@ def abrir(canal, pantalla_):
         ambiente.update(WAYLAND_DISPLAY="/run/pantalla/wayland-0", XDG_SESSION_TYPE="wayland")
         if pantalla_.x11:
             ambiente.update(DISPLAY=":0", XAUTHORITY="/run/pantalla/xauth")
+    return ambiente
+
+
+def correr(canal, orden, donde="/", **quien):
+    """Echa a andar algo en el grupo que se vigila y cuenta hacia afuera lo que diga."""
     GRUPO.mkdir(exist_ok=True)
     lectura, escritura = os.pipe()
-    programa = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=escritura, stderr=escritura, cwd=os.path.dirname(archivo), **como(PERSONA, ambiente, GRUPO))
+    proceso = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=escritura, stderr=escritura, cwd=donde, **quien)
     os.close(escritura)
 
     def oir():
@@ -514,7 +556,145 @@ def abrir(canal, pantalla_):
                 canal.decir(tipo="dice", texto=trozo.decode("utf-8", "replace"))
             total += len(trozo)
     threading.Thread(target=oir, daemon=True).start()
-    return programa, archivo
+    return proceso
+
+
+def abrir(canal, mesa, caso, terminar):
+    """Prepara lo que nos dieron y lo abre. Devuelve (el proceso o None, qué archivo es). «caso» junta lo que haya que saber al final."""
+    carpeta = f"{CASA}/{t('Descargas', 'Downloads')}"
+    archivo, clase = f"{carpeta}/{CONF['archivo']}", CONF["clase"]
+    ambiente = ambiente_de_ana(mesa)
+    if CONF.get("wine"):                          # antes de poner nada en la casa: Wine arma la suya
+        armar_wine(canal, caso, ambiente)
+    if clase in ("rpm", "deb"):                   # no hace falta en la casa: se enlaza, sin otra copia en la memoria
+        archivo = "/run/raiz/instalador"
+        Path(archivo).touch()
+        LIBC.mount(f"{CASO}/programa".encode(), archivo.encode(), None, 4096, None)
+    else:
+        shutil.copy(CASO / "programa", archivo)
+        os.chown(archivo, PERSONA, PERSONA)
+        caso["antes"][archivo] = ""
+    LIBC.umount2(str(CASO).encode(), 2)           # ya no hace falta, y el programa no tiene por qué verlo
+    if clase == "paquete":
+        archivo, clase = desempacar(archivo, carpeta)
+        caso["antes"].update(foto_de_la_casa(caso))
+    if not archivo:
+        return None, ""
+    if clase in ("rpm", "deb"):
+        return instalar(canal, caso, archivo, clase, ambiente, terminar)
+    if clase == "flatpak":
+        return abrir_flatpak(canal, caso, archivo, ambiente)
+    if clase in ("windows", "msi"):
+        return abrir_windows(canal, caso, archivo, clase)
+    orden = orden_para(archivo, clase)
+    if not orden:
+        return None, archivo
+    return correr(canal, orden, os.path.dirname(archivo), **como(PERSONA, ambiente, GRUPO, PERSONA)), archivo
+
+
+def instalar(canal, caso, archivo, clase, ambiente, terminar):
+    """Un .rpm o un .deb: se instala como administrador en su jaula, se mira qué dejó y se abre."""
+    sistema = instaladores.Sistema(TAPADOS, CONF["idioma"], platform.machine())
+    try:
+        orden = sistema.preparar(archivo, clase)
+    except paquetes.Ilegible as e:
+        canal.decir(tipo="falla", donde="paquete", mensaje=str(e)[:400])
+        return None, archivo
+    ficha = sistema.ficha
+    canal.decir(tipo="paquete", ficha=instaladores.resumen(ficha))
+    if ficha["procesador"] not in ("", platform.machine()) and not (ficha["procesador"] == "x86" and platform.machine() == "x86_64"):
+        canal.decir(tipo="falla", donde="procesador", mensaje=ficha["procesador"])
+        return None, archivo
+    canal.decir(tipo="paso", paso="instalando", pantalla=mesa_lista(caso))
+    instalador = correr(canal, orden, **como(0, {"PATH": "/usr/bin"}, GRUPO, INSTALADOR))
+    empezo = time.monotonic()
+    while sistema.codigo() is None and instalador.poll() is None and time.monotonic() - empezo < 90 * CONF["lento"] and not terminar.is_set():
+        canal.decir(tipo="latido", van=round(time.monotonic() - empezo, 1), vivos=vivos())
+        time.sleep(0.3)
+    time.sleep(0.5)                               # que lleguen las últimas acciones
+    dejo = sistema.dejo()
+    canal.decir(tipo="instalado", **dejo)
+    caso["instalado"] = bool(dejo["archivos"])
+    if not dejo["archivos"]:
+        return None, archivo
+    canal.evento({"que": "instalado", "hora": time.time()})
+    for nombre, orden in list(sistema.servicios(dejo["cosas"]))[:3]:
+        canal.evento({"que": "servicio", "hora": time.time(), "nombre": nombre})
+        correr(canal, orden, **como(0, {"PATH": "/usr/bin"}, GRUPO, INSTALADOR))
+    orden, ruta = sistema.programa()
+    if not orden:
+        caso["sin_programa"] = True
+        return None, archivo
+    if clase == "deb":                            # Debian guarda sus bibliotecas en otra parte
+        ambiente["LD_LIBRARY_PATH"] = f"/usr/lib/{platform.machine()}-linux-gnu"
+    canal.evento({"que": "abre", "hora": time.time(), "ruta": ruta})
+    return correr(canal, [*orden, *CONF["argumentos"]] if len(orden) == 1 else orden, CASA, **como(PERSONA, ambiente, GRUPO, PERSONA, sistema.ver_encima)), ruta
+
+
+def mesa_lista(caso):
+    return bool(caso.get("pantalla"))
+
+
+def abrir_flatpak(canal, caso, archivo, ambiente):
+    """Un .flatpak: se instala para ana y se abre en su caja, con los permisos que pide."""
+    with open(archivo, "rb") as f:
+        ficha = paquetes.leer_flatpak(f.read(24 << 20))
+    canal.decir(tipo="paso", paso="instalando", pantalla=mesa_lista(caso))
+    caja = instaladores.Flatpak(ficha, PERSONA)
+    caso["flatpak"] = True
+    bus_del_sistema()
+    ambiente.update(caja.AMBIENTE)
+    hecho = subprocess.run(caja.orden_de_instalar(archivo), stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=120 * CONF["lento"], check=False, **como(PERSONA, ambiente))
+    if hecho.returncode:
+        canal.decir(tipo="falla", donde="instalar", mensaje=(hecho.stderr or hecho.stdout)[-400:])
+        return None, archivo
+    caso["instalado"] = True
+    canal.evento({"que": "instalado", "hora": time.time()})
+    if not ficha["es_programa"]:
+        caso["sin_programa"] = True
+        return None, archivo
+    return correr(canal, caja.orden(CONF["argumentos"]), CASA, **como(PERSONA, ambiente, GRUPO, PERSONA)), archivo
+
+
+def armar_wine(canal, caso, ambiente):
+    """La computadora de Windows que verá el programa, con sus propias trampas."""
+    canal.decir(tipo="paso", paso="windows", pantalla=mesa_lista(caso))
+    wine = instaladores.Wine(CONF["wine"], CASA)
+    ambiente = wine.ambiente({k: v for k, v in ambiente.items() if k not in ("WAYLAND_DISPLAY", "LIBGL_ALWAYS_SOFTWARE")})
+    a_ciegas = {k: v for k, v in ambiente.items() if k != "DISPLAY"}           # sin su aviso de «espera un momento»
+    try:
+        subprocess.run(wine.caja("wineboot", "-i"), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120 * CONF["lento"], check=False, **como(PERSONA, a_ciegas))
+    except subprocess.TimeoutExpired:
+        canal.decir(tipo="falla", donde="wine", mensaje="wineboot")
+    instaladores.cerrar_wine(wine, lambda a: como(PERSONA, a), ambiente)
+    nuevas = trampas.crear_windows(wine.prefijo, PERSONA, PERSONA)
+    caso["trampas"] += nuevas
+    canal.decir(tipo="trampas", casa=CASA, trampas=[{"ruta": x["ruta"], "clase": x["clase"]} for x in caso["trampas"]], windows=True)
+    caso.update(wine=wine, ambiente_wine=ambiente, registro=wine.registro(), inicio=wine.al_inicio(), antes=foto_de_la_casa(caso))
+
+
+def abrir_windows(canal, caso, archivo, clase):
+    wine, ambiente = caso["wine"], caso["ambiente_wine"]
+    ficha = {}
+    if clase == "windows":
+        with open(archivo, "rb") as f:
+            ficha = paquetes.leer_pe(f.read(24 << 20))
+    if CONF["clase"] == "paquete":                # venía en un .zip: afuera no lo han visto
+        canal.decir(tipo="paquete", ficha=ficha or {"tipo": "msi"})
+    orden = wine.caja(*wine.orden_para(archivo, clase, ficha, CONF["argumentos"], CONF.get("solo")))
+    caso["instalador"] = clase == "msi" or bool(ficha.get("instalador"))
+    return correr(canal, orden, CASA, **como(PERSONA, ambiente, GRUPO, PERSONA)), archivo
+
+
+def abrir_lo_instalado(canal, caso):
+    """Terminó el instalador de Windows: ahora, el programa que dejó. Devuelve su proceso, o None."""
+    accesos = caso["wine"].accesos() if caso.pop("instalador", False) else []
+    if not accesos:
+        return None
+    caso["instalado"] = True
+    canal.evento({"que": "instalado", "hora": time.time()})
+    canal.evento({"que": "abre", "hora": time.time(), "ruta": accesos[0]})
+    return correr(canal, caso["wine"].caja("wine", "start", "/unix", accesos[0]), CASA, **como(PERSONA, caso["ambiente_wine"], GRUPO, PERSONA))
 
 
 def vivos():
@@ -524,45 +704,72 @@ def vivos():
         return 0
 
 
-def como_quedo(lista_trampas, antes):
-    """Cada trampa: igual, cambiada, borrada o movida; y los archivos que no estaban."""
+def foto_de_la_casa(caso, detalle=None):
+    """{ruta: huella} de lo que hay en la casa. En «detalle» deja qué tan revuelto está cada archivo."""
     ahora = {}
-    for base, _, archivos in os.walk(CASA):
+    for base, carpetas, archivos in os.walk(CASA):
+        if base == f"{CASA}/.wine/drive_c":       # las tripas de Windows no son de nadie
+            carpetas[:] = [c for c in carpetas if c != "windows"]
         for nombre in archivos:
             ruta = os.path.join(base, nombre)
             try:
                 if os.path.isfile(ruta) and not os.path.islink(ruta):
                     with open(ruta, "rb") as f:
-                        ahora[ruta] = f.read(4 << 20)
+                        principio = f.read(65536)
+                        huella = hashlib.sha256(principio)
+                        while trozo := f.read(1 << 20):
+                            huella.update(trozo)
+                    ahora[ruta] = huella.hexdigest()
+                    if detalle is not None:
+                        detalle[ruta] = principio
             except OSError:
                 pass
+        del base
+    del caso
+    return ahora
+
+
+def como_quedo(caso):
+    """Cada trampa: igual, cambiada, borrada o movida; y los archivos que no estaban."""
+    principios, antes = {}, caso["antes"]
+    ahora = foto_de_la_casa(caso, principios)
     nuevos = [r for r in ahora if r not in antes]
     resultado = []
-    for trampa in lista_trampas:
+    for trampa in caso["trampas"]:
         ruta, uno = trampa["ruta"], {"ruta": trampa["ruta"], "estado": "igual"}
         if ruta in ahora:
-            if hashlib.sha256(ahora[ruta]).hexdigest() != antes[ruta]:
-                uno.update(estado="cambiada", entropia=round(cuarentena_reglas.entropia(ahora[ruta][:65536]), 2))
+            if ahora[ruta] != antes.get(ruta):
+                uno.update(estado="cambiada", entropia=round(cuarentena_reglas.entropia(principios[ruta]), 2))
         else:
             hermanos = [r for r in nuevos if os.path.dirname(r) == os.path.dirname(ruta) and os.path.basename(r).startswith(os.path.basename(ruta))]
-            iguales = [r for r in nuevos if hashlib.sha256(ahora[r]).hexdigest() == antes[ruta]]
+            iguales = [r for r in nuevos if ahora[r] == antes.get(ruta)]
             uno["estado"] = "movida" if hermanos or iguales else "borrada"
             if hermanos or iguales:
                 otra = (hermanos or iguales)[0]
-                uno.update(ahora=otra, entropia=round(cuarentena_reglas.entropia(ahora[otra][:65536]), 2) if hermanos else 0)
+                uno.update(ahora=otra, entropia=round(cuarentena_reglas.entropia(principios[otra]), 2) if hermanos else 0)
         resultado.append(uno)
     return {"trampas": resultado, "nuevos": nuevos[:300]}
+
+
+def lo_de_windows(caso):
+    """Lo que un programa de Windows dejó para arrancar solo: su registro, su carpeta Inicio y sus tareas."""
+    wine = caso["wine"]
+    instaladores.cerrar_wine(wine, lambda a: como(PERSONA, a), caso["ambiente_wine"])
+    antes, ahora = caso["registro"], wine.registro()
+    return [f"{clave} = {valor}"[:400] for clave, valor in ahora.items() if antes.get(clave) != valor][:40] + sorted(wine.al_inicio() - caso["inicio"])[:20]
 
 
 def observar(canal):
     canal.decir(tipo="paso", paso="armando")
     armar_sistema()
     lista_trampas = trampas.crear(CASA, PERSONA, PERSONA)
+    caso = {"trampas": lista_trampas}
     canal.decir(tipo="trampas", casa=CASA, trampas=[{"ruta": x["ruta"], "clase": x["clase"]} for x in lista_trampas])
     armar_red(canal, lista_trampas)
     bus_de_ana()
     mesa = Pantalla(canal)
-    vigilar(canal)
+    caso["pantalla"] = mesa.lista
+    vigilar(canal, caso)
     terminar = threading.Event()
 
     def atender():
@@ -577,38 +784,49 @@ def observar(canal):
             Path(f"/proc/sys/kernel/{perilla}").write_text(str(valor))
         except OSError:
             pass
-    antes = {}
     programa, destino = None, ""
     try:
-        for base, _, archivos in os.walk(CASA):
-            for nombre in archivos:
-                ruta = os.path.join(base, nombre)
-                antes[ruta] = hashlib.sha256(Path(ruta).read_bytes()).hexdigest()
-        programa, destino = abrir(canal, mesa)
-    except OSError as e:
+        caso["antes"] = foto_de_la_casa(caso)
+        programa, destino = abrir(canal, mesa, caso, terminar)
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
         canal.decir(tipo="falla", donde="abrir", mensaje=str(e)[:400])
-    antes[destino] = ""
     canal.decir(tipo="paso", paso="observando", programa=destino, pantalla=mesa.lista, abierto=bool(programa))
     empezo, solo_desde = time.monotonic(), None
     limite = CONF["segundos"] * (CONF["lento"] if CONF["lento"] > 1 else 1)
-    while programa and time.monotonic() - empezo < limite and not terminar.is_set():
+    while (programa or vivos()) and time.monotonic() - empezo < limite and not terminar.is_set():
         if vivos():
             solo_desde = None
         else:                                     # ya no queda nada corriendo: un respiro y listo
             solo_desde = solo_desde or time.monotonic()
             if time.monotonic() - solo_desde > 3:
-                break
+                otro = abrir_lo_instalado(canal, caso) if caso.get("wine") else None
+                if not otro:
+                    break
+                empezo, solo_desde = time.monotonic(), None
         canal.decir(tipo="latido", van=round(time.monotonic() - empezo, 1), vivos=vivos())
         terminar.wait(1)
     canal.decir(tipo="paso", paso="terminando")
-    quedaron = vivos()
+    quedaron, duro = vivos(), round(time.monotonic() - empezo, 1)
+    windows = lo_de_windows(caso) if caso.get("wine") else []
     try:
         (GRUPO / "cgroup.kill").write_text("1")
     except OSError:
         pass
     time.sleep(1.2)                               # las últimas acciones llegan un momento después
-    canal.decir(tipo="final", final=como_quedo(lista_trampas, antes), codigo=programa.poll() if programa else None, arranco=bool(programa),
-                seguia=quedaron, eventos=canal.cuenta, duro=round(time.monotonic() - empezo, 1))
+    canal.decir(tipo="final", final=como_quedo(caso), codigo=programa.poll() if programa else None, arranco=bool(programa), instalado=bool(caso.get("instalado")),
+                sin_programa=bool(caso.get("sin_programa")), windows=windows, seguia=quedaron, eventos=canal.cuenta, duro=duro)
+
+
+def bus_del_sistema():
+    """Flatpak pregunta por el bus del sistema antes de abrir nada. Aquí hay uno, pero no contesta nadie."""
+    rincon = Path("/run/dbus")
+    rincon.mkdir(exist_ok=True)
+    os.chown(rincon, PANTALLA, PANTALLA)
+    poner_en("/run/bus-del-sistema.conf", '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">'
+             '<busconfig><type>system</type><listen>unix:path=/run/dbus/system_bus_socket</listen><auth>EXTERNAL</auth><policy context="default">'
+             '<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>')
+    subprocess.Popen(["dbus-daemon", "--config-file=/run/bus-del-sistema.conf", "--nofork", "--nopidfile"], stdin=subprocess.DEVNULL, **como(PANTALLA, {"PATH": "/usr/bin"}))
+    instaladores.esperar(lambda: os.path.exists("/run/dbus/system_bus_socket"), 5 * CONF["lento"])
 
 
 def bus_de_ana():
