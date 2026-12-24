@@ -1,0 +1,244 @@
+#!/usr/bin/python3
+"""Constelaciones: cada canción guarda su escritorio y vuelve como la dejaste.
+
+Una constelación es una canción, y sus estrellas son las ventanas con que la trabajas: tu DAW con
+su proyecto, la letra, los efectos, las carpetas. Al dejarla te preguntamos en qué te quedaste;
+al abrirla otro día vuelven sus ventanas a su lugar, sus cables de audio y tu nota.
+
+    andromeda constelacion                    el atlas en la terminal: tus canciones
+    andromeda constelacion ver                el atlas, en su ventana
+    andromeda constelacion nueva "Órbita" [CARPETA]
+                                              la dibuja con lo que tienes abierto ahora
+    andromeda constelacion abrir orbita       la enciende: vuelven sus ventanas y sus cables
+    andromeda constelacion dejar "Falta el coro"
+                                              la guarda con esa nota y cierra sus ventanas
+    andromeda constelacion guardar            la guarda como está, sin cerrar nada
+    andromeda constelacion nota orbita "…"    cambia la nota
+    andromeda constelacion quitar orbita      la borra del atlas (tus archivos no se tocan)
+
+Nada sale de tu equipo, y no se copia ningún archivo: solo se apunta cuáles son.
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import afinado, comun, constelaciones, estudio  # noqa: E402
+from andromeda.constelaciones import Fallo  # noqa: E402
+from andromeda.comun import Color, salir, t  # noqa: E402
+
+SINONIMOS = {"list": "lista", "new": "nueva", "open": "abrir", "view": "ver", "leave": "dejar", "save": "guardar", "note": "nota", "remove": "quitar",
+             "windows": "ventanas", "greeting": "saludo", "help": "ayuda", "serve": "servir"}
+
+
+def llamar(metodo, *argumentos):
+    """Le pide algo al servicio (systemd lo enciende si hace falta). Falla con lo que él conteste."""
+    try:
+        hecho = subprocess.run(["busctl", "--user", "--json=short", "--timeout=30", "call", constelaciones.NOMBRE_BUS, constelaciones.OBJETO, constelaciones.NOMBRE_BUS, metodo,
+                                "s" * len(argumentos), *argumentos], capture_output=True, text=True, timeout=40)
+        respuesta = json.loads(json.loads(hecho.stdout)["data"][0])
+    except (OSError, ValueError, KeyError, IndexError, subprocess.TimeoutExpired) as error:
+        raise Fallo("El servicio de Constelaciones no contesta. Mira: journalctl --user -u andromeda-constelacion",
+                    "The Constellations service is not answering. See: journalctl --user -u andromeda-constelacion", "servicio") from error
+    if respuesta.get("error"):
+        raise Fallo(respuesta["mensaje"], respuesta["mensaje"], respuesta["error"])
+    return respuesta
+
+
+def encender():
+    if subprocess.run(["systemctl", "--user", "start", constelaciones.UNIDAD], capture_output=True).returncode != 0:
+        raise Fallo("No se pudo encender el servicio de Constelaciones.", "The Constellations service could not be started.", "servicio")
+
+
+def corta(ruta):
+    return ruta.replace(str(comun.casa()), "~", 1) if ruta else ""
+
+
+def horas(segundos):
+    if segundos < 3600:
+        return comun.cuantos(round(segundos / 60), t("minuto", "minute"), t("minutos", "minutes"))
+    return comun.cuantos(round(segundos / 3600), t("hora", "hour"), t("horas", "hours"))
+
+
+def contar(c):
+    """Una constelación como la quiere ver la ventana."""
+    tono = afinado.leer_tono(c["tono"]) if c["tono"] else None
+    return {"nombre": c["nombre"], "titulo": c["titulo"], "carpeta": corta(c["carpeta"]), "creada": c["creada"], "ultima": c["ultima"], "hace": comun.hace(c["ultima"]),
+            "nota": c["nota"], "nota_hace": comun.hace(c["nota_de"]) if c["nota"] else "", "noches": len(c["dias"]), "tiempo": horas(c["segundos"]) if c["segundos"] >= 60 else "",
+            "estrellas": [{"nombre": e["nombre"], "icono": e.get("icono", ""), "archivo": os.path.basename(e.get("archivo") or "")} for e in c["estrellas"]],
+            "cables": len(c["cables"]), "tono": tono.nombre if tono else "", "estudio": c["estudio"], "abierta": c["abierta"]}
+
+
+def mirar_ventanas(nombre, carpeta):
+    """Lo que hay abierto, para elegir qué entra en la constelación."""
+    from andromeda.ventanas import SinVentanas, Ventanas
+    previas = constelaciones.leer(nombre) if nombre else {"estrellas": [], "carpeta": carpeta}
+    menu = constelaciones.Menu()
+    try:
+        hay = Ventanas().lista()
+    except SinVentanas as error:
+        raise Fallo(str(error), str(error), "sin-ventanas") from error
+    suyas = constelaciones.estrellas(hay, menu, previas["carpeta"] or carpeta, previas["estrellas"])
+    if not (previas["carpeta"] or carpeta) and (donde := constelaciones.carpeta_probable(suyas)):
+        carpeta, suyas = donde, constelaciones.estrellas(hay, menu, donde, previas["estrellas"])
+    tono = afinado.tono_actual()
+    return {"estrellas": [{**{k: e[k] for k in ("id", "nombre", "icono", "titulo", "suya")}, "archivo": corta(e["archivo"])} for e in suyas],
+            "carpeta": previas["carpeta"] or carpeta, "tono": tono.nombre if tono else "", "estudio": bool(estudio.estado().get("activo"))}
+
+
+def cmd_lista():
+    todas, ahora = [contar(c) for c in constelaciones.todas()], constelaciones.abierta()
+    if not todas:
+        print(t('Tu cielo está vacío. Abre las cosas de una canción y dibújala: andromeda constelacion nueva "Órbita"',
+                'Your sky is empty. Open what you use for a song and draw it: andromeda constellation new "Orbit"'))
+        return
+    comun.titulo(t("Constelaciones", "Constellations"))
+    for c in todas:
+        encendida = ahora.get("nombre") == c["nombre"]
+        cuando = " · ".join(x for x in (comun.cuantos(c["noches"], t("noche", "night"), t("noches", "nights")), c["tiempo"], c["tono"], t("abierta", "open") if encendida else c["hace"]) if x)
+        print(f"\n  {Color.amarillo if encendida else Color.tenue}✦{Color.fin} {Color.negrita}{c['titulo']}{Color.fin}  {Color.tenue}{c['nombre']} · {cuando}{Color.fin}")
+        for e in c["estrellas"]:
+            print(f"      {Color.cian}·{Color.fin} {e['nombre']}" + (f"  {Color.tenue}{e['archivo']}{Color.fin}" if e["archivo"] else ""))
+        if c["cables"]:
+            print(f"      {Color.cian}·{Color.fin} {comun.cuantos(c['cables'], t('cable de audio', 'audio cable'), t('cables de audio', 'audio cables'))}")
+        if c["nota"]:
+            print(f"      {Color.rosa}«{c['nota']}»{Color.fin}")
+    print(f"\n  {Color.tenue}{t('Encender una: andromeda constelacion abrir', 'Light one up: andromeda constellation open')} {todas[-1]['nombre']}{Color.fin}\n")
+
+
+def avisar_nota(c):
+    if c["nota"]:
+        comun.avisar(c["titulo"], t("Te quedaste en: ", "You left off at: ") + c["nota"], "andromeda-constelaciones", t("Constelaciones", "Constellations"))
+
+
+def saludo(espera=7):
+    """Al iniciar sesión, si te dejaste una nota o se apagó el equipo con una abierta, te la recuerda una vez."""
+    pendientes = [c for c in constelaciones.todas() if (c["abierta"] or c["nota"]) and c["ultima"] > c.get("saludada", 0)]
+    if not pendientes or constelaciones.abierta():
+        return
+    time.sleep(espera)                           # que primero termine de aparecer el escritorio
+    c = max(pendientes, key=lambda c: c["ultima"])
+    c["saludada"] = c["ultima"]
+    constelaciones.guardar(c)
+    texto = t("Te quedaste en: ", "You left off at: ") + c["nota"] if c["nota"] else t("Estaba abierta cuando se apagó el equipo.", "It was open when the computer turned off.")
+    try:
+        hecho = subprocess.run(["notify-send", "--app-name=" + t("Constelaciones", "Constellations"), "--icon=andromeda-constelaciones", "--expire-time=20000",
+                                "--action=abrir=" + t("Seguir con ella", "Carry on"), "--", c["titulo"], texto], capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired):
+        return
+    if hecho.stdout.strip() == "abrir":
+        encender()
+        llamar("Abrir", c["nombre"])
+
+
+def ventana(cual=""):
+    subprocess.Popen(["/usr/libexec/andromeda-ventana", "constelaciones", cual], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def main():
+    argumentos = sys.argv[1:]
+    en_json, callada = "--json" in argumentos, "--callada" in argumentos
+    estas = next((json.loads(a.split("=", 1)[1]) for a in argumentos if a.startswith("--ventanas=")), None)
+    argumentos = [a for a in argumentos if a not in ("--json", "--callada", "--ya") and not a.startswith("--ventanas=")]
+    orden = argumentos.pop(0) if argumentos else "lista"
+    orden = SINONIMOS.get(orden, orden)
+
+    def decir(es, en, **mas):
+        print(json.dumps({"listo": True, **mas}, ensure_ascii=False) if en_json else t(es, en))
+
+    def cual():
+        if not argumentos:
+            raise Fallo(f"Dime cuál: andromeda constelacion {orden} NOMBRE", f"Tell me which: andromeda constellation {orden} NAME", "cual")
+        buscada = constelaciones.nombre_seguro(argumentos[0])
+        return constelaciones.leer(buscada)
+    try:
+        if orden == "lista":
+            if en_json:
+                print(json.dumps({"constelaciones": [contar(c) for c in constelaciones.todas()], "abierta": constelaciones.abierta() or None}, ensure_ascii=False))
+            else:
+                cmd_lista()
+        elif orden == "ver":
+            ventana(cual()["nombre"] if argumentos else "")
+        elif orden == "ventanas":
+            nombre = cual()["nombre"] if argumentos else ""
+            print(json.dumps(mirar_ventanas(nombre, ""), ensure_ascii=False))
+        elif orden == "nueva":
+            if not argumentos:
+                raise Fallo('¿Cómo se llama? Así: andromeda constelacion nueva "Órbita"', 'What is it called? Like this: andromeda constellation new "Orbit"', "sin-nombre")
+            carpeta = os.path.abspath(os.path.expanduser(argumentos[1])) if argumentos[1:] and argumentos[1] else ""
+            if constelaciones.abierta():
+                raise Fallo(f"Primero deja «{constelaciones.abierta()['titulo']}» para mañana.", f"First leave “{constelaciones.abierta()['titulo']}” for tomorrow.", "abierta")
+            hay = mirar_ventanas("", carpeta)
+            estas = [e["id"] for e in hay["estrellas"] if e["suya"]] if estas is None else estas
+            if not estas:
+                raise Fallo("No veo nada abierto que parezca de una canción. Abre tu proyecto (o la carpeta de la canción) y vuelve a intentarlo.",
+                            "I see nothing open that looks like a song. Open your project (or the song's folder) and try again.", "vacia")
+            c = constelaciones.nueva(argumentos[0], carpeta or hay["carpeta"])
+            try:
+                encender()
+                llamar("Adoptar", c["nombre"], json.dumps(estas))
+            except Fallo:
+                constelaciones.quitar(c["nombre"])
+                raise
+            c = constelaciones.leer(c["nombre"])
+            decir(f"✦ «{c['titulo']}» ya está en tu atlas, con {comun.cuantos(len(c['estrellas']), 'estrella', 'estrellas')}. Cuando termines por hoy: andromeda constelacion dejar \"en qué te quedaste\"",
+                  f"✦ “{c['titulo']}” is in your atlas, with {comun.cuantos(len(c['estrellas']), 'star', 'stars')}. When you are done for today: andromeda constellation leave \"where you left off\"", nombre=c["nombre"])
+        elif orden == "abrir":
+            c = cual()
+            encender()
+            llamar("Abrir", c["nombre"])
+            if not callada:
+                avisar_nota(c)
+            decir(f"✦ Encendiendo «{c['titulo']}»…" + (f"\n  Te quedaste en: {c['nota']}" if c["nota"] else ""), f"✦ Lighting up “{c['titulo']}”…" + (f"\n  You left off at: {c['nota']}" if c["nota"] else ""))
+        elif orden in ("dejar", "guardar"):
+            if not constelaciones.abierta():
+                raise Fallo("No hay ninguna constelación abierta.", "There is no open constellation.", "ninguna")
+            if orden == "dejar":
+                titulo = constelaciones.abierta()["titulo"]
+                llamar("Dejar", argumentos[0] if argumentos else "", json.dumps(estas))
+                decir(f"«{titulo}» queda para mañana.", f"“{titulo}” is set for tomorrow.")
+            else:
+                llamar("Guardar", json.dumps(estas))
+                decir("Guardada como está.", "Saved as it is.")
+        elif orden == "nota":
+            c, nota = cual(), argumentos[1] if argumentos[1:] else ""
+            if constelaciones.abierta().get("nombre") == c["nombre"]:
+                llamar("Anotar", nota)           # la lleva el servicio: si no, la pisaría en su próximo apunte
+            else:
+                constelaciones.anotar(c, nota)
+                constelaciones.guardar(c)
+            decir("Anotado.", "Noted.")
+        elif orden == "quitar":
+            c = cual()
+            if constelaciones.abierta().get("nombre") == c["nombre"]:
+                raise Fallo("Está abierta. Déjala primero.", "It is open. Leave it first.", "abierta")
+            if en_json or comun.preguntar(f"¿Borrar «{c['titulo']}» del atlas? Tus archivos no se tocan.", f"Erase “{c['titulo']}” from the atlas? Your files are not touched."):
+                constelaciones.quitar(c["nombre"])
+                decir("Borrada del atlas.", "Erased from the atlas.")
+        elif orden == "saludo":
+            saludo(0 if "--ya" in sys.argv else 7)
+        elif orden == "servir":
+            from andromeda import constelacion_servicio
+            sys.exit(constelacion_servicio.servir())
+        elif orden == "ayuda":
+            print(__doc__.split("SPDX")[0].strip())
+        else:
+            salir(f"No conozco «{orden}». Mira: andromeda constelacion ayuda", f"Unknown command “{orden}”. See: andromeda constellation help", 2)
+    except Fallo as f:
+        if en_json:
+            print(json.dumps({"error": f.clave, "mensaje": str(f)}, ensure_ascii=False))
+            sys.exit(1)
+        salir(str(f), str(f))
+    except KeyboardInterrupt:
+        sys.exit(130)
+
+
+if __name__ == "__main__":
+    main()

@@ -482,12 +482,18 @@ def juzgar_proteccion(datos):
     pide(uno("horas_ajeno") == "0 1", f"las copias de cada hora se dejan ver por otros, o se dejan escribir: {uno('horas_ajeno')}")
     pide(uno("horas_apagar") == "disabled copias=0", f"al apagar las copias de cada hora queda algo: {uno('horas_apagar')}")
 
+    pide(uno("constelacion_nueva") == '["Ensayo",3,"lista"]', f"la constelación no tomó las tres ventanas: {uno('constelacion_nueva')} · {uno('constelacion_dice')}")
+    pide(uno("constelacion_dejada") == "ventanas=[] servicio=inactive", f"al dejar la constelación quedó algo abierto: {uno('constelacion_dejada')}")
+    vuelve_igual = re.match(r'(\d+) ms iguales \["Falta el coro",\["puesta","puesta","puesta"\]\]', uno("constelacion_abierta"))
+    pide(vuelve_igual, f"la constelación no volvió como estaba: {uno('constelacion_abierta')} · {uno('constelacion_dice')}")
+
     fader = re.match(r"sin tope: (\d+) %, con el fader a 20: (\d+) %", uno("cabina_fader"))
     # En la máquina virtual el escritorio se lleva casi todo: lo que importa es que el fader la baje.
     pide(fader and 8 <= int(fader[2]) <= 25 and int(fader[1]) >= int(fader[2]) + 8, f"el fader de la cabina no limita: {uno('cabina_fader')} · {uno('cabina_nueva')}")
     pide(uno("cabina_tomas") == "original 1 · dos 2 · uno 1 · original 1 · dos 2", f"las tomas de una cabina no quedan como deben: {uno('cabina_tomas')} · {uno('cabina_tomas_dice')}")
     pide(uno("cabina_luego") == '{"cabinas": []} 0', f"al borrar la cabina queda algo: {uno('cabina_luego')}")
-    notas.append(f"una toma borrada volvió en {vuelve[1] if vuelve else '?'} ms; la cabina, {uno('cabina_fader')}; Agujero Negro: {uno('agujero_servicio')}")
+    notas.append(f"una toma borrada volvió en {vuelve[1] if vuelve else '?'} ms; la cabina, {uno('cabina_fader')}; Agujero Negro: {uno('agujero_servicio')}; "
+                 f"una canción volvió con sus ventanas en {vuelve_igual[1] if vuelve_igual else '?'} ms")
     return fallos, [], notas
 
 

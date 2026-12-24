@@ -280,7 +280,7 @@ done
 bash -n "${ROOT}/usr/libexec/andromeda-ventana"
 # Cada ventana tiene su programa (paso 76), y su acceso del menú dice cuál es: por ahí la
 # reconoce el dock.
-for ventana in despegue ecos cabinas cuarentena estudio suena escenario actualizar agujero; do
+for ventana in despegue ecos cabinas cuarentena estudio suena escenario actualizar agujero constelaciones; do
     cmp -s "${ROOT}/usr/bin/plasmawindowed" "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}"
     [[ -x "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}" ]]
     acceso="${ROOT}/usr/share/applications/andromeda-${ventana}.desktop"
@@ -290,12 +290,13 @@ for ventana in despegue ecos cabinas cuarentena estudio suena escenario actualiz
 done
 [[ -s "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.ideas/contents/ui/SeMeFue.qml" ]]
 declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Canal Cursor Letrero Rotulo Tecla Nueva Selector Cambios HojaDeTomas" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid"
-    [suena]="Pedalera Pedal Cable Bafle Letrero")
+    [suena]="Pedalera Pedal Cable Bafle Letrero" [constelaciones]="Lamina Ocular Arco Nota Placa Renglon")
 declare -A dibujos=([ecos]="disco disco-luz brazo" [cabinas]="espuma marco vidrio consola tornillo letrero letrero-vidrio tecla tecla-luz boton-rojo canal ranura fader hoja cinta circulo"
     [cuarentena]="capsula-atras capsula-frente papel broche franjas sello-peligroso-es sello-sospechoso-es sello-nada-raro-es sello-sin-probar-es sello-peligroso-en"
     [suena]="tablero pedal-entrada pedal-programa pedal-suyo pedal-equipo perilla perilla-marca mirilla mirilla-vidrio aguja aguja-vidrio pisada pisada-abajo
-        foco-apagado foco-encendido foco-ambar foco-rojo cinta-1 cinta-2 cinta-3 clavija clavija-suelta bafle cono cono-luz letrero sudo nota-1 nota-2")
-for ventana in ecos cabinas cuarentena suena; do
+        foco-apagado foco-encendido foco-ambar foco-rojo cinta-1 cinta-2 cinta-3 clavija clavija-suelta bafle cono cono-luz letrero sudo nota-1 nota-2"
+    [constelaciones]="astro-a astro-b astro-c ocular vidrio cielo estrella-fria estrella-blanca estrella-tibia nota chinche placa sudo")
+for ventana in ecos cabinas cuarentena suena constelaciones; do
     paquete="/usr/share/plasma/plasmoids/org.andromeda.${ventana}"
     [[ "$(jq -r '.KPlugin.Id' "${ROOT}${paquete}/metadata.json")" == "org.andromeda.${ventana}" ]]
     [[ "$(jq -r '.NoDisplay' "${ROOT}${paquete}/metadata.json")" == true ]]
@@ -309,7 +310,7 @@ for ventana in ecos cabinas cuarentena suena; do
     grep -q "^Exec=/usr/libexec/andromeda-ventana ${ventana}" "${ROOT}/usr/share/applications/andromeda-${ventana}.desktop"
 done
 for unidad in andromeda-semefue.service andromeda-ecos.service andromeda-ecos.timer andromeda-ecos-conectado@.service \
-    andromeda-cabina@.service andromeda-cabinas.slice andromeda-afinado.service andromeda-escenario.service; do
+    andromeda-cabina@.service andromeda-cabinas.slice andromeda-afinado.service andromeda-escenario.service andromeda-constelacion.service; do
     [[ -s "${ROOT}/usr/lib/systemd/user/${unidad}" ]]
     # Nada de esto arranca por su cuenta: ni escuchar, ni copiar, ni abrir cabinas.
     estado="$(systemctl --root="${ROOT:-/}" --global is-enabled "${unidad}" 2>/dev/null || true)"
@@ -589,6 +590,8 @@ if [[ -z "${ROOT}" ]] && command -v fc-list >/dev/null; then
     grep -q 'Tomorrow' "${familias}"
     grep -qx 'Permanent Marker' "${familias}"
     grep -qx 'Courier Prime' "${familias}"
+    grep -qx 'IM FELL English SC' "${familias}"
+    grep -qx 'La Belle Aurore' "${familias}"
     rm -f "${familias}"
 fi
 if command -v kreadconfig6 >/dev/null; then

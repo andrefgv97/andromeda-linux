@@ -14,6 +14,7 @@
 #   andromeda suena [instrumento]       ¿por qué no suena?: sigue el sonido y dice dónde se corta
 #   andromeda afinado [on|off|TONO]     Sistema afinado: los avisos, en la tonalidad de tu canción
 #   andromeda escenario [on|off]        Modo Escenario: para tocar en vivo
+#   andromeda constelacion [abrir|…]    cada canción guarda su escritorio y vuelve como la dejaste
 #   andromeda semefue [on|off|guardar]  guarda lo último que tocaste, aunque no grabaras
 #   andromeda ecos [...]                copias en un disco externo, para volver en el tiempo
 #   andromeda cabina [...]              un escritorio y un ratón para cada agente de IA
@@ -332,6 +333,8 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
                                       en la tonalidad de tu canción, de oído o a mano
   andromeda escenario [on|off]        Modo Escenario: tu letra en grande, visuales para
                                       el público y nada que interrumpa
+  andromeda constelacion [abrir|…]    cada canción guarda sus ventanas, sus cables y tu
+                                      nota para mañana, y vuelve como la dejaste
   andromeda semefue [on|off|guardar]  guarda lo último que tocaste, aunque no
                                       estuvieras grabando
   andromeda ecos [copiar|fechas|…]    tu carpeta personal, en el tiempo: copias en un
@@ -365,6 +368,8 @@ ${B}andromeda${N} — Andromeda Linux image info, updates and channels
                                       the key of your song, by ear or by hand
   andromeda stage [on|off]            Stage Mode: your lyrics big, visuals for the
                                       audience and nothing to interrupt
+  andromeda constellation [open|…]    each song keeps its windows, its cables and your
+                                      note for tomorrow, and comes back as you left it
   andromeda missed [on|off|save]      keep the last thing you played, even if you
                                       were not recording
   andromeda ecos [copy|dates|…]       your home folder through time: copies on an
@@ -395,6 +400,7 @@ estudio | studio) exec /usr/bin/andromeda-estudio "$@" ;;
 suena | no-suena | sound | sonido | porque-no-suena) exec /usr/bin/andromeda-suena "$@" ;;
 afinado | tuned | tono | key) exec /usr/bin/andromeda-afinado "$@" ;;
 escenario | stage | envivo | en-vivo | live) exec /usr/bin/andromeda-escenario "$@" ;;
+constelacion | constelación | constelaciones | constellation | constellations) exec /usr/bin/andromeda-constelacion "$@" ;;
 semefue | se-me-fue | missed) exec /usr/bin/andromeda-semefue "$@" ;;
 ecos | eco | echoes) exec /usr/bin/andromeda-ecos "$@" ;;
 cabina | cabinas | booth | booths) exec /usr/bin/andromeda-cabina "$@" ;;

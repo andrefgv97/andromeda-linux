@@ -3,6 +3,7 @@
 `andromeda studio on` puts the whole computer to record: less latency, no notifications, no updates mid-take.
 `andromeda studio test` finds the smallest buffer your computer can take without dropouts.
 Meta+Shift+E turns Studio Mode on from anywhere.
+Done for today? `andromeda constellation leave "where you left off"` keeps your song's windows and cables. Tomorrow it comes back the same.
 Played something great and you weren't recording? With “Got away” on, Meta+Shift+G saves it.
 `andromeda ecos` keeps your home folder on an external disk. Spin the record and go back to any date.
 A program looks fishy? `andromeda quarantine FILE` opens it in a disposable machine and tells you what it did.

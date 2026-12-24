@@ -1,0 +1,22 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Each song keeps its own desktop and comes back the way you left it",
+        "Description[es]": "Cada canción guarda su escritorio y vuelve como la dejaste",
+        "Icon": "andromeda-constelaciones",
+        "Id": "org.andromeda.constelaciones",
+        "License": "GPL-2.0-or-later",
+        "Name": "Constellations",
+        "Name[es]": "Constelaciones",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "NoDisplay": true,
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

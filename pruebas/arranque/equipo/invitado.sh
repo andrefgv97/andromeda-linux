@@ -495,6 +495,51 @@ como andromeda-cabina cerrar ensayo --json >/dev/null 2>&1
 como andromeda-cabina borrar ensayo --json >/dev/null 2>&1
 dato cabina_luego "$(como andromeda-cabina lista --json 2>/dev/null | head -c 100) $(pgrep -u "${quien}" -fc 'while :; do :; done')"
 
+# ── Constelaciones: dejar una canción y que vuelva como estaba ───────────────
+como sh -c 'echo "Am F C G" >"$1"/acordes.txt' - "${cancion}"
+donde() { # donde: el lugar de cada ventana de la canción, con el nombre de su archivo
+    como env PYTHONPATH=/usr/share/andromeda/python python3 -B -c '
+from andromeda.ventanas import Ventanas
+print(" ".join(sorted("%s:%s" % (v["titulo"].split(" ")[0], ",".join(map(str, v["geo"]))) for v in Ventanas().lista() if ".txt" in v["titulo"] or "Ensayo" in v["titulo"])))' 2>&1 | tail -n 1 | head -c 400
+}
+# shellcheck disable=SC2329  # las llama espera
+las_tres() { [[ "$(donde)" == Ensayo:*acordes.txt:*letra.txt:* ]]; }
+# shellcheck disable=SC2329
+ninguna() { [[ -z "$(donde)" ]]; }
+# shellcheck disable=SC2329
+ya_volvio() { como andromeda-constelacion --json 2>/dev/null | jq -e '.abierta.momento == "lista"' >/dev/null; }
+en_sesion kwrite "${cancion}/letra.txt"
+en_sesion kwrite "${cancion}/acordes.txt"
+en_sesion dolphin --new-window "${cancion}"
+espera 40 las_tres
+como env PYTHONPATH=/usr/share/andromeda/python python3 -B -c '
+from andromeda.ventanas import Ventanas
+ojo, lugares = Ventanas(), {"letra.txt": [60, 60, 640, 420], "acordes.txt": [720, 60, 520, 420], "Ensayo": [300, 500, 700, 300]}
+ojo.acomodar([{**v, "max": 0, "geo": g} for v in ojo.lista() for n, g in lugares.items() if n in v["titulo"]])' >/dev/null 2>&1
+sleep 2
+antes="$(donde)"
+como timeout 40 andromeda-constelacion nueva Ensayo "${cancion}" >/run/constelacion.txt 2>&1
+dato constelacion_nueva "$(como andromeda-constelacion --json 2>/dev/null | jq -c '[.constelaciones[0].titulo, (.constelaciones[0].estrellas | length), .abierta.momento]')"
+como timeout 40 andromeda-constelacion dejar "Falta el coro" >>/run/constelacion.txt 2>&1
+espera 20 ninguna
+sleep 2
+dato constelacion_dejada "ventanas=[$(donde)] servicio=$(como systemctl --user is-active andromeda-constelacion.service)"
+en_sesion /usr/libexec/andromeda-ventana constelaciones
+sleep 12
+foto 8k-constelaciones
+desde="$(date +%s%3N)"
+como timeout 40 andromeda-constelacion abrir ensayo >>/run/constelacion.txt 2>&1
+espera 60 ya_volvio
+tardo="$(($(date +%s%3N) - desde))"
+sleep 4
+foto 8l-constelacion-abierta
+dato constelacion_abierta "${tardo} ms $([[ "$(donde)" == "${antes}" ]] && echo iguales || echo "distintas: ${antes} | $(donde)") $(como andromeda-constelacion --json 2>/dev/null | jq -c '[.abierta.nota, [.abierta.estrellas[].como]]')"
+dato constelacion_dice "$(tail -c 700 /run/constelacion.txt | tr '\n' ' ')"
+como timeout 40 andromeda-constelacion dejar "" >/dev/null 2>&1
+sleep 3
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-constelaciones'
+como andromeda-constelacion quitar ensayo --json >/dev/null 2>&1
+
 # ── Actualizar ahora: el botón grande, con una versión inventada en el canal ─
 boton() { como andromeda-actualizar "$@" --json 2>/dev/null; }
 # shellcheck disable=SC2329  # las llama espera

@@ -1,0 +1,17 @@
+# Constelaciones: corre solo mientras hay una canción abierta (ver «andromeda constelacion
+# ayuda»). Lo encienden la ventana y el comando, y se apaga solo al dejarla.
+[Unit]
+Description=Constelaciones
+Documentation=https://github.com/andrefgv97/andromeda-linux
+After=pipewire.service wireplumber.service
+PartOf=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.andromedalinux.Constelacion
+ExecStart=/usr/bin/andromeda-constelacion servir
+# Las apps que abre no son suyas: si se detiene, siguen abiertas.
+KillMode=process
+TimeoutStartSec=30
+TimeoutStopSec=10
+Slice=session.slice
