@@ -1,0 +1,104 @@
+#!/usr/bin/python3 -IB
+"""Lo que en una Mac con chip T2 pide permiso de administrador.
+
+    andromeda-mac-raiz firmware ARCHIVO     guarda el firmware del Wi-Fi y del Bluetooth, y los enciende
+    andromeda-mac-raiz firmware-del-disco   lo mismo, si en macOS lo dejaste en la partición EFI
+    andromeda-mac-raiz ajustes              pone los argumentos de arranque que falten
+    andromeda-mac-raiz argumentos           solo los dice (para el instalador; sin permiso)
+
+Se pide con pkexec (org.andromedalinux.mac.policy); el segundo lo corre systemd al encender.
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, "/usr/share/andromeda/python")
+from andromeda import firmware_apple, mac  # noqa: E402
+
+PARTICION_EFI = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
+# El firmware de macOS, comprimido, pesa menos de 30 MB.
+TOPE_PAQUETE = 400 << 20
+
+
+def despertar():
+    """Que el núcleo sepa dónde está el firmware, y que lo busque otra vez."""
+    try:
+        Path("/sys/module/firmware_class/parameters/path").write_text(str(mac.FIRMWARE.parent))
+    except OSError as error:
+        print(f"El núcleo lo buscará al reiniciar ({error})", file=sys.stderr)
+        return
+    for modulo in ("brcmfmac_wcc", "brcmfmac", "hci_bcm4377"):
+        subprocess.run(["modprobe", "-r", modulo], capture_output=True)
+    for modulo in ("brcmfmac", "hci_bcm4377"):
+        subprocess.run(["modprobe", modulo], capture_output=True)
+
+
+def firmware(paquete):
+    if Path(paquete).stat().st_size > TOPE_PAQUETE:
+        raise mac.SinFirmware("Es demasiado grande para ser firmware")
+    hechos = mac.guardar_firmware(firmware_apple.de_archivo(paquete))
+    print(f"{len(hechos)} archivos en {mac.FIRMWARE}")
+    despertar()
+
+
+def en_efi():
+    """Busca el paquete en las particiones EFI, la montada y las demás, sin escribir en ninguna."""
+    if paquete := mac.en_carpeta("/boot/efi"):
+        yield paquete
+    listado = json.loads(subprocess.run(["lsblk", "--json", "-o", "PATH,PARTTYPE,MOUNTPOINT"], check=True, capture_output=True, text=True).stdout)
+    pendientes = list(listado["blockdevices"])
+    while pendientes:
+        disco = pendientes.pop()
+        pendientes += disco.get("children", [])
+        if (disco.get("parttype") or "").lower() != PARTICION_EFI or disco.get("mountpoint"):
+            continue
+        with tempfile.TemporaryDirectory(prefix="andromeda-efi-", dir="/run") as aqui:
+            if subprocess.run(["mount", "-t", "vfat", "-o", "ro,nosuid,nodev,noexec", disco["path"], aqui], capture_output=True).returncode == 0:
+                try:
+                    if paquete := mac.en_carpeta(aqui):
+                        yield paquete
+                finally:
+                    subprocess.run(["umount", aqui], capture_output=True)
+
+
+def ajustes():
+    faltan = mac.argumentos_que_faltan()
+    if faltan:
+        subprocess.run(["rpm-ostree", "kargs", *(f"--append-if-missing={a}" for a in faltan)], check=True)
+    print(" ".join(faltan) or "No falta ninguno")
+
+
+def main():
+    if sys.argv[1:] == ["argumentos"]:
+        print(*(mac.argumentos() if mac.hay_t2() else []), sep="\n", end="\n" if mac.hay_t2() else "")
+        return
+    if os.geteuid() != 0:
+        sys.exit("Hace falta ser administrador.")
+    if not mac.hay_t2():
+        sys.exit("Este equipo no es una Mac con chip T2.")
+    match sys.argv[1:]:
+        case ["firmware", paquete]:
+            firmware(paquete)
+        case ["firmware-del-disco"]:
+            for paquete in en_efi():
+                firmware(paquete)
+                return
+            print("No está en la partición EFI")
+        case ["ajustes"]:
+            ajustes()
+        case _:
+            sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (mac.SinFirmware, OSError, subprocess.CalledProcessError) as error:
+        sys.exit(f"No se pudo: {error}")

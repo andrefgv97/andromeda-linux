@@ -19,15 +19,18 @@ COPY listas /listas
 
 FROM ${BASE_IMAGE} AS base
 
-# --- El taller: lo único de Andromeda que se compila, el forro de Archivos -----------
-# En una etapa aparte, para que el compilador no quede en la imagen.
+# --- El taller: lo que se compila ----------------------------------------------------
+# El forro de Archivos y, en la variante andromeda, los controladores para Mac con chip T2. En una
+# etapa aparte, para que el compilador no quede en la imagen.
 FROM base AS taller
+
+ARG IMAGE_NAME="andromeda"
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
-    bash /ctx/forro/taller.sh /hecho
+    bash /ctx/forro/taller.sh /hecho && bash /ctx/mac/taller.sh /hecho
 
 # --- Aquí se construye todo, sobre la base -----------------------------------------
 FROM base AS construida

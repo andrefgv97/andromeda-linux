@@ -19,6 +19,7 @@
 #   andromeda ecos [...]                copias en un disco externo, para volver en el tiempo
 #   andromeda cabina [...]              un escritorio y un ratón para cada agente de IA
 #   andromeda cuarentena ARCHIVO        abre un programa dudoso en una máquina desechable
+#   andromeda mac [wifi|ajustes]        en una Mac con chip T2: qué trabaja ya y qué le falta
 #   andromeda tema [aplicar]            vuelve a poner el tema Andromeda cósmico
 #   andromeda tema animacion on|off|auto  movimiento del fondo (auto: quieto sin
 #                                       aceleración gráfica, en máquinas virtuales)
@@ -342,6 +343,8 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
   andromeda cabina [nueva|ver|…]      un escritorio y un ratón para cada agente de IA
   andromeda cuarentena ARCHIVO        abre un programa dudoso en una máquina desechable
                                       y te cuenta qué hizo
+  andromeda mac [wifi|ajustes]        en una Mac con chip T2 (2018 a 2020): qué trabaja
+                                      ya y cómo darle su Wi-Fi
   andromeda tema [cosmico|lino|…]     el aspecto completo: ventanas, letra, fondo,
                                       carpetas y sonidos
   andromeda ayuda                     esta ayuda
@@ -377,6 +380,8 @@ ${B}andromeda${N} — Andromeda Linux image info, updates and channels
   andromeda booth [new|view|…]        a desktop and a mouse for each AI agent
   andromeda quarantine FILE           open a doubtful program in a disposable machine
                                       and see what it did
+  andromeda mac [wifi|settings]       on a Mac with a T2 chip (2018 to 2020): what
+                                      works and how to give it its Wi-Fi
   andromeda theme [cosmic|linen|…]    the whole look: windows, fonts, wallpaper, folders
                                       and sounds
   andromeda help                      this help
@@ -405,6 +410,11 @@ semefue | se-me-fue | missed) exec /usr/bin/andromeda-semefue "$@" ;;
 ecos | eco | echoes) exec /usr/bin/andromeda-ecos "$@" ;;
 cabina | cabinas | booth | booths) exec /usr/bin/andromeda-cabina "$@" ;;
 cuarentena | quarantine) exec /usr/bin/andromeda-cuarentena "$@" ;;
+mac | macbook)
+    [[ -x /usr/bin/andromeda-mac ]] || die "Los controladores para Mac vienen en la variante andromeda, y esta es otra." \
+        "The Mac drivers come in the andromeda variant, and this is a different one."
+    exec /usr/bin/andromeda-mac "$@"
+    ;;
 tema | theme) cmd_theme "$@" ;;
 ayuda | help | -h | --help) usage ;;
 # Lo que sigue no sale en la ayuda. Sudo da las pistas.

@@ -6,9 +6,11 @@
 # La máquina imita a Andromeda Capsule: arranque UEFI sin arranque seguro, la ISO
 # conectada como unidad USB, disco y pantalla virtio, 4 GB de memoria y sin red.
 #
-# Fases (PRUEBA_FASES="arranque instalacion primer-arranque con-red"):
+# Fases (PRUEBA_FASES="arranque mac instalacion primer-arranque con-red"):
 #   arranque         La ISO arranca sola desde su menú, pasa su comprobación interna
 #                    y abre el instalador. Deja capturas de pantalla.
+#   mac              El núcleo del instalador carga los controladores del teclado y el
+#                    trackpad de una Mac con chip T2 (si la ISO los trae).
 #   instalacion      Instala en un disco vacío con el kickstart de la ISO más las
 #                    respuestas automáticas de iso/test/test.ks.in.
 #   primer-arranque  Arranca el sistema instalado y revisa su informe.
@@ -26,7 +28,7 @@ iso="$(realpath "${1:?uso: run-qemu-test.sh <archivo.iso> [carpeta-de-trabajo]}"
 trabajo="$(realpath -m "${2:-${iso%.iso}-prueba}")"
 aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-fases="${PRUEBA_FASES:-arranque instalacion primer-arranque con-red}"
+fases="${PRUEBA_FASES:-arranque mac instalacion primer-arranque con-red}"
 memoria="${PRUEBA_MEMORIA:-4096}"
 cpus="${PRUEBA_CPUS:-$(($(nproc) > 4 ? 4 : $(nproc)))}"
 tamano_disco="${PRUEBA_DISCO:-64G}"
@@ -218,6 +220,30 @@ if [[ " ${fases} " == *" arranque "* ]]; then
         fallos+=("arranque: la máquina virtual se apagó antes de abrir el instalador")
     fi
     terminar
+fi
+
+# ── Fase 1 y media: como en una Mac con chip T2 ──────────────────────────────
+if [[ " ${fases} " == *" mac "* ]] && grep -qa andromeda-mac-temprano.service "${trabajo}/initrd.img"; then
+    echo
+    echo "── Fase «mac»: el instalador, con los controladores de una Mac con chip T2"
+    cp -f "${variables_firmware}" "${trabajo}/uefi-vars.fd"
+    maquina serie-mac -kernel "${trabajo}/vmlinuz" -initrd "${trabajo}/initrd.img" \
+        -append "andromeda.mac=1 systemd.journald.forward_to_console=1 systemd.log_target=journal-or-kmsg rd.timeout=5 console=ttyS0,115200"
+    pasado=0
+    until grep -aq 'Finished.*andromeda-mac-temprano' "${trabajo}/serie-mac.log" 2>/dev/null || ((pasado >= 90 * factor)); do
+        sleep 3
+        pasado=$((pasado + 3))
+    done
+    sleep 5
+    terminar
+    cargados="$(limpio "${trabajo}/serie-mac.log" | sed -n 's/.*andromeda-mac-controladores\[[0-9]*\]: //p' | paste -sd' ')"
+    echo "   cargaron: ${cargados:-ninguno}"
+    for nombre in t2hid t2_precision_trackpad apple-t2-bridge apple-t2-vhci-hcd; do
+        [[ " ${cargados} " == *" ${nombre} "* ]] || fallos+=("mac: el instalador no cargó ${nombre}")
+    done
+    if queja="$(grep -aE 'Unknown symbol|disagrees about version|Kernel panic' "${trabajo}/serie-mac.log" | head -n 2)"; then
+        fallos+=("mac: ${queja}")
+    fi
 fi
 
 # ── Fase 2: instalación desatendida ──────────────────────────────────────────

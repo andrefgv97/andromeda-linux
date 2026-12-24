@@ -196,3 +196,17 @@ if [[ -x /usr/libexec/andromeda-agujero-interruptor ]] && /usr/libexec/andromeda
 fi
 exit 0
 %end
+
+# 7) En una Mac con chip T2 (2018 a 2020), los argumentos de arranque que pide su hardware. En
+#    cualquier otro equipo la lista sale vacía.
+%post
+mkdir -p /var/lib/andromeda
+exec > >(tee -a /var/lib/andromeda/instalacion.log) 2>&1
+[[ -x /usr/libexec/andromeda-mac-raiz ]] || exit 0
+mapfile -t pedidos < <(/usr/libexec/andromeda-mac-raiz argumentos)
+((${#pedidos[@]} > 0)) || exit 0
+echo "Andromeda: es una Mac con chip T2; argumentos de arranque: ${pedidos[*]}"
+ostree admin instutil set-kargs --merge "${pedidos[@]}" ||
+    echo "Andromeda: no se pudieron aplicar; hazlo después con: andromeda mac ajustes" >&2
+exit 0
+%end
