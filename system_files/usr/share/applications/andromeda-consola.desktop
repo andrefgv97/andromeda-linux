@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Studio
+Name[es]=Estudio
+GenericName=An idea console: chords, drums and bass
+GenericName[es]=Una consola de ideas: acordes, batería y bajo
+Comment=Make a beat in seconds and save it as WAV and MIDI. It turns on Studio Mode and silences notifications while you are there
+Comment[es]=Arma un ritmo en segundos y guárdalo en WAV y en MIDI. Enciende el Modo Estudio y calla los avisos mientras estás ahí
+Keywords=studio;console;beat;drum;machine;sequencer;chords;bass;groove;loop;midi;idea;mixer;cube;
+Keywords[es]=estudio;consola;ritmo;batería;caja de ritmos;secuenciador;acordes;bajo;beat;loop;midi;idea;mezcladora;cubo;
+Exec=/usr/libexec/andromeda-cara consola
+Icon=andromeda-consola
+Categories=AudioVideo;Audio;Sequencer;
+StartupNotify=true
+StartupWMClass=andromeda-consola
+SingleMainWindow=true

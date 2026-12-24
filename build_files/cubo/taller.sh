@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# taller.sh DESTINO: hace andromeda-cara, el programa que abre las caras del Cubo.
+# taller.sh DESTINO: hace andromeda-cara, el programa que abre las caras del Cubo, y andromeda-consola,
+# el motor de sonido de la del Estudio.
 #
 # Corre en la etapa «taller» del Containerfile, después de forro/taller.sh, que ya instaló el
 # compilador y las cabeceras de Qt.
@@ -17,6 +18,13 @@ instala() { dnf5 -y install --setopt=install_weak_deps=False gcc-c++ "$@"; }
 instala "${exactas}" ||
     instala "https://kojipkgs.fedoraproject.org/packages/qt6-qtdeclarative/${version}/${entrega}/${arquitectura}/${exactas}.rpm" ||
     instala qt6-qtdeclarative-devel
+
+# Las de PipeWire, para el motor de la consola. Su biblioteca no cambia de una versión a otra: si no
+# hay de la misma, sirven las que haya.
+read -r suya de <<<"$(rpm -q --qf '%{version} %{release}' "pipewire-libs.${arquitectura}")"
+instala "pipewire-devel-${suya}-${de}.${arquitectura}" ||
+    instala "https://kojipkgs.fedoraproject.org/packages/pipewire/${suya}/${de}/${arquitectura}/pipewire-devel-${suya}-${de}.${arquitectura}.rpm" ||
+    instala pipewire-devel
 
 usadas="$(rpm -q --qf '%{version}' qt6-qtdeclarative-devel)"
 if [[ "${usadas%.*}" != "${version%.*}" ]]; then

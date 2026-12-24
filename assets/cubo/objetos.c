@@ -68,7 +68,7 @@ static inline float caja2(float x, float y, float a, float b, float r) { x = fab
 static inline float cilindro(V p, float r, float h, float f) { return caja2(hip(p.x, p.y), p.z, r, h, f); }
 static inline float dona(V p, float R, float r) { return hip(hip(p.x, p.y) - R, p.z) - r; }
 
-enum { NADA, CERAMICA, ESMALTE, LACA, FERULA, GOMA, MADERA, GRAFITO, CUERO, ALUMINIO, ACERO, EMBLEMA, COJIN, ORO, PLASTICO, HULE, TRENZA, BAQUELITA, LATON };
+enum { NADA, CERAMICA, ESMALTE, LACA, FERULA, GOMA, MADERA, GRAFITO, CUERO, ALUMINIO, ACERO, EMBLEMA, COJIN, ORO, PLASTICO, HULE, TRENZA, BAQUELITA, LATON, TORNEADO, HULE_NEGRO, RAYA, CROMO };
 typedef struct { float d; int m; } D;
 static inline D une(D a, float d, int m) { if (d < a.d) { a.d = d; a.m = m; } return a; }
 
@@ -194,6 +194,51 @@ static D enchufe(V p) {
     return o;
 }
 
+/* La perilla de la consola: falda de hule estriado y tapa de aluminio torneado. La raya que marca
+   dónde va no está aquí: gira aparte, y la luz se queda en su lugar. */
+static D perilla(V p) {
+    D o = {1e9f, NADA};
+    float r = hip(p.x, p.y), an = atan2f(p.y, p.x), estria = .022f * fabsf(cosf(an * 26)) * esc(.62f, .50f, p.z);
+    o = une(o, caja2(r - estria, p.z - .29f, .975f - .05f * p.z, .29f, .07f) * .8f, HULE_NEGRO);
+    float tapa = caja2(r, p.z - .45f, .80f, .36f, .06f), hondo = p.z - .785f - .022f * r * r;
+    o = une(o, smin(tapa, 9, .01f) > hondo ? tapa : fmaxf(tapa, hondo), TORNEADO);
+    return o;
+}
+/* El botón de un fader acostado: hule con estrías para el dedo y su raya blanca. */
+static D fader(V p) {
+    D o = {1e9f, NADA};
+    float hondo = .060f * esc(.62f, .0f, fabsf(p.x)), z = p.z - .20f;
+    float d = caja3(v(p.x, p.y, z + hondo * .5f), .60f - .10f * p.z, .34f, .20f - hondo * .5f, .06f);
+    d += .012f * cosf(p.x * 44.f) * esc(.10f, .16f, fabsf(p.x)) * esc(.56f, .48f, fabsf(p.x)) * esc(.10f, .25f, p.z);
+    o = une(o, d * .8f, fabsf(p.x) < .034f && p.z > .16f ? RAYA : HULE_NEGRO);
+    return o;
+}
+/* Un tornillo de cruz. Cada quien lo apretó hasta donde quiso. */
+static float GIRO = .4f;
+static D tornillo(V p) {
+    D o = {1e9f, NADA};
+    float c = cosf(GIRO), s = sinf(GIRO), cab = fmaxf(lar(v(p.x, p.y, p.z + 1.05f)) - 1.42f, -p.z), X = p.x * c + p.y * s, Y = -p.x * s + p.y * c;
+    cab = fmaxf(cab, hip(p.x, p.y) - .92f);
+    float cruz = fmaxf(fminf(caja2(X, Y, .56f, .105f, .02f), caja2(X, Y, .105f, .56f, .02f)), .10f - p.z);
+    o = une(o, fmaxf(cab, -cruz) * .8f, ACERO);
+    return o;
+}
+
+/* Una palanca de equipo viejo: tuerca, casquillo con rosca y el bate de acero, arriba o abajo. */
+static float LADO = 1;
+static D palanca(V p) {
+    D o = {1e9f, NADA};
+    float ax = fabsf(p.x), ay = fabsf(p.y), hex = fmaxf(ax * .8660254f + ay * .5f, ay) - .50f;
+    o = une(o, smin(hip(fmaxf(hex + .05f, 0), fmaxf(fabsf(p.z - .09f) - .04f, 0)) - .05f, 9, .01f), ACERO);
+    float r = hip(p.x, p.y), casq = fmaxf(caja2(r + .010f * sinf(p.z * 95.f), p.z - .20f, .30f, .20f, .03f), -caja2(r, p.z - .42f, .205f, .10f, .03f));
+    o = une(o, casq * .85f, ACERO);
+    /* el bate: delgado abajo y gordo en la punta, inclinado 24 grados */
+    V q = v(p.x, p.y, p.z - .22f); float c = .9135f, s = .4067f * LADO, Y = q.y * c - q.z * s, Z = q.y * s + q.z * c;
+    float h = cl(Z / 1.35f, 0, 1), g = mez(.085f, .185f, esc(0, 1, h));
+    o = une(o, (hip(hip(q.x, Y), Z - h * 1.35f) - g) * .85f, CROMO);
+    return o;
+}
+
 typedef D (*Mapa)(V);
 static Mapa mapa;
 
@@ -274,12 +319,19 @@ static M materia(int m, V p, V *n) {
         /* torneado: el brillo se abre en abanico */
         V t = v(cosf(an), sinf(an), 0); *n = uni(mas(*n, por(t, .22f * ray))); 
     } else if (m == ACERO) { a.color = v(.62f, .63f, .66f); a.aspero = .22f; a.metal = 1; }
+    else if (m == CROMO) { a.color = v(1.f, .99f, .97f); a.aspero = .30f; a.metal = .82f; a.barniz = 1; }
     else if (m == EMBLEMA) {
         /* una galaxia chiquita, de esmalte */
         float s = p.x < 0 ? -1 : 1, X = p.x - s * 1.02f, Y = p.y + .74f, c = .82f, d = .57f, x = X * c + Y * d, y = (-X * d + Y * c) * 2.3f, r = hip(x, y);
         a.color = mezv(v(.10f, .055f, .30f), v(.86f, .80f, 1.f), expf(-r * r * 260.f)); a.aspero = .16f; a.barniz = 1;
     }
-    else if (m == ORO) { a.color = v(.92f, .68f, .30f); a.aspero = .26f; a.metal = 1; }
+    else if (m == HULE_NEGRO) { a.color = por(v(.034f, .032f, .037f), .7f + .7f * nube(por(p, 11.f), 3)); a.aspero = .52f; }
+    else if (m == RAYA) { a.color = v(.82f, .80f, .76f); a.aspero = .5f; }
+    else if (m == TORNEADO) {
+        float r = hip(p.x, p.y), an = atan2f(p.y, p.x), s = ruido(v(r * 190.f, 0, 1)) - .5f, s2 = ruido(v(r * 46.f, an * .6f, 5)) - .5f;
+        a.color = por(v(.70f, .70f, .73f), 1 + .16f * s + .10f * s2); a.aspero = .34f; a.metal = 1;
+        float d = .16f * s; n->x += cosf(an) * d; n->y += sinf(an) * d; *n = uni(*n);
+    } else if (m == ORO) { a.color = v(.92f, .68f, .30f); a.aspero = .26f; a.metal = 1; }
     else if (m == LATON) {
         float q = nube(v(p.x * 3, p.y * 90, 2), 2), h = nube(por(p, 3.f), 4);
         a.color = por(mezv(v(.50f, .33f, .13f), v(.80f, .58f, .27f), h), .88f + .24f * q); a.aspero = .34f; a.metal = 1; n->y += .10f * (q - .5f); *n = uni(*n);
@@ -309,6 +361,13 @@ static V alumbra(V p, V d, int m, V n) {
     V re = cuarto(r, a.aspero), fs = mas(f0, por(men(v(1, 1, 1), f0), fe * (1 - a.aspero * .7f)));
     float tapa = a.metal > .5f || a.barniz > 0 ? mez(o, 1, .25f) * mez(.45f, 1, sombra(mas(p, por(g, .02f)), uni(mas(r, v(0, 0, .02f))), 3, 6)) : o;
     c = mas(c, por(mul(re, fs), tapa * (a.metal > .5f ? 1.25f : 1)));
+    if (m == TORNEADO) {
+        /* los surcos dan la vuelta: el brillo se abre en dos abanicos, uno hacia la luz */
+        float an = atan2f(p.y, p.x), t = pun(uni(v(h.x, h.y, 0)), v(-sinf(an), cosf(an), 0)), r2 = hip(p.x, p.y);
+        float ab = expf(-t * t * 9.f) * esc(0, .12f, r2); V re2 = v(1.f, .93f, .82f);
+        c = mas(c, mul(por(re2, ab * .42f * (.35f + .65f * s)), a.color));
+        float t2 = t * .24f + .97f * sqrtf(fmaxf(0, 1 - t * t)); c = mas(c, por(v(.30f, .36f, .62f), .12f * expf(-(1 - t2) * 30.f) * esc(0, .2f, r2)));
+    }
     if (a.barniz > 0) { V nb = g; V r2 = men(d, por(nb, 2 * pun(nb, d))); float f2 = .04f + .96f * powf(1 - fmaxf(-pun(nb, d), 0), 5); c = mas(c, por(cuarto(r2, .05f), f2 * a.barniz * tapa)); }
     return c;
 }
@@ -316,7 +375,7 @@ static V alumbra(V p, V d, int m, V n) {
 static inline float tono(float x) { x = fmaxf(x, 0); return cl((x * (2.51f * x + .03f)) / (x * (2.43f * x + .59f) + .14f), 0, 1); }
 
 int main(int argc, char **argv) {
-    if (argc < 5) { fprintf(stderr, "uso: objetos taza|lapiz|audifonos|dado1…6|clavija|enchufe ANCHO ALTO MUESTRAS\n"); return 2; }
+    if (argc < 5) { fprintf(stderr, "uso: objetos taza|lapiz|audifonos|dado1…6|clavija|enchufe|perilla|fader|tornillo0…3|palanca0|palanca1 ANCHO ALTO MUESTRAS\n"); return 2; }
     int W = atoi(argv[2]), H = atoi(argv[3]), S = atoi(argv[4]);
     float ancho, cx = 0, cy = 0, alto = 1.2f, lejos = 13, expo = 1.f;
     if (!strcmp(argv[1], "taza")) { mapa = taza; ancho = 4.5f; cx = .62f; cy = -.52f; alto = 1.9f; lejos = 8.5f; }
@@ -325,6 +384,10 @@ int main(int argc, char **argv) {
     else if (!strncmp(argv[1], "dado", 4)) { mapa = dado; NUMERO = atoi(argv[1] + 4); ancho = 2.3f; cx = .22f; cy = -.24f; alto = 1.f; lejos = 7; }
     else if (!strcmp(argv[1], "clavija")) { mapa = clavija; ancho = 3.1f; cx = .85f; cy = -.95f; alto = .3f; lejos = 14; }
     else if (!strcmp(argv[1], "enchufe")) { mapa = enchufe; ancho = 1.7f; cx = .06f; cy = -.07f; alto = .4f; lejos = 14; }
+    else if (!strcmp(argv[1], "perilla")) { mapa = perilla; ancho = 2.6f; cx = .10f; cy = -.12f; alto = .8f; lejos = 14; }
+    else if (!strcmp(argv[1], "fader")) { mapa = fader; ancho = 1.7f; cx = .06f; cy = -.08f; alto = .4f; lejos = 14; }
+    else if (!strncmp(argv[1], "palanca", 7)) { mapa = palanca; LADO = argv[1][7] == '0' ? -1 : 1; ancho = 3.4f; cx = .16f; cy = -.16f; alto = .5f; lejos = 12; }
+    else if (!strncmp(argv[1], "tornillo", 8)) { mapa = tornillo; GIRO = .4f + .83f * atoi(argv[1] + 8); ancho = 2.3f; cx = .05f; cy = -.06f; alto = .3f; lejos = 16; }
     else return 2;
     LAMPARA = v(-4.6f, 5.8f, 13.f);
     uint16_t *sale = malloc((size_t)W * H * 8);

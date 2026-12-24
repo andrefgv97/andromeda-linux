@@ -15,7 +15,8 @@
 #   andromeda afinado [on|off|TONO]     Sistema afinado: los avisos, en la tonalidad de tu canción
 #   andromeda escenario [on|off]        Modo Escenario: para tocar en vivo
 #   andromeda constelacion [abrir|…]    cada canción guarda su escritorio y vuelve como la dejaste
-#   andromeda cubo [papel|salir|…]      el Cubo: escritorios muy distintos, uno por cara
+#   andromeda cubo [estudio|papel|…]    el Cubo: escritorios muy distintos, uno por cara
+#   andromeda consola [tocar|parar|…]   la consola de ideas del Estudio
 #   andromeda semefue [on|off|guardar]  guarda lo último que tocaste, aunque no grabaras
 #   andromeda ecos [...]                copias en un disco externo, para volver en el tiempo
 #   andromeda cabina [...]              un escritorio y un ratón para cada agente de IA
@@ -337,8 +338,11 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
                                       el público y nada que interrumpa
   andromeda constelacion [abrir|…]    cada canción guarda sus ventanas, sus cables y tu
                                       nota para mañana, y vuelve como la dejaste
-  andromeda cubo [papel|salir|…]      el Cubo: escritorios muy distintos, uno por cara.
-                                      El primero es Papel: una hoja, un lápiz y un café
+  andromeda cubo [estudio|papel|…]    el Cubo: escritorios muy distintos, uno por cara.
+                                      Estudio es una consola para armar ritmos; Papel,
+                                      una hoja, un lápiz y un café
+  andromeda consola [tocar|parar|…]   el ritmo del Estudio; «guardar» lo deja en
+                                      Música/Ideas, en WAV y en MIDI
   andromeda semefue [on|off|guardar]  guarda lo último que tocaste, aunque no
                                       estuvieras grabando
   andromeda ecos [copiar|fechas|…]    tu carpeta personal, en el tiempo: copias en un
@@ -411,6 +415,7 @@ escenario | stage | envivo | en-vivo | live) exec /usr/bin/andromeda-escenario "
 constelacion | constelación | constelaciones | constellation | constellations) exec /usr/bin/andromeda-constelacion "$@" ;;
 cubo | cube) exec /usr/bin/andromeda-cubo "$@" ;;
 papel | hoja | paper) exec /usr/bin/andromeda-cubo papel "$@" ;;
+consola | console) exec /usr/bin/andromeda-cubo consola "$@" ;;
 semefue | se-me-fue | missed) exec /usr/bin/andromeda-semefue "$@" ;;
 ecos | eco | echoes) exec /usr/bin/andromeda-ecos "$@" ;;
 cabina | cabinas | booth | booths) exec /usr/bin/andromeda-cabina "$@" ;;
