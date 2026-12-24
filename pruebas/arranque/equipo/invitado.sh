@@ -159,16 +159,22 @@ if [[ ${fase} == mac ]]; then
     dato mac_negados "$(journalctl -b -q --no-pager -o cat --grep='avc:.*denied' 2>/dev/null | grep -E 'module_load|andromeda-mac|firmware_class|51-t2' | head -n 2 | tr '\n' ' ')"
     # El sonido de una MacBook Pro de 16 pulgadas: PipeWire tiene que encontrar sus plugins y armarlo.
     dato mac_sonido "$(como pw-dump 2>/dev/null | jq -r '[.[].info.props // {} | select((."node.name" // "") | test("t2-161")) | ."node.name"] | unique | join(" ")')"
-    # Un firmware inventado, como el que deja el guion de macOS en la partición EFI.
-    mkdir -p /run/fw/wifi/C-4364__s-B3
+    # Un firmware inventado, como el que deja el guion de macOS en la partición EFI. Aquí no está
+    # montada: hay que saber encontrarla.
+    efi="$(lsblk -rno PATH,PARTTYPE | awk '$2 == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" { print $1; exit }')"
+    mkdir -p /run/fw/wifi/C-4364__s-B3 /run/efi
     printf radio >/run/fw/wifi/C-4364__s-B3/bali.trx
     printf 'a=1\n' >/run/fw/wifi/C-4364__s-B3/P-bali_M-HRPN_V-u__m-7.7.txt
-    tar -czf /boot/efi/andromeda-firmware.tar.gz -C /run/fw wifi
+    mount "${efi}" /run/efi && tar -czf /run/efi/andromeda-firmware.tar.gz -C /run/fw wifi
+    umount /run/efi
     systemctl start andromeda-mac-firmware.service
+    dato mac_firmware_dice "${efi} $(journalctl -b -q --no-pager -o cat -u andromeda-mac-firmware.service | tail -n 3 | tr '\n' ' ')"
     dato mac_firmware "$(find /etc/andromeda/mac/firmware/brcm -type f -printf '%f ' | tr ' ' '\n' | sort | paste -sd' ') $(cat /sys/module/firmware_class/parameters/path)"
     dato mac_dice "$(como andromeda-mac 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tr -s ' \n' ' ')"
     dato mac_argumentos "$(/usr/libexec/andromeda-mac-raiz argumentos | wc -l)"
-    rm -f /boot/efi/andromeda-firmware.tar.gz "${AJUSTE_MAC}"
+    mount "${efi}" /run/efi && rm -f /run/efi/andromeda-firmware.tar.gz
+    umount /run/efi
+    rm -f "${AJUSTE_MAC}"
     atras
 fi
 

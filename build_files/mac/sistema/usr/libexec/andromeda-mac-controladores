@@ -57,9 +57,13 @@ while read -r etapa nombre pide; do
     for otro in ${pide}; do
         modprobe -q "${otro}" || echo "${nombre} pide ${otro} y no se pudo cargar" >&2
     done
-    if insmod "${carpeta}/${nombre}.ko"; then
+    if queja="$(LC_ALL=C insmod "${carpeta}/${nombre}.ko" 2>&1)"; then
         echo "${nombre}"
+    elif [[ "${queja}" == *"No such device"* ]]; then
+        # Abrió bien, buscó su aparato y esta Mac no lo tiene: no es una falla.
+        echo "${nombre}: aquí no hace falta"
     else
+        echo "${queja}" >&2
         fallas=$((fallas + 1))
     fi
 done <"${carpeta}/orden"

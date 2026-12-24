@@ -510,12 +510,13 @@ def juzgar_mac(datos):
 
     pide(uno("sin_mac") == "no 0", f"en un equipo que no es una Mac se movió algo de la Mac: {uno('sin_mac')}")
     pide(uno("mac_escritorio") == "si", "con los controladores de la Mac no cargó el escritorio")
-    pide(re.fullmatch(r"faltan=\[\] temprano=8 active", uno("mac_modulos")), f"no cargaron todos los controladores de la Mac: {uno('mac_modulos')} · {uno('mac_quejas')}")
+    # El que cuida los núcleos al suspender se asoma, ve que aquí no hay un T2 de verdad y no se queda.
+    pide(re.fullmatch(r"faltan=\[t2smp\] temprano=8 active", uno("mac_modulos")), f"no cargaron todos los controladores de la Mac: {uno('mac_modulos')} · {uno('mac_quejas')}")
     pide(uno("mac_quejas") == "", f"el núcleo se queja con los controladores de la Mac: {uno('mac_quejas')}")
     pide(uno("mac_negados") == "", f"SELinux detuvo algo de la Mac: {uno('mac_negados')}")
     sonido = " ".join(f"{lado}.t2-161-{cual}" for lado, cual in (("audio_effect", "mic"), ("audio_effect", "speakers"), ("effect_input", "mic"), ("effect_output", "speakers")))
     pide(uno("mac_sonido") == sonido, f"PipeWire no armó el sonido de la Mac: {uno('mac_sonido')}")
-    pide(uno("mac_firmware") == "brcmfmac4364b3-pcie.apple,bali.bin brcmfmac4364b3-pcie.apple,bali.txt /etc/andromeda/mac/firmware", f"el firmware de la Mac no quedó en su lugar: {uno('mac_firmware')}")
+    pide(uno("mac_firmware") == "brcmfmac4364b3-pcie.apple,bali.bin brcmfmac4364b3-pcie.apple,bali.txt /etc/andromeda/mac/firmware", f"el firmware de la Mac no quedó en su lugar: {uno('mac_firmware')} · {uno('mac_firmware_dice')}")
     return fallos, [], [f"en la Mac: {uno('mac_dice')} · {uno('mac_argumentos')} argumentos"]
 
 

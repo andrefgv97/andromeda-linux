@@ -32,6 +32,20 @@ sonido="$(mktemp -d)"
 cp -R "${aqui}/kait2en/dsp" "${sonido}/dsp"
 python3 -B "${sonido}/dsp/tools/build.py" --datadir /usr/share
 hecho="${sonido}/dsp/build"
+# PipeWire arma esto al encender, quizá antes de que aparezca la tarjeta de sonido. Sin «linger»,
+# WirePlumber no espera: como no la encuentra, quita la salida de las bocinas.
+python3 -B - "${hecho}"/pipewire/*.conf <<'FIN'
+import json, sys
+for archivo in sys.argv[1:]:
+    ajuste = json.load(open(archivo, encoding="utf-8"))
+    for modulo in ajuste["context.modules"]:
+        toca = modulo["args"].get("playback.props", {})
+        if "node.dont-fallback" in toca:
+            toca["node.linger"] = "true"
+    with open(archivo, "w", encoding="utf-8") as f:
+        json.dump(ajuste, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+FIN
 mkdir -p "${destino}"/raiz/usr/{lib/udev/rules.d,share/{t2-dsp,wireplumber/{wireplumber.conf.d,scripts},alsa}}
 find "${hecho}/profiles" -type f ! -name '*.wav' -delete        # lo demás ya va dentro de cada .conf
 cp -R "${hecho}"/{profiles,pipewire,models.json} "${destino}/raiz/usr/share/t2-dsp/"

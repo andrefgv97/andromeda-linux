@@ -72,10 +72,10 @@ class MacDeMentira:
 class Cargador(unittest.TestCase):
     ORDEN = "temprano t2hid\ntemprano t2touchbar_kbd sparse-keymap\ntemprano apple-t2-bridge\ncompleto t2sbs sbshc\ncompleto snd-apple-t2 snd snd-pcm\n"
 
-    def correr(self, m, cuando, falla=""):
+    def correr(self, m, cuando, falla="", queja="Key was rejected by service"):
         """Corre el cargador con insmod y modprobe de mentira. Devuelve (código, lo que les pidió, lo que dice)."""
         # Funciones y no programas: al compilar la imagen, en /tmp no se puede ejecutar nada.
-        falsos = m.pon("falsos.sh", "".join(f'{nombre}() {{ echo "{nombre} $*" >>"{m.raiz}/pedido"; case "$*" in *{falla or "nadie"}*) return 1;; esac; }}\n'
+        falsos = m.pon("falsos.sh", "".join(f'{nombre}() {{ echo "{nombre} $*" >>"{m.raiz}/pedido"; case "$*" in *{falla or "nadie"}*) echo "ERROR: {queja}" >&2; return 1;; esac; }}\n'
                                             for nombre in ("insmod", "modprobe")))
         (m.raiz / "pedido").write_text("")
         hecho = subprocess.run(["bash", str(CARGADOR), cuando], capture_output=True, text=True,
@@ -133,9 +133,18 @@ class Cargador(unittest.TestCase):
     def test_si_uno_falla_sigue_con_los_demas_y_lo_dice(self):
         with MacDeMentira() as m:
             self.con_nucleo(m)
-            codigo, pedido, _ = self.correr(m, "completo", falla="t2hid.ko")
+            codigo, pedido, dice = self.correr(m, "completo", falla="t2hid.ko")
             self.assertEqual(codigo, 1)
             self.assertIn("insmod snd-apple-t2.ko", pedido)
+            self.assertIn("Key was rejected", dice)
+
+    def test_uno_que_no_encuentra_su_aparato_no_es_una_falla(self):
+        with MacDeMentira() as m:
+            self.con_nucleo(m)
+            codigo, pedido, dice = self.correr(m, "completo", falla="t2sbs.ko", queja="could not insert module: No such device")
+            self.assertEqual(codigo, 0)
+            self.assertIn("insmod snd-apple-t2.ko", pedido)
+            self.assertIn("t2sbs: aquí no hace falta", dice)
 
     def test_un_nucleo_sin_ellos_se_nota(self):
         with MacDeMentira() as m:
