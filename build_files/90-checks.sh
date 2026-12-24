@@ -596,7 +596,10 @@ if command -v kreadconfig6 >/dev/null; then
     for momento in Light Dark; do
         [[ -s "${ROOT}/usr/share/plasma/look-and-feel/$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group KDE --key "Default${momento}LookAndFeel")/metadata.json" ]]
     done
-    [[ "$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group Colors:Window --key BackgroundNormal)" == 21,19,52 ]]
+    # Los colores de fábrica son los del esquema del tema, no una copia vieja.
+    [[ -n "$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group Colors:Window --key BackgroundNormal)" ]]
+    [[ "$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group Colors:Window --key BackgroundNormal)" \
+        == "$(kreadconfig6 --file "${ROOT}/usr/share/color-schemes/AndromedaCosmico.colors" --group Colors:Window --key BackgroundNormal)" ]]
     [[ "$(kreadconfig6 --file "${ROOT}/etc/xdg/kdeglobals" --group General --key font)" == Tomorrow,* ]]
 fi
 
