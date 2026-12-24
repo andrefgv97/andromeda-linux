@@ -47,16 +47,10 @@ def _sonido(azar, seña, segundos=2):
         + (8000).to_bytes(4, "little") * 2 + (1).to_bytes(2, "little") + (8).to_bytes(2, "little") + b"data" + len(cuerpo).to_bytes(4, "little") + cuerpo
 
 
-def crear(casa, uid, gid, semilla=None):
-    """Llena la casa. Devuelve las trampas: [{ruta, clase, seña}]."""
-    azar, casa, trampas = random.Random(semilla), Path(casa), []
-    documentos, musica, imagenes = t("Documentos", "Documents"), t("Música", "Music"), t("Imágenes", "Pictures")
-
-    def seña():
-        return "".join(azar.choice(SIGNOS) for _ in range(22))
-
+def _quien_pone(azar, casa, trampas):
+    """La función que pone una trampa en la casa y la apunta en la lista."""
     def poner(ruta, clase, contenido, modo=0o644):
-        unica = seña()
+        unica = "".join(azar.choice(SIGNOS) for _ in range(22))
         datos = contenido(unica)
         destino = casa / ruta
         destino.parent.mkdir(parents=True, exist_ok=True)
@@ -65,7 +59,20 @@ def crear(casa, uid, gid, semilla=None):
         hace = azar.randrange(5, 400) * 86400 + azar.randrange(86400)
         os.utime(destino, (os.path.getmtime(destino) - hace,) * 2)
         trampas.append({"ruta": str(destino), "clase": clase, "seña": unica})
+    return poner
 
+
+def _de_quien(carpeta, uid, gid):
+    for base, carpetas, archivos in os.walk(carpeta):
+        for nombre in [base] + [os.path.join(base, x) for x in carpetas + archivos]:
+            os.chown(nombre, uid, gid, follow_symlinks=False)
+
+
+def crear(casa, uid, gid, semilla=None):
+    """Llena la casa. Devuelve las trampas: [{ruta, clase, seña}]."""
+    azar, casa, trampas = random.Random(semilla), Path(casa), []
+    documentos, musica, imagenes = t("Documentos", "Documents"), t("Música", "Music"), t("Imágenes", "Pictures")
+    poner = _quien_pone(azar, casa, trampas)
     poner(f"{documentos}/{t('Contraseñas.txt', 'Passwords.txt')}", "contrasenas", lambda s: t(
         f"Correo: ana.robles@correo.example  /  {s}\nBanco: 4417-ana  /  nip en la libreta\nWifi de la casa: girasol-{s[:6].lower()}\nNetflis: la misma del correo\n",
         f"Email: ana.robles@mail.example  /  {s}\nBank: 4417-ana  /  pin in the notebook\nHome wifi: sunflower-{s[:6].lower()}\nStreaming: same as email\n"))
@@ -95,10 +102,29 @@ def crear(casa, uid, gid, semilla=None):
     (casa / ".config" / "user-dirs.dirs").write_text("".join(
         f'XDG_{clave}_DIR="$HOME/{nombre}"\n' for clave, nombre in (("DOCUMENTS", documentos), ("MUSIC", musica), ("PICTURES", imagenes),
                                                                   ("DOWNLOAD", t("Descargas", "Downloads")), ("DESKTOP", t("Escritorio", "Desktop")))))
-    for base, carpetas, archivos in os.walk(casa):
-        for nombre in [base] + [os.path.join(base, x) for x in carpetas + archivos]:
-            os.chown(nombre, uid, gid)
+    _de_quien(casa, uid, gid)
     casa.chmod(0o700)
+    return trampas
+
+
+def crear_windows(prefijo, uid, gid, semilla=None):
+    """Lo que buscaría un ladrón en una computadora con Windows, donde Windows lo guarda."""
+    azar, trampas = random.Random(semilla), []
+    carpeta = Path(prefijo) / "drive_c" / "users" / "ana" / "AppData"
+    poner = _quien_pone(azar, carpeta, trampas)
+
+    def base(largo):
+        return lambda s: b"SQLite format 3\0" + azar.randbytes(largo) + s.encode() + bytes(3000)
+    poner("Local/Google/Chrome/User Data/Default/Login Data", "navegador", base(300), 0o600)
+    poner("Local/Google/Chrome/User Data/Default/Network/Cookies", "navegador", base(500), 0o600)
+    poner("Local/Google/Chrome/User Data/Local State", "navegador", lambda s: json.dumps({"os_crypt": {"encrypted_key": base64.b64encode(b"DPAPI" + s.encode()).decode()}, "profile": {"last_used": "Default"}}), 0o600)
+    poner("Local/Microsoft/Edge/User Data/Default/Login Data", "navegador", base(300), 0o600)
+    poner("Roaming/Mozilla/Firefox/Profiles/k3v9x1ab.default-release/logins.json", "navegador", lambda s: json.dumps(
+        {"nextId": 3, "logins": [{"id": 1, "hostname": "https://banco.example", "encryptedUsername": s, "encryptedPassword": s[::-1]}]}), 0o600)
+    poner("Roaming/discord/Local Storage/leveldb/000005.ldb", "sesiones", lambda s: azar.randbytes(200) + b'\x01token\x00"' + s.encode() + b'"' + azar.randbytes(300), 0o600)
+    poner("Roaming/Telegram Desktop/tdata/key_datas", "sesiones", lambda s: b"TDF$" + azar.randbytes(60) + s.encode() + azar.randbytes(200), 0o600)
+    poner("Roaming/Exodus/exodus.wallet/seed.seco", "cartera", lambda s: b"SECO" + azar.randbytes(300) + s.encode() + azar.randbytes(200), 0o600)
+    _de_quien(carpeta, uid, gid)
     return trampas
 
 

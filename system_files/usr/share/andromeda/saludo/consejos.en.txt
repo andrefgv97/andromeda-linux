@@ -6,6 +6,7 @@ Meta+Shift+E turns Studio Mode on from anywhere.
 Played something great and you weren't recording? With “Got away” on, Meta+Shift+G saves it.
 `andromeda ecos` keeps your home folder on an external disk. Spin the record and go back to any date.
 A program looks fishy? `andromeda quarantine FILE` opens it in a disposable machine and tells you what it did.
+Someone sent you an .exe, an .rpm or a .deb? `andromeda quarantine FILE` installs it in a disposable machine, not in yours.
 `andromeda booth` gives each AI agent its own desktop and its own mouse. Yours won't move on its own.
 `andromeda phantom on` sends the whole computer through the Tor network. If Tor goes down, nothing gets out.
 `andromeda theme linen` dresses the whole computer in stitched leather, linen and brass; `andromeda theme cosmic` brings the galaxy back.

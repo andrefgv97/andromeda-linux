@@ -31,6 +31,8 @@ PlasmoidItem {
     property bool kvm: true
     property string aviso: ""
     property bool reciente: false
+    property string pendiente: ""           // un programa de Windows que espera a que haya Wine
+    property bool bajando: false            // Wine viene en camino
     readonly property string sesion: "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/andromeda/cuarentena/"
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
@@ -45,7 +47,8 @@ PlasmoidItem {
     function iconoDe(nombre) {
         const n = nombre.toLowerCase();
         return n.endsWith(".appimage") ? "application-vnd.appimage" : n.endsWith(".py") ? "text-x-python" : n.endsWith(".jar") ? "application-x-java-archive"
-             : n.endsWith(".sh") || n.endsWith(".run") ? "application-x-shellscript" : n.endsWith(".desktop") ? "application-x-desktop"
+             : n.endsWith(".rpm") ? "application-x-rpm" : n.endsWith(".deb") ? "application-x-deb" : n.endsWith(".flatpak") ? "application-vnd.flatpak"
+             : /\.(exe|msi)$/.test(n) ? "application-x-ms-dos-executable" : n.endsWith(".sh") || n.endsWith(".run") ? "application-x-shellscript" : n.endsWith(".desktop") ? "application-x-desktop"
              : /\.(zip|tgz|gz|xz|zst|tar|bz2)$/.test(n) ? "package-x-generic" : "application-x-executable";
     }
 
@@ -64,6 +67,7 @@ PlasmoidItem {
             return;
         }
         aviso = "";
+        pendiente = "";
         archivo = nombreDe(ruta);
         actual = Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss") + "-" + Math.floor(Math.random() * 65536).toString(16).padStart(4, "0");
         vivo = {};
@@ -77,8 +81,26 @@ PlasmoidItem {
                 reciente = true;
                 modo = "reporte";
             } else {
-                aviso = d.error || Estilo.t("No se pudo.", "It did not work.");
+                pendiente = d.falta === "wine" ? ruta : "";
+                aviso = pendiente !== "" ? Estilo.t("Es un programa de Windows. Para abrirlo hace falta Wine: es gratis y viene de Flathub (unos 330 MB).",
+                                                    "It is a Windows program. Opening it takes Wine: it is free and comes from Flathub (about 330 MB).")
+                                         : d.error || Estilo.t("No se pudo.", "It did not work.");
+                archivo = pendiente !== "" ? archivo : "";
                 modo = "espera";
+            }
+        });
+    }
+
+    function ponerWine() {
+        bajando = true;
+        aviso = Estilo.t("Bajando Wine de Flathub. Tarda unos minutos; al terminar abro tu programa.", "Getting Wine from Flathub. It takes a few minutes; I will open your program when it is done.");
+        ordenes.leer([programa, "wine", "--json"], (d) => {
+            const ruta = pendiente;
+            bajando = false;
+            if (d.wine) {
+                probar(ruta);
+            } else {
+                aviso = d.error || Estilo.t("No se pudo instalar Wine.", "Wine could not be installed.");
             }
         });
     }
@@ -248,7 +270,8 @@ PlasmoidItem {
                 x: 14
                 y: 12
                 width: parent.width - 26
-                text: ventana.dichos[ventana.como] || ""
+                text: raiz.modo === "espera" && raiz.pendiente !== "" ? (raiz.bajando ? Estilo.t("Ya viene en camino…", "It's on its way…") : Estilo.t("Ese habla Windows. Con Wine ya le entiendo.", "That one speaks Windows. With Wine I can understand it."))
+                                                                        : ventana.dichos[ventana.como] || ""
                 wrapMode: Text.WordWrap
                 color: "#1A1545"
                 font.family: Estilo.letra
@@ -288,8 +311,8 @@ PlasmoidItem {
                     Text {
                         Layout.fillWidth: true
                         visible: raiz.informes.length === 0
-                        text: Estilo.t("El programa se abre en una computadora de mentira, con contraseñas, fotos y canciones inventadas y un internet que no va a ningún lado.\n\nSudo anota todo: qué archivos abre, a quién llama, qué se lleva. Al final la computadora desaparece, con el programa adentro, y te queda el expediente.\n\nNunca te va a decir que algo es seguro: hay programas que se portan bien cuando los observan.",
-                                       "The program opens in a pretend computer, with made-up passwords, pictures and songs and an internet that goes nowhere.\n\nSudo writes everything down: which files it opens, who it calls, what it takes. At the end the computer disappears, with the program inside, and you keep the case file.\n\nIt will never tell you something is safe: some programs behave well while being watched.")
+                        text: Estilo.t("El programa se abre en una computadora de mentira, con contraseñas, fotos y canciones inventadas y un internet que no va a ningún lado.\n\nSudo anota todo: qué archivos abre, a quién llama, qué se lleva. Al final la computadora desaparece, con el programa adentro, y te queda el expediente.\n\nAcepta programas de Linux, instaladores (.rpm, .deb, .flatpak) y programas de Windows (.exe, .msi).\n\nNunca te va a decir que algo es seguro: hay programas que se portan bien cuando los observan.",
+                                       "The program opens in a pretend computer, with made-up passwords, pictures and songs and an internet that goes nowhere.\n\nSudo writes everything down: which files it opens, who it calls, what it takes. At the end the computer disappears, with the program inside, and you keep the case file.\n\nIt takes Linux programs, installers (.rpm, .deb, .flatpak) and Windows programs (.exe, .msi).\n\nIt will never tell you something is safe: some programs behave well while being watched.")
                         color: Estilo.textoSuave
                         font.family: Estilo.letra
                         font.pixelSize: 15
@@ -434,6 +457,8 @@ PlasmoidItem {
                         Text {
                             width: parent.width
                             text: ({ "armando": Estilo.t("Poniendo las trampas…", "Setting the traps…"),
+                                     "windows": Estilo.t("Armando una computadora de Windows…", "Setting up a Windows computer…"),
+                                     "instalando": Estilo.t("Instalándolo ahí adentro…", "Installing it in there…"),
                                      "observando": Estilo.t("Abierto. Lleva ", "Open. ") + Estilo.minutos(raiz.vivo.van || 0) + Estilo.t(" de ", " of ") + Estilo.minutos(raiz.vivo.segundos || 0),
                                      "terminando": Estilo.t("Contando los daños…", "Counting the damage…") })[raiz.vivo.paso] || Estilo.t("Encendiendo la máquina…", "Starting the machine…")
                             color: borrador.tintaSuave
@@ -519,7 +544,15 @@ PlasmoidItem {
             }
 
             Boton {
-                visible: raiz.modo === "espera"
+                visible: raiz.modo === "espera" && raiz.pendiente !== ""
+                enabled: !raiz.bajando
+                implicitHeight: 40
+                texto: raiz.bajando ? Estilo.t("Bajando…", "Downloading…") : Estilo.t("Poner Wine", "Get Wine")
+                onClicked: raiz.ponerWine()
+            }
+
+            Boton {
+                visible: raiz.modo === "espera" && raiz.pendiente === ""
                 implicitHeight: 40
                 texto: Estilo.t("Ver cómo funciona", "See how it works")
                 onClicked: raiz.probar(raiz.demo)

@@ -6,6 +6,7 @@ Meta+Mayús+E enciende el Modo Estudio desde donde estés.
 ¿Tocaste algo bueno y no estabas grabando? Con «Se me fue» encendido, Meta+Mayús+G lo guarda.
 `andromeda ecos` guarda tu carpeta personal en un disco externo. Gira el disco y vuelves a cualquier fecha.
 ¿Un programa te da mala espina? `andromeda cuarentena ARCHIVO` lo abre en una máquina desechable y te cuenta qué hizo.
+¿Te pasaron un .exe, un .rpm o un .deb? `andromeda cuarentena ARCHIVO` lo instala en una máquina desechable, no en la tuya.
 `andromeda cabina` le da a cada agente de IA su propio escritorio y su propio ratón. El tuyo no se mueve solo.
 `andromeda phantom on` manda todo el equipo por la red Tor. Si Tor se cae, nada sale.
 `andromeda tema lino` viste todo el equipo de cuero cosido, lino y latón; con `andromeda tema cosmico` vuelve la galaxia.

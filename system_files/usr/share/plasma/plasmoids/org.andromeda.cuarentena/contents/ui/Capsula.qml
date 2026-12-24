@@ -97,7 +97,7 @@ Item {
 
     // Vacía: por dónde entra.
     Text {
-        visible: capsula.como === "vacia"
+        visible: capsula.como === "vacia" && (capsula.icono === "" || capsula.encima)
         anchors.horizontalCenter: parent.horizontalCenter
         y: 370 * capsula.e
         width: 340 * capsula.e
