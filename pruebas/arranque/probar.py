@@ -56,6 +56,8 @@ ARRANQUE = REPO / "system_files/usr/share/plymouth/themes/andromeda"
 JOYA = (748, 78)                                 # la joya, dentro del rack (840 × 546; ver Rack.qml)
 TECLAS = {"ardour": (147, 515), "guitarix": (329, 515), "conexiones": (511, 515), "suena": (693, 515)}
 ANCHO, ALTO = 1920, 1080
+# Las tarjetas del escritorio que siempre se ven igual: sin agujas que se muevan ni ideas que vayan llegando.
+TARJETAS = {"Sonando ahora": (30, 55, 440, 250), "Afinador": (30, 260, 440, 560), "Metrónomo": (1475, 55, 1890, 330), "Cielo de esta noche": (1475, 565, 1890, 850)}
 LIMITE = 58 * 60
 # Trae el mismo bootc que la imagen; la que se instala viene del registro.
 INSTALADOR = "quay.io/fedora/fedora-bootc:45"
@@ -623,6 +625,18 @@ def juzgar_mac(datos):
     return fallos, [], [f"en la Mac: {uno('mac_dice')} · {uno('mac_argumentos')} argumentos"]
 
 
+def juzgar_tarjetas(carpeta):
+    """De regreso en el tema de siempre, las tarjetas se tienen que dibujar como al principio. A veces, a una le
+    faltaba el vidrio de la orilla (ver Tarjeta.qml): eso solo se nota mirando."""
+    try:
+        antes, luego = (np.asarray(Image.open(carpeta / f"{foto}.png").convert("RGB")).astype(int) for foto in ("1-escritorio", "8j-tema-cosmico"))
+    except OSError as e:
+        return [f"faltan las fotos para comparar las tarjetas: {e}"], [], []
+    distinto = np.abs(antes - luego).max(2) > 14
+    cambio = {nombre: 100 * distinto[y0:y1, x0:x1].mean() for nombre, (x0, y0, x1, y1) in TARJETAS.items()}
+    return [f"la tarjeta «{nombre}» no quedó como estaba después de cambiar de tema: {cuanto:.0f} % distinta" for nombre, cuanto in cambio.items() if cuanto > 5], [], []
+
+
 def juzgar_temas(datos):
     """Cambiar de tema y volver: que cambie todo, y que al regresar quede como estaba."""
     fallos = []
@@ -851,7 +865,7 @@ def main():
         maquina.apagar()
         disco.unlink(missing_ok=True)
 
-    fallos, avisos, notas = (sum(partes, []) for partes in zip(juzgar_cambio(datos, vieja, nueva), juzgar_firma(datos, firma), juzgar_boton(datos, inventada, nueva), juzgar_proteccion(datos), juzgar_temas(datos), juzgar_mac(datos), juzgar(datos), strict=True))
+    fallos, avisos, notas = (sum(partes, []) for partes in zip(juzgar_cambio(datos, vieja, nueva), juzgar_firma(datos, firma), juzgar_boton(datos, inventada, nueva), juzgar_proteccion(datos), juzgar_temas(datos), juzgar_tarjetas(carpeta), juzgar_mac(datos), juzgar(datos), strict=True))
     if not fin:
         fallos.insert(0, "la máquina no terminó sus pruebas")
         print("── Final del puerto serie", flush=True)

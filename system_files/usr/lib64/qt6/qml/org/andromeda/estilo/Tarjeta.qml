@@ -44,6 +44,15 @@ Item {
         KSvg.FrameSvgItem {
             anchors.fill: parent
             imagePath: Estilo.mudando ? "" : marco.pieza
+            // A dos tarjetas del mismo tamaño KSvg les da un solo marco, y a la segunda no le avisa que ya cambió: se
+            // quedaba dibujada como si no tuviera archivo, sin el vidrio de la orilla. Quitarle y ponerle los bordes
+            // la obliga a volver a verlo.
+            onImagePathChanged: {
+                if (imagePath !== "") {
+                    enabledBorders = KSvg.FrameSvg.NoBorder;
+                    enabledBorders = KSvg.FrameSvg.AllBorders;
+                }
+            }
         }
     }
 
