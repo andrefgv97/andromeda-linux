@@ -167,7 +167,7 @@ class Medicion:
                  "-drive", f"if=pflash,format=raw,readonly=on,file={self.codigo}", "-drive", f"if=pflash,format=raw,file={aqui}/vars.fd",
                  "-kernel", str(self.nucleo), "-initrd", str(self.inicio), "-append", argumentos, *discos, *serie,
                  "-serial", f"file:{aviso}", "-qmp", f"unix:{aqui}/qmp,server=on,wait=off",
-                 *credenciales]
+                 *credenciales, *(["-no-reboot"] if suelto else [])]
         with (aqui / "qemu.log").open("wb") as registro:
             p = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=registro, stderr=subprocess.STDOUT)
         t0 = time.monotonic()
@@ -197,13 +197,17 @@ class Medicion:
             if fotos:
                 self.guardar_vistas(caso["nombre"], vistas)
             if suelto:
-                time.sleep(suelto)
-                qmp.orden("system_powerdown")
-                for _ in range(90):
+                t1 = time.monotonic()
+                while time.monotonic() - t1 < suelto:
                     if p.poll() is not None:
-                        break
+                        return "se reinició sola", time.monotonic() - t0
                     time.sleep(1)
-                return "asentado", t
+                qmp.orden("system_powerdown")
+                for _ in range(120):
+                    if p.poll() is not None:
+                        return "asentado y apagado", t
+                    time.sleep(1)
+                return "asentado, pero no se apagó", t
             if preguntas:
                 for _ in range(100):
                     if "FIN-PREGUNTAS" in aviso.read_text(errors="replace"):
@@ -342,14 +346,8 @@ def de_la_iso(iso, carpeta):
     return carpeta / "vmlinuz", carpeta / "initrd.img", entrada[1].strip(), ["-drive", f"if=none,id=iso,format=raw,readonly=on,file={iso}", "-device", "virtio-blk-pci,drive=iso"]
 
 
-def del_disco(imagen, carpeta):
-    """Instala la imagen en un disco, como un equipo de verdad, y saca su núcleo, su arranque y sus argumentos."""
-    disco = carpeta / "disco.raw"
-    corre("truncate", "-s", "48G", disco)
-    corre("gcc", "-shared", "-fPIC", "-nostdlib", "-x", "c", "-o", carpeta / "sin-esperar.so", "-", input=SIN_ESPERAR.encode())
-    corre("podman", "run", "--rm", "--privileged", "--pid=host", "--network=host", "--security-opt", "label=disable", "-v", "/dev:/dev", "-v", f"{carpeta}:/salida",
-          "-e", "LD_PRELOAD=/salida/sin-esperar.so", "quay.io/fedora/fedora-bootc:45", "bootc", "install", "to-disk", "--generic-image", "--via-loopback", "--filesystem", "btrfs",
-          "--skip-fetch-check", "--source-imgref", f"docker://{imagen}", "--target-imgref", imagen.split("@")[0] + ":testing", "/salida/disco.raw")
+def lee_arranque(disco, carpeta):
+    """El núcleo, el arranque y los argumentos que el disco tiene puestos ahora: la primera vez, Bazzite los cambia."""
     bucle = subprocess.run(["losetup", "--find", "--show", "--partscan", disco], check=True, capture_output=True, text=True).stdout.strip()
     subprocess.run(["udevadm", "settle"], check=False)
     partes = json.loads(subprocess.run(["lsblk", "-J", "-b", "-o", "PATH,SIZE,TYPE", bucle], check=True, capture_output=True, text=True).stdout)
@@ -358,14 +356,29 @@ def del_disco(imagen, carpeta):
     punto.mkdir(exist_ok=True)
     corre("mount", raiz, punto)
     try:
-        entrada = sorted((punto / "boot/loader/entries").glob("*.conf"))[-1].read_text()
-        print(entrada, flush=True)
+        entradas = sorted((punto / "boot/loader/entries").glob("*.conf"))
+        entrada = entradas[-1].read_text()
+        print(f"{len(entradas)} entradas; la de ahora, {entradas[-1].name}:\n{entrada}", flush=True)
         argumentos = re.search(r"^options\s+(.*)$", entrada, re.M)[1]
-        shutil.copy(next(punto.glob("boot/ostree/*/vmlinuz*")), carpeta / "vmlinuz")
-        shutil.copy(next(punto.glob("boot/ostree/*/initramfs*")), carpeta / "initrd.img")
+        for clave, nombre in (("linux", "vmlinuz"), ("initrd", "initrd.img")):
+            ruta = re.search(rf"^{clave}\s+(\S+)$", entrada, re.M)[1].lstrip("/")
+            origen = next(x for x in (punto / "boot" / ruta, punto / ruta) if x.is_file())
+            shutil.copy(origen, carpeta / nombre)
     finally:
         corre("umount", punto)
         corre("losetup", "--detach", bucle)
+    return argumentos
+
+
+def del_disco(imagen, carpeta):
+    """Instala la imagen en un disco, como un equipo de verdad, y saca su núcleo, su arranque y sus argumentos."""
+    disco = carpeta / "disco.raw"
+    corre("truncate", "-s", "48G", disco)
+    corre("gcc", "-shared", "-fPIC", "-nostdlib", "-x", "c", "-o", carpeta / "sin-esperar.so", "-", input=SIN_ESPERAR.encode())
+    corre("podman", "run", "--rm", "--privileged", "--pid=host", "--network=host", "--security-opt", "label=disable", "-v", "/dev:/dev", "-v", f"{carpeta}:/salida",
+          "-e", "LD_PRELOAD=/salida/sin-esperar.so", "quay.io/fedora/fedora-bootc:45", "bootc", "install", "to-disk", "--generic-image", "--via-loopback", "--filesystem", "btrfs",
+          "--skip-fetch-check", "--source-imgref", f"docker://{imagen}", "--target-imgref", imagen.split("@")[0] + ":testing", "/salida/disco.raw")
+    argumentos = lee_arranque(disco, carpeta)
     return carpeta / "vmlinuz", carpeta / "initrd.img", argumentos, ["-drive", f"if=virtio,format=raw,cache=unsafe,SUELTO,file={disco}"]
 
 
@@ -395,8 +408,13 @@ def principal():
         casos = [{"nombre": "instalado-sin", "extra": "", "serie": False, "veces": a.veces},
                  {"nombre": "instalado-serie-sin", "extra": serie, "serie": True, "veces": a.veces // 5},
                  {"nombre": "instalado-serie-con", "extra": serie + con, "serie": True, "veces": a.veces // 5}]
-        # El primer encendido de un equipo hace cosas que no se repiten: se deja asentado y se mide a partir de ahí.
-        print("primer encendido:", m.arrancar(0, casos[0], suelto=75), flush=True)
+        # Los primeros encendidos de un equipo hacen cosas que no se repiten (Bazzite cambia los argumentos y se
+        # reinicia sola): se deja asentado y se mide a partir de ahí.
+        for vuelta in range(1, 6):
+            print(f"encendido {vuelta}:", m.arrancar(0, casos[0], suelto=75), flush=True)
+            antes, m.argumentos = m.argumentos, lee_arranque(a.carpeta / "disco.raw", a.carpeta)
+            if m.argumentos == antes:
+                break
         for caso in (*casos, {"nombre": "instalado-con", "extra": con, "serie": False}):
             print(caso["nombre"], m.arrancar(0, caso, preguntas=True), flush=True)
         for nombre, extra in (("tema-sin", ""), ("tema-con", con)):
