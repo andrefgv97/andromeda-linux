@@ -44,19 +44,12 @@ Escena {
         fragmentShader: Qt.resolvedUrl("../../sombras/oido.frag.qsb")
     }
 
-    Item {
+    Revelado {
         anchors.fill: parent
-        layer.enabled: true
-        layer.format: ShaderEffectSource.RGBA16F
-        layer.mipmap: true
-        layer.smooth: true
-        layer.textureSize: escena.puntos
-        layer.effect: ShaderEffect {
-            property real exposicion: 1.55
-            property real resplandor: 0.85
-            property real viveza: 1.10
-            fragmentShader: Qt.resolvedUrl("../../sombras/revelado.frag.qsb")
-        }
+        puntos: escena.puntos
+        exposicion: 1.55
+        resplandor: 0.85
+        viveza: 1.10
 
         ShaderEffect {
             anchors.fill: parent

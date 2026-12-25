@@ -17,6 +17,8 @@ Item {
     property real py: 0
     property real hora: 12              // la hora del día, con decimales
     property real noche: 0              // 0 de día, 1 de noche
+    property real horaReal: hora        // la del reloj de verdad, aunque el fondo no cambie con la hora
+    property bool enVivo: false         // si es el escritorio y no una muestra: puede oír lo que suena
     property bool fugaces: true
     property string variante: ""
 

@@ -25,9 +25,20 @@ path = [
     "system_files/usr/share/andromeda/caras/fantasma/retrato-*.webp",
     "system_files/usr/share/andromeda/saludo/*.ansi",
     "system_files/usr/share/wallpapers/AndromedaMirador/**",
-    # La lluvia de código: Sudo cuadro por cuadro, y las fotos donde sale.
-    "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/lluvia/sudo.webp",
+    # Los fondos animados: Sudo cuadro por cuadro, su figura en la partitura, la grabadora y el reloj, y las fotos
+    # donde sale.
+    "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/*/sudo.webp",
+    "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/partitura/mesa-*.webp",
+    "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/cinta/tablero.webp",
+    "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/cinta/focos.webp",
+    "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/mecanismo/arriba.webp",
     "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/*/lluvia*.jpg",
+    "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/*/agua.jpg",
+    "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/*/tocadiscos.jpg",
+    "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/*/hojas.jpg",
+    "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/*/partitura.jpg",
+    "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/*/cinta.jpg",
+    "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/*/mecanismo.jpg",
     # Fotos del escritorio: Sudo saluda en la terminal o se asoma en la ventana.
     "assets/fotos/*.jpg",
     "assets/temas/vistas/*.jpg",
@@ -43,6 +54,7 @@ SPDX-License-Identifier = "CC-BY-NC-4.0"
 path = [
     "assets/temas/sigilo/**",
     "assets/temas/vistas/mercury*.jpg",
+    "assets/fotos/mercury*.jpg",
     "system_files/usr/share/plasma/wallpapers/org.andromeda.capas/contents/images/sigilo-*.webp",
     "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/*/sigilo*.jpg",
     "system_files/usr/share/plasma/look-and-feel/org.andromeda.mercury*.desktop/contents/previews/*",
