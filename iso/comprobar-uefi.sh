@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Andromeda Linux — comprueba, sin arrancarla, que una ISO arranca por UEFI.
 #
-#   iso/comprobar-uefi.sh <archivo.iso> <x86_64|aarch64> [etiqueta-de-volumen] [argumento]
+#   iso/comprobar-uefi.sh <archivo.iso> <x86_64|aarch64> [etiqueta-de-volumen] [argumentos]
 #
 # Hay dos maneras de arrancar una ISO por UEFI, y las dos tienen que funcionar:
 #
@@ -14,8 +14,8 @@
 # arquitectura (BOOTX64.EFI o BOOTAA64.EFI, un programa EFI para esa máquina). En la
 # partición EFI, además, que su menú (grub.cfg) busque esta ISO por su etiqueta:
 # al arrancar desde ahí, GRUB lee el menú de la propia partición. Al arrancar como
-# CD, GRUB lee /EFI/BOOT/grub.cfg de la ISO, que revisa iso/remaster.sh. Con un argumento
-# de arranque, exige que ese menú lo lleve en todas sus opciones.
+# CD, GRUB lee /EFI/BOOT/grub.cfg de la ISO, que revisa iso/remaster.sh. Si se le dan
+# argumentos de arranque, exige que ese menú los lleve en todas sus opciones.
 #
 # Necesita xorriso 1.5.4 o posterior y mtools.
 set -euo pipefail
@@ -23,7 +23,7 @@ set -euo pipefail
 iso="${1:?uso: comprobar-uefi.sh <archivo.iso> <x86_64|aarch64> [etiqueta-de-volumen]}"
 arq="${2:?uso: comprobar-uefi.sh <archivo.iso> <x86_64|aarch64> [etiqueta-de-volumen]}"
 etiqueta="${3:-}"
-argumento="${4:-}"
+argumentos="${4:-}"
 
 falla() {
     echo "::error::UEFI: $*" >&2
@@ -97,9 +97,9 @@ revisar_imagen() {
             echo "    ${nombre}: su grub.cfg no busca la etiqueta ${etiqueta}"
             return 1
         fi
-        if [[ -n "${argumento}" ]] &&
-            ! awk -v a=" ${argumento}" '$1 ~ /^linux(efi)?$/ { n++; con += index($0, a) > 0 } END { exit !(n && n == con) }' <<<"${menu}"; then
-            echo "    ${nombre}: a su grub.cfg le falta «${argumento}»"
+        if [[ -n "${argumentos}" ]] &&
+            ! awk -v a=" ${argumentos}" '$1 ~ /^linux(efi)?$/ { n++; con += index($0, a) > 0 } END { exit !(n && n == con) }' <<<"${menu}"; then
+            echo "    ${nombre}: a su grub.cfg le faltan «${argumentos}»"
             return 1
         fi
     fi

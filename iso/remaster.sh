@@ -134,7 +134,7 @@ install -m 0644 /src/marca/andromeda.css "${marca}/usr/share/anaconda/pixmaps/fe
 osirrox -indev "${iso_base}" -extract /images/pxeboot/initrd.img initrd.img >/dev/null 2>&1 ||
     falla "no encontré el initrd del instalador"
 lsinitrd -f .buildstamp initrd.img >buildstamp.txt 2>/dev/null || true
-# Y qué systemd trae, por el nombre de su biblioteca (libsystemd-shared-262-3.fc45.so): hace falta más abajo.
+# Y qué systemd trae, por el nombre de su biblioteca (libsystemd-shared-262-3.fc45.so).
 systemd_instalador="$(lsinitrd initrd.img 2>/dev/null | sed -nE 's/.*libsystemd-shared-([0-9]+(\.[0-9]+)*).*/\1/p' | head -n 1 || true)"
 rm -f initrd.img
 if grep -q '^Product=' buildstamp.txt; then
@@ -147,6 +147,24 @@ else
     echo "::warning::No encontré el .buildstamp del instalador: seguirá diciendo «Fedora» arriba a la derecha"
 fi
 rm -f buildstamp.txt
+# Que no se quede quieta al arrancar hasta que alguien pulse una tecla (error 2439826 de Fedora).
+# systemd le pregunta a la pantalla cuánto mide, y la respuesta entra por donde Plymouth lee el
+# teclado: si los dos la leen a la vez, Plymouth se queda esperando una tecla y systemd espera a
+# Plymouth. Con «dumb» systemd no pregunta, pero tampoco usa colores: SYSTEMD_COLORS se los
+# devuelve. Desde la 262.1 systemd ya no le pregunta a una pantalla normal: cuando el instalador de
+# Fedora traiga una de esas, los argumentos dejan de ponerse solos.
+sin_esperar="systemd.tty.term.console=dumb SYSTEMD_COLORS=1"
+if [[ -n "${systemd_instalador}" && "$(printf '%s\n' 262.1 "${systemd_instalador}" | sort -V | head -n 1)" == 262.1 ]]; then
+    sin_esperar=""
+fi
+echo "systemd del instalador: ${systemd_instalador:-no se sabe} · argumentos de arranque: ${sin_esperar:-ninguno, ya no hacen falta}"
+# El modo de rescate y el modo de texto del instalador se ven con tmux, en un servicio que copia el
+# TERM de systemd. Con «dumb» tmux no abre y la pantalla se queda en negro: que lo elija por su cuenta.
+arreglo_texto="etc/systemd/system/anaconda-tmux@.service.d/10-andromeda.conf"
+if [[ -n "${sin_esperar}" ]]; then
+    install -d "${marca}/${arreglo_texto%/*}"
+    printf '[Service]\nPassEnvironment=\n' >"${marca}/${arreglo_texto}"
+fi
 (cd "${marca}" && find . -mindepth 1 | LC_ALL=C sort | cpio --quiet -o -H newc | gzip -9) >andromeda.img
 echo "andromeda.img: $(stat -c %s andromeda.img) bytes"
 rm -rf "${marca}"
@@ -189,17 +207,6 @@ if ! grep -qs "_mtools_copy_contents" /usr/lib/python3*/site-packages/pylorax/im
     export PATH="/usr/local/bin:${PATH}"
     echo "lorax $(rpm -q --qf '%{VERSION}' lorax): se usa iso/mkefiboot-rootless.sh para la partición de arranque UEFI"
 fi
-# Que no se quede quieta al arrancar hasta que alguien pulse una tecla (error 2439826 de Fedora).
-# systemd le pregunta a la pantalla cuánto mide, y la respuesta entra por donde Plymouth lee el
-# teclado: si los dos la leen a la vez, Plymouth se queda esperando una tecla y systemd espera a
-# Plymouth. Con «dumb» systemd no pregunta, y lo que se ve es lo mismo. Desde la 262.1 ya no le
-# pregunta a una pantalla normal: cuando el instalador de Fedora traiga una de esas, el argumento
-# deja de ponerse solo.
-sin_esperar="systemd.tty.term.console=dumb"
-if [[ -n "${systemd_instalador}" && "$(printf '%s\n' 262.1 "${systemd_instalador}" | sort -V | head -n 1)" == 262.1 ]]; then
-    sin_esperar=""
-fi
-echo "systemd del instalador: ${systemd_instalador:-no se sabe} · argumento de arranque: ${sin_esperar:-ninguno, ya no hace falta}"
 argumentos=()
 if [[ -n "${sin_esperar}" ]]; then
     argumentos=(--cmdline "${sin_esperar}")
@@ -248,9 +255,13 @@ grep -q "inst.stage2=hd:LABEL=${ISO_VOLID}" "${revisar}/grub.cfg" ||
     falla "el menú de arranque no apunta a esta ISO"
 grep -q "Andromeda Linux" "${revisar}/grub.cfg" ||
     echo "::warning::El menú de arranque conserva los textos de Fedora"
-# El argumento va en todas las opciones, con UEFI y con BIOS. El menú que se lee desde una unidad
-# USB es otro, el de la partición EFI: ese lo revisa comprobar-uefi.sh.
+# Los argumentos van en todas las opciones, con UEFI y con BIOS, y siempre con el arreglo de la
+# pantalla de texto. El menú que se lee desde una unidad USB es otro, el de la partición EFI: ese lo
+# revisa comprobar-uefi.sh.
 if [[ -n "${sin_esperar}" ]]; then
+    osirrox -indev "${ISO_NAME}" -extract /andromeda.img "${revisar}/andromeda.img" >/dev/null 2>&1 || falla "a la ISO le falta andromeda.img"
+    gzip -dc "${revisar}/andromeda.img" | cpio --quiet -i --to-stdout "${arreglo_texto}" "./${arreglo_texto}" >"${revisar}/arreglo.conf" 2>/dev/null || true
+    grep -qx 'PassEnvironment=' "${revisar}/arreglo.conf" || falla "sin ${arreglo_texto}, el modo de rescate se queda en negro"
     for menu in /EFI/BOOT/grub.cfg /boot/grub2/grub.cfg; do
         rm -f "${revisar}/menu.cfg"
         osirrox -indev "${ISO_NAME}" -extract "${menu}" "${revisar}/menu.cfg" >/dev/null 2>&1 || continue
