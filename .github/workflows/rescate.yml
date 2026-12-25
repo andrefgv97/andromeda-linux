@@ -1,0 +1,45 @@
+---
+# Una comprobación de una sola vez: ¿se sigue viendo la pantalla de texto del instalador (modo de
+# rescate y modo de texto) con el argumento que evita los arranques quietos? No publica nada.
+name: Rescate del instalador
+
+on:
+  push:
+    branches:
+      - temporal/rescate-del-instalador
+
+permissions: {}
+
+jobs:
+  rescate:
+    name: Rescate y texto
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Prepare
+        run: |
+          set -euo pipefail
+          sudo chmod 666 /dev/kvm
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf xorriso python3-pil
+
+      - name: Download the published ISO
+        env:
+          SITIO: https://github.com/${{ github.repository }}/releases/download/v0.4
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP}"
+          iso=andromeda-linux-0.4-x86_64.iso
+          curl -fsSL --retry 5 -o SHA256SUMS "${SITIO}/SHA256SUMS"
+          for n in 01 02 03 04; do
+            curl -fsSL --retry 5 --retry-all-errors "${SITIO}/${iso}.part${n}" >>"${iso}"
+          done
+          grep " ${iso}\$" SHA256SUMS | sha256sum -c
+
+      - name: Look
+        run: python3 -u medir/rescate.py "${RUNNER_TEMP}/andromeda-linux-0.4-x86_64.iso" "${RUNNER_TEMP}/t"
