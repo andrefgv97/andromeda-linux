@@ -11,7 +11,7 @@ tocar el disco). Si en LIMITE segundos no avisa, se le retrata, se pulsa Enter y
 sigue: esa es la falla que se busca.
 
 Antes de contar, un arranque por caso con el núcleo anotando cada respuesta que la pantalla le da a
-un programa que le pregunta (respond_string): dice quién pregunta y cuántas veces. Si nadie le
+un programa que le pregunta: dice quién pregunta y cuántas veces. Si nadie le
 pregunta a la pantalla, la falla no puede pasar.
 
 Es una medición de una sola vez: no forma parte de Andromeda.
@@ -52,8 +52,9 @@ ExecStart=/bin/sh -c '{orden}'
 UNIDADES = {"aviso-medida": unidad(f"echo {MARCA} >/dev/ttyS1", "!", FINAL),
             "aviso-sysinit": unidad("echo PASO-SYSINIT >/dev/ttyS1", "!", "After=sysinit.target"),
             "aviso-initramfs": unidad("echo PASO-INITRAMFS >/dev/ttyS1", "", "After=sysinit.target")}
-# Quién le preguntó algo a la pantalla, según el núcleo.
-PREGUNTAN = " kprobe_event=p:contesta,respond_string"
+# Las respuestas de la pantalla (ESC[fila;columnaR) entran al teclado por esta función del núcleo, llamada
+# por el mismo programa que preguntó. Por ahí pasa también lo que se copia a Plymouth: se distinguen por su texto.
+PREGUNTAN = " ftrace=nop trace_buf_size=8M kprobe_event=p:contesta,__tty_insert_flip_string_flags,b=+0($arg2):x64,largo=$arg5:u64"
 LEE_PREGUNTAS = unidad("mount -t tracefs none /sys/kernel/tracing 2>/dev/null; { echo INICIO-PREGUNTAS; cat /sys/kernel/tracing/kprobe_events; "
                        'grep -v "^#" /sys/kernel/tracing/trace; echo FIN-PREGUNTAS; } >/dev/ttyS1 2>&1', "!", FINAL)
 ARGUMENTO = "systemd.tty.term.console=dumb SYSTEMD_COLORS=1"
@@ -236,14 +237,22 @@ class Medicion:
     def contar_preguntas(self, nombre, texto, terminal):
         """Cuántas respuestas dio la pantalla y a quién."""
         dentro = texto.partition("INICIO-PREGUNTAS")[2].partition("FIN-PREGUNTAS")[0].replace("\r", "")
-        lineas = [x for x in dentro.splitlines() if "respond_string" in x and ": contesta:" in x]
+        if "contesta" not in dentro:
+            print(f"PREGUNTAS {nombre}: el núcleo no anotó nada: {dentro[:300]!r}", flush=True)
+            return
+        lineas = []
+        for x in dentro.splitlines():
+            m = re.search(r" b=0x([0-9a-f]+) largo=(\d+)", x)
+            letras = int(m[1], 16).to_bytes(8, "little")[:int(m[2])] if m else b""
+            if re.fullmatch(rb"\x1b\[\d+(;\d*R?)?", letras):
+                lineas.append(x.split(" (")[0] + " " + letras.decode().replace("\x1b", "ESC") + ("" if letras.endswith(b"R") else "…"))
         quienes = {}
         for x in lineas:
             quien = x.split("[")[0].strip()
             quienes[quien] = quienes.get(quien, 0) + 1
         print(f"PREGUNTAS {nombre}: la pantalla contestó {len(lineas)} veces {quienes or ''}"
               + (f" · el puerto serie, {terminal.contestadas}" if terminal else ""), flush=True)
-        print("\n".join("      " + x for x in dentro.strip().splitlines()[:14]), flush=True)
+        print(f"      ({dentro.count(': contesta:')} anotaciones en total)\n" + "\n".join("      " + x for x in lineas[:16]), flush=True)
 
     def guardar_vistas(self, nombre, vistas):
         """Las pantallas distintas que se vieron, en una hoja, con su segundo."""
