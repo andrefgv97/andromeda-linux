@@ -134,6 +134,8 @@ install -m 0644 /src/marca/andromeda.css "${marca}/usr/share/anaconda/pixmaps/fe
 osirrox -indev "${iso_base}" -extract /images/pxeboot/initrd.img initrd.img >/dev/null 2>&1 ||
     falla "no encontré el initrd del instalador"
 lsinitrd -f .buildstamp initrd.img >buildstamp.txt 2>/dev/null || true
+# Y qué systemd trae, por el nombre de su biblioteca (libsystemd-shared-262-3.fc45.so): hace falta más abajo.
+systemd_instalador="$(lsinitrd initrd.img 2>/dev/null | sed -nE 's/.*libsystemd-shared-([0-9]+(\.[0-9]+)*).*/\1/p' | head -n 1 || true)"
 rm -f initrd.img
 if grep -q '^Product=' buildstamp.txt; then
     sed -E -e 's/^Product=.*/Product=Andromeda Linux/' \
@@ -187,8 +189,23 @@ if ! grep -qs "_mtools_copy_contents" /usr/lib/python3*/site-packages/pylorax/im
     export PATH="/usr/local/bin:${PATH}"
     echo "lorax $(rpm -q --qf '%{VERSION}' lorax): se usa iso/mkefiboot-rootless.sh para la partición de arranque UEFI"
 fi
+# Que no se quede quieta al arrancar hasta que alguien pulse una tecla (error 2439826 de Fedora).
+# systemd le pregunta a la pantalla cuánto mide, y la respuesta entra por donde Plymouth lee el
+# teclado: si los dos la leen a la vez, Plymouth se queda esperando una tecla y systemd espera a
+# Plymouth. Con «dumb» systemd no pregunta, y lo que se ve es lo mismo. Desde la 262.1 ya no le
+# pregunta a una pantalla normal: cuando el instalador de Fedora traiga una de esas, el argumento
+# deja de ponerse solo.
+sin_esperar="systemd.tty.term.console=dumb"
+if [[ -n "${systemd_instalador}" && "$(printf '%s\n' 262.1 "${systemd_instalador}" | sort -V | head -n 1)" == 262.1 ]]; then
+    sin_esperar=""
+fi
+echo "systemd del instalador: ${systemd_instalador:-no se sabe} · argumento de arranque: ${sin_esperar:-ninguno, ya no hace falta}"
+argumentos=()
+if [[ -n "${sin_esperar}" ]]; then
+    argumentos=(--cmdline "${sin_esperar}")
+fi
 v="${FEDORA_VERSION}"
-mkksiso --ks ks.cfg --add container --updates andromeda.img --volid "${ISO_VOLID}" \
+mkksiso --ks ks.cfg --add container --updates andromeda.img --volid "${ISO_VOLID}" "${argumentos[@]}" \
     --replace "Test this media & install Fedora ${v}" "Comprobar la ISO e instalar Andromeda Linux" \
     --replace "Install Fedora ${v} in basic graphics mode" "Instalar Andromeda Linux en modo grafico basico" \
     --replace "Install Fedora ${v}" "Instalar Andromeda Linux" \
@@ -231,6 +248,17 @@ grep -q "inst.stage2=hd:LABEL=${ISO_VOLID}" "${revisar}/grub.cfg" ||
     falla "el menú de arranque no apunta a esta ISO"
 grep -q "Andromeda Linux" "${revisar}/grub.cfg" ||
     echo "::warning::El menú de arranque conserva los textos de Fedora"
+# El argumento va en todas las opciones, con UEFI y con BIOS. El menú que se lee desde una unidad
+# USB es otro, el de la partición EFI: ese lo revisa comprobar-uefi.sh.
+if [[ -n "${sin_esperar}" ]]; then
+    for menu in /EFI/BOOT/grub.cfg /boot/grub2/grub.cfg; do
+        rm -f "${revisar}/menu.cfg"
+        osirrox -indev "${ISO_NAME}" -extract "${menu}" "${revisar}/menu.cfg" >/dev/null 2>&1 || continue
+        awk -v a=" ${sin_esperar}" -v menu="${menu}" '$1 ~ /^linux(efi)?$/ { n++; con += index($0, a) > 0 }
+            END { print menu ": " con + 0 " de " n + 0 " opciones con" a; exit !(n && n == con) }' "${revisar}/menu.cfg" ||
+            falla "a ${menu} le falta «${sin_esperar}»"
+    done
+fi
 
 # Cada capa de la imagen tiene que estar completa dentro de la ISO.
 en_origen="$(find container/blobs -type f | wc -l)"
@@ -239,7 +267,7 @@ echo "Capas y manifiestos: ${en_iso} en la ISO, ${en_origen} en el origen"
 [[ "${en_iso}" == "${en_origen}" ]] || falla "la ISO no contiene todas las capas de la imagen"
 
 # Arranque por UEFI, como CD y conectada como unidad USB o disco (ver el guion).
-bash /src/comprobar-uefi.sh "${ISO_NAME}" "${ISO_ARCH}" "${ISO_VOLID}"
+bash /src/comprobar-uefi.sh "${ISO_NAME}" "${ISO_ARCH}" "${ISO_VOLID}" "${sin_esperar}"
 
 # La misma comprobación que hace «Comprobar la ISO e instalar» al arrancar.
 checkisomd5 "${ISO_NAME}" || falla "la comprobación interna de la ISO falla"
