@@ -113,7 +113,7 @@ if [[ "${PROBADA:-}" == "true" ]]; then
     echo
     for arq in "${arquitecturas[@]}"; do
         case "${arq}" in
-            x86_64) echo "- **x86_64**: en una máquina virtual con UEFI y la ISO conectada como USB (como Andromeda Capsule) se instaló sola y el sistema arrancó hasta el escritorio." ;;
+            x86_64) echo "- **x86_64**: en una máquina virtual con UEFI y la ISO conectada como USB (como Andromeda Capsule) se instaló sola, el sistema arrancó hasta el escritorio y la ISO abrió su modo de rescate." ;;
             aarch64) echo "- **aarch64**: en una máquina ARM emulada con UEFI y la ISO conectada como USB arrancó hasta cargar Linux." ;;
         esac
     done
