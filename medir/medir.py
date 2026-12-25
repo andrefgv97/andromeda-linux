@@ -406,8 +406,8 @@ def principal():
     else:
         serie = " console=tty0 console=ttyS0,115200"
         casos = [{"nombre": "instalado-sin", "extra": "", "serie": False, "veces": a.veces},
-                 {"nombre": "instalado-serie-sin", "extra": serie, "serie": True, "veces": a.veces // 5},
-                 {"nombre": "instalado-serie-con", "extra": serie + con, "serie": True, "veces": a.veces // 5}]
+                 {"nombre": "instalado-serie-sin", "extra": serie, "serie": True, "veces": a.veces // 10},
+                 {"nombre": "instalado-serie-con", "extra": serie + con, "serie": True, "veces": a.veces // 10}]
         # Los primeros encendidos de un equipo hacen cosas que no se repiten (Bazzite cambia los argumentos y se
         # reinicia sola): se deja asentado y se mide a partir de ahí.
         for vuelta in range(1, 6):
@@ -415,7 +415,7 @@ def principal():
             antes, m.argumentos = m.argumentos, lee_arranque(a.carpeta / "disco.raw", a.carpeta)
             if m.argumentos == antes:
                 break
-        for caso in (*casos, {"nombre": "instalado-con", "extra": con, "serie": False}):
+        for caso in (*casos[:1] * 5, *casos[1:], {"nombre": "instalado-con", "extra": con, "serie": False}):
             print(caso["nombre"], m.arrancar(0, caso, preguntas=True), flush=True)
         for nombre, extra in (("tema-sin", ""), ("tema-con", con)):
             print(nombre, m.arrancar(0, {"nombre": nombre, "extra": extra, "serie": False}, fotos=2), flush=True)
