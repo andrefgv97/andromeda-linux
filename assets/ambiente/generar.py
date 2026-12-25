@@ -14,7 +14,6 @@ SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
 """
 
-import ast
 import functools
 import json
 import os
@@ -146,12 +145,12 @@ def pedidos(tema):
     for voz, (instrumento, _, mas) in musica["voces"].items():
         for i, acorde in enumerate(musica["acordes"]):
             if "melodia" in musica and voz in ("canta", "eco"):
-                notas = [n + (12 if voz == "eco" else 0) for _, n, _ in melodia(i)]
+                notas = [n + (12 if voz == "eco" else 0) for _, n, *_ in compas(musica["melodia"][i])]
             else:
                 notas = acorde.get(letras[voz], [])
             if voz == "colchon":
-                if notas:
-                    vistos[(voz, i)] = (voz, i, list(notas))
+                if notas:                              # dos acordes con el mismo colchón comparten archivo
+                    vistos.setdefault((voz, tuple(notas)), (voz, i, list(notas)))
                 continue
             for n in ([notas] if isinstance(notas, int) else notas):
                 firma = (instrumento, tuple(sorted(mas.items())), n)
@@ -159,19 +158,12 @@ def pedidos(tema):
     return vistos
 
 
-@functools.cache
-def vals():
-    """La melodía que escribe la pluma del fondo animado."""
-    fuente = (AQUI.parent / "fondos/partitura.py").read_text(encoding="utf-8")
-    return next(ast.literal_eval(n.value) for n in ast.parse(fuente).body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "VALS")
-
-
-def melodia(i):
-    """El compás i del vals: [(pulso, nota MIDI, fuerza)]."""
+def compas(escrito):
+    """Un compás de melodía, de [("Bb4", cuántos pulsos dura)] a [(pulso, nota MIDI, fuerza, cuánto dura)]."""
     pulso, salida = 0, []
-    for nota, dura in vals()[i]:
-        midi = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}[nota[0]] + 12 * (int(nota[1]) + 1)
-        salida.append((pulso, midi, 0.78 if pulso == 0 else 0.62))
+    for nota, dura in escrito:
+        midi = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}[nota[0]] - ("b" in nota) + 12 * (int(nota[-1]) + 1)
+        salida.append((pulso, midi, 0.78 if pulso == 0 else 0.62, dura))
         pulso += dura
     return salida
 
@@ -190,9 +182,9 @@ def partitura(tema, camas, sucesos, notas):
     archivos, manos, numero = [], [], {}
 
     def de(voz, clave):
-        """[número de archivo, dB] de una nota en esa voz."""
+        """[número de archivo, dB] de una nota en esa voz. La de un colchón son varias."""
         instrumento, volumen, mas = musica["voces"][voz]
-        firma = (voz, clave) if voz == "colchon" else (instrumento, tuple(sorted(mas.items())), clave)
+        firma = (voz, tuple(clave)) if voz == "colchon" else (instrumento, tuple(sorted(mas.items())), clave)
         ruta, g = notas[(tema, firma)]
         if ruta not in numero:
             numero[ruta] = len(archivos)
@@ -200,23 +192,24 @@ def partitura(tema, camas, sucesos, notas):
             manos.append(mano(voz, clave, instrumento))
         return [numero[ruta], round(g + volumen, 2)]
 
-    acordes = []
+    acordes, con_p = [], any("p" in a for a in musica["acordes"])
     for i, acorde in enumerate(musica["acordes"]):
         a = {k: acorde[k] for k in ("rubato", "matiz") if k in acorde}
         for voz in musica["voces"]:
             if voz == "bajo":
                 a[voz] = de(voz, acorde["b"])
             elif voz == "colchon":
-                if (tema, (voz, i)) in notas:
-                    a[voz] = de(voz, i)
+                if suyas := acorde.get("p" if con_p else "c"):
+                    a[voz] = de(voz, suyas)
             elif "melodia" in musica and voz in ("canta", "eco"):
-                a[voz] = [de(voz, n + (12 if voz == "eco" else 0)) for _, n, _ in melodia(i)]
+                a[voz] = [de(voz, n + (12 if voz == "eco" else 0)) for _, n, *_ in compas(musica["melodia"][i])]
             else:
                 a[voz] = [de(voz, n) for n in acorde[{"arpegio": "a", "acorde": "c", "canta": "m"}[voz]]]
         if "melodia" in musica:
-            a["melodia"] = [[pulso, k, fuerza] for k, (pulso, _, fuerza) in enumerate(melodia(i))]
+            a["melodia"] = [[pulso, k, fuerza, dura] for k, (pulso, _, fuerza, dura) in enumerate(compas(musica["melodia"][i]))]
         acordes.append(a)
-    suya = {k: musica[k] for k in ("pulso", "compas", "vueltas", "frases", "figura", "golpes", "canta", "descanso") if k in musica}
+    suya = {k: musica[k] for k in ("pulso", "compas", "frases", "figuras", "golpes", "canta", "contesta", "descanso") if k in musica}
+    suya["vueltas"] = [v if isinstance(v, tuple) else (0, len(acordes), v) for v in musica["vueltas"]]      # [de este acorde, a este, quiénes]
     return {
         "lugar": pieza["lugar"], "nombre": pieza["nombre"], "db_ambiente": 0.0, "db_musica": 0.0,
         "camas": [{**camas[c["cama"]], **{k: c[k] for k in ("salta", "cuando", "con") if k in c}, "db": round(camas[c["cama"]]["db"] + c["db"], 2)} for c in pieza["camas"]],
@@ -236,7 +229,7 @@ def escucha(tema, destino, cual, segundos, semilla=1, dia=True):
 def iguala(tema, destino):
     datos = quien.leer(tema, destino)
     for cual, meta in FUERTE.items():
-        x = escucha(tema, destino, cual, 100 if cual == "ambiente" else 240, dia=True)
+        x = escucha(tema, destino, cual, 100 if cual == "ambiente" else 480, dia=True)
         datos[f"db_{cual}"] = round(meta - sonoridad(x), 2)
     (destino / f"{tema}.json").write_text(json.dumps(datos, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     return tema, datos["db_ambiente"], datos["db_musica"]

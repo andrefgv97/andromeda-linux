@@ -415,37 +415,45 @@ def _fuerza(v):
     return 16 * (v - 0.7)
 
 
+def _turno(voz):
+    """De «canta@2-16»: quién, desde qué acorde y hasta cuál. Sin nada, de principio a fin."""
+    voz, _, rato = voz.partition("@")
+    entra, _, sale = rato.partition("-")
+    return voz, int(entra or 0), int(sale or 10 ** 6)
+
+
 def toca(pieza, rng):
     """La pieza, sin fin. Va soltando (segundo, archivo, dB, lugar, en qué acorde va), en orden.
 
     Cada acorde trae escrito qué puede tocar cada voz: el bajo y el colchón son una sola nota larga; el arpegio y el
     acorde, varias que se reparten según una figura; quien canta escoge una frase y la dice con las notas que ese
-    acorde le permite (o, si la melodía ya está escrita, la toca tal cual).
+    acorde le permite (o, si la melodía ya está escrita, la toca tal cual, y a veces el eco le contesta).
     """
     hora = rng.uniform(1.0, 3.5)
     acordes, vueltas, ultima = pieza["acordes"], pieza["vueltas"], None
     cual = van = 0
     while True:
-        voces = vueltas[cual % len(vueltas)]
+        desde, hasta, voces = vueltas[cual % len(vueltas)]
         cual += 1 if rng.random() < 0.8 else 2
+        tramo, turnos = acordes[desde:hasta], [_turno(voz) for voz in voces]
         paso = rng.uniform(0.97, 1.03)                       # ninguna vuelta va exactamente al mismo paso
-        for i, acorde in enumerate(acordes):
+        for i, acorde in enumerate(tramo):
+            if i % 8 == 0 and "figuras" in pieza:
+                figura = pieza["figuras"][rng.integers(len(pieza["figuras"]))]
             p = 60 / pieza["pulso"] * paso * acorde.get("rubato", 1)
-            crece = 2.2 * math.sin(math.pi * (i + 0.5) / len(acordes)) - 1.3 + acorde.get("matiz", 0)
+            crece = 2.2 * math.sin(math.pi * (i + 0.5) / len(tramo)) - 1.3 + acorde.get("matiz", 0)
             notas = []
 
             def pon(pulso, nota, fuerza, lugar=0.0, tarde=0.0):
                 notas.append((max(0.0, pulso * p + abs(rng.normal(0, 0.014)) + tarde), nota[0], nota[1] + _fuerza(fuerza) + rng.normal(0, 0.6) + crece, lugar))
 
-            for voz in voces:
-                voz, _, entra = voz.partition("@")               # «canta@2» entra en el tercer acorde
-                suyas = acorde.get(voz)
-                if not suyas or i < int(entra or 0):
-                    continue
+            tocan = [voz for voz, entra, sale in turnos if entra <= i < sale and acorde.get(voz)]
+            for voz in tocan:
+                suyas = acorde[voz]
                 if voz in ("bajo", "colchon"):
                     pon(0, suyas, 0.7)
                 elif voz == "arpegio":
-                    for k, (pulso, nota, fuerza) in enumerate(pieza["figura"]):
+                    for k, (pulso, nota, fuerza) in enumerate(figura):
                         if k == 0 or rng.random() < 0.88:
                             pon(pulso, suyas[nota % len(suyas)], fuerza, 0.35 * (-1) ** k)
                 elif voz == "acorde":
@@ -454,8 +462,10 @@ def toca(pieza, rng):
                         for k, nota in enumerate(cuales if cuales else range(len(suyas))):
                             pon(pulso, suyas[nota % len(suyas)], fuerza, 0.0, k * rodado)
                 elif "melodia" in acorde:                      # canta o eco, con la melodía escrita
-                    for pulso, nota, fuerza in acorde["melodia"]:
+                    for pulso, nota, fuerza, dura in acorde["melodia"]:
                         pon(pulso, suyas[nota], fuerza, 0.12)
+                        if dura >= 2 and "eco" not in tocan and rng.random() < pieza.get("contesta", 0):
+                            pon(pulso + dura - 1, acorde["eco"][nota], 0.4, -0.3)
                 elif rng.random() < pieza.get("canta", 1):
                     frases = pieza["frases"]
                     k = rng.integers(len(frases))

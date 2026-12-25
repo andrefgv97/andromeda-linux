@@ -99,6 +99,19 @@ class Partituras(unittest.TestCase):
                 usadas.add(nota)
             self.assertGreater(len(usadas), 8, f"{tema}: siempre las mismas notas")
 
+    def test_cada_vuelta_tiene_quien_la_toque(self):
+        self.assertEqual([ambiente._turno(voz)[:2] for voz in ("canta", "canta@2", "eco@0-16")], [("canta", 0), ("canta", 2), ("eco", 0)])
+        self.assertEqual((ambiente._turno("eco@0-16")[2], ambiente._turno("canta@2")[2] > 1000), (16, True))
+        for tema in ambiente.temas():
+            pieza = ambiente.leer(tema)["musica"]
+            for de, a, voces in pieza["vueltas"]:
+                self.assertTrue(0 <= de < a <= len(pieza["acordes"]), tema)
+                for voz, entra, sale in map(ambiente._turno, voces):
+                    self.assertTrue(any(acorde.get(voz) for acorde in pieza["acordes"][de:a][entra:sale]), f"{tema}: {voz} nunca toca")
+            for acorde in pieza["acordes"]:
+                if "melodia" in acorde:
+                    self.assertAlmostEqual(sum(dura for *_, dura in acorde["melodia"]), pieza["compas"], msg=f"{tema}: un compás cojo")
+
     def test_cada_nota_dice_con_que_mano_se_toca(self):
         for tema in ambiente.temas():
             pieza = ambiente.leer(tema)["musica"]
