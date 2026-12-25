@@ -589,7 +589,9 @@ def juzgar_proteccion(datos):
         pide(uno(f"gira_{cuando}") == f"cargado=true {debe}", f"el Cubo, {cuando}: «{uno(f'gira_{cuando}')}» y debía ser «cargado=true {debe}» · {uno('gira_quejas')}")
     pide(uno("gira_quejas") == "", f"KWin se queja del Cubo: {uno('gira_quejas')}")
     en_casa, en_la_suya = "cara=escritorio en= tema=cosmico actividades=", "cara=mia-1 en=Órbita lenta tema=lino actividades=2"
-    for cuando, debe in (("antes", en_casa + "1"), ("entra", en_la_suya + " fondo=org.andromeda.vivos:lino"), ("sale", en_casa + "2 ventanas=[]"), ("regresa", en_la_suya + " iguales"),
+    # Al Lino se le eligió antes el último de los suyos (fondo_puesto): un escritorio con ese tema lo respeta.
+    de_lino = fondos.del_tema("lino")[-1]["id"]
+    for cuando, debe in (("antes", en_casa + "1"), ("entra", f"{en_la_suya} fondo={fondos.PLUGIN}:{de_lino}"), ("sale", en_casa + "2 ventanas=[]"), ("regresa", en_la_suya + " iguales"),
                          ("retoques", 'antes=Breeze_Light adentro= despues=Breeze_Light guardado={"org.andromeda.cosmico.desktop":[["cursorTheme"],0,0]}'), ("golpe", en_casa + "2"), ("otra", "cara=mia-3 en=Café Luna tema=cristal actividades=3"),
                          ("quitar", en_casa + "2")):
         pide(uno(f"repisa_{cuando}") == debe, f"un escritorio propio, {cuando}: «{uno(f'repisa_{cuando}')}» y debía ser «{debe}» · {uno('repisa_dice')}")
