@@ -49,6 +49,7 @@ Item {
     property real py: 0
     property real hora: 12
     property real noche: 0
+    property real horaReal: 12              // para los fondos que traen un reloj: siempre la de verdad
     // Lo más fino a lo que se dibuja lo hecho de luz, y lo menos. Sin tarjeta gráfica (si pidieron que se mueva
     // de todos modos) lo dibuja el procesador: con menos puntos y más despacio.
     readonly property real tope: sinTarjeta ? 0.42 : ahorra ? 0.8 : 1
@@ -99,6 +100,8 @@ Item {
         Binding { target: viva.item; property: "py"; value: motor.py; when: viva.item }
         Binding { target: viva.item; property: "hora"; value: motor.hora; when: viva.item }
         Binding { target: viva.item; property: "noche"; value: motor.noche; when: viva.item }
+        Binding { target: viva.item; property: "horaReal"; value: motor.horaReal; when: viva.item }
+        Binding { target: viva.item; property: "enVivo"; value: !motor.enGaleria; when: viva.item }
         Binding { target: viva.item; property: "fugaces"; value: motor.fugaces; when: viva.item }
         Binding { target: viva.item; property: "nitidez"; value: Math.max(motor.piso, motor.tope * motor.cede); when: viva.item }
     }
@@ -133,6 +136,19 @@ Item {
         running: motor.cambiaConLaHora
         triggeredOnStart: true
         onTriggered: motor.mirarHora()
+    }
+
+    // En punto de cada minuto, también cuando el fondo descansa: un reloj parado no sirve.
+    Timer {
+        interval: 60000
+        repeat: true
+        running: true
+        triggeredOnStart: true
+        onTriggered: {
+            const d = new Date();
+            motor.horaReal = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600 + d.getMilliseconds() / 3600000;
+            interval = 60040 - d.getSeconds() * 1000 - d.getMilliseconds();
+        }
     }
 
     // La zona de íconos está encima de este fondo y se queda con el puntero. Una hoja invisible

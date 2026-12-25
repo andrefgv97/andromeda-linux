@@ -4,13 +4,13 @@
 
 # Andromeda Linux
 
-**A studio for musicians that is ready to play.** Andromeda Linux is an atomic, image-based Linux distribution built on [Bazzite](https://bazzite.gg) (Fedora Atomic + KDE Plasma) with [bootc](https://bootc.dev). This repository builds the images (x86_64 and ARM) and publishes them to the GitHub Container Registry. Status: **personal testing**. The audio studio, six full themes, the Cube and the protection tools are in; next comes measuring it all on real hardware.
+**A studio for musicians that is ready to play.** Andromeda Linux is an atomic, image-based Linux distribution built on [Bazzite](https://bazzite.gg) (Fedora Atomic + KDE Plasma) with [bootc](https://bootc.dev). This repository builds the images (x86_64 and ARM) and publishes them to the GitHub Container Registry. Status: **personal testing**. The audio studio, eight full themes with three animated wallpapers each, the Cube and the protection tools are in; next comes measuring it all on real hardware.
 
 ---
 
 Andromeda Linux es una distribución atómica para músicos, lista también para jugar, construida sobre Bazzite con bootc. Este repositorio compila las imágenes y las publica en GitHub Container Registry (GHCR).
 
-**Estado: en pruebas.** Ya trae el [estudio de audio](#modo-estudio), [ocho temas completos](#más-temas), [el Cubo](#el-cubo) y las herramientas para [protegerte](#privacidad-y-seguridad). Cada cambio se compila, se instala y se enciende en una máquina virtual antes de llegar a los equipos. Falta medirlo con interfaces de audio y en equipos de verdad.
+**Estado: en pruebas.** Ya trae el [estudio de audio](#modo-estudio), [ocho temas completos](#más-temas) con [tres fondos animados cada uno](#fondos-vivos), [el Cubo](#el-cubo) y las herramientas para [protegerte](#privacidad-y-seguridad). Cada cambio se compila, se instala y se enciende en una máquina virtual antes de llegar a los equipos. Falta medirlo con interfaces de audio y en equipos de verdad.
 
 ## Así se ve
 
@@ -38,6 +38,11 @@ Andromeda Linux es una distribución atómica para músicos, lista también para
     <td width="33%"><a href="assets/fotos/cuero.jpg"><img src="assets/fotos/cuero.jpg" alt="Tema Cuero y papel"></a><br><sub><b>Cuero y papel</b></sub></td>
     <td width="33%"><a href="assets/fotos/consola.jpg"><img src="assets/fotos/consola.jpg" alt="Tema Consola luminosa"></a><br><sub><b>Consola luminosa</b></sub></td>
     <td width="33%"><a href="assets/fotos/suena.jpg"><img src="assets/fotos/suena.jpg" alt="¿Por qué no suena?: una pedalera que se enciende hasta donde se corta el sonido"></a><br><sub><b><a href="#por-qué-no-suena--sigue-la-luz-hasta-donde-se-corta">¿Por qué no suena?</a></b></sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="assets/fotos/mercury.jpg"><img src="assets/fotos/mercury.jpg" alt="Tema Mercury oscuro"></a><br><sub><b>Mercury oscuro</b></sub></td>
+    <td width="33%"><a href="assets/fotos/mercury-claro.jpg"><img src="assets/fotos/mercury-claro.jpg" alt="Tema Mercury claro"></a><br><sub><b>Mercury claro</b></sub></td>
+    <td width="33%"><a href="assets/fotos/modo-estudio.jpg"><img src="assets/fotos/modo-estudio.jpg" alt="Modo Estudio: un rack con bulbos, perilla de buffer y prueba de sonido"></a><br><sub><b><a href="#modo-estudio">Modo Estudio</a></b>: un botón y a grabar</sub></td>
   </tr>
   <tr>
     <td width="33%"><a href="assets/fotos/repisa.jpg"><img src="assets/fotos/repisa.jpg" alt="La repisa, con los cubos que agregues"></a><br><sub><b><a href="#la-repisa-hasta-seis-cubos">La repisa</a></b>: hasta seis cubos</sub></td>
@@ -360,21 +365,76 @@ Todo se dibuja con código en `assets/temas/`: los materiales (cuero, latón, ma
 
 ### Fondos vivos
 
-Cada tema trae sus propios fondos animados. Se escogen en **Despegue → Tu look**, en *Configurar escritorio y fondo* (ahí hay una galería con todos: al pasar el puntero, el fondo se mueve) o en la terminal, y cada tema se acuerda del que le elegiste.
+Cada tema trae tres fondos animados: veinticuatro en total. Se escogen en **Despegue → Tu look**, en *Configurar escritorio y fondo* (ahí hay una galería con todos: al pasar el puntero, el fondo se mueve) o en la terminal, y cada tema se acuerda del que le elegiste.
+
+<table>
+  <tr>
+    <td><b>Andromeda cósmico</b></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/galaxia.jpg" alt="La galaxia"><br><sub><b>La galaxia</b><br>Andrómeda gira despacio y de noche caen fugaces</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/agujero.jpg" alt="Agujero negro"><br><sub><b>Agujero negro</b><br>Su disco gira y dobla la luz de las estrellas</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/lluvia.jpg" alt="Lluvia de código y notas"><br><sub><b>Lluvia de código y notas</b><br>Código y notas en cian y violeta</sub></td>
+  </tr>
+  <tr>
+    <td><b>Consola luminosa</b></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/anillos.jpg" alt="Anillos de neón"><br><sub><b>Anillos de neón</b><br>Giran cada uno a su paso</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/lluvia-verde.jpg" alt="Lluvia de código"><br><sub><b>Lluvia de código</b><br>Código y notas que caen sobre vidrio negro</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/oido.jpg" alt="El oído de la máquina"><br><sub><b>El oído de la máquina</b><br>Una cóclea de vidrio, viva, con sus cables enchufados</sub></td>
+  </tr>
+  <tr>
+    <td><b>Cristal brillante</b></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/laminas.jpg" alt="Láminas de vidrio"><br><sub><b>Láminas de vidrio</b><br>Flotan a distinta profundidad</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/burbujas.jpg" alt="Burbujas"><br><sub><b>Burbujas</b><br>Suben, se irisan y alguna se revienta</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/agua.jpg" alt="Agua clara"><br><sub><b>Agua clara</b><br>El sol baila en el fondo y Sudo nada un rato</sub></td>
+  </tr>
+  <tr>
+    <td><b>Lino y cuero</b></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/lino.jpg" alt="La mesa de lino"><br><sub><b>La mesa de lino</b><br>La lámpara se mece y sigue al puntero</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/tocadiscos.jpg" alt="El tocadiscos"><br><sub><b>El tocadiscos</b><br>Un vinilo a 33 vueltas, con Sudo de DJ</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/hojas.jpg" alt="Sombra de hojas"><br><sub><b>Sombra de hojas</b><br>La sombra de un árbol, con viento, sobre la tela</sub></td>
+  </tr>
+  <tr>
+    <td><b>Metal y tela</b></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/metal.jpg" alt="La mesa del taller"><br><sub><b>La mesa del taller</b><br>La lámpara se mece y sigue al puntero</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/mecanismo.jpg" alt="El mecanismo"><br><sub><b>El mecanismo</b><br>Un reloj por dentro, con sus rubíes, y a la hora</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/cinta.jpg" alt="La grabadora de cinta"><br><sub><b>La grabadora de cinta</b><br>Da la hora, y sus agujas siguen lo que suena</sub></td>
+  </tr>
+  <tr>
+    <td><b>Cuero y papel</b></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/papel.jpg" alt="La mesa de madera"><br><sub><b>La mesa de madera</b><br>La lámpara se mece y sigue al puntero</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/partitura.jpg" alt="La partitura"><br><sub><b>La partitura</b><br>Una pluma escribe un vals, nota por nota</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/teatro.jpg" alt="Teatro de papel"><br><sub><b>Teatro de papel</b><br>Un paisaje recortado que cambia con la hora</sub></td>
+  </tr>
+  <tr>
+    <td><b>Mercury oscuro</b></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/sigilo.jpg" alt="El sigilo"><br><sub><b>El sigilo</b><br>Mira hacia el puntero y su piedra respira</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/azogue.jpg" alt="Azogue"><br><sub><b>Azogue</b><br>Gotas de mercurio que se juntan y se separan</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/planetario.jpg" alt="El planetario"><br><sub><b>El planetario</b><br>Los siete metales, cada uno en su órbita</sub></td>
+  </tr>
+  <tr>
+    <td><b>Mercury claro</b></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/sigilo-dia.jpg" alt="El sigilo, de día"><br><sub><b>El sigilo, de día</b><br>Mira hacia el puntero y su piedra respira</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/azogue-dia.jpg" alt="Oro líquido"><br><sub><b>Oro líquido</b><br>Gotas de oro sobre pergamino</sub></td>
+    <td width="28%"><img src="system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/chicas/planetario-dia.jpg" alt="El planetario, de día"><br><sub><b>El planetario, de día</b><br>Los siete metales, cada uno en su órbita</sub></td>
+  </tr>
+</table>
 
 ```bash
 andromeda tema fondo              # los del tema puesto; «andromeda tema fondo todos» los enseña todos
-andromeda tema fondo oido         # poner ese; «andromeda tema fondo siguiente» pasa al que sigue
+andromeda tema fondo cinta        # poner ese; «andromeda tema fondo siguiente» pasa al que sigue
 andromeda tema animacion auto     # quieto sin tarjeta gráfica; «on» lo mueve siempre y «off» lo deja quieto
 ```
 
-- **La lluvia de código** cae sobre un piso de vidrio negro que la refleja, con notas musicales entre los signos. Cada tres minutos, las columnas traen a **Sudo**: saluda con la aleta, parpadea, atrapa una nota que cae y la avienta, y por donde pasa la onda todo lo que llueve se vuelve música. Luego se despide y se deshace en lluvia. En Andromeda cósmico es cian y violeta; en Consola luminosa, verde.
-- **El oído de la máquina**, en Consola luminosa: un oído interno de vidrio, vivo, con cables de audio enchufados. El sonido llega en pulsos de luz y corre por el caracol; las reglas de alrededor marcan de 20 Hz a 20 kHz, lo que alcanza a oír una persona. Se voltea hacia el puntero.
-- **Los de siempre se mueven más:** los anillos de neón giran cada uno a su paso, y en Lino, Metal y Papel la lámpara se mece y hay polvo en su luz.
+- **La lluvia de código** cae sobre un piso de vidrio negro que la refleja, con notas musicales entre los signos. Cada tres minutos, las columnas traen a **Sudo**: saluda con la aleta, parpadea, atrapa una nota que cae y la avienta, y por donde pasa la onda todo lo que llueve se vuelve música. Luego se despide y se deshace en lluvia.
+- **El oído de la máquina** es un oído interno de vidrio, vivo, con cables de audio enchufados. El sonido llega en pulsos de luz y corre por el caracol; las reglas de alrededor marcan de 20 Hz a 20 kHz, lo que alcanza a oír una persona. Se voltea hacia el puntero.
+- **La grabadora de cinta** es una pieza de escritorio que sirve: su contador da la hora y sus agujas siguen lo que de verdad está sonando en el equipo, sin oír el micrófono. **El mecanismo** es el reloj de adentro de un reloj: también da la hora, y el volante late una vez por segundo.
+- **La partitura** se escribe sola: un vals de dieciséis compases, nota por nota, con una pluma que vuelve al tintero a mojarse. Está escrito de verdad y se puede tocar.
+- **El planetario** arranca con cada planeta donde está hoy en el cielo, y de ahí gira: un año de Mercurio dura 34 segundos.
+- **Siguen la hora:** de día entra luz de ventana y de noche se prenden la vela, la lámpara o las luces del pueblo. La sombra de las hojas camina por la tela con el sol.
+- **Sudo anda por ahí:** nada un rato en la alberca, es el DJ del tocadiscos, se asoma a la ventana del lino, está grabado en el puente del reloj y sostiene la partitura para que no se vuele.
 - **Descansan solos** cuando una ventana maximizada o un juego los tapa, con la batería baja y con el Modo Estudio encendido. Si la tarjeta gráfica no alcanza el ritmo, bajan la nitidez hasta que alcanza; con batería se mueven más despacio.
 - **Sin tarjeta gráfica** (en máquinas virtuales, como Andromeda Capsule), los que son de pura luz se ven como una foto, porque dibujarlos con el procesador haría lento el escritorio. Con `andromeda tema animacion on` se mueven de todos modos.
 
-Son escenas de QML con shaders, en el complemento `org.andromeda.vivos`; todo sale de `assets/fondos/`. Los movimientos de Sudo se escriben en `visita/` con los mismos huesos de su modelo 3D y se filman cuadro por cuadro.
+Son escenas de QML con shaders, en el complemento `org.andromeda.vivos`; todo sale de `assets/fondos/`, sin fotos ni modelos de nadie más. El tocadiscos, el escritorio, la grabadora, el reloj y el planetario se modelan con código en `assets/fondos/modelos/` y Blender los fotografía por piezas (`fotos.sh`); lo que gira se corta y se mueve en el shader, con la luz del lugar. Los movimientos de Sudo se escriben con los mismos huesos de su modelo 3D y se filman cuadro por cuadro.
 
 ## Modo Estudio
 

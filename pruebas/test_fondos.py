@@ -47,7 +47,7 @@ class Catalogo(unittest.TestCase):
         self.assertEqual(nombres, {x["id"]: x["nombre"] for x in temas.lista()})
         for tema in temas.lista():
             suyos = fondos.del_tema(tema["id"])
-            self.assertTrue(1 <= len(suyos) <= 3, tema["id"])
+            self.assertEqual(len(suyos), 3, tema["id"])
             self.assertEqual({k: tema["fondo"][k] for k in ("plugin", "ajustes")}, fondos.ajustes(suyos[0]["id"]))
 
     def test_las_escenas_encuentran_sus_dibujos(self):

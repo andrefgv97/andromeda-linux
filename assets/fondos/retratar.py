@@ -29,9 +29,13 @@ from PyQt6.QtQuick import QQuickView
 RAIZ = Path(__file__).resolve().parents[2]
 VIVOS = RAIZ / "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents"
 # En qué segundo de su reloj sale mejor cada una, y lo que haga falta decirle.
-MOMENTO = {"anillos": 26, "lluvia-verde": 68.55, "lluvia": 24, "oido": 5}
-ADEMAS = {}
-CALIDAD = {}
+MOMENTO = {"anillos": 26, "lluvia-verde": 68.55, "lluvia": 24, "oido": 5, "agujero": 17, "burbujas": 26, "agua": 33, "tocadiscos": 3.4, "hojas": 27.133, "mecanismo": 20.3, "cinta": 26.7,
+           "teatro": 350, "azogue": 22.7, "azogue-dia": 37.7, "planetario": 6, "planetario-dia": 14}
+# Los que traen reloj no pueden darte la hora en una foto: el de pulso sale como en los anuncios, a las 10:09, y la
+# grabadora, en 00:00, como la que nadie ha puesto a tiempo.
+ADEMAS = {"hojas": {"hora": 11.5}, "mecanismo": {"hora": 11, "horaReal": 10.156}, "cinta": {"hora": 11.5, "horaReal": 0}, "partitura": {"hora": 11}, "teatro": {"hora": 13.2},
+          "azogue-dia": {"hora": 10.5}, "planetario": {"dias": 9854.5}, "planetario-dia": {"dias": 9854.5}}
+CALIDAD = {"hojas": 76}
 
 
 def catalogo():

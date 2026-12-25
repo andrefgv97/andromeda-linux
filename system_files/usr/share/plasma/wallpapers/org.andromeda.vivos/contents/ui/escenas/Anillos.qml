@@ -18,28 +18,24 @@ Escena {
         visible: false
     }
 
-    ShaderEffect {
+    Revelado {
         anchors.fill: parent
-        property real reloj: escena.reloj
-        property real proporcion: escena.proporcion
-        property vector2d puntero: Qt.vector2d(escena.px, escena.py)
-        property vector2d centro: Qt.vector2d(0.66, 0.45)
-        property color lima: "#A3E635"
-        property color honda: "#86C923"
-        property color menta: "#4ADE80"
-        property var panal: elPanal
-        fragmentShader: Qt.resolvedUrl("../../sombras/anillos.frag.qsb")
+        puntos: escena.puntos
+        exposicion: 1.5
+        resplandor: 0.55
+        viveza: 1.08
 
-        layer.enabled: true
-        layer.format: ShaderEffectSource.RGBA16F
-        layer.mipmap: true
-        layer.smooth: true
-        layer.textureSize: escena.puntos
-        layer.effect: ShaderEffect {
-            property real exposicion: 1.5
-            property real resplandor: 0.55
-            property real viveza: 1.08
-            fragmentShader: Qt.resolvedUrl("../../sombras/revelado.frag.qsb")
+        ShaderEffect {
+            anchors.fill: parent
+            property real reloj: escena.reloj
+            property real proporcion: escena.proporcion
+            property vector2d puntero: Qt.vector2d(escena.px, escena.py)
+            property vector2d centro: Qt.vector2d(0.66, 0.45)
+            property color lima: "#A3E635"
+            property color honda: "#86C923"
+            property color menta: "#4ADE80"
+            property var panal: elPanal
+            fragmentShader: Qt.resolvedUrl("../../sombras/anillos.frag.qsb")
         }
     }
 }

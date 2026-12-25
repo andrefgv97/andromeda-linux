@@ -165,11 +165,11 @@ hoyo=/usr/share/wallpapers/AndromedaAgujero
 [[ "$(find "${ROOT}${lluvia}/contents/images" -name 'tira-[0-9][0-9]@2x.png' -size +1k | wc -l)" -eq 24 ]]
 grep -q '<entry name="PausarSinAceleracion" type="Bool">' "${ROOT}${lluvia}/contents/config/main.xml"
 # Fondos vivos: cada uno del catálogo tiene su escena, su miniatura y, si es de pura luz, la foto que se ve
-# sin tarjeta gráfica; y cada tema trae puesto uno suyo.
+# sin tarjeta gráfica; son tres por tema, y cada tema trae puesto uno suyo.
 vivos="${ROOT}/usr/share/plasma/wallpapers/org.andromeda.vivos"
 [[ "$(jq -r '.KPlugin.Id' "${vivos}/metadata.json")" == org.andromeda.vivos ]]
 catalogo="$(sed -n '/^var todos = \[$/,/^\];$/p' "${vivos}/contents/ui/fondos.js" | sed '1s/.*/[/; $s/.*/]/')"
-[[ "$(jq length <<<"${catalogo}")" -ge 11 ]]
+[[ "$(jq length <<<"${catalogo}")" -ge 24 ]]
 while IFS=$'\t' read -r id escena luz foto; do
     [[ -s "${vivos}/contents/ui/escenas/${escena}.qml" && -s "${vivos}/contents/images/chicas/${id}.jpg" ]]
     if [[ "${luz}" == true ]]; then [[ -s "${vivos}/contents/images/fijos/${id}.jpg" ]]; else [[ -d "${ROOT}/usr/share/wallpapers/${foto}" ]]; fi
