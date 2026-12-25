@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         que: [iso, instalado]
-        parte: [1, 2]
+        parte: [1]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -66,8 +66,8 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "${{ matrix.que }}" == iso ]]; then
-            sudo python3 -u medir/medir.py iso "${BASE}/andromeda-linux-0.4-x86_64.iso" "${BASE}/t" --veces 320 --minutos 95
+            sudo python3 -u medir/medir.py iso "${BASE}/andromeda-linux-0.4-x86_64.iso" "${BASE}/t" --veces 6 --minutos 105
           else
             sudo python3 -u medir/medir.py instalado \
-              ghcr.io/andrefgv97/andromeda@sha256:9ec6f0a2b07331b60105d65ba507f06d17becd9998887ee5fce1c21c0f8bdac2 "${BASE}/t" --veces 400 --minutos 95
+              ghcr.io/andrefgv97/andromeda@sha256:9ec6f0a2b07331b60105d65ba507f06d17becd9998887ee5fce1c21c0f8bdac2 "${BASE}/t" --veces 6 --minutos 105
           fi

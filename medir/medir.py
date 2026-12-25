@@ -5,9 +5,14 @@
     medir.py instalado IMAGEN CARPETA --veces N
 
 Enciende la misma máquina muchas veces, cuatro a la vez, alternando los casos para que todos vivan
-lo mismo. Un arranque «pasa» cuando systemd llega a sysinit.target: ahí avisa por el segundo puerto
-serie (una unidad que entra por SMBIOS, sin tocar el disco). Si en LIMITE segundos no avisa, se le
-retrata, se pulsa Enter y se mira si con eso sigue: esa es la falla que se busca.
+lo mismo. Un arranque «pasa» cuando el sistema de verdad (no el initramfs) terminó sysinit.target y
+Plymouth ya se fue: ahí avisa por el segundo puerto serie (una unidad que entra por SMBIOS, sin
+tocar el disco). Si en LIMITE segundos no avisa, se le retrata, se pulsa Enter y se mira si con eso
+sigue: esa es la falla que se busca.
+
+Antes de contar, un arranque por caso con el núcleo anotando cada respuesta que la pantalla le da a
+un programa que le pregunta (respond_string): dice quién pregunta y cuántas veces. Si nadie le
+pregunta a la pantalla, la falla no puede pasar.
 
 Es una medición de una sola vez: no forma parte de Andromeda.
 """
@@ -28,18 +33,31 @@ from pathlib import Path
 from PIL import Image
 
 MARCA = "PASO-LA-MEDIDA"
-UNIDAD = f"""[Unit]
+FINAL = "After=sysinit.target plymouth-read-write.service plymouth-quit.service plymouth-quit-wait.service"
+
+
+def unidad(orden, donde, despues):
+    return f"""[Unit]
 Description=Aviso de la medida
 DefaultDependencies=no
-After=sysinit.target
+ConditionPathExists={donde}/etc/initrd-release
+{despues}
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'echo {MARCA} >/dev/ttyS1'
+ExecStart=/bin/sh -c '{orden}'
 """
-PEDIDO = "[Unit]\nWants=aviso-medida.service\n"
-ARGUMENTO = "systemd.tty.term.console=dumb"
-LIMITE = 75
+
+
+UNIDADES = {"aviso-medida": unidad(f"echo {MARCA} >/dev/ttyS1", "!", FINAL),
+            "aviso-sysinit": unidad("echo PASO-SYSINIT >/dev/ttyS1", "!", "After=sysinit.target"),
+            "aviso-initramfs": unidad("echo PASO-INITRAMFS >/dev/ttyS1", "", "After=sysinit.target")}
+# Quién le preguntó algo a la pantalla, según el núcleo.
+PREGUNTAN = " kprobe_event=p:contesta,respond_string"
+LEE_PREGUNTAS = unidad("mount -t tracefs none /sys/kernel/tracing 2>/dev/null; { echo INICIO-PREGUNTAS; cat /sys/kernel/tracing/kprobe_events; "
+                       'grep -v "^#" /sys/kernel/tracing/trace; echo FIN-PREGUNTAS; } >/dev/ttyS1 2>&1', "!", FINAL)
+ARGUMENTO = "systemd.tty.term.console=dumb SYSTEMD_COLORS=1"
+LIMITE = 100
 A_LA_VEZ = 4
 SIN_ESPERAR = "int fsync(int a){return 0;} int fdatasync(int a){return 0;} int syncfs(int a){return 0;} void sync(void){}"
 # Lo que contesta una terminal de verdad conectada al puerto serie: dónde está el cursor, cuánto mide y cómo se llama.
@@ -125,8 +143,13 @@ class Medicion:
         self.codigo = next(f for f in (ovmf / "OVMF_CODE_4M.fd", ovmf / "OVMF_CODE.fd") if f.is_file())
         self.cerrojo, self.resultados, self.retratos = threading.Lock(), {}, {}
 
-    def arrancar(self, puesto, caso, fotos=False, suelto=False):
+    def arrancar(self, puesto, caso, fotos=False, suelto=False, preguntas=False):
         """Un arranque. Devuelve (qué pasó, segundos)."""
+        unidades = dict(UNIDADES)
+        if preguntas:
+            unidades["lee-preguntas"] = LEE_PREGUNTAS
+        credenciales = [x for n, u in unidades.items() for x in credencial(f"systemd.extra-unit.{n}.service", u)]
+        credenciales += credencial("systemd.unit-dropin.sysinit.target", "[Unit]\nWants=" + " ".join(f"{n}.service" for n in unidades) + "\n")
         aqui = self.carpeta / f"vm{puesto}"
         aqui.mkdir(exist_ok=True)
         for nombre in ("qmp", "consola", "aviso.log"):
@@ -134,7 +157,7 @@ class Medicion:
         shutil.copy(str(self.codigo).replace("CODE", "VARS"), aqui / "vars.fd")
         aviso = aqui / "aviso.log"
         aviso.touch()
-        argumentos = self.argumentos + caso["extra"]
+        argumentos = self.argumentos + caso["extra"] + (PREGUNTAN if preguntas else "")
         serie = ["-chardev", f"socket,id=con,path={aqui}/consola,server=on,wait=off", "-serial", "chardev:con"] if caso["serie"] else ["-serial", "null"]
         discos = [x if suelto else x.replace("SUELTO", "snapshot=on") for x in self.discos]
         discos = [x.replace(",SUELTO", "") for x in discos]
@@ -143,7 +166,7 @@ class Medicion:
                  "-drive", f"if=pflash,format=raw,readonly=on,file={self.codigo}", "-drive", f"if=pflash,format=raw,file={aqui}/vars.fd",
                  "-kernel", str(self.nucleo), "-initrd", str(self.inicio), "-append", argumentos, *discos, *serie,
                  "-serial", f"file:{aviso}", "-qmp", f"unix:{aqui}/qmp,server=on,wait=off",
-                 *credencial("systemd.extra-unit.aviso-medida.service", UNIDAD), *credencial("systemd.unit-dropin.sysinit.target", PEDIDO)]
+                 *credenciales]
         with (aqui / "qemu.log").open("wb") as registro:
             p = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=registro, stderr=subprocess.STDOUT)
         t0 = time.monotonic()
@@ -180,6 +203,13 @@ class Medicion:
                         break
                     time.sleep(1)
                 return "asentado", t
+            if preguntas:
+                for _ in range(100):
+                    if "FIN-PREGUNTAS" in aviso.read_text(errors="replace"):
+                        break
+                    time.sleep(0.2)
+                time.sleep(1)
+                self.contar_preguntas(caso["nombre"], aviso.read_text(errors="replace"), terminal)
             if paso is not None:
                 return "pasa", paso
             foto = aqui / "quieta.png"
@@ -187,20 +217,33 @@ class Medicion:
             with self.cerrojo:
                 self.retratos.setdefault("quieta-" + caso["nombre"], Image.open(foto).convert("RGB"))
             antes = terminal.contestadas if terminal else 0
+            llego = " ".join(re.findall(r"PASO-\w+", aviso.read_text(errors="replace"))) or "ni al initramfs"
             if terminal:
                 terminal.tecla()
             else:
                 qmp.orden("send-key", keys=[{"type": "qcode", "data": "ret"}])
             t1 = time.monotonic()
-            while time.monotonic() - t1 < 30:
+            while time.monotonic() - t1 < 45:
                 if avisado():
-                    return f"QUIETA hasta pulsar una tecla (siguió en {time.monotonic() - t1:.1f} s; preguntas contestadas: {antes})", time.monotonic() - t0
+                    return f"QUIETA hasta pulsar una tecla (había llegado a: {llego}; siguió en {time.monotonic() - t1:.1f} s; preguntas contestadas: {antes})", time.monotonic() - t0
                 time.sleep(0.1)
-            return "atorada por otra cosa", time.monotonic() - t0
+            return f"atorada por otra cosa (había llegado a: {llego})", time.monotonic() - t0
         finally:
             if p.poll() is None:
                 p.kill()
             p.wait()
+
+    def contar_preguntas(self, nombre, texto, terminal):
+        """Cuántas respuestas dio la pantalla y a quién."""
+        dentro = texto.partition("INICIO-PREGUNTAS")[2].partition("FIN-PREGUNTAS")[0].replace("\r", "")
+        lineas = [x for x in dentro.splitlines() if "respond_string" in x and ": contesta:" in x]
+        quienes = {}
+        for x in lineas:
+            quien = x.split("[")[0].strip()
+            quienes[quien] = quienes.get(quien, 0) + 1
+        print(f"PREGUNTAS {nombre}: la pantalla contestó {len(lineas)} veces {quienes or ''}"
+              + (f" · el puerto serie, {terminal.contestadas}" if terminal else ""), flush=True)
+        print("\n".join("      " + x for x in dentro.strip().splitlines()[:14]), flush=True)
 
     def guardar_vistas(self, nombre, vistas):
         """Las pantallas distintas que se vieron, en una hoja, con su segundo."""
@@ -216,7 +259,7 @@ class Medicion:
                 ultima = huella
         print(f"   {nombre}: {len(vistas)} fotos, {len(distintas)} distintas, a los {[t for t, _ in distintas]} s", flush=True)
         with self.cerrojo:
-            for t, imagen in distintas[:24]:
+            for t, imagen in distintas[:44]:
                 self.retratos[f"{nombre}-{t:05.1f}"] = imagen
 
     def medir(self, casos, minutos):
@@ -335,18 +378,20 @@ def principal():
     if a.que == "iso":
         casos = [{"nombre": "iso-sin", "extra": "", "serie": False, "veces": a.veces}, {"nombre": "iso-con", "extra": con, "serie": False, "veces": a.veces}]
         for caso in casos:
-            print(caso["nombre"], m.arrancar(0, caso, fotos=22), flush=True)
+            print(caso["nombre"], m.arrancar(0, caso, preguntas=True), flush=True)
+        for caso in casos:
+            print(caso["nombre"], m.arrancar(0, caso, fotos=3), flush=True)
     else:
         serie = " console=tty0 console=ttyS0,115200"
         casos = [{"nombre": "instalado-sin", "extra": "", "serie": False, "veces": a.veces},
-                 {"nombre": "instalado-serie-sin", "extra": serie, "serie": True, "veces": a.veces // 2},
-                 {"nombre": "instalado-serie-con", "extra": serie + con, "serie": True, "veces": a.veces // 2}]
+                 {"nombre": "instalado-serie-sin", "extra": serie, "serie": True, "veces": a.veces // 5},
+                 {"nombre": "instalado-serie-con", "extra": serie + con, "serie": True, "veces": a.veces // 5}]
         # El primer encendido de un equipo hace cosas que no se repiten: se deja asentado y se mide a partir de ahí.
         print("primer encendido:", m.arrancar(0, casos[0], suelto=75), flush=True)
-        for caso in casos:
-            print(caso["nombre"], m.arrancar(0, caso), flush=True)
+        for caso in (*casos, {"nombre": "instalado-con", "extra": con, "serie": False}):
+            print(caso["nombre"], m.arrancar(0, caso, preguntas=True), flush=True)
         for nombre, extra in (("tema-sin", ""), ("tema-con", con)):
-            print(nombre, m.arrancar(0, {"nombre": nombre, "extra": extra, "serie": False, "veces": 1}, fotos=6), flush=True)
+            print(nombre, m.arrancar(0, {"nombre": nombre, "extra": extra, "serie": False}, fotos=2), flush=True)
     m.medir(casos, a.minutos)
     m.terminar()
 
