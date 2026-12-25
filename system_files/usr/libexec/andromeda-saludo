@@ -164,7 +164,8 @@ fi
 hueco=$((ancho - margen - 2))
 ((hueco > 64)) && hueco=64
 
-texto=("${VIOLETA}Andromeda Linux${N} ${FUERTE}${version}${N}${canal:+ ${SUAVE}· ${canal}${N}}" "${saludo}")
+partir "${saludo}" "${hueco}"
+texto=("${VIOLETA}Andromeda Linux${N} ${FUERTE}${version}${N}${canal:+ ${SUAVE}· ${canal}${N}}" "${RENGLONES[@]}")
 
 # Si algo salió mal en el último arranque (greenboot), eso va primero.
 if [[ -r /etc/motd.d/boot-status ]]; then

@@ -33,6 +33,7 @@ PlasmoidItem {
     // -1: intro; 0 a 4: las estaciones; 10: novedades.
     property int paso: -1
     property bool decidido: false
+    property int venia: 0                        // la última versión de Despegue que vio esta cuenta
     property bool contando: false
     property int cuenta: 3
     readonly property bool sinAceleracion: estado.aceleracion === "no"
@@ -146,6 +147,7 @@ PlasmoidItem {
             estado = datos;
             if (!decidido) {
                 decidido = true;
+                venia = datos.vista;
                 // Alguien que ya vio una versión anterior ve primero las novedades.
                 paso = (datos.vista > 0 && datos.vista < datos.version) ? 10 : -1;
                 pedir("visto");
@@ -182,6 +184,9 @@ PlasmoidItem {
         }
         if (datos.animacion !== undefined) {
             cambiar("animacion", datos.animacion);
+        }
+        if (datos.suena !== undefined) {
+            cambiar("suena", datos.suena);
         }
         if (datos.agujero !== undefined) {
             cambiar("agujero", datos.agujero);
@@ -346,6 +351,7 @@ PlasmoidItem {
             anchors.fill: parent
             visible: raiz.paso === 10
             quieto: raiz.calma
+            despegue: raiz
             onRecorrido: raiz.paso = -1
             onListo: raiz.cerrar()
         }

@@ -57,6 +57,7 @@ sys.path.insert(0, str(REPO / "system_files/usr/share/andromeda/python"))
 from andromeda import fondos  # noqa: E402
 
 IMAGENES = REPO / "system_files/usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images"
+CARACOL = REPO / "system_files/usr/share/plasma/plasmoids/org.andromeda.ambiente/contents/images/barra-caracol-no.webp"
 ARRANQUE = REPO / "system_files/usr/share/plymouth/themes/andromeda"
 JOYA = (748, 78)                                 # la joya, dentro del rack (840 × 546; ver Rack.qml)
 TECLAS = {"ardour": (147, 515), "guitarix": (329, 515), "conexiones": (511, 515), "suena": (693, 515)}
@@ -366,7 +367,7 @@ def buscar(foto, imagen, lados, arriba, abajo):
     franja = np.asarray(Image.open(foto).convert("RGB"), np.float32)[arriba:abajo] / 255
     mejor = (-1.0, 0, 0, 0)
     for lado in lados:
-        dibujo = np.asarray(Image.open(IMAGENES / f"{imagen}.png").convert("RGBA").resize((lado, lado), Image.LANCZOS), np.float32) / 255
+        dibujo = np.asarray(Image.open(IMAGENES / imagen).convert("RGBA").resize((lado, lado), Image.LANCZOS), np.float32) / 255
         dentro = dibujo[..., 3] > 0.95
         modelo = dibujo[..., :3][dentro]
         modelo = (modelo - modelo.mean()) / modelo.std()
@@ -632,6 +633,25 @@ def juzgar_mac(datos):
     return fallos, [], [f"en la Mac: {uno('mac_dice')} · {uno('mac_argumentos')} argumentos"]
 
 
+def juzgar_ambiente(datos):
+    """El lugar y la pieza del tema: apagados de fábrica, tocan de verdad y se callan cuando deben."""
+    fallos = []
+
+    def pide(clave, quiere, texto):
+        dijo = datos.get(f"ambiente_{clave}", ["(nada)"])[-1]
+        if not re.fullmatch(quiere, dijo):
+            fallos.append(f"{texto}: {dijo}")
+
+    pide("antes", r"\[false,false\] servicio=0", "el ambiente y la música no vienen apagados")
+    pide("toca", r'si \[null,"","[^"]+","[^"]+"\]', "al encenderlos no suenan")
+    pide("calla", "si", "no se callan cuando otro programa suena")
+    pide("vuelve", "si si", "no regresan cuando vuelve el silencio")
+    pide("golpe", "si", "si se caen, no regresan")
+    pide("luego", "si marca=0", "al apagarlos queda algo corriendo")
+    gasto = datos.get("ambiente_gasto", ["?"])[-1]
+    return fallos, [], [f"el ambiente y la música, juntos: {int(gasto) / 10 if gasto.isdigit() else gasto} % de un procesador"]
+
+
 def juzgar_tarjetas(carpeta):
     """De regreso en el tema de siempre, las tarjetas se tienen que dibujar como al principio. A veces, a una le
     faltaba el vidrio de la orilla (ver Tarjeta.qml): eso solo se nota mirando."""
@@ -830,7 +850,7 @@ def main():
             corte = nuevo.rfind("\n") + 1
             leido = leido_antes + corte
             for renglon in nuevo[:corte].splitlines():
-                m = re.search(r"ANDROMEDA (dato|foto|luz|tecla|clic|memoria|pulsa|publica|intrusa|fin|fase|reinicio) ?(.*)", renglon.rstrip())
+                m = re.search(r"ANDROMEDA (dato|foto|luz|caracol|tecla|clic|memoria|pulsa|publica|intrusa|fin|fase|reinicio) ?(.*)", renglon.rstrip())
                 if not m:
                     continue
                 que, resto = m.groups()
@@ -841,11 +861,14 @@ def main():
                 elif que == "foto":
                     foto = maquina.foto(resto)
                     if resto.startswith("1-"):
-                        luz = buscar(foto, "joya-apagada", range(22, 36, 2), 0, 44)
+                        luz = buscar(foto, "joya-apagada.png", range(22, 36, 2), 0, 44)
                 elif que == "luz" and luz:
                     maquina.clic(luz[1], luz[2])
+                elif que == "caracol":
+                    if donde := buscar(maquina.foto("barra", callada=True), CARACOL, range(17, 27), 0, 40):
+                        maquina.clic(donde[1], donde[2])
                 elif que == "tecla":
-                    joya = buscar(maquina.foto("rack"), "joya-encendida", [52], 60, 170)
+                    joya = buscar(maquina.foto("rack"), "joya-encendida.png", [52], 60, 170)
                     if joya:
                         maquina.clic(joya[1] - JOYA[0] + TECLAS[resto][0], joya[2] - JOYA[1] + TECLAS[resto][1])
                 elif que == "clic":
@@ -880,7 +903,7 @@ def main():
         maquina.apagar()
         disco.unlink(missing_ok=True)
 
-    fallos, avisos, notas = (sum(partes, []) for partes in zip(juzgar_cambio(datos, vieja, nueva), juzgar_firma(datos, firma), juzgar_boton(datos, inventada, nueva), juzgar_proteccion(datos), juzgar_temas(datos), juzgar_tarjetas(carpeta), juzgar_mac(datos), juzgar(datos), strict=True))
+    fallos, avisos, notas = (sum(partes, []) for partes in zip(juzgar_cambio(datos, vieja, nueva), juzgar_firma(datos, firma), juzgar_boton(datos, inventada, nueva), juzgar_proteccion(datos), juzgar_temas(datos), juzgar_ambiente(datos), juzgar_tarjetas(carpeta), juzgar_mac(datos), juzgar(datos), strict=True))
     if not fin:
         fallos.insert(0, "la máquina no terminó sus pruebas")
         print("── Final del puerto serie", flush=True)

@@ -13,6 +13,8 @@
 #   andromeda estudio [on|off|probar]   Modo Estudio: el equipo se dedica a grabar
 #   andromeda suena [instrumento]       ¿por qué no suena?: sigue el sonido y dice dónde se corta
 #   andromeda afinado [on|off|TONO]     Sistema afinado: los avisos, en la tonalidad de tu canción
+#   andromeda ambiente [on|off|40|…]    el lugar de tu tema: lluvia, una chimenea, un arroyo…
+#   andromeda musica [on|off|40|…]      la música lenta de tu tema
 #   andromeda escenario [on|off]        Modo Escenario: para tocar en vivo
 #   andromeda constelacion [abrir|…]    cada canción guarda su escritorio y vuelve como la dejaste
 #   andromeda cubo [estudio|papel|…]    el Cubo: escritorios muy distintos, uno por cara
@@ -323,6 +325,9 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
                                       bocinas y lo arregla donde se corta
   andromeda afinado [on|off|La menor]  Sistema afinado: los avisos y el metrónomo suenan
                                       en la tonalidad de tu canción, de oído o a mano
+  andromeda ambiente [on|off|40|…]    el lugar de tu tema: lluvia, una chimenea, un arroyo…
+  andromeda musica [on|off|40|…]      su música, suave y lenta. Los dos se callan solos
+                                      cuando suena otra cosa
   andromeda escenario [on|off]        Modo Escenario: tu letra en grande, visuales para
                                       el público y nada que interrumpa
   andromeda constelacion [abrir|…]    cada canción guarda sus ventanas, sus cables y tu
@@ -368,6 +373,9 @@ ${B}andromeda${N} — Andromeda Linux image info, updates and channels
                                       speakers and fixes it where it stops
   andromeda tuned [on|off|A minor]    Tuned System: notifications and the metronome in
                                       the key of your song, by ear or by hand
+  andromeda ambience [on|off|40|…]    the place of your theme: rain, a fireplace, a brook…
+  andromeda music [on|off|40|…]       its music, soft and slow. Both go quiet when
+                                      something else plays
   andromeda stage [on|off]            Stage Mode: your lyrics big, visuals for the
                                       audience and nothing to interrupt
   andromeda constellation [open|…]    each song keeps its windows, its cables and your
@@ -403,6 +411,8 @@ agujero | agujero-negro | blackhole | black-hole | anuncios | ads) exec /usr/bin
 estudio | studio) exec /usr/bin/andromeda-estudio "$@" ;;
 suena | no-suena | sound | sonido | porque-no-suena) exec /usr/bin/andromeda-suena "$@" ;;
 afinado | tuned | tono | key) exec /usr/bin/andromeda-afinado "$@" ;;
+ambiente | ambience) exec /usr/bin/andromeda-ambiente ambiente "$@" ;;
+musica | música | music) exec /usr/bin/andromeda-ambiente musica "$@" ;;
 escenario | stage | envivo | en-vivo | live) exec /usr/bin/andromeda-escenario "$@" ;;
 constelacion | constelación | constelaciones | constellation | constellations) exec /usr/bin/andromeda-constelacion "$@" ;;
 cubo | cube) exec /usr/bin/andromeda-cubo "$@" ;;

@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.andromedalinux.Ambiente
+Exec=/usr/bin/andromeda-ambiente servir
+SystemdService=andromeda-ambiente.service

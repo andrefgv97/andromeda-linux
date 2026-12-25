@@ -15,6 +15,7 @@
 #   ANDROMEDA foto NOMBRE           pide un retrato de la pantalla
 #   ANDROMEDA luz                   pide un clic en la luz del Modo Estudio, en la barra
 #   ANDROMEDA tecla NOMBRE          pide un clic en una tecla del rack, que tiene que estar abierto
+#   ANDROMEDA caracol               pide un clic en el caracol del ambiente, en la barra
 #   ANDROMEDA clic X Y              pide un clic ahí
 #   ANDROMEDA pulsa TECLA…          pide que se aprieten esas teclas, una por una
 #   ANDROMEDA memoria mete|saca     pide que se conecte o se quite una memoria USB
@@ -452,6 +453,43 @@ como andromeda tema animacion auto >/dev/null 2>&1
 como andromeda tema fondo galaxia >/dev/null 2>&1
 dato fondos_quejas "$(journalctl -b --no-pager -o cat _UID="${uid}" 2>/dev/null | grep -E 'org\.andromeda\.vivos.*(Error|error|not defined|Cannot|Unable|failed)' | sort -u | head -c 700 | tr '\n' ' ')"
 pkill -u "${quien}" -x dolphin
+
+# ── Ambiente y música: tocan, se callan con otro programa y no dejan nada corriendo ──
+amb() { como andromeda-ambiente "$@" --json 2>/dev/null; }
+# shellcheck disable=SC2329  # las llama espera
+tocando() { [[ "$(como pw-dump | jq -r '[.[] | select(.info.props["node.name"]? == "andromeda-ambiente") | .info.state] | first // "no"' 2>/dev/null)" == running ]]; }
+# shellcheck disable=SC2329
+callado_por() { [[ "$(amb | jq -r '.callado.quien // "nadie"')" == "$1" ]]; }
+# shellcheck disable=SC2329
+sin_ambiente() { ! pgrep -u "${quien}" -f 'andromeda-ambiente servir' >/dev/null; }
+# shellcheck disable=SC2329
+con_ambiente() { ! sin_ambiente; }
+dato ambiente_antes "$(amb | jq -c '[.ambiente.encendido, .musica.encendido]') servicio=$(pgrep -u "${quien}" -fc 'andromeda-ambiente servir')"
+di caracol
+sleep 5
+foto 8m-ambiente
+di caracol
+amb ambiente on >/dev/null
+amb musica on >/dev/null
+dato ambiente_toca "$(espera 25 tocando && echo si || echo no) $(amb | jq -c '[.callado, .error, .ambiente.nombre, .musica.nombre]')"
+sleep 3
+gasta() { awk '{print $14 + $15}' "/proc/$(pgrep -u "${quien}" -f 'andromeda-ambiente servir' | head -n 1)/stat"; }
+desde="$(gasta)"
+sleep 10
+dato ambiente_gasto "$(($(gasta) - desde))"
+como python3 -c 'import array, math, wave
+w = wave.open("/tmp/corto.wav", "wb"); w.setparams((1, 2, 8000, 0, "NONE", ""))
+w.writeframes(array.array("h", (int(9000 * math.sin(i * 0.3456)) for i in range(8000 * 9))).tobytes())'
+en_sesion pw-play -P '{ application.name=Reproductor }' /tmp/corto.wav
+dato ambiente_calla "$(espera 8 callado_por Reproductor && echo si || echo no)"
+dato ambiente_vuelve "$(espera 40 callado_por nadie && echo si || echo no) $(espera 15 tocando && echo si || echo no)"
+# Si se cae, regresa solo; y al apagar los dos, se va.
+pkill -9 -u "${quien}" -f 'andromeda-ambiente servir'
+sleep 1
+dato ambiente_golpe "$(espera 25 con_ambiente && espera 15 tocando && echo si || echo no)"
+amb ambiente off >/dev/null
+amb musica off >/dev/null
+dato ambiente_luego "$(espera 80 sin_ambiente && echo si || echo no) marca=$(como bash -c 'ls ~/.local/state/andromeda/ambiente-encendido 2>/dev/null | wc -l')"
 
 # ── Agujero Negro: el filtro de nombres, con SELinux puesto ──────────────────
 # Aquí no hay internet: un nombre que se deja pasar no llega a ningún lado, y uno tragado «no existe».

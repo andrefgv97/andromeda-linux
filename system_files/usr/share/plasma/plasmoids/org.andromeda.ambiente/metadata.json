@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "Multimedia",
+        "Description": "Rain, a fireplace, a brook… and a slow piece of music for every theme: a nautilus and a music box to turn them on",
+        "Description[es]": "Lluvia, una chimenea, un arroyo… y una pieza lenta para cada tema: un caracol y una cajita de música para encenderlos",
+        "Icon": "andromeda-ambiente",
+        "Id": "org.andromeda.ambiente",
+        "License": "GPL-2.0-or-later",
+        "Name": "Ambience and music",
+        "Name[es]": "Ambiente y música",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

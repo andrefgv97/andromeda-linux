@@ -75,6 +75,7 @@ class Partir(unittest.TestCase):
         os.link(o / "usr/lib/python/m.pyc", o / "usr/lib/python/m.opt-1.pyc")
         (o / "usr/lib/python/huella.pyc").write_bytes(b"\x0f\x0e\r\n" + struct.pack("<III", 1, 111, 222) + b"codigo")
         (o / "usr/share/dibujo.png").write_text("png")
+        (o / "usr/share/lluvia.oga").write_text("cae")
         (o / "usr/share/andromeda/agujero").mkdir(parents=True)
         (o / "usr/share/andromeda/agujero/suave.bin").write_text("huellas")
         (o / "usr/share/enlace.png").symlink_to("dibujo.png")
@@ -104,6 +105,7 @@ class Partir(unittest.TestCase):
         self.assertEqual(self.archivos(partes / "arranque"), {"usr/lib/modules/7.0/initramfs.img"})
         self.assertEqual(self.archivos(partes / "registro"), {"usr/share/rpm/rpmdb.sqlite"})
         self.assertEqual(self.archivos(partes / "arte"), {"usr/share/dibujo.png", "usr/share/enlace.png"})
+        self.assertEqual(self.archivos(partes / "sonidos"), {"usr/share/lluvia.oga"})
         self.assertEqual(self.archivos(partes / "listas"), {"usr/share/andromeda/agujero/suave.bin"})
         self.assertEqual(
             self.archivos(partes / "andromeda"),

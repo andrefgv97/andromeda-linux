@@ -36,7 +36,7 @@ SUBIR_PROGRAMA = 1.0
 
 # Nodos que no son «un programa que suena» aunque lo parezcan.
 IGNORADOS = re.compile(r"^(sd_dummy|speech-dispatcher-dummy|plasmashell|kwin_wayland|xdg-desktop-portal.*|"
-                       + MARCA + r"(?!-prueba).*|andromeda-(semefue|afinador|estudio).*)$", re.IGNORECASE)
+                       + MARCA + r"(?!-prueba).*|andromeda-(semefue|afinador|estudio|ambiente).*)$", re.IGNORECASE)
 CALLADO = "auto_null"                    # la salida de mentira que se pone cuando no hay ninguna
 
 

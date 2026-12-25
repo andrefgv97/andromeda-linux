@@ -1,0 +1,22 @@
+# El ambiente y la música del tema (ver «andromeda ambiente ayuda»).
+# Lo enciende andromeda-ambiente.path al entrar, si dejaste algo encendido, o la barra cuando lo tocas.
+[Unit]
+Description=Ambiente y música del tema
+Documentation=https://github.com/andrefgv97/andromeda-linux
+PartOf=graphical-session.target
+After=graphical-session.target pipewire.service wireplumber.service
+StartLimitIntervalSec=120
+StartLimitBurst=4
+
+[Service]
+Type=dbus
+BusName=org.andromedalinux.Ambiente
+ExecStart=/usr/bin/andromeda-ambiente servir
+Restart=on-failure
+RestartSec=5
+# Solo toca: no puede abrir conexiones de red.
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+SystemCallArchitectures=native
+TimeoutStopSec=8
+Slice=session.slice

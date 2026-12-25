@@ -13,6 +13,8 @@
 #   andromeda-despegue tema TEMA        cósmico, lino…
 #   andromeda-despegue fondo ID      (los de «andromeda tema fondo todos»)
 #   andromeda-despegue animacion on|auto|off
+#   andromeda-despegue ambiente on|off     el lugar del tema: lluvia, una chimenea…
+#   andromeda-despegue musica on|off       y su música
 #   andromeda-despegue phantom on|off
 #   andromeda-despegue agujero on|off
 #   andromeda-despegue navegador       abre el Navegador Phantom
@@ -22,7 +24,7 @@
 set -uo pipefail
 
 # Súbela cuando haya novedades que contar (y escríbelas en Novedades.qml).
-VERSION=3
+VERSION=4
 estado_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/andromeda"
 marca="${estado_dir}/despegue"
 
@@ -143,12 +145,16 @@ estado)
     plasma="$(fondo_plasma)"
     temas="$(/usr/libexec/andromeda-tema lista --json 2>/dev/null || true)"
     [[ -n "${temas}" ]] || temas='{"puesto": null, "temas": []}'
+    suena="$(/usr/bin/andromeda-ambiente --json 2>/dev/null || true)"
+    [[ -n "${suena}" ]] || suena=null
     json --argjson version "${VERSION}" --argjson vista "$(vista)" --arg arquitectura "$(uname -m)" \
         --arg base "${base}" --argjson nvidia "${nvidia}" --arg fondo "$(fondo_actual "${plasma}")" \
         --arg animacion "$(animacion_actual "${plasma}")" --argjson temas "${temas}" \
         --argjson phantom "${phantom}" --argjson agujero "${agujero}" --arg aceleracion "${aceleracion}" \
+        --argjson suena "${suena}" \
         '{version: $version, vista: $vista, arquitectura: $arquitectura, base: $base, nvidia: $nvidia,
-          fondo: $fondo, animacion: $animacion, tema: $temas.puesto, temas: $temas.temas, phantom: $phantom, agujero: $agujero, aceleracion: $aceleracion}'
+          fondo: $fondo, animacion: $animacion, tema: $temas.puesto, temas: $temas.temas, phantom: $phantom, agujero: $agujero, aceleracion: $aceleracion,
+          suena: $suena}'
     ;;
 visto)
     mkdir -p "${estado_dir}"
@@ -234,6 +240,18 @@ animacion)
     *) json --arg error "$(t 'Valor desconocido.' 'Unknown value.')" '{error: $error}' ;;
     esac
     ;;
+ambiente | musica)
+    case "${2:-}" in
+    on | off)
+        if suena="$(/usr/bin/andromeda-ambiente "$1" "$2" --json 2>/dev/null)" && [[ -n "${suena}" ]]; then
+            json --argjson s "${suena}" '{suena: $s}'
+        else
+            json --arg error "$(t 'No pude encender el sonido.' 'Could not turn the sound on.')" '{error: $error}'
+        fi
+        ;;
+    *) json --arg error "$(t 'Valor desconocido.' 'Unknown value.')" '{error: $error}' ;;
+    esac
+    ;;
 phantom)
     case "${2:-}" in
     on | off)
@@ -262,7 +280,7 @@ navegador)
     json '{abierto: true}'
     ;;
 *)
-    echo "Uso: andromeda-despegue inicio|abrir|estado|visto|apps|instalar ID|waydroid|tema T|fondo F|animacion A|phantom on|off|agujero on|off|navegador" >&2
+    echo "Uso: andromeda-despegue inicio|abrir|estado|visto|apps|instalar ID|waydroid|tema T|fondo F|animacion A|ambiente on|off|musica on|off|phantom on|off|agujero on|off|navegador" >&2
     exit 2
     ;;
 esac

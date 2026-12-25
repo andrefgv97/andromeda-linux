@@ -27,7 +27,7 @@ from pathlib import Path
 
 from gi.repository import GLib
 
-from . import comun, suena
+from . import comun, grafo_vivo, suena
 
 VENTANILLA = "/run/andromeda-cerrojos/ventanilla"
 MARCA_PHANTOM = "/run/andromeda-phantom/activo"
@@ -94,14 +94,14 @@ class Microfono:
     def __init__(self, al_cambiar):
         self.al_cambiar = al_cambiar
         self.cerrado = False
-        self.mira, self.vigia, self.pronto = None, 0, 0
+        self.vivo = grafo_vivo.GrafoVivo(self.repasar, 400)
 
     def poner(self, cerrado):
         if cerrado and not self.cerrado:
             callar_todos()
-            self.vigilar()
+            self.vivo.abrir()
         elif self.cerrado and not cerrado:
-            self.dejar()
+            self.vivo.cerrar()
             devolver_voz()
         self.cerrado = cerrado
 
@@ -110,39 +110,10 @@ class Microfono:
         """Como está de verdad. Sin ningún micrófono, nadie puede oír."""
         return all(n.mudo for n in microfonos())
 
-    def vigilar(self):
-        try:
-            self.mira = subprocess.Popen(["pw-dump", "--monitor"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        except OSError:
-            return
-        self.vigia = GLib.io_add_watch(self.mira.stdout.fileno(), GLib.IO_IN | GLib.IO_HUP, self.algo_paso)
-
-    def algo_paso(self, fd, condicion):
-        if condicion & GLib.IO_IN and os.read(fd, 1 << 20):
-            if not self.pronto:
-                self.pronto = GLib.timeout_add(400, self.repasar)
-            return True
-        self.vigia = 0                    # PipeWire se reinició: al rato se le vuelve a preguntar
-        GLib.timeout_add_seconds(3, lambda: self.cerrado and (self.dejar(), self.vigilar(), self.repasar()) and False)
-        return False
-
     def repasar(self):
-        self.pronto = 0
         if self.cerrado:
             callar_todos()
             self.al_cambiar()
-        return False
-
-    def dejar(self):
-        for fuente in (self.vigia, self.pronto):
-            if fuente:
-                GLib.source_remove(fuente)
-        self.vigia = self.pronto = 0
-        if self.mira:
-            self.mira.kill()
-            self.mira.wait()
-            self.mira.stdout.close()
-            self.mira = None
 
 
 # ── Lo que maneja el sistema ─────────────────────────────────────────────────

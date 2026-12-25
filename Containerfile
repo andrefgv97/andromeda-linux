@@ -70,6 +70,7 @@ COPY --from=construida /partes/arranque/ /
 COPY --from=construida /partes/programas/ /
 COPY --from=construida /partes/registro/ /
 COPY --from=construida /partes/arte/ /
+COPY --from=construida /partes/sonidos/ /
 COPY --from=construida /partes/listas/ /
 COPY --from=construida /partes/andromeda/ /
 

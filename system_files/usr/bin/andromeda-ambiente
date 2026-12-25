@@ -1,0 +1,137 @@
+#!/usr/bin/python3
+"""El ambiente y la música de tu tema: lluvia, una chimenea, un arroyo… y una pieza lenta que nunca se repite igual.
+
+Los dos se encienden, se apagan y se regulan por separado. Se callan solos cuando suena otra cosa, cuando usas el
+micrófono, en el Modo Estudio y en el escenario; al rato de volver el silencio, regresan. Todo lo hizo Andromeda: no
+hay grabaciones de nadie.
+
+    andromeda ambiente                 cómo está
+    andromeda ambiente on | off        encender o apagar el ambiente
+    andromeda ambiente 40              su volumen, de 0 a 100
+    andromeda ambiente de lino         el de ese tema, tengas el que tengas («de tema»: el del tema puesto)
+    andromeda musica on | off | 40 | de papel     lo mismo, con la música
+    andromeda ambiente seguir Firefox  que no se calle por ese programa («callarse Firefox»: que sí)
+
+Opciones: --json.
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import ambiente, comun, suena, temas  # noqa: E402
+from andromeda.comun import Color, fila, t  # noqa: E402
+
+
+def llamar(metodo, *argumentos):
+    """Le pide algo al servicio (D-Bus lo despierta). Contesta su estado, o None si no hay sesión."""
+    try:
+        hecho = subprocess.run(["busctl", "--user", "--json=short", "--timeout=15", "call", ambiente.NOMBRE_BUS, ambiente.OBJETO, ambiente.NOMBRE_BUS, metodo,
+                                *(["s", *argumentos] if argumentos else [])], capture_output=True, text=True, timeout=20, check=False)
+        return json.loads(json.loads(hecho.stdout)["data"][0]) if hecho.returncode == 0 else None
+    except (OSError, ValueError, KeyError, IndexError, subprocess.TimeoutExpired):
+        return None
+
+
+def en_papel():
+    """El estado sin el servicio: lo que dice el archivo."""
+    puesto = temas.puesto() or temas.DE_FABRICA
+    datos = ambiente.ajustes()
+    for cual in ambiente.CUALES:
+        tema = datos[cual]["de"] or puesto
+        datos[cual].update(tema=tema, nombre=ambiente.nombre(cual, tema), lista=ambiente.lista(cual))
+    return {**datos, "tema": puesto, "callado": None, "error": ""}
+
+
+def mirar():
+    # Apagado no hace falta despertar a nadie para decirlo.
+    return (llamar("Estado") if ambiente.ruta_marca().exists() else None) or en_papel()
+
+
+def pedir(cambios):
+    estado = llamar("Cambiar", json.dumps(cambios))
+    if estado is None:
+        ambiente.guardar(ambiente.cambiar(ambiente.ajustes(), cambios))
+        estado = en_papel()
+    return estado
+
+
+def decir(d):
+    comun.titulo(t("Ambiente y música", "Ambience and music"), t("de tu tema", "of your theme"))
+    print()
+    for cual, titulo in (("ambiente", t("Ambiente", "Ambience")), ("musica", t("Música", "Music"))):
+        suyo = d[cual]
+        if suyo["encendido"]:
+            fila(titulo, f"{Color.violeta}{Color.negrita}{suyo['nombre']}{Color.fin}  {suyo['volumen']} %" + (f"  {Color.tenue}{t('siempre este', 'always this one')}{Color.fin}" if suyo["de"] else ""))
+        else:
+            fila(titulo, f"{t('apagado' if cual == 'ambiente' else 'apagada', 'off')}  {Color.tenue}{suyo['nombre']}{Color.fin}")
+    if d["callado"]:
+        fila(t("Ahora", "Now"), f"{Color.amarillo}{d['callado']['dice']}{Color.fin}")
+    if d["ignorar"]:
+        fila(t("No se calla por", "Keeps on over"), ", ".join(d["ignorar"]))
+    print(f"\n  {Color.tenue}{t('andromeda ambiente on · andromeda musica on · andromeda musica 40', 'andromeda ambience on · andromeda music on · andromeda music 40')}{Color.fin}\n")
+
+
+def un_tema(palabras):
+    pedido = " ".join(palabras)
+    if pedido.lower() in ("", "tema", "theme", "mi tema", "my theme", "siempre", "auto"):
+        return ""
+    tema = temas.buscar(pedido)
+    if not tema or tema["id"] not in ambiente.temas():
+        comun.salir(f"No conozco el tema «{pedido}». Están: {', '.join(ambiente.temas())}.", f"I do not know the theme “{pedido}”. There are: {', '.join(ambiente.temas())}.", 2)
+    return tema["id"]
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--json"]
+    en_json = "--json" in sys.argv[1:]
+    cual = "ambiente"
+    if args and args[0].lower() in ("ambiente", "ambience", "musica", "música", "music"):
+        cual = "musica" if args.pop(0).lower().startswith(("mus", "mús")) else "ambiente"
+    orden, *resto = args or ["estado"]
+    orden = orden.lower()
+    if orden == "servir":
+        from andromeda import ambiente_servicio
+        return ambiente_servicio.servir()
+    if orden in ("ayuda", "help", "-h", "--help"):
+        print(__doc__.split("SPDX-")[0].rstrip())
+        return 0
+    if orden in ("estado", "status"):
+        estado = mirar()
+    elif orden in ("on", "encender", "si", "sí"):
+        estado = pedir({cual: {"encendido": True}})
+    elif orden in ("off", "apagar", "no"):
+        estado = pedir({cual: {"encendido": False}})
+    elif orden in ("alternar", "toggle"):
+        estado = pedir({cual: {"encendido": not mirar()[cual]["encendido"]}})
+    elif orden in ("callar", "silencio", "silence"):
+        estado = pedir({c: {"encendido": False} for c in ambiente.CUALES})
+    elif orden.rstrip("%").isdigit():
+        estado = pedir({cual: {"volumen": int(orden.rstrip("%"))}})
+    elif orden in ("volumen", "volume") and resto and resto[0].rstrip("%").isdigit():
+        estado = pedir({cual: {"volumen": int(resto[0].rstrip("%"))}})
+    elif orden in ("de", "from"):
+        estado = pedir({cual: {"de": un_tema(resto)}})
+    elif orden in ("seguir", "keep", "callarse", "quiet") and resto:
+        programa = suena.clave_de(" ".join(resto))
+        ignorar = set(ambiente.ajustes()["ignorar"])
+        (ignorar.add if orden in ("seguir", "keep") else ignorar.discard)(programa)
+        estado = pedir({"ignorar": sorted(ignorar)})
+    else:
+        print(__doc__.split("SPDX-")[0].rstrip(), file=sys.stderr)
+        return 2
+    if en_json:
+        print(json.dumps(estado, ensure_ascii=False))
+    else:
+        decir(estado)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
