@@ -91,13 +91,39 @@ class Partituras(unittest.TestCase):
             pieza = ambiente.leer(tema)["musica"]
             toca, antes, usadas = ambiente.toca(pieza, np.random.default_rng(3)), 0.0, set()
             for _ in range(1500):
-                cuando, nota, volumen, lugar = next(toca)
+                cuando, nota, volumen, lugar, _ = next(toca)
                 self.assertGreaterEqual(cuando, antes - 1e-6, tema)
                 self.assertLess(cuando - antes, 36, f"{tema}: un hueco demasiado largo")
                 self.assertTrue(0 <= nota < len(pieza["archivos"]) and abs(lugar) <= 1 and -60 < volumen < 24, tema)
                 antes = max(antes, cuando)
                 usadas.add(nota)
             self.assertGreater(len(usadas), 8, f"{tema}: siempre las mismas notas")
+
+    def test_cada_nota_dice_con_que_mano_se_toca(self):
+        for tema in ambiente.temas():
+            pieza = ambiente.leer(tema)["musica"]
+            self.assertEqual(len(pieza["manos"]), len(pieza["archivos"]), tema)
+            for archivo, mano in zip(pieza["archivos"], pieza["manos"], strict=True):
+                if mano is None:
+                    self.assertIn("/colchon-", archivo, "solo un colchón se queda sin quien lo apague")
+                else:
+                    tono, quien, cerca, tarda, _ = mano
+                    self.assertTrue(archivo.endswith(f"-{tono}.oga") and quien and cerca >= 0 and 0.1 <= tarda <= 2, archivo)
+
+    def test_quien_toca_tambien_apaga(self):
+        """Dos notas de junto, en las mismas manos, nunca se quedan sonando una encima de la otra: un mi y un fa raspan."""
+        for tema in ambiente.temas():
+            concierto = ambiente.Concierto(ambiente.leer(tema), CARPETA, np.random.default_rng(8))
+            apagadas = 0
+            for _ in range(240):
+                concierto.suena(TASA, True)
+                suenan = [n for n in concierto.notas if n.mano]
+                apagadas += sum(n.dedo is not None for n in suenan)
+                for vieja in suenan:
+                    for nueva in suenan:
+                        if vieja.mano[1] == nueva.mano[1] and abs(vieja.mano[0] - nueva.mano[0]) <= nueva.mano[2] and vieja.edad - nueva.edad > TASA // 4:
+                            self.assertIsNotNone(vieja.dedo, f"{tema}: {vieja.mano} debajo de {nueva.mano}")
+            self.assertGreater(apagadas, 0, tema)
 
     def test_nunca_es_igual_salvo_con_la_misma_semilla(self):
         pieza = ambiente.leer("papel")["musica"]
@@ -123,6 +149,28 @@ class LaMezcla(unittest.TestCase):
                 y = self.rato(mezcla, 40)[TASA * 8:]
                 self.assertLess(float(abs(y).max()), 0.99, f"{tema}: {cual}")
                 self.assertTrue(entre[0] < fuerza(y) < entre[1], f"{tema}: {cual} a {fuerza(y):.1f} dB")
+
+    def test_el_dedo_apaga_sin_cortar(self):
+        ruta = CARPETA / ambiente.leer("papel")["musica"]["archivos"][0]
+        y = []
+        for apaga in (False, True):
+            nota, trozos = ambiente.Nota(ruta, 0, espera=700), []
+            for i in range(30):
+                if apaga and i == 10:
+                    nota.apaga(1234, 0.4)
+                    nota.apaga(0, 0.01)                      # ya se iba: el segundo dedo no cambia nada
+                trozos.append(np.zeros((BLOQUE, 2), np.float32))
+                if not nota.suena(trozos[-1]):
+                    break
+            y.append(np.vstack(trozos))
+        entera, apagada = y
+        desde, hasta = 10 * BLOQUE + 1234, 10 * BLOQUE + 1234 + int(0.4 * TASA)
+        self.assertFalse(entera[:700].any())
+        self.assertTrue(np.array_equal(entera[:desde], apagada[:desde]))
+        self.assertFalse(apagada[hasta:].any())
+        self.assertLess(len(apagada), len(entera), "ya callada, se suelta")
+        medio = slice(desde + int(0.19 * TASA), desde + int(0.21 * TASA))
+        self.assertAlmostEqual(fuerza(apagada[medio]) - fuerza(entera[medio]), -6, delta=0.6)
 
     def test_encender_y_apagar_van_caminando(self):
         mezcla = ambiente.Mezcla(CARPETA, 2, lambda: True)

@@ -303,21 +303,37 @@ class Rampa:
 
 # ── Lo que suena ─────────────────────────────────────────────────────────────
 class Nota:
-    """Algo que suena una vez y se acaba."""
+    """Algo que suena una vez y se acaba, solo o porque quien lo toca lo apaga."""
 
-    def __init__(self, ruta, volumen, lugar=0.0, espera=0):
+    def __init__(self, ruta, volumen, lugar=0.0, espera=0, mano=None, acorde=0):
         self.archivo = Archivo(ruta)
-        self.espera = espera
+        self.espera, self.edad, self.mano, self.acorde = espera, -espera, mano, acorde
+        self.dedo, self.falta = None, 0
         g = dB(volumen)
         self.g = np.array([g * min(1, 1 - lugar), g * min(1, 1 + lugar)], np.float32)
 
+    def apaga(self, en, tarda):
+        """De aquí a «en» cuadros, el dedo la calla en «tarda» segundos."""
+        if self.dedo is None:
+            self.dedo, self.falta = Rampa(1), en
+            self.dedo.hacia(0, tarda)
+
     def suena(self, y):
         n = len(y)
+        self.edad += n
         if self.espera >= n:
             self.espera -= n
             return True
-        y[self.espera:] += self.archivo.lee(n - self.espera) * self.g
+        x = self.archivo.lee(n - self.espera) * self.g
+        if self.dedo is not None:
+            i = min(n, self.falta)
+            self.falta -= i
+            if i < n:
+                x[i - self.espera:] *= self.dedo.bloque(n - i)
+        y[self.espera:] += x
         self.espera = 0
+        if self.dedo is not None and self.dedo.nada:
+            self.archivo.cierra()
         return not self.archivo.acabado
 
 
@@ -400,7 +416,7 @@ def _fuerza(v):
 
 
 def toca(pieza, rng):
-    """La pieza, sin fin. Va soltando (segundo, archivo, dB, lugar), en orden.
+    """La pieza, sin fin. Va soltando (segundo, archivo, dB, lugar, en qué acorde va), en orden.
 
     Cada acorde trae escrito qué puede tocar cada voz: el bajo y el colchón son una sola nota larga; el arpegio y el
     acorde, varias que se reparten según una figura; quien canta escoge una frase y la dice con las notas que ese
@@ -408,7 +424,7 @@ def toca(pieza, rng):
     """
     hora = rng.uniform(1.0, 3.5)
     acordes, vueltas, ultima = pieza["acordes"], pieza["vueltas"], None
-    cual = 0
+    cual = van = 0
     while True:
         voces = vueltas[cual % len(vueltas)]
         cual += 1 if rng.random() < 0.8 else 2
@@ -451,8 +467,9 @@ def toca(pieza, rng):
                         if rng.random() < 0.94:
                             pon(pulso, suyas[min(max(nota + corre, 0), len(suyas) - 1)], fuerza, lado)
             for cuando, archivo, volumen, lugar in sorted(notas):
-                yield hora + min(cuando, pieza["compas"] * p * 0.999), archivo, volumen, lugar
+                yield hora + min(cuando, pieza["compas"] * p * 0.999), archivo, volumen, lugar, van
             hora += pieza["compas"] * p
+            van += 1
         hora += rng.uniform(*pieza["descanso"])
 
 
@@ -502,17 +519,30 @@ class Concierto:
         self.carpeta, self.ahora = carpeta, 0
         self.g = dB(datos["db_musica"])
         self.camas = [Cama(c, carpeta, rng) for c in datos["camas"] if c.get("con") == "musica"]      # la aguja sobre el disco
-        self.archivos = datos["musica"]["archivos"]
+        self.archivos, self.manos = datos["musica"]["archivos"], datos["musica"]["manos"]
         self.pieza, self.notas = toca(datos["musica"], rng), []
         self.sigue = next(self.pieza)
+
+    def levanta(self, nueva):
+        """Quien toca también apaga. El dedo que va a la nota de junto levanta la que venía sonando: si no, un mi se queda
+        debajo de su fa y los dos raspan. El bajo canta una a la vez, y el que lleva pedal lo cambia con cada acorde."""
+        if nueva.mano is None:
+            return
+        tono, quien, cerca, tarda, pedal = nueva.mano
+        for nota in self.notas:
+            if nota.mano and nota.mano[1] == quien and nota.edad - nueva.edad > TASA // 4 \
+                    and (abs(nota.mano[0] - tono) <= cerca or (pedal and nota.acorde != nueva.acorde)):
+                nota.apaga(nueva.espera, tarda)
 
     def suena(self, n, de_dia):
         y = np.zeros((n, 2), np.float32)
         for cama in self.camas:
             cama.suena(y, de_dia)
         while self.sigue[0] * TASA < self.ahora + n:
-            cuando, archivo, volumen, lugar = self.sigue
-            self.notas.append(Nota(self.carpeta / self.archivos[archivo], volumen, lugar, max(0, int(cuando * TASA) - self.ahora)))
+            cuando, archivo, volumen, lugar, acorde = self.sigue
+            nota = Nota(self.carpeta / self.archivos[archivo], volumen, lugar, max(0, int(cuando * TASA) - self.ahora), self.manos[archivo], acorde)
+            self.levanta(nota)
+            self.notas.append(nota)
             self.sigue = next(self.pieza)
         self.notas = [nota for nota in self.notas if nota.suena(y)]
         self.ahora += n

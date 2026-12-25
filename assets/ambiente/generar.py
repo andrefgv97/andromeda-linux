@@ -33,7 +33,7 @@ import ambientes  # noqa: E402
 import instrumentos  # noqa: E402
 from andromeda import ambiente as quien  # noqa: E402
 from materia import SR, amansa, cuarto, db, doma, en_linea, sonoridad  # noqa: E402
-from partituras import PIEZAS  # noqa: E402
+from partituras import MANO, PEDAL, PIEZAS  # noqa: E402
 
 NORMAL = -30.0                                    # LUFS: lo normal de una cama, un suceso o una nota
 FUERTE = {"ambiente": -26.0, "musica": -22.0}     # con su volumen al tope
@@ -176,10 +176,18 @@ def melodia(i):
     return salida
 
 
+def mano(voz, clave, instrumento):
+    """Quién toca esa nota y cómo la apaga: [qué nota, quién, a qué distancia apaga, en cuántos segundos, si lleva pedal]."""
+    if voz == "colchon":
+        return None                                    # a un colchón nadie lo apaga: se va solo, encima del que sigue
+    cerca, tarda = MANO[instrumento]
+    return [clave, "bajo", 127, tarda, 0] if voz == "bajo" else [clave, instrumento, cerca, tarda, int(instrumento in PEDAL)]
+
+
 def partitura(tema, camas, sucesos, notas):
     """Lo que lee el sistema: la pieza, ya con sus archivos en vez de sus notas."""
     pieza, musica = PIEZAS[tema], PIEZAS[tema]["musica"]
-    archivos, numero = [], {}
+    archivos, manos, numero = [], [], {}
 
     def de(voz, clave):
         """[número de archivo, dB] de una nota en esa voz."""
@@ -189,6 +197,7 @@ def partitura(tema, camas, sucesos, notas):
         if ruta not in numero:
             numero[ruta] = len(archivos)
             archivos.append(ruta)
+            manos.append(mano(voz, clave, instrumento))
         return [numero[ruta], round(g + volumen, 2)]
 
     acordes = []
@@ -212,7 +221,7 @@ def partitura(tema, camas, sucesos, notas):
         "lugar": pieza["lugar"], "nombre": pieza["nombre"], "db_ambiente": 0.0, "db_musica": 0.0,
         "camas": [{**camas[c["cama"]], **{k: c[k] for k in ("salta", "cuando", "con") if k in c}, "db": round(camas[c["cama"]]["db"] + c["db"], 2)} for c in pieza["camas"]],
         "sucesos": [{"archivos": sucesos[x["que"]][: x["cuantos"]], **{k: x[k] for k in ("cada", "db", "cuando") if k in x}} for x in pieza["sucesos"]],
-        "musica": {**suya, "acordes": acordes, "archivos": archivos},
+        "musica": {**suya, "acordes": acordes, "archivos": archivos, "manos": manos},
     }
 
 

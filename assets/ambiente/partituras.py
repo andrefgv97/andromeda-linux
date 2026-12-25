@@ -35,6 +35,15 @@ CORTAS = [
     [(3, 5, .6)],
 ]
 
+# Quien toca también apaga. Al pisar una nota, el dedo levanta la que venía sonando a esta distancia o menos (en
+# semitonos; con 0, solo ella misma) y tarda esto en irse. El que hace el bajo canta una sola a la vez, y los de PEDAL lo
+# cambian con cada acorde: al tocar en el nuevo, se va todo lo del anterior.
+MANO = {
+    "piano": (2, .35), "guitarra": (2, .25), "arpa": (1, .5), "salterio": (1, .5), "celesta": (1, .5), "vibrafono": (1, .6), "rhodes": (0, .4),
+    "cajita": (1, .6), "campana": (1, .9), "copa": (1, .9), "titilan": (1, .6), "grave": (1, 1.6), "cuerdas": (1, 1.6),
+}
+PEDAL = {"rhodes", "vibrafono"}
+
 PIEZAS = {
     "cosmico": {
         "lugar": {"es": "Espacio abierto", "en": "Open space"},
