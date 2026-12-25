@@ -1,7 +1,7 @@
 /*
     Estación 2, «Tu look»: el tema (cada uno cambia ventanas, barra, dock, letra, fondo, carpetas
-    y sonidos) y, en Andromeda cósmico, qué fondo lleva y cuánto se mueve. Todo se aplica al
-    momento, con «andromeda tema».
+    y sonidos), cuál de sus tres fondos lleva, cuánto se mueve y si suenan su ambiente y su música.
+    Todo se aplica al momento.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -22,6 +22,8 @@ Item {
     readonly property string animacion: estado.animacion || "auto"
     readonly property bool sinTarjeta: estado.aceleracion === "no"
     readonly property string lengua: Estilo.espanol ? "es" : "en"
+    // En una pantalla chica (1366 × 768) las explicaciones le dejan su lugar a las fotos de los temas.
+    readonly property bool apretado: height < 440
     // El que se está poniendo: Plasma tarda uno o dos segundos en vestirse.
     property string poniendo: ""
 
@@ -54,13 +56,14 @@ Item {
     }
 
     ColumnLayout {
-        anchors.fill: parent
-        spacing: 14
+        // Lo que sobra al final también gasta un espacio: ese cae fuera.
+        anchors { fill: parent; bottomMargin: -spacing }
+        spacing: paso.apretado ? 11 : 14
 
         Encabezado {
             Layout.fillWidth: true
             titulo: Estilo.t("Tu look", "Your look")
-            detalle: Estilo.t("Cada tema cambia ventanas, barra, letra, fondo, carpetas y sonidos. Cámbialo cuando quieras.",
+            detalle: paso.apretado ? "" : Estilo.t("Cada tema cambia ventanas, barra, letra, fondo, carpetas y sonidos. Cámbialo cuando quieras.",
                               "Each theme changes windows, bar, fonts, wallpaper, folders and sounds. Switch whenever you like.")
         }
 
@@ -86,6 +89,7 @@ Item {
                     readonly property bool elegido: paso.tema === modelData.id
                     readonly property bool espera: paso.poniendo === modelData.id
                     readonly property var letra: Estilo.vestidos[modelData.id] || ({})
+                    readonly property bool chica: height < 190
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 10
@@ -98,7 +102,7 @@ Item {
                     Rectangle {
                         id: vista
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 7 }
-                        height: Math.min(width * 9 / 16, opcion.height - (opcion.height < 190 ? 40 : 62))
+                        height: Math.min(width * 9 / 16, opcion.height - (opcion.chica ? 35 : 62))
                         color: "#120E2E"
                         clip: true
 
@@ -152,26 +156,24 @@ Item {
                     }
 
                     Column {
-                        anchors { left: parent.left; right: parent.right; top: vista.bottom; leftMargin: 12; rightMargin: 12; topMargin: 7 }
+                        anchors { left: parent.left; right: parent.right; top: vista.bottom; leftMargin: 12; rightMargin: 12; topMargin: opcion.chica ? 4 : 7 }
                         spacing: 2
 
                         Text {
                             width: parent.width
-                            text: opcion.modelData.nombre[paso.lengua]
+                            // En una tarjeta chica no cabe el apellido: «Andromeda cósmico» es «Cósmico».
+                            text: opcion.chica ? opcion.modelData.nombre[paso.lengua].replace(/^Andromeda (.)/, (todo, letra) => letra.toUpperCase())
+                                               : opcion.modelData.nombre[paso.lengua]
                             color: Estilo.texto
                             font.family: opcion.modelData.letras.titulos
                             font.weight: opcion.letra.pesoTitulos || Font.Normal
-                            font.pixelSize: opcion.modelData.letras.titulos === "Syncopate" ? 12 : Math.round(15 * (opcion.letra.talla || 1))
-                            // Un nombre largo pasa a otro renglón donde no va la descripción.
-                            wrapMode: Text.WordWrap
-                            maximumLineCount: opcion.height >= 190 ? 1 : 2
-                            lineHeight: 0.96
+                            font.pixelSize: opcion.modelData.letras.titulos === "Syncopate" ? 12 : Math.round((opcion.chica ? 14 : 15) * (opcion.letra.talla || 1))
                             elide: Text.ElideRight
                         }
 
                         Text {
                             width: parent.width
-                            visible: opcion.height >= 190
+                            visible: !opcion.chica
                             text: opcion.modelData.descripcion[paso.lengua]
                             color: Estilo.textoSuave
                             font.family: Estilo.letra
@@ -221,6 +223,7 @@ Item {
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredWidth: 10
+                    implicitHeight: paso.apretado ? 48 : 58
                     nombre: modelData.nombre[paso.lengua]
                     vista: modelData.vista
                     elegida: paso.fondo === modelData.id
@@ -261,6 +264,8 @@ Item {
             Text {
                 Layout.fillWidth: true
                 Layout.leftMargin: 6
+                opacity: paso.apretado ? 0 : 1
+                Layout.maximumHeight: paso.apretado ? 1 : Number.POSITIVE_INFINITY
                 text: paso.sinTarjeta
                     ? Estilo.t("Este equipo dibuja sin tarjeta gráfica: en «Automático» verás la foto. Con «Siempre» se mueve, y el procesador trabaja más.",
                                "This computer draws without a graphics card: on “Automatic” you'll see a still. “Always” makes it move, and the processor works harder.")
@@ -270,6 +275,42 @@ Item {
                 font.family: Estilo.letra
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap
+            }
+        }
+
+        // Lo que suena con el tema: viene apagado.
+        RowLayout {
+            Layout.fillWidth: true
+            visible: lugar.nombre !== "" || pieza.nombre !== ""
+            spacing: 10
+
+            Text {
+                Layout.preferredWidth: 72
+                text: Estilo.t("Suena", "Sound")
+                color: Estilo.texto
+                font.family: Estilo.letra
+                font.pixelSize: 14
+                font.weight: Font.DemiBold
+            }
+
+            Suena {
+                id: lugar
+                Layout.fillWidth: true
+                Layout.preferredWidth: 10
+                cual: "ambiente"
+                tema: paso.tema
+                despegue: paso.despegue
+            }
+
+            Item { implicitWidth: 18 }
+
+            Suena {
+                id: pieza
+                Layout.fillWidth: true
+                Layout.preferredWidth: 10
+                cual: "musica"
+                tema: paso.tema
+                despegue: paso.despegue
             }
         }
 

@@ -5,13 +5,14 @@
 # ya tenían el tema (1: sonando ahora, metrónomo y medidores del sistema; 2: afinador,
 # grabadora de ideas y cielo de esta noche; 3: la luz del Modo Estudio, en la barra después
 # de la bandeja; 4: el botón «Actualizar ahora», a su lado; 5: el Cubo, después del menú de
-# Andromeda). Un widget que la persona quitó no vuelve con la versión siguiente.
+# Andromeda; 6: el ambiente y la música, después de la bandeja). Un widget que la persona
+# quitó no vuelve con la versión siguiente.
 # Y los fondos de antes de que hubiera galería (1) pasan a ser los mismos, ya en ella.
 # Se vuelve a aplicar con: andromeda tema aplicar   (que llama a este guion con --forzar)
 set -uo pipefail
 
 VERSION_TEMA=3
-VERSION_WIDGETS=5
+VERSION_WIDGETS=6
 VERSION_FONDOS=1
 LNF=org.andromeda.cosmico.desktop
 
@@ -49,7 +50,7 @@ done
 
 # Agrega a la pantalla principal los widgets de Andromeda de las versiones que la
 # cuenta todavía no recibió, en el mismo acomodo que el diseño del tema (contents/layouts
-# del tema global) y solo si caben sobre el dock. La luz del Modo Estudio y «Actualizar
+# del tema global) y solo si caben sobre el dock. El ambiente, la luz del Modo Estudio y «Actualizar
 # ahora» van en la barra que tenga la bandeja del sistema, justo después, y el Cubo, en la que
 # tenga el menú. No toca nada más.
 widgets() {
@@ -107,6 +108,7 @@ var enLaBarra = function (tipo, vecinos) {
 if (desde < 3) enLaBarra("org.andromeda.estudio", ["org.kde.plasma.systemtray"]);
 if (desde < 4) enLaBarra("org.andromeda.actualizar", ["org.andromeda.estudio", "org.kde.plasma.systemtray"]);
 if (desde < 5 && knownWidgetTypes.indexOf("org.andromeda.cubo") >= 0) enLaBarra("org.andromeda.cubo", ["org.kde.plasma.kickoff", "org.kde.plasma.kicker", "org.kde.plasma.kickerdash"]);
+if (desde < 6) enLaBarra("org.andromeda.ambiente", ["org.kde.plasma.systemtray"]);
 JS
 )"
     busctl --user --no-pager call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell \

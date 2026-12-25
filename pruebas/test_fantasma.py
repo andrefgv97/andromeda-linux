@@ -21,16 +21,17 @@ CARA = RAIZ / "usr/share/andromeda/caras/fantasma"
 PW_DUMP = '''#!/usr/bin/env python3
 import json, os, sys, time
 ruta = os.environ["FINGIDO"] + "/micros"
-if "--monitor" in sys.argv:
-    antes = None
-    while True:
-        ahora = open(ruta).read()
-        if ahora != antes: print("[]", flush=True)
-        antes = ahora; time.sleep(.05)
-nodos = [{"id": int(i), "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Source", "node.name": n, "device.id": 1}, "params": {"Props": [{"mute": m == "si", "channelVolumes": [1.0]}]}}}
-         for i, n, m in (r.split() for r in open(ruta) if r.strip())]
-nodos.append({"id": 9, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Source", "node.name": "inventado.por.un.programa"}, "params": {"Props": [{"mute": False}]}}})
-print(json.dumps(nodos))
+def cuenta(texto):
+    nodos = [{"id": int(i), "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Source", "node.name": n, "device.id": 1}, "params": {"Props": [{"mute": m == "si", "channelVolumes": [1.0]}]}}}
+             for i, n, m in (r.split() for r in texto.splitlines() if r.strip())]
+    nodos.append({"id": 9, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Source", "node.name": "inventado.por.un.programa"}, "params": {"Props": [{"mute": False}]}}})
+    print(json.dumps(nodos), flush=True)
+antes = None
+while True:
+    ahora = open(ruta).read()
+    if ahora != antes: cuenta(ahora)
+    if "--monitor" not in sys.argv: break
+    antes = ahora; time.sleep(.05)
 '''
 WPCTL = '''#!/usr/bin/env python3
 import os, sys

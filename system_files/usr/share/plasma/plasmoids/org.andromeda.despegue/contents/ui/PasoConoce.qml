@@ -43,10 +43,10 @@ Item {
         },
         {
             tipo: "imagen",
-            imagen: "file:///usr/share/wallpapers/AndromedaCosmico/contents/screenshot.png",
-            titulo: Estilo.t("Escritorio cósmico", "Cosmic desktop"),
-            texto: Estilo.t("La galaxia gira en tu fondo y descansa con juegos o batería baja.",
-                            "The galaxy spins on your desktop and rests for games or low battery.")
+            imagen: "file:///usr/share/plasma/plasmoids/org.andromeda.ambiente/contents/images/vista.jpg",
+            titulo: Estilo.t("Ambiente y música", "Ambience and music"),
+            texto: Estilo.t("El caracol y la cajita de la barra: lluvia, una chimenea… y una pieza lenta por tema.",
+                            "The shell and the music box on the bar: rain, a fireplace… and a slow piece per theme.")
         },
         {
             tipo: "phantom",

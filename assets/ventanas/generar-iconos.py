@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Íconos de Agujero Negro, Ecos, Cabinas, Cuarentena, el Modo Estudio, ¿Por qué no suena?, el Sistema afinado,
-el Modo Escenario, Actualizar ahora y Constelaciones.
+el Modo Escenario, Actualizar ahora, Constelaciones y el ambiente.
 
 Como el emblema y los demás: solo degradados, elipses y trazos (sin filtros ni clipPath),
 para que el renderizador SVG de Qt los dibuje igual que un navegador.
@@ -260,6 +260,71 @@ def constelaciones():
           cuantas=0)
 
 
+def ambiente():
+    """Medio nautilo con la luz entrando por la boca: las mismas curvas que el de la vitrina (assets/ambiente/modelos)."""
+    crece, boca, sala, paso, camaras = math.log(3) / math.tau, math.radians(28), math.radians(122), math.radians(36), 13
+    # Al centro lo que se ve, no el origen de la espiral.
+    ex, ey, grande = 212, 212, 230
+
+    def ro(a):
+        return grande * math.exp(crece * (a - boca))
+
+    def punto(r, a):
+        return f"{n(ex + r * math.cos(a))} {n(ey - r * math.sin(a))}"
+
+    def adentro(a):
+        return ro(a - math.tau)
+
+    def tabique(a, pasos=9):
+        """De la pared de adentro a la de afuera, hundido hacia el fondo."""
+        fila = []
+        for i in range(pasos):
+            u = 2 * i / (pasos - 1) - 1
+            b = a - 0.60 * paso * (1 - u * u) + 0.12 * paso * u
+            medio, h = (ro(b) + adentro(b)) / 2, (ro(b) - adentro(b)) / 2
+            fila.append((medio + u * h, b))
+        return fila
+
+    def pared(f, a, b, pasos=8):
+        return [(f(a + (b - a) * i / pasos), a + (b - a) * i / pasos) for i in range(pasos + 1)]
+
+    def contorno(puntos, cierra=True):
+        return "M" + " L".join(punto(*q) for q in puntos) + (" Z" if cierra else "")
+    celdas = []
+    for k in range(camaras):
+        frente, fondo = tabique(boca - sala - k * paso), tabique(boca - sala - (k + 1) * paso)
+        orilla = frente + pared(ro, frente[-1][1], fondo[-1][1]) + fondo[::-1] + pared(adentro, fondo[0][1], frente[0][1])
+        prendida = k < 8
+        celdas.append(f'<path d="{contorno(orilla)}" fill="url(#{"luz" if prendida else "sombra"})" opacity="{n(1 - k * 0.028) if prendida else 1}"/>')
+    vivo = tabique(boca - sala)
+    cuarto = vivo + pared(ro, vivo[-1][1], boca, 24) + pared(adentro, boca, vivo[0][1], 24)
+    fuera = contorno(pared(ro, boca - math.tau, boca, 90) + pared(adentro, boca, boca - 0.01, 1))
+    tabiques = "".join(f'<path d="{contorno(tabique(boca - sala - k * paso), False)}" fill="none" stroke="#FFF9EE" stroke-width="{n(max(2.2, 7.5 - k * 0.42))}" stroke-linecap="round" stroke-linejoin="round"/>' for k in range(camaras + 1))
+    espiral = contorno(pared(ro, boca - sala - camaras * paso - 0.3, boca, 170), False)
+    garras = [(ex + ro(a) * math.cos(a), ey - ro(a) * math.sin(a)) for a in (math.radians(-107), math.radians(-66))]
+    brazos = "".join(f'<path d="M236 402 Q{n((x + 236) / 2 + (x - 236) * 0.36)} 402 {n(x)} {n(y)}" fill="none" stroke="{t}" stroke-width="{g}" stroke-linecap="round"/>'
+                     for t, g in (("#5A3C10", 15), ("#D4A548", 10), ("#FFF3CC", 3)) for x, y in garras)
+    icono("andromeda-ambiente", f"""<circle cx="{ex + 40}" cy="{ey + 24}" r="222" fill="url(#aura)"/>
+  <ellipse cx="240" cy="440" rx="112" ry="17" fill="#05040F" opacity="0.6"/>
+  <path d="M138 412 V424 A98 21 0 0 0 334 424 V412 Z" fill="url(#pie)"/><ellipse cx="236" cy="412" rx="98" ry="21" fill="url(#tapa)"/><ellipse cx="236" cy="411" rx="80" ry="16" fill="none" stroke="#E8BE6A" stroke-width="3"/>
+  <path d="M224 398 h24 v12 a12 4 0 0 1 -24 0 Z" fill="url(#oro)"/>
+  <path d="{fuera}" fill="#05040F" opacity="0.45" transform="translate(7 11)"/>{brazos}
+  <path d="{fuera}" fill="#6A5F78"/><path d="{contorno(cuarto)}" fill="url(#nacar)"/><path d="{contorno(cuarto)}" fill="url(#brilla)"/>{"".join(celdas)}{tabiques}
+  <path d="{espiral}" fill="none" stroke="#C9805A" stroke-width="15" stroke-linejoin="round" opacity="0.9"/><path d="{espiral}" fill="none" stroke="#FFFBF2" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M{punto(ro(boca), boca)} L{punto(adentro(boca), boca)}" fill="none" stroke="#FFFBF2" stroke-width="6" stroke-linecap="round"/><circle cx="{ex}" cy="{ey}" r="9" fill="#FFFBF2"/>
+  {"".join(f'<circle cx="{n(x)}" cy="{n(y)}" r="13" fill="url(#perla)"/>' for x, y in garras)}""",
+          f"""<radialGradient id="aura"><stop offset="0" stop-color="#FFC46A" stop-opacity="0.78"/><stop offset="0.55" stop-color="#F472B6" stop-opacity="0.26"/><stop offset="1" stop-color="#8B5CF6" stop-opacity="0"/></radialGradient>
+    <radialGradient id="luz" gradientUnits="userSpaceOnUse" cx="{ex}" cy="{ey}" r="{grande}"><stop offset="0" stop-color="#F59A3A"/><stop offset="0.4" stop-color="#FFC25E"/><stop offset="0.72" stop-color="#FFE9A8"/><stop offset="1" stop-color="#F7A54A"/></radialGradient>
+    <radialGradient id="sombra" gradientUnits="userSpaceOnUse" cx="{ex}" cy="{ey}" r="86"><stop offset="0" stop-color="#4E4562"/><stop offset="1" stop-color="#83789A"/></radialGradient>
+    <linearGradient id="nacar" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E4DDF0"/><stop offset="0.45" stop-color="#FFF6EE"/><stop offset="1" stop-color="#E9C8BE"/></linearGradient>
+    <radialGradient id="brilla" gradientUnits="userSpaceOnUse" cx="{ex - 30}" cy="{ey + 118}" r="200"><stop offset="0" stop-color="#FFCB73" stop-opacity="0.95"/><stop offset="1" stop-color="#FFCB73" stop-opacity="0"/></radialGradient>
+    <linearGradient id="pie" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3A1D13"/><stop offset="0.35" stop-color="#94512F"/><stop offset="1" stop-color="#2E150E"/></linearGradient>
+    <linearGradient id="tapa" x1="0" y1="0" x2="1" y2="0.4"><stop offset="0" stop-color="#C27A4B"/><stop offset="0.5" stop-color="#8A4A2C"/><stop offset="1" stop-color="#5A2D1C"/></linearGradient>
+    <linearGradient id="oro" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7A531A"/><stop offset="0.35" stop-color="#FFF0BF"/><stop offset="0.6" stop-color="#D4A548"/><stop offset="1" stop-color="#6B4714"/></linearGradient>
+    <radialGradient id="perla" cx="36%" cy="30%" r="80%"><stop offset="0" stop-color="#FFF8DC"/><stop offset="0.45" stop-color="#D4A548"/><stop offset="1" stop-color="#5A3C10"/></radialGradient>""",
+          libre=lambda x, y: math.hypot(x - 250, y - 236) > 190 and not (120 < x < 352 and y > 380), semilla=83)
+
+
 if __name__ == "__main__":
     ecos()
     cabinas()
@@ -271,3 +336,4 @@ if __name__ == "__main__":
     actualizar()
     agujero()
     constelaciones()
+    ambiente()

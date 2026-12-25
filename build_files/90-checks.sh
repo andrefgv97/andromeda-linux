@@ -222,9 +222,12 @@ despegue=/usr/share/plasma/plasmoids/org.andromeda.despegue
 [[ "$(jq -r '.KPlugin.Id' "${ROOT}${despegue}/metadata.json")" == org.andromeda.despegue ]]
 [[ "$(jq -r '.NoDisplay' "${ROOT}${despegue}/metadata.json")" == true ]]
 for archivo in main Fondo Intro Novedades Constelacion Sudo Hueco Encabezado Palomita \
-    PasoConoce PasoLook PasoApps PasoPrivacidad PasoFinal; do
+    PasoConoce PasoLook PasoApps PasoPrivacidad PasoFinal FotoFondo Riel Suena; do
     [[ -s "${ROOT}${despegue}/contents/ui/${archivo}.qml" ]]
 done
+# Con cada versión de Despegue hay algo que contar, y nada de una que todavía no existe.
+[[ "$(sed -n 's/^VERSION=//p' "${ROOT}/usr/libexec/andromeda-despegue")" -eq \
+    "$(grep -oE '^ +version: [0-9]+' "${ROOT}${despegue}/contents/ui/Novedades.qml" | grep -oE '[0-9]+' | sort -n | tail -1)" ]]
 for imagen in sudo-{piloto,piloto-saluda,dj,superusuario}{,-parpadea,-habla} llama brillo-cian brillo-violeta \
     sombra destello rotulo; do
     [[ -s "${ROOT}${despegue}/contents/images/${imagen}.png" && -s "${ROOT}${despegue}/contents/images/${imagen}@2x.png" ]]
@@ -266,6 +269,7 @@ if [[ -z "${ROOT}" ]]; then
     # Despegue: el ayudante responde aun sin sesión de Plasma.
     [[ "$(/usr/libexec/andromeda-despegue estado | jq -r '.version')" =~ ^[0-9]+$ ]]
     [[ "$(/usr/libexec/andromeda-despegue apps | jq '.apps | length')" -eq 10 ]]
+    [[ "$(HOME="$(mktemp -d)" /usr/libexec/andromeda-despegue estado | jq -c '[.suena.ambiente.encendido, (.suena.musica.lista | length)]')" == '[false,8]' ]]
     # El afinador reconoce un La de 440 Hz (y numpy está para buscarlo).
     prueba="$(mktemp -d)"
     python3 -c 'import math, struct, sys; open(sys.argv[1], "wb").write(b"".join(struct.pack("<h", int(12000 * math.sin(2 * math.pi * 440 * i / 48000))) for i in range(24000)))' "${prueba}/la.raw"
@@ -538,6 +542,46 @@ if [[ -z "${ROOT}" ]]; then
         grep -qx 'CONFIG_PREEMPT_DYNAMIC=y' "${nucleo%/vmlinuz}/config"
         grep -qx 'CONFIG_IRQ_FORCED_THREADING=y' "${nucleo%/vmlinuz}/config"
     fi
+fi
+
+# Ambiente y música: su programa, lo que lo enciende al entrar, el caracol y la cajita con todas sus
+# piezas, y cada sonido que nombran las partituras. Vienen apagados.
+[[ -x "${ROOT}/usr/bin/andromeda-ambiente" ]]
+for archivo in /usr/bin/andromeda-ambiente /usr/share/andromeda/python/andromeda/{ambiente,ambiente_servicio,grafo_vivo}.py; do
+    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${archivo}"
+done
+unidades=/usr/lib/systemd/user
+[[ -s "${ROOT}${unidades}/andromeda-ambiente.service" && -e "${ROOT}${unidades}/graphical-session.target.wants/andromeda-ambiente.path" ]]
+grep -qx 'PathExists=%S/andromeda/ambiente-encendido' "${ROOT}${unidades}/andromeda-ambiente.path"
+grep -qx 'RestrictAddressFamilies=AF_UNIX' "${ROOT}${unidades}/andromeda-ambiente.service"
+grep -qx 'SystemdService=andromeda-ambiente.service' "${ROOT}/usr/share/dbus-1/services/org.andromedalinux.Ambiente.service"
+repisa=/usr/share/plasma/plasmoids/org.andromeda.ambiente
+[[ "$(jq -r '.KPlugin.Id' "${ROOT}${repisa}/metadata.json")" == org.andromeda.ambiente ]]
+for archivo in main Caracol Cajita Ficha medidas; do
+    compgen -G "${ROOT}${repisa}/contents/ui/${archivo}.*" >/dev/null
+done
+for imagen in caracol.webp resplandor.webp vista.jpg barra-{caracol,cajita}-{si,no}.webp luz/{00..20}.webp cajita/{00..22}.webp; do
+    if [[ ! -s "${ROOT}${repisa}/contents/images/${imagen}" ]]; then
+        echo "::error::Al ambiente le falta la imagen ${imagen}" >&2
+        exit 1
+    fi
+done
+[[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-ambiente.svg" ]]
+grep -q 'addWidget("org.andromeda.ambiente")' "${ROOT}${lnf}/contents/layouts/org.kde.plasma.desktop-layout.js"
+sonidos="${ROOT}/usr/share/andromeda/ambiente"
+for tema in "${ROOT}"/usr/share/andromeda/temas/*.json; do
+    tema="$(basename "${tema}" .json)"
+    [[ -s "${sonidos}/${tema}.json" ]]
+    while read -r sonido; do
+        if [[ ! -s "${sonidos}/${sonido}" ]]; then
+            echo "::error::Al ambiente de ${tema} le falta ${sonido}" >&2
+            exit 1
+        fi
+    done < <(jq -r '.camas[].archivo, .sucesos[].archivos[][0], .musica.archivos[]' "${sonidos}/${tema}.json")
+done
+if [[ -z "${ROOT}" ]]; then
+    for orden in pw-cat pw-dump; do command -v "${orden}" >/dev/null; done
+    [[ "$(HOME="$(mktemp -d)" XDG_CONFIG_HOME='' XDG_STATE_HOME='' andromeda-ambiente --json | jq -c '[.ambiente.encendido, .musica.encendido]')" == '[false,false]' ]]
 fi
 
 # Actualizar ahora: el motor, su servicio, el permiso para encenderlo sin contraseña, la ventana

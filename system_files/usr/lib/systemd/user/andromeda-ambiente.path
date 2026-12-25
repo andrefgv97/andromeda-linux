@@ -1,0 +1,11 @@
+# Mientras el ambiente o la música estén encendidos existe esta marca, y con ella arranca el servicio.
+[Unit]
+Description=Ambiente y música del tema, si están encendidos
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Path]
+PathExists=%S/andromeda/ambiente-encendido
+
+[Install]
+WantedBy=graphical-session.target
