@@ -26,7 +26,7 @@ jobs:
           set -euo pipefail
           sudo chmod 666 /dev/kvm
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf xorriso socat imagemagick jq qemu-utils python3-pil
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf xorriso socat imagemagick jq qemu-utils mtools dosfstools python3-pil
 
       - name: Download the published ISO
         env:
@@ -43,7 +43,7 @@ jobs:
 
       - name: Look
         run: |
-          set -uo pipefail
+          set +e
           sed 's/-append "${argumentos}"/-append "${argumentos} systemd.tty.term.console=dumb"/' medir/fase.sh >medir/fase-dumb.sh
           cmp medir/fase.sh medir/fase-dumb.sh && exit 1
           chmod +x medir/fase.sh medir/fase-dumb.sh
