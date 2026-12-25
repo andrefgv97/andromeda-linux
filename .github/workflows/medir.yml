@@ -1,0 +1,73 @@
+---
+# Una medición de una sola vez (error 2439826 de Fedora): cuántos arranques se quedan quietos hasta
+# que alguien pulsa una tecla, en la ISO 0.4 y en el sistema 0.4 instalado. No publica nada.
+name: Medir arranques
+
+on:
+  push:
+    branches:
+      - temporal/medir-arranques
+
+permissions: {}
+
+jobs:
+  medir:
+    name: ${{ matrix.que }} ${{ matrix.parte }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        que: [iso, instalado]
+        parte: [1, 2]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Prepare
+        id: sitio
+        run: |
+          set -euo pipefail
+          [[ -e /dev/kvm ]] && sudo chmod 666 /dev/kvm
+          df -h / /mnt 2>/dev/null || true
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache /usr/share/swift
+          libres() { df --output=avail -BG "$1" 2>/dev/null | tail -n 1 | tr -dc '0-9'; }
+          base="${RUNNER_TEMP}/m"
+          if (($(libres /mnt || echo 0) > $(libres "${RUNNER_TEMP}"))); then base=/mnt/m; fi
+          sudo mkdir -p "${base}"
+          sudo chown "$(id -u):$(id -g)" "${base}"
+          echo "base=${base}" >>"${GITHUB_OUTPUT}"
+          df -h "${base}"
+          nproc
+          free -m
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf xorriso btrfs-progs gcc python3-pil
+
+      - name: Download the published ISO
+        if: matrix.que == 'iso'
+        env:
+          BASE: ${{ steps.sitio.outputs.base }}
+          SITIO: https://github.com/${{ github.repository }}/releases/download/v0.4
+        run: |
+          set -euo pipefail
+          cd "${BASE}"
+          iso=andromeda-linux-0.4-x86_64.iso
+          curl -fsSL --retry 5 -o SHA256SUMS "${SITIO}/SHA256SUMS"
+          for n in 01 02 03 04; do
+            curl -fsSL --retry 5 --retry-all-errors "${SITIO}/${iso}.part${n}" >>"${iso}"
+          done
+          grep " ${iso}\$" SHA256SUMS | sha256sum -c
+
+      - name: Measure
+        env:
+          BASE: ${{ steps.sitio.outputs.base }}
+        run: |
+          set -euo pipefail
+          if [[ "${{ matrix.que }}" == iso ]]; then
+            sudo python3 -u medir/medir.py iso "${BASE}/andromeda-linux-0.4-x86_64.iso" "${BASE}/t" --veces 320 --minutos 95
+          else
+            sudo python3 -u medir/medir.py instalado \
+              ghcr.io/andrefgv97/andromeda@sha256:9ec6f0a2b07331b60105d65ba507f06d17becd9998887ee5fce1c21c0f8bdac2 "${BASE}/t" --veces 400 --minutos 95
+          fi
