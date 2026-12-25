@@ -120,7 +120,8 @@ def cajita(fotos, destino):
 
 
 def barra(fotos, destino):
-    """Los de la barra, centrados en un cuadro, con una sombrita que los despega de las barras claras."""
+    """Los de la barra, centrados en un cuadro. Hay barras de cuero, de aluminio y de marfil, y se tienen que leer en
+    todas: una sombra pegada a la orilla los despega de las claras y la cajita lleva cantos de latón para las oscuras."""
     lado, pesa = 96, 0
     for sale, dos in (("caracol", ("caracol", "caracol-luz")), ("cajita", ("cajita-00", "cajita-14"))):
         for estado, nombre in zip(("no", "si"), dos, strict=True):
@@ -136,7 +137,12 @@ def barra(fotos, destino):
             x = (lado - f.shape[1]) // 2
             lienzo[y:y + f.shape[0], x:x + f.shape[1]] = f
             color, al = separa(lienzo)
-            sombra = cv2.GaussianBlur(np.roll(al, 2, 0), (0, 0), 2.6) * 0.62
+            if sale == "cajita":
+                cuerpo = cv2.erode((al > 0.6).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)), iterations=3).astype(np.float32)
+                canto = np.clip(al - cv2.GaussianBlur(cuerpo, (0, 0), 0.9), 0, 1) * (al > 0.35) * np.linspace(1, 0.62, lado, dtype=np.float32)[:, None]
+                color = color + (np.array([1.0, 0.84, 0.55], np.float32) - color) * canto[..., None]
+            gordo = cv2.dilate(np.roll(al, 1, 0), np.ones((3, 3), np.uint8), iterations=2)
+            sombra = desvanece(np.clip(cv2.GaussianBlur(gordo, (0, 0), 1.6) * 0.85, 0, 1), 4)
             total = al + sombra * (1 - al)
             color = color * (al / np.maximum(total, 1e-4))[..., None]
             pesa += guarda(destino / f"images/barra-{sale}-{estado}.webp", color, total, 92)
