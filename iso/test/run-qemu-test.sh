@@ -6,9 +6,11 @@
 # La máquina imita a Andromeda Capsule: arranque UEFI sin arranque seguro, la ISO
 # conectada como unidad USB, disco y pantalla virtio, 4 GB de memoria y sin red.
 #
-# Fases (PRUEBA_FASES="arranque mac instalacion primer-arranque con-red"):
+# Fases (PRUEBA_FASES="arranque rescate mac instalacion primer-arranque con-red"):
 #   arranque         La ISO arranca sola desde su menú, pasa su comprobación interna
 #                    y abre el instalador. Deja capturas de pantalla.
+#   rescate          «Rescatar un sistema instalado» enseña su menú. Se ve en la pantalla
+#                    de texto del instalador, que ninguna otra fase mira.
 #   mac              El núcleo del instalador carga los controladores del teclado y el
 #                    trackpad de una Mac con chip T2 (si la ISO los trae).
 #   instalacion      Instala en un disco vacío con el kickstart de la ISO más las
@@ -28,7 +30,7 @@ iso="$(realpath "${1:?uso: run-qemu-test.sh <archivo.iso> [carpeta-de-trabajo]}"
 trabajo="$(realpath -m "${2:-${iso%.iso}-prueba}")"
 aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-fases="${PRUEBA_FASES:-arranque mac instalacion primer-arranque con-red}"
+fases="${PRUEBA_FASES:-arranque rescate mac instalacion primer-arranque con-red}"
 memoria="${PRUEBA_MEMORIA:-4096}"
 cpus="${PRUEBA_CPUS:-$(($(nproc) > 4 ? 4 : $(nproc)))}"
 tamano_disco="${PRUEBA_DISCO:-64G}"
@@ -220,6 +222,43 @@ if [[ " ${fases} " == *" arranque "* ]]; then
         fallos+=("arranque: la máquina virtual se apagó antes de abrir el instalador")
     fi
     terminar
+fi
+
+# ── Fase 1 y cuarto: el modo de rescate ──────────────────────────────────────
+if [[ " ${fases} " == *" rescate "* ]]; then
+    echo
+    echo "── Fase «rescate»: «Rescatar un sistema instalado» enseña su menú"
+    xorriso -osirrox on -indev "${iso}" -extract /EFI/BOOT/grub.cfg "${trabajo}/grub.cfg" >/dev/null 2>&1
+    argumentos="$(awk '$1 ~ /^linux/ && / inst\.rescue / { $1 = $2 = ""; print; exit }' "${trabajo}/grub.cfg")"
+    [[ -n ${argumentos} ]] || fallos+=("rescate: el menú de la ISO no trae esa opción")
+    # Un servicio de la prueba (entra por el firmware, sin tocar la ISO) avisa cuando el menú está
+    # escrito en la primera pantalla.
+    credencial() { printf 'type=11,value=io.systemd.credential.binary:%s=%s' "$1" "$(base64 -w0)"; }
+    vigia="$(credencial systemd.extra-unit.andromeda-prueba-rescate.service <<'UNIDAD'
+[Unit]
+DefaultDependencies=no
+ConditionPathExists=!/etc/initrd-release
+After=sysinit.target
+[Service]
+ExecStart=/bin/sh -c 'until grep -aq "3) Skip to shell" /dev/vcs1; do sleep 2; done; echo ANDROMEDA-PRUEBA-RESCATE-A-LA-VISTA >/dev/ttyS0'
+UNIDAD
+)"
+    llamada="$(printf '[Unit]\nWants=andromeda-prueba-rescate.service\n' | credencial systemd.unit-dropin.sysinit.target)"
+    cp -f "${variables_firmware}" "${trabajo}/uefi-vars.fd"
+    maquina serie-rescate "${unidad_iso[@]}" -kernel "${trabajo}/vmlinuz" -initrd "${trabajo}/initrd.img" \
+        -append "${argumentos}" -smbios "${vigia}" -smbios "${llamada}"
+    pasado=0
+    until grep -aq ANDROMEDA-PRUEBA-RESCATE-A-LA-VISTA "${trabajo}/serie-rescate.log" 2>/dev/null || ((pasado >= 240 * factor)); do
+        sleep 3
+        pasado=$((pasado + 3))
+    done
+    captura 04-modo-de-rescate
+    terminar
+    if ((pasado < 240 * factor)); then
+        echo "   el menú de rescate se ve a los ${pasado} s"
+    else
+        fallos+=("rescate: su menú no se vio en 4 minutos (captura 04-modo-de-rescate)")
+    fi
 fi
 
 # ── Fase 1 y media: como en una Mac con chip T2 ──────────────────────────────

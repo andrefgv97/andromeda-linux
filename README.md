@@ -88,7 +88,9 @@ Cada variante tiene su ISO de instalación directa: se arranca desde ella, se el
 
 **Sin publicarla.** *Actions → Compilar ISO → Run workflow* genera y prueba la ISO de cualquier variante, también la de NVIDIA, en unos 40 minutos. La página de esa corrida muestra el enlace de descarga (pide la sesión de GitHub iniciada) y la suma SHA-256; se guarda 30 días.
 
-**Cómo está hecha.** Es el instalador oficial de Fedora (se descarga de Fedora y se comprueba su firma) con dos añadidos: la imagen publicada de Andromeda, copiada tal cual del registro, y unas instrucciones para que instale esa imagen. Dentro de cada ISO se revisa que arranque por UEFI de las dos maneras: como CD y conectada como unidad USB, que es como la usa Andromeda Capsule (`iso/comprobar-uefi.sh`). Antes de publicarla, GitHub la prueba en una máquina virtual con UEFI y la ISO conectada como USB: en Intel/AMD la arranca sin red, instala en un disco vacío y enciende el sistema instalado; en ARM, donde GitHub no virtualiza y la máquina se emula, la arranca hasta que carga Linux.
+**Cómo está hecha.** Es el instalador oficial de Fedora (se descarga de Fedora y se comprueba su firma) con dos añadidos: la imagen publicada de Andromeda, copiada tal cual del registro, y unas instrucciones para que instale esa imagen. Dentro de cada ISO se revisa que arranque por UEFI de las dos maneras: como CD y conectada como unidad USB, que es como la usa Andromeda Capsule (`iso/comprobar-uefi.sh`). Antes de publicarla, GitHub la prueba en una máquina virtual con UEFI y la ISO conectada como USB: en Intel/AMD la arranca sin red, abre su modo de rescate, instala en un disco vacío y enciende el sistema instalado; en ARM, donde GitHub no virtualiza y la máquina se emula, la arranca hasta que carga Linux.
+
+Su menú de arranque lleva dos argumentos, `systemd.tty.term.console=dumb` y `SYSTEMD_COLORS=1`: el instalador de Fedora 45 a veces se queda quieto al arrancar hasta que alguien pulsa una tecla ([error 2439826](https://bugzilla.redhat.com/show_bug.cgi?id=2439826)). Cuando el instalador de Fedora venga arreglado, dejan de ponerse solos (`iso/remaster.sh`).
 
 ### El manifiesto (para Andromeda Capsule)
 
