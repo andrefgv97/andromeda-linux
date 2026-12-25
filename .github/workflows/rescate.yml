@@ -26,7 +26,7 @@ jobs:
           set -euo pipefail
           sudo chmod 666 /dev/kvm
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf xorriso python3-pil
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf xorriso socat imagemagick jq qemu-utils python3-pil
 
       - name: Download the published ISO
         env:
@@ -42,4 +42,11 @@ jobs:
           grep " ${iso}\$" SHA256SUMS | sha256sum -c
 
       - name: Look
-        run: python3 -u medir/rescate.py "${RUNNER_TEMP}/andromeda-linux-0.4-x86_64.iso" "${RUNNER_TEMP}/t"
+        run: |
+          set -uo pipefail
+          sed 's/-append "${argumentos}"/-append "${argumentos} systemd.tty.term.console=dumb"/' medir/fase.sh >medir/fase-dumb.sh
+          cmp medir/fase.sh medir/fase-dumb.sh && exit 1
+          chmod +x medir/fase.sh medir/fase-dumb.sh
+          iso="${RUNNER_TEMP}/andromeda-linux-0.4-x86_64.iso"
+          PRUEBA_FASES=rescate medir/fase.sh "${iso}" "${RUNNER_TEMP}/bien"; echo "TAL CUAL: salió con $?"
+          PRUEBA_FASES=rescate medir/fase-dumb.sh "${iso}" "${RUNNER_TEMP}/mal"; echo "SOLO CON DUMB: salió con $?"
