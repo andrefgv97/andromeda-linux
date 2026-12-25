@@ -1,0 +1,73 @@
+---
+# Fotos de los fondos: los modelos de assets/fondos/modelos, tomados por las máquinas de GitHub, que tienen más
+# procesadores. Salen en la bitácora de la corrida (RETRATO-INICIO … RETRATO-FIN). No publica nada.
+name: Fotos del ambiente
+
+on:
+  push:
+    branches:
+      - "fotos-3d"
+
+concurrency:
+  group: fotos-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  pedido:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      fotos: ${{ steps.lee.outputs.fotos }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: lee
+        run: echo "fotos=$(jq -c . assets/ambiente/pedido.json)" >> "$GITHUB_OUTPUT"
+
+  foto:
+    needs: pedido
+    name: ${{ matrix.nombre }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.pedido.outputs.fotos) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Blender
+        run: |
+          nproc; free -g | head -2
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libxkbcommon0 libsm6 libice6 libcairo2 > /dev/null
+          python3 -m venv /tmp/uv && /tmp/uv/bin/pip install -q uv
+          /tmp/uv/bin/uv venv -q --python 3.13 /tmp/py
+          /tmp/uv/bin/uv pip install -q --python /tmp/py/bin/python bpy==5.3.1 numpy opencv-python-headless cairocffi pillow
+      - name: Foto
+        env:
+          MUESTRAS: ${{ matrix.muestras }}
+          ANCHO: ${{ matrix.ancho }}
+          NOMBRE: ${{ matrix.nombre }}
+          PY: /tmp/py/bin/python
+        run: |
+          time bash assets/ambiente/fotos.sh "$NOMBRE" /tmp/salida | tail -40
+          ls -la /tmp/salida
+      - name: A la bitácora
+        env:
+          NOMBRE: ${{ matrix.nombre }}
+        run: |
+          for f in /tmp/salida/* /tmp/salida/chico/*; do [ -f "$f" ] || continue
+            [ "$(stat -c %s "$f")" -lt 9000000 ] || { echo "grande: $f"; continue; }
+            echo "RETRATO-INICIO $NOMBRE--$(realpath --relative-to=/tmp/salida "$f" | tr / _)"
+            base64 -w 4000 "$f"
+            echo "RETRATO-FIN"
+          done
