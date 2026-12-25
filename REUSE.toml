@@ -41,6 +41,7 @@ path = [
     "system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/*/mecanismo.jpg",
     # Fotos del escritorio: Sudo saluda en la terminal o se asoma en la ventana.
     "assets/fotos/*.jpg",
+    "assets/fotos/*.webp",
     "assets/temas/vistas/*.jpg",
     "system_files/usr/share/plasma/look-and-feel/org.andromeda.*.desktop/contents/previews/*",
 ]
