@@ -8,6 +8,9 @@ compartas.
                                            /casa          su carpeta personal
                                            /antes         tus carpetas compartidas, como estaban
                                            /tomas         las copias en las que trabaja (ver tomas.py)
+                                           /comandos.jsonl  lo que se corrió en su terminal
+    ~/.cache/andromeda/cabinas/NOMBRE/herramientas        los programas que se instaló el agente
+                                     /tmp                 sus archivos temporales
     $XDG_RUNTIME_DIR/andromeda/cabinas/NOMBRE/            sus enchufes mientras está abierta
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
@@ -43,6 +46,11 @@ class Fallo(Exception):
 
 def carpeta(nombre=""):
     return comun.carpeta_datos() / "cabinas" / nombre
+
+
+def taller(nombre):
+    """Lo que se puede volver a hacer (sus herramientas y sus archivos temporales): va con los cachés, fuera de las copias."""
+    return comun.carpeta_cache() / "cabinas" / nombre
 
 
 def sesion(nombre):
@@ -233,6 +241,51 @@ def poner_fuerza(nombre, fuerza):
     return conf["fuerza"]
 
 
+# ── Cuánta memoria puede usar ────────────────────────────────────────────────
+# El procesador se reparte: el que sobra lo usa quien lo pida. La memoria no se devuelve, así que lleva tope de fábrica:
+# al llegar a él, el núcleo cierra lo que más gasta adentro de esa cabina, y nada de afuera.
+GB = 1 << 30
+MEMORIA_MINIMA = 1                           # GB: con menos no abre ni un navegador
+
+
+def memoria_del_equipo():
+    return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+
+
+def memoria_de(conf):
+    """El tope de sus apps, en octetos. Si no lo escogiste, la mitad de la del equipo; y nunca más que el de todas juntas."""
+    toda = memoria_del_equipo()
+    entre_todas = toda * 3 // 4              # el de andromeda-cabinas.slice: lo demás siempre queda para ti
+    try:
+        suya = float(conf.get("memoria") or 0)
+    except (TypeError, ValueError):
+        suya = 0
+    if not 0 < suya < float("inf"):          # tampoco un «nan»
+        return min(entre_todas, max(2 * GB, toda // 2))
+    return int(min(entre_todas, max(MEMORIA_MINIMA, suya) * GB))
+
+
+def tope_de_memoria(tope):
+    """Para systemd. Lo que se va a la memoria comprimida también cuenta: si no, por ahí se escaparía."""
+    return [f"MemoryMax={int(tope)}", f"MemorySwapMax={GB}"]
+
+
+def en_gb(octetos):
+    return f"{octetos / GB:.1f}".removesuffix(".0") + " GB"
+
+
+def poner_memoria(nombre, gb=0):
+    """Escoge su tope, en GB (0: el de fábrica), y lo guarda. Contesta en cuánto quedó, en octetos."""
+    conf = existe(nombre)
+    conf.pop("memoria", None)
+    if gb:
+        conf["memoria"] = gb
+    guardar(conf)
+    if estado(nombre):
+        hablar(nombre, {"hacer": "memoria"})
+    return memoria_de(conf)
+
+
 def solo(nombre):
     """Deja trabajar nada más a esta; si ya estaba en solo, siguen todas. Contesta si quedó en solo."""
     existe(nombre)
@@ -259,8 +312,70 @@ def cerrar(nombre):
 def borrar(nombre):
     existe(nombre)
     cerrar(nombre)
-    subprocess.run(["chmod", "-R", "u+rwX", str(carpeta(nombre))], capture_output=True)
-    shutil.rmtree(carpeta(nombre), ignore_errors=True)
+    quitar(carpeta(nombre))
+    quitar(taller(nombre))
+
+
+def quitar(ruta):
+    """Una carpeta que llenó el agente, aunque la haya dejado sin permiso de escritura."""
+    if ruta.is_dir():
+        subprocess.run(["chmod", "-R", "u+rwX", str(ruta)], capture_output=True)
+        shutil.rmtree(ruta, ignore_errors=True)
+
+
+def por_dentro(conf, ruta):
+    """Cómo se ve desde la cabina una ruta de una carpeta compartida; "" si no es de ninguna."""
+    for c in conf["carpetas"]:
+        if ruta == c["ruta"] or ruta.startswith(c["ruta"] + "/"):
+            return f"{CASA_DENTRO}/{c['dentro']}{ruta[len(c['ruta']):]}"
+    return ""
+
+
+# ── Lo que se corrió en su terminal ──────────────────────────────────────────
+# Un renglón por orden al empezar y otro al terminar («de» dice de cuál es). La pantalla de la cabina no lo enseña
+# todo, así que aquí queda para quien quiera revisarlo.
+SE_ACUERDA = 500
+
+
+def _solo_tuyo(ruta, banderas):
+    return os.open(ruta, banderas, 0o600)    # en una orden puede ir una contraseña
+
+
+def apuntar_comando(nombre, **dato):
+    try:
+        with open(carpeta(nombre) / "comandos.jsonl", "a", encoding="utf-8", opener=_solo_tuyo) as f:
+            f.write(json.dumps(dato) + "\n")
+    except OSError:
+        pass                                 # sin espacio en el disco, el agente puede seguir trabajando
+
+
+def comandos(nombre):
+    """Las órdenes, de la más vieja a la más nueva. Sin «codigo»: se quedó corriendo."""
+    por_hora = {}
+    try:
+        renglones = (carpeta(nombre) / "comandos.jsonl").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    for renglon in renglones:
+        try:
+            dato = json.loads(renglon)
+            if "de" in dato:
+                por_hora[dato.pop("de")].update(dato)
+            else:
+                por_hora[dato["cuando"]] = dato
+        except (ValueError, TypeError, KeyError, AttributeError):
+            continue
+    return list(por_hora.values())
+
+
+def recortar_comandos(nombre):
+    """Se queda con las últimas: se llama al abrir la cabina."""
+    todas = comandos(nombre)
+    if len(todas) > SE_ACUERDA:
+        temporal = carpeta(nombre) / ".comandos.jsonl"
+        with open(temporal, "w", encoding="utf-8", opener=_solo_tuyo) as f:
+            f.writelines(json.dumps(c) + "\n" for c in todas[-SE_ACUERDA:])
+        os.replace(temporal, carpeta(nombre) / "comandos.jsonl")
 
 
 # ── Antes y después de lo que hizo el agente ─────────────────────────────────

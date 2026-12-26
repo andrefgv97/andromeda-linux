@@ -142,6 +142,21 @@ Item {
             }
         }
 
+        // Lo que corre en su terminal, impreso. De lejos se ve igual, solo que chico.
+        Teletipo {
+            id: teletipo
+            readonly property real lejos: ventanal.grande ? 1 : 0.34
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
+            transformOrigin: Item.Bottom
+            scale: lejos
+            width: Math.min(parent.width / lejos - 40, 760)
+            alto: parent.height / lejos * 0.8
+            orden: ventanal.abierta && ventanal.estado.terminal ? ventanal.estado.terminal : null
+            corto: ventanal.abierta && ventanal.estado.ventanas > 0
+            escondido: ventanal.mando && corto       // con el control en la mano, la pantalla es tuya
+            calma: ventanal.calma
+        }
+
         // Cerrada: el cuarto a oscuras. Si se cerró sola, dice por qué.
         Column {
             anchors.centerIn: parent
@@ -175,7 +190,7 @@ Item {
         Column {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.verticalCenter; bottomMargin: 34 }
             width: Math.min(parent.width - 60, 430)
-            visible: ventanal.abierta && ventanal.grande && ventanal.estado.apps === 0
+            visible: ventanal.abierta && ventanal.grande && ventanal.estado.ventanas === 0 && !teletipo.puesto
             spacing: 8
 
             Text {
@@ -266,7 +281,8 @@ Item {
     }
     property real ultimoAviso: 0
     property real uso: 0                         // lo que usa del procesador, de 0 a 100
-    onAbiertaChanged: uso = 0
+    property real memoria: 0                     // la que usan sus apps, en octetos
+    onAbiertaChanged: { uso = 0; memoria = abierta && estado.memoria || 0; }
 
     DBus.SignalWatcher {
         enabled: ventanal.abierta
@@ -297,6 +313,10 @@ Item {
 
         function dbusUso(cuanto) {
             ventanal.uso = Number(cuanto);
+        }
+
+        function dbusMemoria(usada, tope) {
+            ventanal.memoria = Number(usada);
         }
     }
 

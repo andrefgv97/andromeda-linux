@@ -116,12 +116,27 @@ Item {
         }
     }
 
+    // Lo que corre en su terminal, impreso.
+    Cabinas.Teletipo {
+        id: teletipo
+        readonly property real lejos: pantalla.grande ? 1 : 0.34
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
+        transformOrigin: Item.Bottom
+        scale: lejos
+        width: Math.min(parent.width / lejos - 40, 760)
+        alto: parent.height / lejos * 0.8
+        orden: pantalla.abierta && pantalla.estado.terminal ? pantalla.estado.terminal : null
+        corto: pantalla.abierta && pantalla.estado.ventanas > 0
+        escondido: pantalla.mando && corto           // con el control en la mano, la pantalla es tuya
+        calma: pantalla.quieto
+    }
+
     // Apagada, cerrada o sin nada que hacer: lo dice con pocas palabras.
     Column {
         anchors { centerIn: parent; verticalCenterOffset: pantalla.abierta ? -parent.height * 0.17 : 0 }     // sin encimarse al cursor, que empieza en medio
         width: parent.width * 0.8
         spacing: pantalla.grande ? 10 : 2
-        visible: pantalla.cabina !== null && (!pantalla.abierta || pantalla.grande && pantalla.estado.apps === 0 && !pantalla.conTira)
+        visible: pantalla.cabina !== null && (!pantalla.abierta || pantalla.grande && pantalla.estado.ventanas === 0 && !pantalla.conTira && !teletipo.puesto)
 
         Text {
             width: parent.width
@@ -176,6 +191,7 @@ Item {
         function dbusUso(cuanto) {
             pantalla.uso = Number(cuanto);
         }
+        function dbusMemoria(usada, tope) {}
         function dbusCambio(estado) {} // lo demás llega ya contado por el Cubo
     }
     onAbiertaChanged: uso = 0

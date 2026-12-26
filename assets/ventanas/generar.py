@@ -465,6 +465,30 @@ def hoja():
     guardar(np.dstack([np.clip(color, 0, 1), alfa]), "cabinas", "hoja", paleta="fina")
 
 
+def continuo():
+    """El papel del teletipo, para repetirse a lo alto y a lo ancho (borde de 76 a los lados): rayado de verde cada tres
+    renglones, con los hoyos del arrastre y la línea punteada por donde se le arranca la orilla."""
+    w, h, borde = 384, 216, 76
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+
+    def tejido(celda, octavas):                                # sin costura cuando el centro se repite
+        return ruido(h, w - 2 * borde, celda, octavas)[:, (np.arange(w) - borde) % (w - 2 * borde)]
+    fibra = tejido((3, 22), 2) * 0.5 + tejido((22, 3), 2) * 0.5
+    luz = 0.945 + 0.045 * (fibra - 0.5) + 0.018 * (tejido(72, 3) - 0.5) + grano(h, w, 0.008)
+    color = np.stack([luz * 0.995, luz * 0.985, luz * 0.935], -1)
+    # La raya: tinta aguada, que no cubre parejo. No llega a las orillas del arrastre.
+    raya = np.clip(np.minimum(y - 108, 215 - y) + 1, 0, 1) * np.clip(np.minimum(x - 68, w - 69 - x), 0, 1) * (0.80 + 0.30 * (fibra - 0.5) + 0.16 * (tejido(9, 2) - 0.5))
+    color *= 1 - raya[..., None] * np.array([0.165, 0.040, 0.150], np.float32)
+    alfa = np.clip(np.minimum(x, w - 1 - x) - 0.8 - 1.2 * ruido(h, w, (5, 400), 2), 0, 1)
+    for cx, px in ((29, 57), (w - 30, w - 58)):
+        for cy in (54, 162):                                   # un hoyo por raya, con su filo en sombra
+            d = np.hypot(x - cx, y - cy)
+            color *= (1 - 0.26 * np.exp(-((d - 13) / 1.8) ** 2) * (1.15 + (cy - y) / 26))[..., None]
+            alfa *= np.clip(d - 11, 0, 1)
+        color *= (1 - 0.34 * np.exp(-((x - px) / 0.9) ** 2) * (y % 9 < 5))[..., None]        # los piquetes
+    guardar(np.dstack([np.clip(color, 0, 1), alfa]), "cabinas", "papel-continuo", paleta="fina")
+
+
 def cinta():
     """Un pedazo de cinta de papel, de la que se usa para rotular la consola: arrugada, translúcida y rota a mano."""
     w, h = 176, 56
@@ -496,6 +520,6 @@ def circulo():
 
 
 if __name__ == "__main__":
-    todas = {f.__name__: f for f in (disco, disco_luz, brazo, espuma, marco, vidrio, consola, tornillo, letrero, teclas, capsula, papel, broche, sellos, franjas, canal, fader, hoja, cinta, circulo)}
+    todas = {f.__name__: f for f in (disco, disco_luz, brazo, espuma, marco, vidrio, consola, tornillo, letrero, teclas, capsula, papel, broche, sellos, franjas, canal, fader, hoja, continuo, cinta, circulo)}
     for cual in sys.argv[1:] or todas:
         todas[cual]()

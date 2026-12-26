@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""El interior de una cabina: corre dentro del espacio aislado y abre ahí las apps.
+"""El interior de una cabina: corre dentro del espacio aislado, y ahí abre las apps y la terminal.
 
 Recibe órdenes por su entrada, una línea de JSON cada una, y contesta por su salida. Al
 cerrarse la entrada, cierra las apps y termina (y con él, todo el espacio).
@@ -16,8 +16,12 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+from andromeda import trabajos  # noqa: E402
 
 IDIOMA = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").split(".")[0]
 APPS = [Path(d) / "applications" for d in os.environ.get("XDG_DATA_DIRS", "/usr/share").split(":")]
@@ -93,7 +97,8 @@ def main():
         if os.path.exists(bus):
             break
         time.sleep(0.03)
-    registro = open("/tmp/apps.log", "ab")
+    registro = open(os.path.join(tempfile.gettempdir(), "apps.log"), "ab")
+    terminal = trabajos.Terminal(os.environ["HOME"])
     for linea in sys.stdin:
         try:
             pedido = json.loads(linea)
@@ -118,9 +123,16 @@ def main():
             respuesta["apps"] = sorted(({"id": a["id"], "nombre": a["nombre"], "icono": a["icono"]} for a in todas().values()
                                         if not a["oculta"] and a["sirve"]),
                                        key=lambda a: a["nombre"].lower())
+        elif que == "terminal":
+            respuesta = terminal.correr(str(pedido.get("orden") or ""), str(pedido.get("carpeta") or ""), int(pedido.get("numero") or 0))
+        elif que == "trabajo":
+            respuesta = terminal.mirar(pedido.get("numero"), pedido.get("leer") is True, pedido.get("parar") is True)
+        elif que == "trabajos":
+            respuesta["trabajos"] = terminal.lista()
         procesos = [p for p in procesos if p.poll() is None]
-        # «vivas»: cuántas de las apps que se abrieron siguen abiertas.
-        print(json.dumps(dict(respuesta, n=pedido.get("n"), vivas=len(procesos) - 1), ensure_ascii=False), flush=True)
+        # «vivas»: cuántas de las apps que se abrieron siguen abiertas. «corren»: cuántas órdenes de la terminal.
+        print(json.dumps(dict(respuesta, n=pedido.get("n"), vivas=len(procesos) - 1, corren=terminal.vivos())), flush=True)
+    terminal.cerrar()
     for p in procesos[1:]:
         try:
             os.killpg(p.pid, signal.SIGTERM)

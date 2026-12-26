@@ -1,6 +1,7 @@
 /*
     El canal de la cabina, como en una consola de mezcla: un fader dice cuánto del equipo
-    puede usar y las luces de al lado, cuánto está usando. «Solo» deja trabajar nada más a esta.
+    puede usar y las luces de al lado, cuánto está usando. Las de abajo, acostadas, son su memoria.
+    «Solo» deja trabajar nada más a esta.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -14,6 +15,8 @@ Item {
 
     property int fuerza: 100                     // de 5 a 100
     property real uso: 0                         // de 0 a 100: lo que usa del procesador
+    property real memoria: 0                     // la que usan sus apps, en octetos…
+    property real tope: 0                        // …y hasta dónde pueden llegar
     property color tono: Estilo.violeta
     property bool abierta: false
     property bool pausada: false
@@ -25,7 +28,7 @@ Item {
 
     readonly property int vista: mano.pressed ? mano.va : fuerza
     readonly property real arriba: 60
-    readonly property real abajo: height - (haySolo ? 92 : 48)
+    readonly property real abajo: height - (haySolo ? 124 : 80)
     readonly property real tramo: abajo - arriba
 
     implicitWidth: 68
@@ -203,6 +206,75 @@ Item {
             font.pixelSize: 12
             horizontalAlignment: Text.AlignRight
         }
+    }
+
+    // Su memoria: diez luces acostadas. Al llegar a la última, se cierra lo que más gaste ahí adentro.
+    Item {
+        id: memorias
+        readonly property real parte: canal.tope > 0 ? canal.memoria / canal.tope : 0
+        x: 8
+        y: canal.height - (canal.haySolo ? 96 : 52)
+        width: canal.width - 16
+        height: 28
+
+        function gigas(octetos) {
+            return (octetos / 1073741824).toLocaleString(Qt.locale(), "f", octetos < 10 * 1073741824 ? 1 : 0);
+        }
+
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: Estilo.t("Memoria", "Memory")
+            color: Qt.rgba(0.93, 0.91, 1, 0.78)
+            font.family: Estilo.letra
+            font.pixelSize: 11
+        }
+        Rectangle {
+            y: 16
+            width: parent.width
+            height: 11
+            radius: 3
+            color: "#06040F"
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.12)
+            Row {
+                anchors.centerIn: parent
+                spacing: 1.4
+                Repeater {
+                    model: 10
+                    Rectangle {
+                        required property int index
+                        width: (memorias.width - 6) / 10 - 1.4
+                        height: 6
+                        radius: 1
+                        color: canal.abierta && memorias.parte > index / 10 + 0.02 ? (index > 8 ? "#FF5470" : index > 6 ? "#FFC24B" : canal.tono) : Qt.rgba(1, 1, 1, 0.075)
+                        Behavior on color { ColorAnimation { duration: 180 } }
+                    }
+                }
+            }
+        }
+        MouseArea { id: encima; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+        Rectangle {
+            visible: encima.containsMouse && canal.tope > 0
+            anchors { right: parent.left; rightMargin: 18; verticalCenter: parent.verticalCenter }
+            width: cuanta.contentWidth + 22
+            height: cuanta.contentHeight + 12
+            radius: 8
+            color: Qt.rgba(0.05, 0.035, 0.14, 0.95)
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.18)
+            Text {
+                id: cuanta
+                anchors.centerIn: parent
+                text: Estilo.t("Usa %1 de %2 GB.\nSi se pasa, se cierra lo que\nmás gaste ahí adentro", "Using %1 of %2 GB.\nIf it goes over, whatever uses\nthe most in there is closed").arg(memorias.gigas(canal.memoria)).arg(memorias.gigas(canal.tope))
+                color: Estilo.texto
+                font.family: Estilo.letra
+                font.pixelSize: 12
+                horizontalAlignment: Text.AlignRight
+            }
+        }
+        Accessible.role: Accessible.ProgressBar
+        Accessible.name: Estilo.t("Memoria que usa", "Memory in use")
+        Accessible.description: canal.tope > 0 ? Estilo.t("%1 de %2 GB", "%1 of %2 GB").arg(memorias.gigas(canal.memoria)).arg(memorias.gigas(canal.tope)) : ""
     }
 
     // Solo.

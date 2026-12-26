@@ -614,6 +614,54 @@ como andromeda-cabina cerrar ensayo --json >/dev/null 2>&1
 como andromeda-cabina borrar ensayo --json >/dev/null 2>&1
 dato cabina_luego "$(como andromeda-cabina lista --json 2>/dev/null | head -c 100) $(pgrep -u "${quien}" -fc 'while :; do :; done')"
 
+# ── La terminal de una cabina: órdenes, programas propios, el tope de memoria y el desvelo ──
+corre() { # corre ORDEN: lo que contesta, en un renglón, y con qué código
+    como timeout 90 andromeda-cabina correr taller "$1" 2>&1 | tr '\n' ' '
+    echo "codigo=${PIPESTATUS[0]}"
+}
+suspension() { como busctl --user --no-pager call org.freedesktop.PowerManagement.Inhibit /org/freedesktop/PowerManagement/Inhibit org.freedesktop.PowerManagement.Inhibit HasInhibit 2>/dev/null | cut -d' ' -f2; }
+# shellcheck disable=SC2329  # la llama espera
+con_desvelo() { [[ "$(suspension)" == "$1" ]]; }
+desvelo="antes=$(suspension)"
+como timeout 90 andromeda-cabina nueva taller --sin-internet >/run/taller.txt 2>&1
+dato taller_orden "$(corre 'cd Documentos; pwd; id -un; exit 3')"
+espera 15 con_desvelo true
+desvelo+=" trabaja=$(suspension)"
+# Lo del sistema no se cambia, no hay administrador, las carpetas de la persona no se ven y /tmp está en el disco.
+dato taller_adentro "$(corre 'touch /usr/x 2>/dev/null || echo cerrado; sudo -n true 2>&1 | grep -o "no hay administrador"; ls -A /var/home 2>/dev/null | wc -l; stat -f -c %T /tmp')"
+# Su Homebrew sale del paquete de Bazzite, sin internet, y no es el del equipo.
+dato taller_brew "$(corre 'brew --version; hash -r; command -v brew') $([[ -x "/var/home/${quien}/.cache/andromeda/cabinas/taller/herramientas/.linuxbrew/bin/brew" ]] && echo suyo)"
+como timeout 30 andromeda-cabina memoria taller 1 >>/run/taller.txt 2>&1
+dato taller_tope "$(como systemctl --user show -p MemoryMax,MemorySwapMax,OOMPolicy andromeda-cabina-taller-apps.scope | sort | tr '\n' ' ')"
+# Un programa que pide memoria sin parar: se cierra él, y la cabina sigue como si nada.
+corre "printf 'x = []\nwhile True:\n    x.append(bytearray(b\"x\" * 50_000_000))\n' >~/traga.py" >>/run/taller.txt
+como timeout 100 python3 "${casa}/agente.py" taller "corre=python3 ~/traga.py" "corre=echo sigo aquí" >/run/agente.txt 2>&1
+dato taller_sin_memoria "$(tr '\n' ' ' </run/agente.txt | head -c 900)"
+como andromeda-cabina pausa taller >>/run/taller.txt 2>&1
+espera 15 con_desvelo false
+desvelo+=" pausa=$(suspension)"
+como andromeda-cabina seguir taller >>/run/taller.txt 2>&1
+espera 15 con_desvelo true
+desvelo+=" sigue=$(suspension)"
+# shellcheck disable=SC2016  # lo de adentro lo expande la cabina
+como andromeda-cabina hacer taller '{"hacer": "terminal", "segundos": 1, "orden": "echo Midiendo la canción…; for i in $(seq 1 220); do printf \"compás %3d   %d BPM   −%d.%d LUFS\\n\" $i $((118 + i % 5)) $((12 + i % 3)) $((i % 10)); sleep 0.3; done"}' >>/run/taller.txt 2>&1
+en_sesion /usr/libexec/andromeda-ventana cabinas taller
+sleep 14
+foto 8j-terminal
+taller() { como andromeda-cabina lista --json | jq -c '.cabinas[0].estado | [.terminal.sigue, .corren, .despierto, .ventanas]'; }
+apuntado="$(taller)"
+# Una ventana abierta desde la terminal también cuenta: el papel se hace a un lado.
+como andromeda-cabina hacer taller '{"hacer": "terminal", "segundos": 14, "orden": "kwrite >/dev/null 2>&1 & sleep 12; echo abierto"}' >>/run/taller.txt 2>&1
+apuntado+=" $(taller)"
+foto 8k-terminal-ventana
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-cabinas'
+dato taller_apuntado "$(como andromeda-cabina comandos taller --json | jq -c '[.comandos[] | .codigo] | tostring') ${apuntado}"
+como andromeda-cabina borrar taller --json >>/run/taller.txt 2>&1
+espera 15 con_desvelo false
+dato taller_desvelo "${desvelo} luego=$(suspension)"
+dato taller_luego "$([[ -e "/var/home/${quien}/.cache/andromeda/cabinas/taller" ]] && echo queda || echo nada) $(pgrep -u "${quien}" -fc 'Midiendo la canción')"
+dato taller_dice "$(tail -c 500 /run/taller.txt | tr '\n' ' ') · $(como journalctl --user --no-pager -o cat -u 'andromeda-cabina@taller.service' 2>/dev/null | tail -n 5 | tr '\n' ' ' | head -c 500)"
+
 # ── Constelaciones: dejar una canción y que vuelva como estaba ───────────────
 como sh -c 'echo "Am F C G" >"$1"/acordes.txt' - "${cancion}"
 donde() { # donde: el lugar de cada ventana de la canción, con el nombre de su archivo
@@ -924,7 +972,10 @@ dato torre_escrita "$(tiras) $(como andromeda-cabina encargos --json 2>/dev/null
 como andromeda-cabina mandar 1 verso >>/run/torre.txt 2>&1
 como andromeda-cabina encargo "Tres bocetos de portada" >>/run/torre.txt 2>&1
 como python3 "${casa}/agente.py" verso lee "avance=Voy en la quinta: silenciosa, borrosa, mariposa" duerme=45 "entrega=Van doce rimas para «nebulosa», de la más clara a la más rara." >/run/agente.txt 2>&1 &
-sleep 32
+sleep 26
+# shellcheck disable=SC2016  # lo de adentro lo expande la cabina
+como timeout 30 andromeda-cabina correr portada 'for i in nebulosa faro marea; do echo "Boceto: $i"; done' >>/run/torre.txt 2>&1
+sleep 6
 dato torre_vuela "$(tiras)"
 foto 8t-torre 6
 wait $!

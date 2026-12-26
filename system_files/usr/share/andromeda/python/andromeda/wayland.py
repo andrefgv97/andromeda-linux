@@ -1,8 +1,9 @@
-"""Un cliente mínimo de Wayland, sin ventanas, para dos cosas que pide cada cabina:
+"""Un cliente mínimo de Wayland, sin ventanas, para tres cosas que pide cada cabina:
 
   - una segunda puerta para las apps (wp_security_context_v1), por la que KWin no deja
-    grabar la pantalla ni fingir teclas, y
-  - la imagen en vivo de la cabina por PipeWire (zkde_screencast_unstable_v1).
+    grabar la pantalla ni fingir teclas,
+  - la imagen en vivo de la cabina por PipeWire (zkde_screencast_unstable_v1), y
+  - cuántas ventanas tiene abiertas (org_kde_plasma_window_management).
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
@@ -140,6 +141,17 @@ class Cliente:
                     raise ErrorWayland("KWin cerró la transmisión")
             self.atender(0.2)
         raise ErrorWayland("KWin no empezó la transmisión")
+
+    # ── Las ventanas ─────────────────────────────────────────────────────────
+    def mirar_ventanas(self):
+        """Desde aquí, KWin avisa cada vez que se abre o se cierra una."""
+        self._ventanas = self.unir("org_kde_plasma_window_management", 11)
+        self.ida_y_vuelta()
+
+    def cuantas_ventanas(self):
+        """Las que hay ahora, las haya abierto quien las haya abierto. None si no ha cambiado nada desde la última vez."""
+        listas = [cuerpo for numero, cuerpo in self.eventos.pop(self._ventanas, []) if numero == 2]
+        return struct.unpack_from("<I", listas[-1])[0] // 4 if listas else None
 
     def cerrar(self):
         self.enchufe.close()
