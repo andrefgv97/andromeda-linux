@@ -84,7 +84,8 @@ class Servicio(dbus.service.Object):
         self.procesos = {}
         self.manos = self.puerta = self.bus_kwin = None
         self.interior = self.flecha = None
-        self.apps = 0                        # cuántas apps tiene abiertas
+        self.apps = 0                        # cuántas apps de las que se le pidieron siguen abiertas…
+        self.ventanas = None                 # …y cuántas ventanas hay, que pueden ser de algo que abrió desde la terminal
         self.asomando = False
         self.esperas = {}                    # número de petición al interior → cola de respuesta
         self.numero = 0
@@ -190,6 +191,11 @@ class Servicio(dbus.service.Object):
             self.nodo, self.serie = self.puerta.transmitir(con_puntero=False)
         except wayland.ErrorWayland as e:    # sin PipeWire no hay vista en vivo, pero la cabina sirve
             print("sin imagen en vivo:", e, flush=True)
+        try:
+            self.puerta.mirar_ventanas()
+            self.ventanas = self.puerta.cuantas_ventanas() or 0
+        except wayland.ErrorWayland as e:
+            print("sin contar las ventanas:", e, flush=True)
         self.conectar_manos()
         self.manos.mover(self.x, self.y)
         self.armar_interior()
@@ -324,7 +330,7 @@ class Servicio(dbus.service.Object):
     def estado(self):
         return {"pid": os.getpid(), "nombre": self.nombre, "titulo": self.conf["titulo"], "color": self.conf["color"], "lista": self.lista,
                 "ancho": self.ancho, "alto": self.alto, "nodo": self.nodo, "serie": self.serie, "control": self.control, "pausa": self.pausa,
-                "x": round(self.x), "y": round(self.y), "actividad": self.actividad, "haciendo": self.haciendo, "apps": self.apps,
+                "x": round(self.x), "y": round(self.y), "actividad": self.actividad, "haciendo": self.haciendo, "apps": self.apps, "ventanas": self.apps if self.ventanas is None else self.ventanas,
                 "internet": self.conf["internet"], "fuerza": self.fuerza, "toma": self.toma, "terminal": self.tele, "corren": self.corren,
                 "memoria": self.memoria, "tope": self.tope, "despierto": self.desvelo.despierto,
                 "carpetas": [c["dentro"] for c in self.conf["carpetas"]], "sin_deshacer": self.sin_antes}
@@ -897,6 +903,9 @@ class Servicio(dbus.service.Object):
         try:
             self.manos.atender()
             self.puerta.atender()
+            if self.ventanas is not None and (cuantas := self.puerta.cuantas_ventanas()) not in (None, self.ventanas):
+                self.ventanas = cuantas
+                self.publicar()
         except (ei.SinManos, wayland.ErrorWayland, OSError):
             pass
         return True

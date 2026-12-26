@@ -608,7 +608,7 @@ def juzgar_proteccion(datos):
                             ("brew", r".*Homebrew \d\S* .*/home/linuxbrew/\.linuxbrew/bin/brew codigo=0 suyo", "la cabina no preparó sus herramientas"),
                             ("tope", r"MemoryMax=1073741824 MemorySwapMax=1073741824 OOMPolicy=continue ?", "el tope de memoria no se aplicó"),
                             ("sin_memoria", r"corre .*se le acabó la memoria \(su tope es 1 GB\).* corre sigo aquí .*", "al llegar a su tope de memoria"),
-                            ("apuntado", r'"\[3,0,0,0,(137|1|-9),0,null\]" \[true,1,true\]', "lo que se corrió no quedó apuntado"),
+                            ("apuntado", r'"\[3,0,0,0,(137|1|-9),0,null,0\]" \[true,1,true,0\] \[false,2,true,1\]', "lo que se corrió no quedó apuntado"),
                             ("desvelo", r"antes=false trabaja=true pausa=false sigue=true luego=false", "el equipo no se queda despierto cuando debe"),
                             ("luego", r"nada 0", "al borrar la cabina queda algo suyo")):
         pide(re.fullmatch(debe, uno(f"taller_{cual}")), f"{que}: {uno(f'taller_{cual}')} · {uno('taller_dice')}")

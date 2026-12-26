@@ -644,12 +644,18 @@ como andromeda-cabina seguir taller >>/run/taller.txt 2>&1
 espera 15 con_desvelo true
 desvelo+=" sigue=$(suspension)"
 # shellcheck disable=SC2016  # lo de adentro lo expande la cabina
-como andromeda-cabina hacer taller '{"hacer": "terminal", "segundos": 1, "orden": "echo Midiendo la canción…; for i in $(seq 1 150); do printf \"compás %3d   %d BPM   −%d.%d LUFS\\n\" $i $((118 + i % 5)) $((12 + i % 3)) $((i % 10)); sleep 0.3; done"}' >>/run/taller.txt 2>&1
+como andromeda-cabina hacer taller '{"hacer": "terminal", "segundos": 1, "orden": "echo Midiendo la canción…; for i in $(seq 1 220); do printf \"compás %3d   %d BPM   −%d.%d LUFS\\n\" $i $((118 + i % 5)) $((12 + i % 3)) $((i % 10)); sleep 0.3; done"}' >>/run/taller.txt 2>&1
 en_sesion /usr/libexec/andromeda-ventana cabinas taller
 sleep 14
 foto 8j-terminal
+taller() { como andromeda-cabina lista --json | jq -c '.cabinas[0].estado | [.terminal.sigue, .corren, .despierto, .ventanas]'; }
+apuntado="$(taller)"
+# Una ventana abierta desde la terminal también cuenta: el papel se hace a un lado.
+como andromeda-cabina hacer taller '{"hacer": "terminal", "segundos": 14, "orden": "kwrite >/dev/null 2>&1 & sleep 12; echo abierto"}' >>/run/taller.txt 2>&1
+apuntado+=" $(taller)"
+foto 8k-terminal-ventana
 pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-cabinas'
-dato taller_apuntado "$(como andromeda-cabina comandos taller --json | jq -c '[.comandos[] | .codigo] | tostring') $(como andromeda-cabina lista --json | jq -c '.cabinas[0].estado | [.terminal.sigue, .corren, .despierto]')"
+dato taller_apuntado "$(como andromeda-cabina comandos taller --json | jq -c '[.comandos[] | .codigo] | tostring') ${apuntado}"
 como andromeda-cabina borrar taller --json >>/run/taller.txt 2>&1
 espera 15 con_desvelo false
 dato taller_desvelo "${desvelo} luego=$(suspension)"

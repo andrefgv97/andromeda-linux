@@ -8,6 +8,8 @@ import json
 import os
 import re
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -25,7 +27,7 @@ from test_cabinas import ConCasa
 from andromeda import cabina_mcp, cabinas, encargos, trabajos
 
 try:
-    from andromeda import cabina_servicio
+    from andromeda import cabina_servicio, wayland
 except ImportError:                      # sin python3-dbus
     cabina_servicio = None
 
@@ -508,6 +510,30 @@ class Desvelo(Escritorio):
         espera(lambda: self.diarios("pide") == ["suspension"] * 2)
         otro.kill()                                                                      # de golpe, también se suelta
         espera(lambda: self.diarios("suelta") == ["suspension"] * 2)
+
+
+@unittest.skipUnless(cabina_servicio, "hace falta python3-dbus")
+class Ventanas(unittest.TestCase):
+    """Cuántas hay, según lo que avisa KWin."""
+
+    def test_cuenta_las_del_ultimo_aviso(self):
+        kwin, nuestro = socket.socketpair()
+        self.addCleanup(kwin.close)
+        self.addCleanup(nuestro.close)
+        cliente = wayland.Cliente.__new__(wayland.Cliente)
+        cliente.__dict__.update(enchufe=nuestro, _ultimo=3, _pendiente=b"", _registro=2, eventos={}, globales={}, _ventanas=3)
+
+        def avisa(numero, *datos):
+            kwin.sendall(struct.pack("<II", 3, (8 + 4 * len(datos)) << 16 | numero) + struct.pack(f"<{len(datos)}I", *datos))
+        self.assertIsNone(cliente.cuantas_ventanas())
+        avisa(1, 41)                                                                     # se abrió una
+        avisa(2, 4, 41)                                                                  # la lista, de abajo a arriba
+        avisa(2, 8, 41, 42)
+        cliente.atender(1)
+        self.assertEqual((cliente.cuantas_ventanas(), cliente.cuantas_ventanas()), (2, None))
+        avisa(2, 0)
+        cliente.atender(1)
+        self.assertEqual(cliente.cuantas_ventanas(), 0)
 
 
 class LoQueLeeElAgente(ConCasa):

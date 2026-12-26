@@ -152,7 +152,7 @@ Item {
             width: Math.min(parent.width / lejos - 40, 760)
             alto: parent.height / lejos * 0.8
             orden: ventanal.abierta && ventanal.estado.terminal ? ventanal.estado.terminal : null
-            corto: ventanal.abierta && ventanal.estado.apps > 0
+            corto: ventanal.abierta && ventanal.estado.ventanas > 0
             escondido: ventanal.mando && corto       // con el control en la mano, la pantalla es tuya
             calma: ventanal.calma
         }
@@ -190,7 +190,7 @@ Item {
         Column {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.verticalCenter; bottomMargin: 34 }
             width: Math.min(parent.width - 60, 430)
-            visible: ventanal.abierta && ventanal.grande && ventanal.estado.apps === 0 && !teletipo.puesto
+            visible: ventanal.abierta && ventanal.grande && ventanal.estado.ventanas === 0 && !teletipo.puesto
             spacing: 8
 
             Text {
