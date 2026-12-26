@@ -630,7 +630,7 @@ desvelo+=" trabaja=$(suspension)"
 # Lo del sistema no se cambia, no hay administrador, las carpetas de la persona no se ven y /tmp está en el disco.
 dato taller_adentro "$(corre 'touch /usr/x 2>/dev/null || echo cerrado; sudo -n true 2>&1 | grep -o "no hay administrador"; ls -A /var/home 2>/dev/null | wc -l; stat -f -c %T /tmp')"
 # Su Homebrew sale del paquete de Bazzite, sin internet, y no es el del equipo.
-dato taller_brew "$(corre 'brew --version; command -v brew') $([[ -x "/var/home/${quien}/.cache/andromeda/cabinas/taller/herramientas/.linuxbrew/bin/brew" ]] && echo suyo)"
+dato taller_brew "$(corre 'brew --version; hash -r; command -v brew') $([[ -x "/var/home/${quien}/.cache/andromeda/cabinas/taller/herramientas/.linuxbrew/bin/brew" ]] && echo suyo)"
 como timeout 30 andromeda-cabina memoria taller 1 >>/run/taller.txt 2>&1
 dato taller_tope "$(como systemctl --user show -p MemoryMax,MemorySwapMax,OOMPolicy andromeda-cabina-taller-apps.scope | sort | tr '\n' ' ')"
 # Un programa que pide memoria sin parar: se cierra él, y la cabina sigue como si nada.
@@ -972,7 +972,10 @@ dato torre_escrita "$(tiras) $(como andromeda-cabina encargos --json 2>/dev/null
 como andromeda-cabina mandar 1 verso >>/run/torre.txt 2>&1
 como andromeda-cabina encargo "Tres bocetos de portada" >>/run/torre.txt 2>&1
 como python3 "${casa}/agente.py" verso lee "avance=Voy en la quinta: silenciosa, borrosa, mariposa" duerme=45 "entrega=Van doce rimas para «nebulosa», de la más clara a la más rara." >/run/agente.txt 2>&1 &
-sleep 32
+sleep 26
+# shellcheck disable=SC2016  # lo de adentro lo expande la cabina
+como timeout 30 andromeda-cabina correr portada 'for i in nebulosa faro marea; do echo "Boceto: $i"; done' >>/run/torre.txt 2>&1
+sleep 6
 dato torre_vuela "$(tiras)"
 foto 8t-torre 6
 wait $!

@@ -21,6 +21,7 @@ Item {
     property bool calma: false
     property real alto: 300                      // lo más que puede salir
 
+    readonly property int numero: orden !== null ? orden.numero : 0
     readonly property bool corre: orden !== null && orden.sigue === true
     readonly property string texto: orden !== null ? orden.texto.replace(/\s+$/, "") : ""
     readonly property int renglon: 18            // la raya del papel mide tres
@@ -31,8 +32,11 @@ Item {
     readonly property int renglones: texto !== "" ? Math.min(caben, impreso.lineCount) : 0
     readonly property real asoma: cabeza.height + (renglones > 0 ? renglones * renglon + 10 : 2)
 
-    onCorreChanged: {
-        reciente = !corre && orden !== null;
+    // Muchas terminan antes de que alcance a verse que corrían.
+    onNumeroChanged: recordar()
+    onCorreChanged: recordar()
+    function recordar() {
+        reciente = numero > 0 && !corre;
         olvidar.restart();
     }
     Timer { id: olvidar; interval: 7000; onTriggered: teletipo.reciente = false }
