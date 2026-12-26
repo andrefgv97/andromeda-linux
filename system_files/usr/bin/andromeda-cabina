@@ -12,8 +12,11 @@ ratón ni tus ventanas, y de tus archivos solo ve las carpetas que le compartas.
         --sin-internet  --tamano 1280x800  --color violeta|cian|rosa|ambar|verde|coral
     andromeda cabina abrir NOMBRE [APP …]     la abre, o abre una app en ella
     andromeda cabina ver                      la ventana para verlas y tomar el control
+    andromeda cabina correr NOMBRE "ORDEN"    corre algo en su terminal y te enseña lo que contesta
+    andromeda cabina comandos NOMBRE          lo que se ha corrido en su terminal
     andromeda cabina pausa NOMBRE             la congela (seguir: la descongela)
     andromeda cabina fuerza NOMBRE 60         cuánto del equipo puede usar, de 5 a 100
+    andromeda cabina memoria NOMBRE 4         su tope de memoria, en GB (auto: la mitad de la que tienes)
     andromeda cabina solo NOMBRE              pausa a las demás (otra vez: siguen todas)
     andromeda cabina cerrar NOMBRE            la cierra (sus archivos se quedan)
     andromeda cabina cambios NOMBRE           qué cambió en tus carpetas compartidas
@@ -40,6 +43,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import threading
@@ -136,6 +140,66 @@ def abrir_app(nombre, orden):
     r = cabinas.hablar(nombre, {"hacer": "abrir", "programa": orden[0], "argumentos": orden[1:], "persona": True})
     if r.get("error"):
         raise Fallo(r.get("mensaje") or r["error"], r.get("mensaje") or r["error"])
+
+
+def cmd_correr(nombre, orden, como_json):
+    """Corre algo en la terminal de una cabina, enseña lo que va diciendo y termina con su mismo código."""
+    conf = cabinas.existe(nombre)
+    cabinas.encender(nombre)
+
+    def pedir(**que):
+        r = cabinas.hablar(nombre, {**que, "segundos": 0.5, "persona": True})
+        if r.get("error"):
+            raise Fallo(r.get("mensaje") or r["error"], r.get("mensaje") or r["error"], r["error"])
+        return r
+    r, texto = pedir(hacer="terminal", orden=orden, carpeta=cabinas.por_dentro(conf, os.getcwd())), ""
+    try:
+        while True:
+            texto += r["texto"]
+            if not como_json:
+                print(r["texto"], end="", flush=True)
+            if not r["sigue"]:
+                break
+            r = pedir(hacer="trabajo", numero=r["trabajo"])
+    except KeyboardInterrupt:
+        pedir(hacer="trabajo", numero=r["trabajo"], parar=True)
+        raise
+    if como_json:
+        print(json.dumps({"listo": True, "texto": texto, "codigo": r["codigo"], "carpeta": r["carpeta"]}, ensure_ascii=False))
+    sys.exit(r["codigo"] if r["codigo"] >= 0 else 128 - r["codigo"])
+
+
+def cmd_comandos(nombre, banderas):
+    conf, lista = cabinas.existe(nombre), cabinas.comandos(nombre)
+    if "--json" in banderas:
+        print(json.dumps({"comandos": lista}, ensure_ascii=False))
+        return
+    comun.titulo(t("Lo que se corrió en la terminal", "What was run in the terminal"), conf["titulo"])
+    print()
+    for c in lista[-40:]:
+        como = f"{Color.tenue}…{Color.fin}" if "codigo" not in c else f"{Color.verde}✓{Color.fin}" if c["codigo"] == 0 else f"{Color.rojo}✗{Color.fin}"
+        quien = t(" (tú)", " (you)") if c.get("persona") else ""
+        primero, *demas = c["orden"].splitlines()
+        print(f"  {como} {Color.tenue}{comun.fecha(c['cuando'])}{quien}{Color.fin}  {primero}{' …' if demas else ''}")
+    if not lista:
+        print("  " + t("Nada todavía.", "Nothing yet."))
+    print()
+
+
+def cmd_memoria(nombre, argumentos, banderas):
+    if argumentos:
+        m = re.fullmatch(r"(\d{1,4}(?:[.,]\d+)?)\s*(?:gb?)?|auto", argumentos[0].lower())
+        if not m:
+            raise Fallo("La memoria va en GB, por ejemplo 4. Con «auto» usa hasta la mitad de la que tienes.", "Memory is in GB, for example 4. With “auto” it uses up to half of what you have.")
+        cabinas.poner_memoria(nombre, float((m[1] or "0").replace(",", ".")))
+    conf = cabinas.existe(nombre)
+    tope, usada = cabinas.memoria_de(conf), (cabinas.estado(nombre) or {}).get("memoria", 0)
+    if "--json" in banderas:
+        print(json.dumps({"listo": True, "tope": tope, "usada": usada, "auto": not conf.get("memoria")}))
+        return
+    print(t(f"Sus apps pueden usar hasta {cabinas.en_gb(tope)}{', la mitad de la que tienes' if not conf.get('memoria') else ''}.", f"Its apps can use up to {cabinas.en_gb(tope)}{', half of what you have' if not conf.get('memoria') else ''}.") +
+          (t(f" Ahora usan {cabinas.en_gb(usada)}.", f" Right now they use {cabinas.en_gb(usada)}.") if usada else ""))
+    print(f"  {Color.tenue}{t('Si se pasan, se cierra lo que más gaste ahí adentro; lo tuyo no se toca.', 'If they go over it, whatever uses the most in there is closed; your things are not touched.')}{Color.fin}")
 
 
 def ventana(cual=""):
@@ -258,6 +322,7 @@ def cmd_demo():
 
 SINONIMOS = {"list": "lista", "new": "nueva", "open": "abrir", "view": "ver", "pause": "pausa", "resume": "seguir", "close": "cerrar", "changes": "cambios",
              "strength": "fuerza", "undo": "deshacer", "accept": "aceptar", "connect": "conectar", "delete": "borrar", "help": "ayuda", "do": "hacer",
+             "run": "correr", "commands": "comandos", "memory": "memoria",
              "takes": "tomas", "take": "toma", "choose": "elegir", "delete-take": "borrar-toma", "sheet": "hoja",
              "request": "encargo", "requests": "encargos", "send": "mandar", "return": "regresar", "discard": "tirar", "delivery": "entrega", "keep": "quedarme",
              "again": "repetir", "no-good": "no-sirve", "pilot": "piloto"}
@@ -331,6 +396,9 @@ def main():
         sys.exit(Servicio(argumentos[0]).servir())
     if orden == "nueva":                          # «--json» puede ser del programa que se va a abrir
         argumentos_todos, argumentos, banderas = argumentos, [], {"--json"} & set(argumentos)
+    elif orden == "correr":                       # y aquí, si no va al principio, es de la orden
+        banderas = {"--json"} & set(argumentos[:1])
+        argumentos = argumentos[len(banderas):]
     else:
         banderas = {a for a in argumentos if a == "--json"}
         argumentos_todos = argumentos = [a for a in argumentos if a != "--json"]
@@ -370,6 +438,14 @@ def main():
             print(json.dumps({"listo": True, "fuerza": f}) if "--json" in banderas else
                   t("Sin tope: usa lo que tú no estés usando.", "No limit: it uses what you are not using.") if f >= 100 else
                   t(f"Hasta {f} % del procesador y {cabinas.cuadros_de(f)} cuadros por segundo.", f"Up to {f}% of the processor and {cabinas.cuadros_de(f)} frames per second."))
+        elif orden == "memoria":
+            cmd_memoria(cual(), argumentos[1:], banderas)
+        elif orden == "correr":
+            if len(argumentos) < 2:
+                raise Fallo("Dime en cuál y qué: andromeda cabina correr NOMBRE \"ls -la\"", "Tell me where and what: andromeda cabina run NAME \"ls -la\"")
+            cmd_correr(cual(), argumentos[1] if len(argumentos) == 2 else shlex.join(argumentos[1:]), bool(banderas))
+        elif orden == "comandos":
+            cmd_comandos(cual(), banderas)
         elif orden == "solo":
             nombre = cual()
             quedo = cabinas.solo(nombre)

@@ -2,7 +2,7 @@
 
 Arma y cuida, en este orden: un bus de D-Bus privado, un KWin sin pantalla, la puerta
 restringida para las apps, la imagen en vivo por PipeWire, el ratón y el teclado (libei)
-y el interior: un espacio aislado con bubblewrap donde corren las apps.
+y el interior: un espacio aislado con bubblewrap donde corren las apps y la terminal.
 
 Atiende dos vías: un enchufe de Unix con órdenes en JSON (el comando y los agentes, por
 MCP) y un objeto de D-Bus en la sesión de la persona (la ventana de Cabinas, cuando ella
@@ -30,7 +30,7 @@ import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 
-from . import cabinas, comun, cursores, ei, encargos, ocupado, tomas, wayland
+from . import cabinas, comun, cursores, desvelo, ei, encargos, ocupado, tomas, trabajos, wayland
 from .comun import t
 
 BUS_PRIVADO = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
@@ -40,9 +40,24 @@ BUS_PRIVADO = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Confi
 </busconfig>
 """
 INTERIOR = os.environ.get("ANDROMEDA_CABINA_INTERIOR", "/usr/libexec/andromeda-cabina-interior")
+ATAJO = os.environ.get("ANDROMEDA_CABINA_ATAJO", "/usr/libexec/andromeda-cabina-atajo")
+# Lo que ese programa atiende adentro: lo que un agente escribe de costumbre para instalar algo.
+ATAJOS = ("brew", "sudo", "su", "doas", "pkexec", "dnf", "dnf5", "yum", "rpm-ostree", "bootc", "apt", "apt-get", "pacman", "zypper", "snap")
 DNS = "169.254.1.1"              # el servidor de nombres que pasta ofrece dentro
+ATENTO = 45                      # segundos que se espera una orden de la terminal antes de contestar que sigue
+CALMA = 300                      # segundos sin moverse para decir que un agente ya no está trabajando
 BOTONES = {"izquierdo": ei.IZQUIERDO, "derecho": ei.DERECHO, "medio": ei.MEDIO,
            "left": ei.IZQUIERDO, "right": ei.DERECHO, "middle": ei.MEDIO}
+
+# Lo que contesta el interior cuando una orden de la terminal no se puede correr.
+QUEJAS = {
+    "vacia": ("Falta la orden.", "The command is missing."),
+    "larga": ("La orden es demasiado larga. Escribe el archivo por partes.", "The command is too long. Write the file in parts."),
+    "muchas": (f"Ya hay {trabajos.A_LA_VEZ} órdenes corriendo. Detén una con «trabajo» antes de empezar otra.", f"There are already {trabajos.A_LA_VEZ} commands running. Stop one with “trabajo” before starting another."),
+    "carpeta": ("Esa carpeta no existe en la cabina.", "That folder does not exist in the booth."),
+    "no-existe": ("No hay un trabajo con ese número. Se cierran todos con la cabina, y al empezar otra toma.", "There is no job with that number. They all close with the booth, and when another take starts."),
+    "interior": ("La cabina no contestó a tiempo. Inténtalo otra vez.", "The booth did not answer in time. Try again."),
+}
 
 
 class Interrumpida(Exception):
@@ -86,6 +101,18 @@ class Servicio(dbus.service.Object):
         self.medido = 0.0
         self.toma = 0                        # en cuál se trabaja; 0 si no comparte carpetas en tomas
         self.cambiando = False               # entre una toma y otra, sin apps
+        self.siguiente = 1                   # el número de la próxima orden de la terminal; no se repite aunque cambie la toma
+        self.corriendo = {}                  # las que no han terminado: número → cuándo empezó y cuántos ahogos iban
+        self.corren = 0                      # cuántas siguen, con lo que hayan dejado en el fondo
+        self.ahogadas = set()                # mientras corrían, a la cabina se le acabó la memoria
+        self.sin_leer = {}                   # lo que dijeron cuando ya nadie esperaba la respuesta
+        self.tele = None                     # la última, para la pantalla
+        self.contando = False
+        self.tope = cabinas.memoria_de(self.conf)
+        self.memoria = self.ahogos = 0       # la que usan sus apps, y cuántas veces no les alcanzó
+        self.aviso_ahogo = 0.0
+        self.movido = 0.0                    # la última vez que algo trabajó aquí
+        self.desvelo = desvelo.Desvelo(f"Un agente trabaja en «{self.conf['titulo']}»", f"An agent is working in “{self.conf['titulo']}”")
         self.bucle = GLib.MainLoop()
 
     # ── Armar ────────────────────────────────────────────────────────────────
@@ -112,6 +139,7 @@ class Servicio(dbus.service.Object):
         for sub in ("", "config", "datos", "puerta", "etc"):
             (self.dir / sub).mkdir(parents=True, mode=0o700, exist_ok=True)
         self.publicar()
+        cabinas.recortar_comandos(self.nombre)
         self.sin_antes = cabinas.guardar_antes(self.conf)
         if tomas.de_tomas(self.conf):
             self.toma = tomas.puesta(self.conf)
@@ -181,7 +209,10 @@ class Servicio(dbus.service.Object):
         (etc / "group").write_text(f"root:x:0:\ncabina:x:{gid}:\n")
         (etc / "machine-id").write_text(os.urandom(16).hex() + "\n")
         (etc / "resolv.conf").write_text(f"nameserver {DNS}\n")
-        casa = cabinas.carpeta(self.nombre) / "casa"
+        casa, taller = cabinas.carpeta(self.nombre) / "casa", cabinas.taller(self.nombre)
+        self.tirar_temporales()
+        for sub in ("herramientas", "tmp"):
+            (taller / sub).mkdir(mode=0o700, parents=True, exist_ok=True)
         corre = f"/run/user/{uid}"
         orden = ["--unshare-user", "--uid", str(uid), "--gid", str(gid), "--unshare-pid", "--unshare-ipc", "--unshare-uts",
                  "--unshare-cgroup-try", "--hostname", f"cabina-{self.nombre}", "--new-session", "--die-with-parent",
@@ -189,13 +220,19 @@ class Servicio(dbus.service.Object):
         for raiz in ("bin", "sbin", "lib", "lib64"):
             if os.path.islink(f"/{raiz}"):
                 orden += ["--symlink", os.readlink(f"/{raiz}"), f"/{raiz}"]
-        orden += ["--ro-bind", "/etc", "/etc", "--proc", "/proc", "--dev", "/dev", "--ro-bind", "/sys", "/sys", "--tmpfs", "/tmp",
-                  "--tmpfs", "/var", "--tmpfs", "/run", "--dir", "/var/tmp", "--symlink", "../run", "/var/run", "--perms", "0700", "--dir", corre,
+        orden += ["--ro-bind", "/etc", "/etc", "--proc", "/proc", "--dev", "/dev", "--ro-bind", "/sys", "/sys",
+                  # En el disco: en memoria contaría para su tope, y ahí es donde compilan y descomprimen.
+                  "--bind", str(taller / "tmp"), "/tmp",
+                  "--tmpfs", "/var", "--tmpfs", "/run", "--symlink", "../tmp", "/var/tmp", "--symlink", "../run", "/var/run", "--perms", "0700", "--dir", corre,
                   "--bind", str(self.dir / "puerta" / "wayland-0"), f"{corre}/wayland-0", "--bind", str(casa), cabinas.CASA_DENTRO,
                   # Las apps de Flatpak. Sus datos quedan en la carpeta de la cabina: el navegador
                   # del agente no tiene tus sesiones ni tu historial.
                   "--ro-bind-try", "/var/lib/flatpak", "/var/lib/flatpak",
-                  "--ro-bind-try", os.path.expanduser("~/.local/share/flatpak"), f"{cabinas.CASA_DENTRO}/.local/share/flatpak"]
+                  "--ro-bind-try", os.path.expanduser("~/.local/share/flatpak"), f"{cabinas.CASA_DENTRO}/.local/share/flatpak",
+                  # Y su propio Homebrew: lo que se instale el agente queda ahí, no en el tuyo ni en el sistema.
+                  "--bind", str(taller / "herramientas"), os.path.dirname(trabajos.HERRAMIENTAS)]
+        for atajo in ATAJOS:
+            orden += ["--symlink", ATAJO, f"/run/atajos/{atajo}"]
         for archivo in ("passwd", "group", "machine-id"):
             orden += ["--ro-bind", str(etc / archivo), f"/etc/{archivo}"]
         # /etc/resolv.conf suele ser un enlace a /run: se deja listo lo que haya del otro lado.
@@ -215,7 +252,8 @@ class Servicio(dbus.service.Object):
                 for c in tomas.de_tomas(self.conf):
                     orden += ["--ro-bind-try", str(tomas.copia(self.nombre, n, c["dentro"])), f"{estante}/{n}/{c['dentro']}"]
         orden += ["--clearenv"]
-        propio = {"HOME": cabinas.CASA_DENTRO, "USER": "cabina", "LOGNAME": "cabina", "SHELL": "/bin/bash", "PATH": "/usr/local/bin:/usr/bin:/usr/sbin",
+        propio = {"HOME": cabinas.CASA_DENTRO, "USER": "cabina", "LOGNAME": "cabina", "SHELL": "/bin/bash",
+                  "PATH": f"/run/atajos:/usr/local/bin:/usr/bin:/usr/sbin:{cabinas.CASA_DENTRO}/.local/bin:{trabajos.HERRAMIENTAS}/bin", "HOMEBREW_NO_ENV_HINTS": "1", "HOMEBREW_NO_ANALYTICS": "1",
                   "XDG_RUNTIME_DIR": corre, "WAYLAND_DISPLAY": "wayland-0", "XDG_SESSION_TYPE": "wayland", "XDG_CURRENT_DESKTOP": "KDE",
                   "XDG_SESSION_DESKTOP": "KDE", "KDE_FULL_SESSION": "true", "KDE_SESSION_VERSION": "6", "QT_QPA_PLATFORM": "wayland", "GDK_BACKEND": "wayland",
                   "SDL_VIDEODRIVER": "wayland", "MOZ_ENABLE_WAYLAND": "1", "ELECTRON_OZONE_PLATFORM_HINT": "wayland", "QT_QUICK_CONTROLS_STYLE": "org.kde.desktop",
@@ -224,22 +262,28 @@ class Servicio(dbus.service.Object):
         for clave, valor in propio.items():
             orden += ["--setenv", clave, valor]
         if not self.conf["internet"]:
-            orden += ["--unshare-net"]
+            orden += ["--unshare-net", "--setenv", "ANDROMEDA_CABINA_INTERNET", "no"]
         orden += ["--chdir", cabinas.CASA_DENTRO]
-        # Las opciones van en un archivo: en la lista de procesos, las apps verían tus rutas.
+        # Las opciones van en un archivo: en la lista de procesos, las apps verían tus rutas. Y si a todo el equipo
+        # le faltara memoria, lo de aquí adentro se cierra antes que lo de la persona.
         opciones = self.dir / "interior.args"
         opciones.write_bytes(b"\0".join(os.fsencode(str(o)) for o in orden) + b"\0")
-        orden = ["/bin/sh", "-c", 'exec bwrap --args 9 -- /usr/bin/python3 -B "$1" 9<"$0"', str(opciones), INTERIOR]
+        orden = ["/bin/sh", "-c", 'echo 500 2>/dev/null >/proc/self/oom_score_adj; exec bwrap --args 9 -- /usr/bin/python3 -B "$1" 9<"$0"', str(opciones), INTERIOR]
         if self.conf["internet"]:
             # pasta le da internet sin dejarle ver lo que escucha en este equipo (localhost).
             orden = ["pasta", "--config-net", "--quiet", "--no-map-gw", "-t", "none", "-u", "none", "-T", "none", "-U", "none",
                      "--dns-forward", DNS, "--search", "none", "--", *orden]
         envoltura = ["systemd-run", "--user", "--scope", "--quiet", "--collect", f"--unit={cabinas.ambito(self.nombre)}",
-                     "--slice=andromeda-cabinas.slice", f"--description={t('Apps de la cabina', 'Apps of the booth')} {self.conf['titulo']}", "--"]
+                     "--slice=andromeda-cabinas.slice", f"--description={t('Apps de la cabina', 'Apps of the booth')} {self.conf['titulo']}",
+                     # Si llega a su tope, el núcleo cierra lo que más gasta y lo demás sigue.
+                     "--property=OOMPolicy=continue", *(f"--property={x}" for x in cabinas.tope_de_memoria(self.tope)), "--"]
         self.interior = self.proceso("interior", [*envoltura, *orden], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         threading.Thread(target=self.escuchar_interior, daemon=True).start()
         if not self.al_interior({"hacer": "hola"}, 25).get("listo"):
             raise RuntimeError(t("el espacio de las apps no arrancó", "the app space did not start"))
+
+    def tirar_temporales(self):
+        cabinas.quitar(cabinas.taller(self.nombre) / "tmp")
 
     def escuchar_interior(self):
         for linea in self.interior.stdout:
@@ -247,26 +291,33 @@ class Servicio(dbus.service.Object):
                 dato = json.loads(linea)
             except ValueError:
                 continue
-            if isinstance(dato.get("vivas"), int) and dato["vivas"] != self.apps:
-                self.apps = dato["vivas"]
+            if isinstance(dato.get("vivas"), int) and (dato["vivas"], dato["corren"]) != (self.apps, self.corren):
+                self.apps, self.corren = dato["vivas"], dato["corren"]
                 if self.lista:
                     self.publicar()
+            for cuenta in dato.get("trabajos") or ([dato] if "sigue" in dato else []):
+                self.enterarse(cuenta)
             cola = self.esperas.pop(dato.get("n"), None)
             if cola:
                 cola.put(dato)
+            elif dato.get("texto"):          # quien preguntó se cansó de esperar (una pausa, por ejemplo): se le guarda
+                self.sin_leer[dato["trabajo"]] = self.sin_leer.get(dato["trabajo"], "") + dato["texto"]
 
     def al_interior(self, pedido, espera=20):
+        """Una orden para el interior y su respuesta. Con «espera» en 0 no la aguarda: ya la leerá escuchar_interior."""
         cola = queue.Queue()
         try:
-            with self.turno:                 # lo llaman el obrero y el vigilante a la vez
+            with self.turno:                 # lo llaman el obrero, la terminal y el vigilante a la vez
                 self.numero += 1
                 numero = self.numero
-                self.esperas[numero] = cola
+                if espera:
+                    self.esperas[numero] = cola
                 self.interior.stdin.write((json.dumps(dict(pedido, n=numero)) + "\n").encode())
                 self.interior.stdin.flush()
-            return cola.get(timeout=espera)
+            return cola.get(timeout=espera) if espera else {}
         except (OSError, ValueError, queue.Empty):
-            self.esperas.pop(numero, None)
+            if self.esperas.pop(numero, None) is None and espera:
+                return cola.get()            # llegó justo ahora
             return {"error": "interior"}
 
     # ── Contar cómo va ───────────────────────────────────────────────────────
@@ -274,7 +325,8 @@ class Servicio(dbus.service.Object):
         return {"pid": os.getpid(), "nombre": self.nombre, "titulo": self.conf["titulo"], "color": self.conf["color"], "lista": self.lista,
                 "ancho": self.ancho, "alto": self.alto, "nodo": self.nodo, "serie": self.serie, "control": self.control, "pausa": self.pausa,
                 "x": round(self.x), "y": round(self.y), "actividad": self.actividad, "haciendo": self.haciendo, "apps": self.apps,
-                "internet": self.conf["internet"], "fuerza": self.fuerza, "toma": self.toma,
+                "internet": self.conf["internet"], "fuerza": self.fuerza, "toma": self.toma, "terminal": self.tele, "corren": self.corren,
+                "memoria": self.memoria, "tope": self.tope, "despierto": self.desvelo.despierto,
                 "carpetas": [c["dentro"] for c in self.conf["carpetas"]], "sin_deshacer": self.sin_antes}
 
     def publicar(self):
@@ -310,6 +362,8 @@ class Servicio(dbus.service.Object):
         if self.pausa:
             raise Interrumpida(t("La cabina está en pausa.", "The booth is paused.") if self.pausa == "persona" else
                                t("La cabina está en pausa mientras la persona graba.", "The booth is paused while the person records."))
+        if self.cambiando:
+            raise Interrumpida(t("La cabina está empezando otra toma.", "The booth is starting another take."))
 
     def dentro_de_pantalla(self, x, y):
         x, y = float(x), float(y)
@@ -439,15 +493,83 @@ class Servicio(dbus.service.Object):
 
     def abrir(self, programa, argumentos=()):
         # Una ruta de una carpeta compartida se traduce a como se ve desde dentro.
-        dentro = []
-        for a in argumentos:
-            a = str(a)
-            for c in self.conf["carpetas"]:
-                if a == c["ruta"] or a.startswith(c["ruta"] + "/"):
-                    a = f"{cabinas.CASA_DENTRO}/{c['dentro']}{a[len(c['ruta']):]}"
-                    break
-            dentro.append(a)
+        dentro = [cabinas.por_dentro(self.conf, str(a)) or str(a) for a in argumentos]
         return self.al_interior({"hacer": "abrir", "programa": str(programa), "argumentos": dentro})
+
+    # ── La terminal ──────────────────────────────────────────────────────────
+    # No pasa por el obrero: mientras algo se compila, el ratón y el teclado siguen sirviendo.
+    def terminal(self, p):
+        """Corre una orden y espera a que termine, sin pasarse de «segundos». La que tarda más se queda corriendo, con su número."""
+        persona = p.get("persona") is True
+        self.permiso(persona)
+        orden = str(p.get("orden") or "").encode("utf-8", "replace").decode().strip()
+        ahogos = self.contar_ahogos()
+        r = self.al_interior({"hacer": "terminal", "orden": orden, "carpeta": str(p.get("carpeta") or ""), "numero": self.siguiente})
+        if r.get("error"):
+            return self.queja(r)
+        cuando, numero = time.time(), r["trabajo"]
+        self.siguiente = max(self.siguiente, numero + 1)
+        self.corriendo[numero] = {"cuando": cuando, "ahogos": ahogos}
+        cabinas.apuntar_comando(self.nombre, cuando=cuando, orden=orden[:2000], persona=persona)
+        self.tele = {"numero": numero, "orden": orden[:400], "sigue": True, "codigo": None, "texto": ""}
+        self.contar_pronto()
+        return self.trabajo({"numero": numero, "segundos": p.get("segundos", 20), "persona": persona})
+
+    def trabajo(self, p):
+        """Lo que ha dicho una orden desde la última vez, y si ya terminó. Sin número, la lista de todas."""
+        self.permiso(p.get("persona") is True)
+        if not p.get("numero"):
+            r = self.al_interior({"hacer": "trabajos"})
+            return self.queja(r) if r.get("error") else {"listo": True, "trabajos": r["trabajos"]}
+        numero = int(p["numero"])
+        pedido = {"hacer": "trabajo", "numero": numero}
+        limite, paso = time.monotonic() + max(0.0, min(ATENTO, float(p.get("segundos") or 0))), 0.02
+        r = self.al_interior({**pedido, "parar": p.get("parar") is True})
+        while r.get("sigue") and time.monotonic() < limite:
+            self.actividad = time.time()
+            time.sleep(paso)
+            paso = min(0.4, paso * 1.5)
+            try:
+                self.permiso(p.get("persona") is True)
+            except Interrumpida as e:
+                return {"error": "espera", "trabajo": numero, "mensaje": t(f"{e} La orden es el trabajo {numero}: pregunta por ella después.", f"{e} The command is job {numero}: ask about it later.")}
+            r = self.al_interior(pedido)
+        if not r.get("error"):
+            r = self.al_interior({**pedido, "leer": True})
+        if r.get("error"):
+            return self.queja(r)
+        self.actividad = time.time()
+        suya = self.corriendo.get(numero)
+        sin_memoria = numero in self.ahogadas or suya is not None and self.contar_ahogos() > suya["ahogos"]
+        return {**r, "texto": self.sin_leer.pop(numero, "") + r["texto"], "sin_memoria": sin_memoria, "tope": self.tope}
+
+    @staticmethod
+    def queja(r):
+        return {"error": r["error"], "mensaje": t(*QUEJAS[r["error"]]) if r["error"] in QUEJAS else r.get("mensaje", "")}
+
+    def enterarse(self, cuenta):
+        """Lo que se acaba de saber de una orden, venga de quien la pidió o del vigilante."""
+        numero = cuenta["trabajo"]
+        if not cuenta["sigue"] and (suya := self.corriendo.pop(numero, None)):
+            if self.contar_ahogos() > suya["ahogos"]:          # con que se haya cerrado uno de sus procesos, lo que dice puede no tener sentido
+                self.ahogadas.add(numero)
+            cabinas.apuntar_comando(self.nombre, de=suya["cuando"], codigo=cuenta["codigo"], tardo=cuenta["tardo"])
+        if self.tele and self.tele["numero"] == numero:
+            nueva = {**self.tele, "sigue": cuenta["sigue"], "codigo": cuenta["codigo"], "texto": cuenta.get("ultimo", self.tele["texto"])}
+            if nueva != self.tele:
+                self.tele = nueva
+                self.contar_pronto()
+
+    def contar_pronto(self):
+        """Una orden puede decir mil renglones en un segundo: la pantalla se entera, a lo más, cuatro veces."""
+        if self.lista and not self.contando:
+            self.contando = True
+            GLib.timeout_add(250, self._contar_pronto)
+
+    def _contar_pronto(self):
+        self.contando = False
+        self.publicar()
+        return False
 
     # ── Las tomas ────────────────────────────────────────────────────────────
     @staticmethod
@@ -464,6 +586,9 @@ class Servicio(dbus.service.Object):
         self.cambiando, error = True, None
         try:
             self.cerrar_interior()
+            self.corriendo.clear()
+            self.sin_leer.clear()
+            self.tele, self.corren = None, 0
             tomas.terminar(self.nombre, self.toma)
             self.conf = cabinas.existe(self.nombre)
             try:
@@ -556,7 +681,7 @@ class Servicio(dbus.service.Object):
             except Interrumpida as e:
                 resultado = {"error": "espera", "mensaje": str(e)}
             except (KeyError, TypeError, ValueError) as e:
-                resultado = {"error": "orden", "mensaje": t(f"A la orden le falta algo o no se entiende: {e}", f"The order is missing something or makes no sense: {e}")}
+                resultado = self.no_se_entiende(e)
             except ei.SinManos:
                 try:                          # KWin cortó la conexión: se pide otra
                     self.conectar_manos()
@@ -571,6 +696,10 @@ class Servicio(dbus.service.Object):
                 self.publicar()
             respuesta.put(resultado)
 
+    @staticmethod
+    def no_se_entiende(e):
+        return {"error": "orden", "mensaje": t(f"A la orden le falta algo o no se entiende: {e}", f"The order is missing something or makes no sense: {e}")}
+
     def pedir(self, pedido, espera=90):
         que = pedido.get("hacer")
         if que == "estado":
@@ -581,6 +710,15 @@ class Servicio(dbus.service.Object):
             return self.poner_control("persona" if pedido.get("persona") else "agente")
         if que == "fuerza":
             return self.poner_fuerza(pedido.get("valor", 100))
+        if que == "memoria":
+            return self.poner_memoria()
+        if que in ("terminal", "trabajo"):
+            try:
+                return self.terminal(pedido) if que == "terminal" else self.trabajo(pedido)
+            except Interrumpida as e:
+                return {"error": "espera", "mensaje": str(e)}
+            except (TypeError, ValueError) as e:
+                return self.no_se_entiende(e)
         respuesta = queue.Queue()
         self.ordenes.put((pedido, respuesta))
         try:
@@ -656,24 +794,75 @@ class Servicio(dbus.service.Object):
         except (OSError, subprocess.TimeoutExpired) as e:
             print("sin cambiar los cuadros por segundo:", e, flush=True)
 
+    def grupo(self, suyo=""):
+        """La carpeta del núcleo con lo que gasta este servicio, o la de sus apps."""
+        mio = Path("/sys/fs/cgroup" + Path("/proc/self/cgroup").read_text().strip().split("::", 1)[1])
+        return mio.parent / suyo if suyo else mio
+
     def medir(self):
-        """Cada segundo: cuánto del procesador usan su escritorio y sus apps."""
+        """Cada segundo: cuánto del procesador y de la memoria usan su escritorio y sus apps."""
         try:
-            mio = "/sys/fs/cgroup" + Path("/proc/self/cgroup").read_text().strip().split("::", 1)[1]
-            total = 0
-            for grupo in (mio, os.path.join(os.path.dirname(mio), cabinas.ambito(self.nombre))):
-                total += int(Path(grupo, "cpu.stat").read_text().split()[1])             # usage_usec, el primero
+            total = sum(int((grupo / "cpu.stat").read_text().split()[1]) for grupo in (self.grupo(), self.grupo(cabinas.ambito(self.nombre))))      # usage_usec, el primero
         except (OSError, ValueError, IndexError):
             return True
         ahora = time.monotonic()
         if self.medido:
-            uso = 100 * (total - self.gastado) / 1e6 / (ahora - self.medido) / (os.cpu_count() or 1)
-            uso = round(max(0.0, min(100.0, uso)), 1)
+            nucleos = max(0.0, (total - self.gastado) / 1e6 / (ahora - self.medido))
+            uso = round(min(100.0, 100 * nucleos / (os.cpu_count() or 1)), 1)
             if abs(uso - self.uso) >= 0.5:
                 self.uso = uso
                 self.Uso(uso)
+            if self.corren and nucleos >= 0.25:
+                self.movido = time.time()    # algo se compila o se convierte, aunque el agente no pregunte
         self.gastado, self.medido = total, ahora
+        self.medir_memoria()
+        if self.tele and self.tele["sigue"] and not self.pausa and not self.cambiando:
+            self.al_interior({"hacer": "trabajo", "numero": self.tele["numero"]}, espera=0)        # para que la pantalla no se quede atrás
         return True
+
+    # ── La memoria: lo que usan sus apps y su tope ───────────────────────────
+    def poner_memoria(self):
+        """Cambió su tope: se aplica sin cerrar nada, mientras quepa."""
+        self.tope = cabinas.memoria_de(cabinas.existe(self.nombre))
+        cabinas.sistema("set-property", "--runtime", cabinas.ambito(self.nombre), *cabinas.tope_de_memoria(self.tope))
+        self.publicar()
+        return {"listo": True, "tope": self.tope}
+
+    def contar_ahogos(self):
+        """Cuántas veces el núcleo tuvo que cerrar algo porque a sus apps no les alcanzó la memoria."""
+        try:
+            return int(dict(x.split() for x in (self.grupo(cabinas.ambito(self.nombre)) / "memory.events").read_text().splitlines())["oom_kill"])
+        except (OSError, ValueError, KeyError):
+            return 0
+
+    def medir_memoria(self):
+        try:
+            grupo = self.grupo(cabinas.ambito(self.nombre))
+            detalle = dict(x.split() for x in (grupo / "memory.stat").read_text().splitlines())
+            # Sin contar los archivos que el núcleo guarda por si acaso: esos los suelta cuando hagan falta.
+            usada = max(0, int((grupo / "memory.current").read_text()) - int(detalle["inactive_file"]))
+        except (OSError, ValueError, KeyError):
+            return
+        if abs(usada - self.memoria) >= self.tope / 100:
+            self.memoria = usada
+            self.Memoria(float(usada), float(self.tope))
+        ahogos = self.contar_ahogos()
+        if ahogos > self.ahogos and time.time() - self.aviso_ahogo > 600:
+            self.aviso_ahogo = time.time()
+            threading.Thread(target=comun.avisar, daemon=True, args=(
+                t(f"A «{self.conf['titulo']}» no le alcanzó la memoria", f"“{self.conf['titulo']}” ran out of memory"),
+                t(f"Llegó a su tope ({cabinas.en_gb(self.tope)}) y se cerró lo que más gastaba ahí adentro. Lo tuyo sigue igual.",
+                  f"It reached its limit ({cabinas.en_gb(self.tope)}) and whatever used the most in there was closed. Your things are untouched."), "andromeda-cabinas", t("Cabinas", "Booths"))).start()
+        self.ahogos = ahogos                 # al empezar otra toma vuelve a cero
+
+    # ── Que el equipo no se duerma a medio trabajo ───────────────────────────
+    def trabajando(self):
+        """¿Hay un agente en lo suyo? Cinco minutos sin moverse y ya no cuenta; media hora, si tiene un encargo y sigue
+        conectado: algunos piensan largo. En pausa, contigo al mando o con poca batería, el equipo se duerme como siempre."""
+        if self.pausa or self.control == "persona" or ocupado.con_poca_bateria():
+            return False
+        quieto = time.time() - max(self.actividad, self.movido)
+        return quieto < CALMA or quieto < 6 * CALMA and bool(encargos.en(self.nombre) and encargos.agente(self.nombre))
 
     def soltar_todo(self):
         for clase, codigo in list(self.pulsado):
@@ -684,7 +873,7 @@ class Servicio(dbus.service.Object):
         self.pulsado.clear()
 
     def vigilar(self):
-        """Cada tanto: si KWin o el interior se cerraron, termina; si la persona graba, congela."""
+        """Cada tanto: si KWin o el interior se cerraron, termina; si la persona graba, congela; si alguien trabaja, el equipo no se duerme."""
         for clave in ("kwin", "interior"):
             if self.procesos[clave].poll() is not None and not (clave == "interior" and self.cambiando):
                 print(clave, "terminó", flush=True)
@@ -699,7 +888,9 @@ class Servicio(dbus.service.Object):
                     self.poner_pausa(motivo)
             threading.Thread(target=mirar, daemon=True).start()
         if not self.pausa and not self.cambiando:                    # congelado no contesta
-            threading.Thread(target=self.al_interior, args=({"hacer": "hola"}, 4), daemon=True).start()
+            self.al_interior({"hacer": "trabajos" if self.corriendo else "hola"}, espera=0)
+        if self.desvelo.poner(self.trabajando()):
+            self.publicar()
         return True
 
     def latido(self):
@@ -725,6 +916,10 @@ class Servicio(dbus.service.Object):
 
     @dbus.service.signal(INTERFAZ, signature="d")
     def Uso(self, cuanto):
+        return True
+
+    @dbus.service.signal(INTERFAZ, signature="dd")
+    def Memoria(self, usada, tope):
         return True
 
     @dbus.service.method(INTERFAZ, in_signature="i", out_signature="")
@@ -835,6 +1030,7 @@ class Servicio(dbus.service.Object):
             self.retratar()
         self.cerrando.set()
         self.lista = False
+        self.desvelo.poner(False)
         if self.interior:
             self.cerrar_interior()
             try:
@@ -851,3 +1047,4 @@ class Servicio(dbus.service.Object):
                     p.wait(4)
                 except subprocess.TimeoutExpired:
                     p.kill()
+        self.tirar_temporales()              # al final: si son muchos y systemd se cansa de esperar, no se pierde nada más

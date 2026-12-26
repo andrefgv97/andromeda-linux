@@ -299,8 +299,16 @@ for programa in /usr/bin/andromeda-semefue /usr/bin/andromeda-ecos /usr/bin/andr
     [[ -x "${ROOT}${programa}" ]]
     python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${programa}"
 done
-[[ -x "${ROOT}/usr/libexec/andromeda-ventana" ]]
-bash -n "${ROOT}/usr/libexec/andromeda-ventana"
+for programa in ventana cabina-atajo; do
+    [[ -x "${ROOT}/usr/libexec/andromeda-${programa}" ]]
+    bash -n "${ROOT}/usr/libexec/andromeda-${programa}"
+done
+# Donde viene Homebrew, cada cabina se arma el suyo con ese paquete: que siga trayéndolo donde se espera.
+if [[ -e "${ROOT}/usr/share/homebrew.tar.zst" ]]; then
+    tar --zstd -tf "${ROOT}/usr/share/homebrew.tar.zst" >/tmp/homebrew.txt
+    grep -q 'linuxbrew/\.linuxbrew/bin/brew$' /tmp/homebrew.txt
+    rm /tmp/homebrew.txt
+fi
 # Cada ventana tiene su programa (paso 76), y su acceso del menú dice cuál es: por ahí la
 # reconoce el dock.
 for ventana in despegue ecos cabinas cuarentena estudio suena escenario actualizar agujero constelaciones; do
@@ -312,9 +320,9 @@ for ventana in despegue ecos cabinas cuarentena estudio suena escenario actualiz
     grep -qx 'SingleMainWindow=true' "${acceso}"
 done
 [[ -s "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.ideas/contents/ui/SeMeFue.qml" ]]
-declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Canal Cursor Letrero Rotulo Tecla Nueva Selector Cambios HojaDeTomas" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid"
+declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Canal Cursor Letrero Rotulo Tecla Nueva Selector Cambios HojaDeTomas Teletipo" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid"
     [suena]="Pedalera Pedal Cable Bafle Letrero" [constelaciones]="Lamina Ocular Arco Nota Placa Renglon")
-declare -A dibujos=([ecos]="disco disco-luz brazo" [cabinas]="espuma marco vidrio consola tornillo letrero letrero-vidrio tecla tecla-luz boton-rojo canal ranura fader hoja cinta circulo"
+declare -A dibujos=([ecos]="disco disco-luz brazo" [cabinas]="espuma marco vidrio consola tornillo letrero letrero-vidrio tecla tecla-luz boton-rojo canal ranura fader hoja cinta circulo papel-continuo"
     [cuarentena]="capsula-atras capsula-frente papel broche franjas sello-peligroso-es sello-sospechoso-es sello-nada-raro-es sello-sin-probar-es sello-peligroso-en"
     [suena]="tablero pedal-entrada pedal-programa pedal-suyo pedal-equipo perilla perilla-marca mirilla mirilla-vidrio aguja aguja-vidrio pisada pisada-abajo
         foco-apagado foco-encendido foco-ambar foco-rojo cinta-1 cinta-2 cinta-3 clavija clavija-suelta bafle cono cono-luz letrero sudo nota-1 nota-2"

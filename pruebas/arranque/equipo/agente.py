@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Un agente de mentira, para la prueba de arranque: habla MCP con su cabina igual que uno de verdad.
 
-    agente.py CABINA PASO…      lee, avance=FRASE, entrega=TEXTO, duerme=SEGUNDOS
+    agente.py CABINA PASO…      lee, avance=FRASE, entrega=TEXTO, corre=ORDEN, duerme=SEGUNDOS
     claude … --mcp-config JSON  instalado con ese nombre, hace de piloto: lee su encargo, avisa y entrega
 """
 import json
@@ -36,7 +36,8 @@ for paso in pasos:
     if que == "duerme":
         time.sleep(float(con))
     else:
-        dice = {"lee": lambda: usa("encargo"), "avance": lambda: usa("avance", frase=con), "entrega": lambda: usa("entregar", resumen=con)}[que]()
-        print(que, dice.replace("\n", " ")[:200], flush=True)
+        dice = {"lee": lambda: usa("encargo"), "avance": lambda: usa("avance", frase=con), "entrega": lambda: usa("entregar", resumen=con),
+                "corre": lambda: usa("terminal", orden=con, segundos=45)}[que]()
+        print(que, dice.replace("\n", " ")[-400:], flush=True)
 cabina.stdin.close()
 cabina.wait(10)
