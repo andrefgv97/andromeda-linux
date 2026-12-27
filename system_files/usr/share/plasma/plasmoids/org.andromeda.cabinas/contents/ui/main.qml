@@ -206,7 +206,7 @@ PlasmoidItem {
             encendido: !!raiz.actual && !!raiz.actual.estado
             texto: !raiz.actual ? Estilo.t("SIN CABINAS", "NO BOOTHS") : !raiz.actual.estado ? Estilo.t("CERRADA", "CLOSED") : raiz.mando ? Estilo.t("LA TIENES TÚ", "YOU ARE IN")
                    : raiz.actual.estado.pausa === "grabando" ? Estilo.t("SILENCIO, GRABAS", "QUIET, RECORDING") : raiz.actual.estado.pausa !== "" ? Estilo.t("EN PAUSA", "PAUSED")
-                   : raiz.actual.estado.haciendo !== "" ? Estilo.t("TRABAJANDO", "WORKING") : Estilo.t("LISTA", "READY")
+                   : raiz.actual.estado.haciendo !== "" || raiz.actual.estado.terminal && raiz.actual.estado.terminal.sigue ? Estilo.t("TRABAJANDO", "WORKING") : Estilo.t("LISTA", "READY")
         }
 
         Ventanal {
@@ -253,6 +253,8 @@ PlasmoidItem {
             tono: raiz.tono(raiz.actual)
             fuerza: raiz.actual ? (abierta && raiz.actual.estado.fuerza || raiz.actual.fuerza || 100) : 100
             uso: principal.uso
+            memoria: principal.memoria
+            tope: abierta && raiz.actual.estado.tope || 0
             haySolo: raiz.cabinas.filter((c) => c.estado).length > 1
             solo: haySolo && abierta && !pausada && raiz.cabinas.every((c) => c.nombre === raiz.elegida || !c.estado || c.estado.pausa !== "")
             // Mientras se mueve va directo a la cabina; al soltarlo se guarda.

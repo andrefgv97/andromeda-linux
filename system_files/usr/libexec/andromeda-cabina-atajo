@@ -1,0 +1,65 @@
+#!/usr/bin/bash
+# Lo que encuentra un agente cuando escribe «brew» o «sudo» en la terminal de su cabina.
+#
+# Corre adentro, con el nombre que le hayan puesto (ver cabina_servicio.py):
+#
+#   brew              la primera vez desempaca Homebrew en la carpeta de herramientas de esa cabina,
+#                     y sigue con lo que se le pidió. Nada de esto toca el sistema ni a las demás
+#   sudo, dnf, apt…   aquí adentro no pueden hacer nada: lo dicen, y dicen qué sí. Sin esto, el
+#                     agente se queda probando otras formas de ser administrador
+#
+# SPDX-FileCopyrightText: 2026 Andromeda Linux
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -uo pipefail
+
+nombre="${0##*/}"
+taller="${ANDROMEDA_TALLER:-/home/linuxbrew}"
+casa="${taller}/.linuxbrew"
+paquete="${ANDROMEDA_HOMEBREW:-/usr/share/homebrew.tar.zst}"      # el que trae Bazzite; en ARM no viene
+
+dice() { # dice ES EN
+    if [[ "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" == es* ]]; then echo "${nombre}: $1" >&2; else echo "${nombre}: $2" >&2; fi
+}
+
+if [[ ${ANDROMEDA_CABINA_INTERNET:-si} == no ]]; then
+    if [[ ${nombre} != brew || ${1:-} =~ ^(install|reinstall|upgrade|update|fetch|search|tap|bundle)$ ]]; then
+        dice "en esta cabina no hay administrador ni internet, así que no se pueden instalar programas. Usa los que ya hay." \
+            "this booth has no administrator and no internet, so programs cannot be installed. Use the ones it already has."
+        exit 1
+    fi
+elif [[ ${nombre} != brew ]]; then
+    dice "en esta cabina no hay administrador, y no hace falta. Para instalar un programa: brew install NOMBRE (se queda solo en la cabina)." \
+        "there is no administrator in this booth, and you do not need one. To install a program: brew install NAME (it stays in the booth)."
+    exit 1
+fi
+
+desempacar() {
+    local armando="${taller}/.armando" nueva
+    rm -rf "${armando}"
+    mkdir -p "${armando}" || return
+    if [[ -r ${paquete} ]]; then
+        tar --zstd -xf "${paquete}" -C "${armando}" || return
+        nueva="$(find "${armando}" -maxdepth 4 -type d -name .linuxbrew -print -quit)"
+    else
+        nueva="${armando}/.linuxbrew"
+        mkdir -p "${nueva}/bin" || return
+        git clone --quiet --depth 1 https://github.com/Homebrew/brew "${nueva}/Homebrew" || return
+        ln -s ../Homebrew/bin/brew "${nueva}/bin/brew" || return
+    fi
+    [[ -n ${nueva} && -x ${nueva}/bin/brew ]] || return
+    rm -rf "${casa}"                                              # si quedó algo a medias
+    mv "${nueva}" "${casa}" && rm -rf "${armando}"
+}
+
+if [[ ! -x ${casa}/bin/brew ]]; then
+    dice "es la primera vez en esta cabina: preparo sus herramientas…" "first time in this booth: getting its tools ready…"
+    # Dos órdenes a la vez no lo desempacan dos veces.
+    exec 9>"${taller}/.candado"
+    flock 9
+    if [[ ! -x ${casa}/bin/brew ]] && ! desempacar; then
+        dice "no se pudieron preparar las herramientas. Revisa el espacio en el disco y el internet." "the tools could not be set up. Check the disk space and the internet connection."
+        exit 1
+    fi
+    exec 9>&-
+fi
+exec "${casa}/bin/brew" "$@"

@@ -1,4 +1,5 @@
 [
+ {"id": "teletipo", "es": "Tus agentes ya tienen terminal: ves sus órdenes salir en papel continuo, e instalan lo que les falte sin tocar tu sistema", "en": "Your agents now have a terminal: watch their commands print on fanfold paper, and they install what they lack in their booth"},
  {"id": "ambiente", "es": "Ambiente y música lenta en cada tema: un clic en el caracol o en la cajita de la barra. Se callan si suena otra cosa", "en": "Ambience and slow music in every theme: one click on the shell or the music box on the bar. They hush if something else plays"},
  {"id": "fondos-24", "es": "Ya son 24 fondos animados, tres por tema: una grabadora que mueve sus agujas con lo que suena, un reloj por dentro, Sudo de DJ…", "en": "Now 24 animated wallpapers, three per theme: a tape machine whose needles follow your music, the inside of a watch, Sudo as DJ…"},
  {"id": "fondos-vivos", "es": "Fondos animados nuevos en cada tema: elígelos en Despegue, en «Tu look». En la lluvia de código, Sudo baja a saludar", "en": "New animated wallpapers in every theme: pick them in Despegue, under «Your look». In the code rain, Sudo drops by to wave"},

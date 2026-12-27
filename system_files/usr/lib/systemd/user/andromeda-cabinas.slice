@@ -5,3 +5,5 @@ Description=Cabinas de los agentes
 [Slice]
 CPUWeight=30
 IOWeight=30
+# Entre todas, tres cuartas partes de la memoria, aunque cada una quepa en su tope (cabinas.py): lo demás queda para ti.
+MemoryMax=75%

@@ -29,7 +29,7 @@ def mirar():
         salida.append({**{k: conf[k] for k in ("nombre", "titulo", "color", "ancho", "alto", "internet")},
                        "carpetas": [{"dentro": c["dentro"], "modo": c["modo"]} for c in conf["carpetas"]],
                        "piloto": encargos.piloto_de(conf), "agente": encargos.agente(nombre),
-                       "estado": {k: e[k] for k in ("lista", "nodo", "serie", "control", "pausa", "haciendo", "apps", "toma", "x", "y") if k in e} if e else None,
+                       "estado": {k: e[k] for k in ("lista", "nodo", "serie", "control", "pausa", "haciendo", "ventanas", "terminal", "toma", "x", "y") if k in e} if e else None,
                        "fallo": "" if e else cabinas.tropiezo(nombre)})
     return {"cabinas": salida, "tiras": encargos.lista(), "pilotos": encargos.pilotos()}
 

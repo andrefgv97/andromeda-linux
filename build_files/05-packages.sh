@@ -46,11 +46,12 @@ if [[ -z "${ROOT}" ]]; then
 fi
 
 # «Se me fue» guarda en FLAC; Ecos hace sus copias con restic y las abre con FUSE; las
-# Cabinas usan bubblewrap, pasta y un bus privado; la Cuarentena, QEMU (solo el motor, sin
+# Cabinas usan bubblewrap, pasta y un bus privado, y git para bajar el Homebrew de cada una donde
+# la base no lo trae (ARM); la Cuarentena, QEMU (solo el motor, sin
 # ventanas ni servicios), la auditoría del núcleo y nftables. Bazzite ya trae casi todo.
 if [[ -z "${ROOT}" ]]; then
     faltan=()
-    for paquete in flac restic fuse3 bubblewrap passt dbus-daemon libei kpipewire audit iproute nftables \
+    for paquete in flac restic fuse3 bubblewrap passt dbus-daemon git-core libei kpipewire audit iproute nftables \
         python3-dbus python3-gobject-base python3-pillow python3-cryptography "qemu-system-$(uname -m | sed 's/x86_64/x86/')-core"; do
         rpm -q "${paquete}" >/dev/null 2>&1 || faltan+=("${paquete}")
     done

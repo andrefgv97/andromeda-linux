@@ -259,6 +259,7 @@ Andromeda no trae telemetría ni acceso remoto encendido, y cada compilación lo
 | Steam (variantes x86) | Valve | Cuando abres Steam |
 | Navegador Phantom | torproject.org y la red Tor | Al instalarlo (la primera vez que lo abres) y mientras lo usas |
 | Modo Phantom del sistema | La red Tor; `andromeda phantom probar` consulta check.torproject.org | Solo mientras está activo |
+| Homebrew, dentro de una cabina | github.com, ghcr.io y formulae.brew.sh | Solo si un agente instala un programa en su cabina, y si le dejaste internet. Sin estadísticas de uso |
 | Claude Code, si lo pones de piloto en una cabina | Anthropic. Lo hace Claude Code, que instalas tú | Solo si lo eliges en «Quién atiende», y mientras hace un encargo |
 
 Las estadísticas de uso de KDE (*Configuración del sistema → Comentarios del usuario*) vienen apagadas y solo se envían si las enciendes. `avahi-daemon` anuncia el nombre del equipo en tu red local para impresoras y otros equipos; no sale a internet. Los agentes de máquina virtual (QEMU, VMware, VirtualBox) solo arrancan dentro de una máquina virtual.
@@ -579,7 +580,7 @@ Una torre de control para tus agentes. Afuera, a la hora que es de verdad, hay u
 
 - **Encargos:** escribe lo que necesitas y sale impreso en una tira. Arrástrala a una cabina (o toca su flecha) y despega. El agente la lee, va avisando cómo va y te la entrega; la recibes en una tabla con tres sellos: **Me lo quedo** (si trabajó en una copia, pasa a tu carpeta), **Otra vuelta** (le dices qué cambiar) y **No me sirve** (tu carpeta queda como estaba).
 - **Quién atiende** lo decides tú: Andromeda no trae ningún agente ni enciende ninguno. Conecta el tuyo con una línea, si habla MCP, o deja a Claude Code de piloto si ya lo tienes instalado: despierta cuando le llega un encargo, trabaja solo dentro de su cabina y se va al terminar.
-- **El monitor grande** enseña una cabina en vivo. Puedes ponerla en pausa, tomar el control (Ctrl + Alt + Esc te lo devuelve) o abrir la ventana de siempre, con sus tomas y su fader.
+- **El monitor grande** enseña una cabina en vivo, y lo que corre en su terminal sale impreso en papel continuo. Puedes ponerla en pausa, tomar el control (Ctrl + Alt + Esc te lo devuelve) o abrir la ventana de siempre, con sus tomas y su fader.
 - **El botón rojo** las detiene a todas de un golpe, y con otro toque siguen.
 - **Sudo** saluda desde la repisa cuando aterriza alguien. El tablero viene en verde, azul o arena.
 - **Al entrar** los avisos te esperan en el escritorio y el equipo va con todo el rendimiento.
@@ -644,6 +645,12 @@ Varios agentes y tú pueden trabajar a la vez: cada uno en su cabina, un escrito
 **En tomas**, como en el estudio: el agente trabaja en una copia de tu carpeta y puede hacer las versiones que le pidas, cada una en su toma. La **hoja de tomas** las enseña juntas, con su foto, la nota del agente y qué cambió en cada una; circulas la buena y solo entonces pasa a tu carpeta. Si tú también cambiaste un archivo mientras tanto, lo tuyo se queda y lo de la toma va junto («letra (toma 2).txt»). Puedes cambiar de toma cuando quieras o dejar tu carpeta como estaba, y las que tiras van a la papelera. En el disco solo ocupan lo que cambia. También `andromeda cabina nueva NOMBRE --en-tomas CARPETA`, `tomas`, `toma` y `elegir`.
 
 Cada cabina tiene su canal, como en una consola de mezcla: el **fader** dice cuánto del procesador puede usar y cuántas veces por segundo se dibuja su pantalla (eso es lo que le ahorra trabajo a la tarjeta gráfica), las luces de al lado enseñan lo que está usando y **Solo** pausa a las demás. Sin moverlo no hay tope, pero lo que haces tú va primero. También `andromeda cabina fuerza NOMBRE 40`.
+
+**Con su propia terminal.** Lo que no necesita una ventana, el agente lo corre con comandos, que es más rápido que ir a clics. Lo ves salir impreso en papel continuo, y queda apuntado en `andromeda cabina comandos NOMBRE`. Si le falta un programa, lo instala él con Homebrew: no pide contraseña y se queda solo en esa cabina, sin tocar tu sistema ni tu Homebrew; al borrarla se va con ella. Adentro no hay `sudo`. Tú también la puedes usar: `andromeda cabina correr NOMBRE "ls -la"`.
+
+**Memoria.** De fábrica, cada cabina puede usar hasta la mitad de la memoria del equipo y, entre todas, tres cuartas partes; las luces acostadas de su canal enseñan cuánta lleva. Si una se pasa, se cierra lo que más gaste ahí adentro: ni la cabina ni lo tuyo se tocan. `andromeda cabina memoria NOMBRE 4` le pone otro tope, en GB (`auto`: el de fábrica).
+
+**Desvelo.** Mientras un agente trabaja, el equipo no se suspende solo; la pantalla sí se apaga y se bloquea, y cerrar la tapa o suspender a mano manda como siempre. Cinco minutos después de que se queda quieto, todo vuelve a lo normal. En pausa, contigo al mando o con menos de 30 % de batería no lo pide.
 
 La cabina separa el escritorio, los archivos y los procesos, y su internet no llega a lo que escucha tu propio equipo. No es una máquina virtual: comparte el núcleo y la tarjeta gráfica. Para abrir algo en lo que no confías está la Cuarentena.
 
