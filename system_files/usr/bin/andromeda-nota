@@ -1,0 +1,77 @@
+#!/usr/bin/python3
+"""La nota de la casa: lo que tu sistema les dice a los agentes de IA que instales (Claude Code, Codex).
+
+    andromeda nota              lo que les dice, en tu idioma, y dónde está
+    andromeda nota quitar       la quita (pide tu contraseña). Al actualizar no regresa
+    andromeda nota poner        la vuelve a poner
+
+Andromeda no trae ningún agente. Si no instalas ninguno, nadie la lee.
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import comun, nota  # noqa: E402
+from andromeda.comun import Color, fila, salir, t  # noqa: E402
+
+COMO = {"puesta": ("puesta", "in place"), "tuya": ("la cambiaste tú", "you changed it"), "quitada": ("quitada", "removed")}
+
+
+def ensenar():
+    comun.titulo(t("Nota de la casa", "House note"), t("lo que tu sistema les dice a los agentes de IA que instales", "what your system tells the AI agents you install"))
+    print()
+    for punto in nota.puntos():
+        print("  · " + re.sub(r"`([^`]+)`", lambda m: f"{Color.cian}{m[1]}{Color.fin}", punto))
+    print()
+    estado = nota.estado()
+    for ruta, como in estado.items():
+        fila(nota.QUIEN[ruta], f"{ruta}  {Color.tenue}{t(*COMO[como])}{Color.fin}")
+    if set(estado.values()) == {"quitada"}:
+        final = t("Ponerla: andromeda nota poner", "To put it back: andromeda note add")
+    else:
+        final = t("A ellos se les escribe en inglés. Quitarla: andromeda nota quitar", "To remove it: andromeda note remove")
+    print(f"\n  {Color.tenue}{final}{Color.fin}\n")
+
+
+def como_root(*orden, entra=""):
+    if os.access(nota.raiz() / "etc", os.W_OK):              # ya lo eres
+        return subprocess.run(orden, input=entra, text=True).returncode == 0
+    return subprocess.run(["sudo", *orden], input=entra, text=True).returncode == 0
+
+
+def main():
+    argumentos = [a for a in sys.argv[1:] if a != "--json"]
+    en_json, orden = "--json" in sys.argv, argumentos[0] if argumentos else "ver"
+    if orden in ("ver", "view", "estado", "status"):
+        print(json.dumps({"puntos": nota.puntos(), "archivos": nota.estado()}, ensure_ascii=False)) if en_json else ensenar()
+        return
+    if orden in ("ayuda", "help", "-h", "--help"):
+        print(__doc__.split("SPDX")[0].strip())
+        return
+    if orden not in ("quitar", "remove", "poner", "add"):
+        salir(f"No conozco «{orden}». Mira: andromeda nota ayuda", f"Unknown command “{orden}”. See: andromeda note help", 2)
+    quitar, suyos = orden in ("quitar", "remove"), nota.archivos()
+    for ruta, como in nota.estado().items():
+        if como == "tuya":                                   # tiene cosas tuyas: ni se borra ni se pisa
+            print(f"  {ruta}: " + t("la cambiaste tú, así que se queda como está.", "you changed it, so it stays as it is."))
+            continue
+        real = str(nota.raiz() / ruta[1:])
+        if quitar and como == "puesta" and not como_root("rm", "-f", "--", real) or \
+                not quitar and como == "quitada" and not como_root("install", "-D", "-m", "644", "/dev/stdin", real, entra=suyos[ruta]):
+            salir("No se pudo cambiar.", "It could not be changed.")
+    if en_json:
+        print(json.dumps({"listo": True, "archivos": nota.estado()}))
+    else:
+        print(f"{Color.verde}✓{Color.fin} " + (t("Quitada. Tus agentes ya no la leen.", "Removed. Your agents no longer read it.") if quitar else t("Puesta. La leen la próxima vez que empiecen.", "In place. They will read it the next time they start.")))
+
+
+if __name__ == "__main__":
+    main()
