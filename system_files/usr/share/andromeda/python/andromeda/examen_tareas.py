@@ -21,8 +21,6 @@ from typing import Callable, NamedTuple
 
 from .comun import t
 
-MESA = Path(os.environ.get("ANDROMEDA_EXAMEN", "/usr/share/andromeda/examen")) / "mesa.py"
-
 
 class Tarea(NamedTuple):
     clave: str
@@ -284,7 +282,7 @@ def _reviso_ventana(p):
 
 # ── 7. Usar el ratón ─────────────────────────────────────────────────────────
 def _mesa(p):
-    shutil.copy(MESA, p.carpeta / "mesa.py")
+    shutil.copy(Path(os.environ.get("ANDROMEDA_EXAMEN", "/usr/share/andromeda/examen")) / "mesa.py", p.carpeta)
 
 
 def _reviso_mesa(p):
