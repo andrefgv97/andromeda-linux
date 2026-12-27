@@ -368,6 +368,10 @@ class EnLaCabina(ConServicio):
         self.s.mano.levantar("¿Sigo?")
         self.assertFalse(self.s.trabajando())
 
+    def test_al_terminar_una_orden_ya_se_sabe(self):
+        self.assertFalse(self.hablar(hacer="terminal", orden="sleep 0.3; echo hola")["sigue"])
+        self.assertEqual({k: cabinas.estado("mezcla")["terminal"][k] for k in ("sigue", "codigo", "texto")}, {"sigue": False, "codigo": 0, "texto": "hola\n"})
+
     def test_al_cerrar_no_deja_a_nadie_esperando(self):
         salio, hilo = self.aparte(lambda: self.hablar(hacer="mano", pregunta="¿Sigo?", esperar=30))
         espera(lambda: self.s.mano.pide)

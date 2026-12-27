@@ -1045,7 +1045,9 @@ de_verso() { como andromeda-cabina lista --json 2>/dev/null | jq -r '.cabinas[] 
 # shellcheck disable=SC2329  # la llama espera
 en_verso() { [[ "$(de_verso)" == "$1"* ]]; }
 espera 60 en_verso "¿Con cuál"
-sleep 5
+sleep 3
+di clic 1776 498                          # su monitor, en la pared: pasa al grande
+sleep 4
 foto 8t2-torre-mano
 di clic 760 778                           # la pestaña de «Lam»
 espera 15 en_verso abajo || como andromeda-cabina contestar verso "por la terminal" >>/run/torre.txt 2>&1

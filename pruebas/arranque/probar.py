@@ -616,7 +616,7 @@ def juzgar_proteccion(datos):
         pide(re.fullmatch(debe, uno(f"taller_{cual}")), f"{que}: {uno(f'taller_{cual}')} · {uno('taller_dice')}")
 
     for cual, debe, que in (("agente", r"tropiezo Apuntado\. Sigue con lo tuyo\. pregunta La persona contestó: La de la marea pregunta La persona contestó: marea "
-                                       r"pantalla La persona tomó el control y ya te lo devolvió\..* mira image · abajo · agente", "al agente no le llegó lo que se contestó en el aviso de Plasma"),
+                                       r"pantalla La persona tomó el control y ya te lo devolvió\..* mira image +· abajo · agente", "al agente no le llegó lo que se contestó en el aviso de Plasma"),
                             ("al_mando", r"Inicia sesión en Bandcamp para subir el disco\. · persona · espera · aviso=", "con la persona al mando, el agente ve la pantalla o el aviso se queda"),
                             ("libreta", r'\[\["No hay con qué recortar un audio","Que venga ffmpeg",1,"claude-code"\]\]', "la libreta de tropiezos no quedó como debe")):
         pide(re.fullmatch(debe, uno(f"mano_{cual}")), f"{que}: {uno(f'mano_{cual}')} · el aviso en {uno('mano_donde')} · {uno('mano_dice')}")

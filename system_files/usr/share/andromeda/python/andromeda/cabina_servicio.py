@@ -573,7 +573,10 @@ class Servicio(dbus.service.Object):
             nueva = {**self.tele, "sigue": cuenta["sigue"], "codigo": cuenta["codigo"], "texto": cuenta.get("ultimo", self.tele["texto"])}
             if nueva != self.tele:
                 self.tele = nueva
-                self.contar_pronto()
+                if nueva["sigue"]:
+                    self.contar_pronto()
+                else:
+                    self.publicar()          # el final no espera: quien la pidió ya va a mirar cómo quedó
 
     def contar_pronto(self):
         """Una orden puede decir mil renglones en un segundo: la pantalla se entera, a lo más, cuatro veces."""
