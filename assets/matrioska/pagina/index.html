@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Andromeda Linux · SPDX-License-Identifier: GPL-2.0-or-later · Sudo © Andromeda Phantom / Andromeda Linux, CC BY-NC 4.0 -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Canción matrioska</title>
+<meta name="claude:search" content="Una canción que se abre como muñeca rusa: por fuera suena completa, adentro trae sus pistas por separado, luego el proyecto y al centro la primera idea. Las muñecas son un pingüino de madera laqueada en 3D, con la onda rayada en la faja y una pluma que la lee. También sirve para armar la tuya con tus archivos. Otros nombres: matryoshka song, stem player, reproductor de pistas, nested MKA.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0706">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Almendra:wght@700&display=swap">
+<link rel="stylesheet" href="estilo.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js"><link rel="modulepreload" href="escena.js">
+</head>
+<body>
+<canvas id="lona" aria-hidden="true"></canvas>
+
+<header id="letrero">
+  <div class="fila">
+    <span class="nombre" data-t="nombre">Canción matrioska</span>
+    <button class="boton chico" id="bHacer" data-t="haz">Haz la tuya</button>
+    <button class="redondo" id="bMenu" aria-haspopup="true" aria-expanded="false" aria-controls="menu" data-l="menu" aria-label="Más opciones"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18.5" cy="12" r="2"/></svg></button>
+  </div>
+  <h1 id="titulo" translate="no">Dos millones de años</h1>
+  <p id="artista" translate="no">Sudo</p>
+  <div id="menu" class="laca" hidden>
+    <button id="bEspalda" data-t="espalda">Ver su espalda</button>
+    <button id="bAbrir" data-t="abrirArchivo">Abrir una matrioska</button>
+    <button id="bMuestra" data-t="muestra" hidden>Volver a la de muestra</button>
+    <button id="bComo" data-t="como">Cómo funciona</button>
+    <button id="bAjustes" data-t="ajustes">Ajustes</button>
+    <claude-share hidden><button data-t="comparte">Compartir esta página</button></claude-share>
+  </div>
+</header>
+
+<main id="charola" class="laca">
+  <div id="repisa" role="tablist" data-l="munecas" aria-label="Las muñecas, de afuera hacia adentro"></div>
+  <div id="cuerpo" role="tabpanel" aria-labelledby="">
+    <div id="tocador">
+      <button id="bToca" data-l="tocar" aria-label="Tocar" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path class="si" d="M8 4.8v14.4c0 .8.9 1.3 1.6.8l10.6-7.2c.6-.4.6-1.2 0-1.6L9.6 4c-.7-.5-1.6 0-1.6.8z"/><path class="no" d="M7 4.5h3.6v15H7zM13.4 4.5H17v15h-3.6z"/></svg></button>
+      <div id="ola"><canvas id="olaDibujo" aria-hidden="true"></canvas><input type="range" id="barra" min="0" max="1000" value="0" step="1" data-l="posicion" aria-label="Dónde va la canción"><span id="va">0:00</span><span id="dura">0:00</span></div>
+    </div>
+    <div id="aviso"><p id="dice" role="status">Tallando las muñecas…</p><button id="bLista" aria-expanded="false" aria-controls="mezcla" data-t="lista" hidden>Ver en lista</button></div>
+    <ul id="mezcla" hidden></ul>
+    <div id="papel" hidden></div>
+  </div>
+  <div id="mandos">
+    <button class="boton hueco" id="bCierra" data-t="cierra" hidden>Cerrarla</button>
+    <button class="boton hueco" id="bGuarda" data-t="guarda" disabled>Guardar</button>
+    <button class="boton" id="bAbre" data-t="abre" disabled>Abrir la muñeca</button>
+  </div>
+</main>
+
+<dialog id="dGuarda" class="laca" aria-labelledby="gTitulo">
+  <h2 id="gTitulo" tabindex="-1" data-t="gTitulo">¿Hasta qué muñeca?</h2>
+  <p data-t="gDice">Lo que quede más adentro no va en el archivo: se queda contigo.</p>
+  <div id="gCuales" role="radiogroup" aria-labelledby="gTitulo"></div>
+  <p class="nota" id="gNota" data-t="gZip"></p>
+  <div class="pie"><button class="boton hueco" data-cierra data-t="cerrarVentana">Cerrar</button><button class="boton" id="gVa"></button></div>
+</dialog>
+
+<dialog id="dAjustes" class="laca" aria-labelledby="aTitulo">
+  <h2 id="aTitulo" tabindex="-1" data-t="aTitulo">Ajustes</h2>
+  <label class="ajuste"><span data-t="aFondo">Fondo en movimiento</span><input type="checkbox" id="aFondo" class="palanca" role="switch" checked></label>
+  <label class="ajuste"><span data-t="aVelo">Transparencia de los paneles</span><input type="range" id="aVelo" min="0" max="60" value="22"></label>
+  <label class="ajuste"><span data-t="aCalidad">Calidad del dibujo</span><select id="aCalidad"><option value="auto" data-t="aAuto">Automática</option><option value="alto" data-t="aAlto">Alta</option><option value="medio" data-t="aMedio">Media</option><option value="bajo" data-t="aBajo">Baja</option></select></label>
+  <label class="ajuste"><span data-t="aIdioma">Idioma</span><select id="aIdioma"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select></label>
+  <div class="pie"><button class="boton" data-cierra data-t="cerrarVentana">Cerrar</button></div>
+</dialog>
+
+<dialog id="dComo" class="laca" aria-labelledby="cTitulo">
+  <h2 id="cTitulo" tabindex="-1" data-t="como">Cómo funciona</h2>
+  <div id="cTexto"></div>
+  <div class="pie"><button class="boton" data-cierra data-t="cerrarVentana">Cerrar</button></div>
+</dialog>
+
+<dialog id="dHacer" class="laca" aria-labelledby="hTitulo">
+  <form id="hForma" novalidate>
+    <h2 id="hTitulo" tabindex="-1" data-t="hTitulo">Haz la tuya</h2>
+    <p data-t="hDice">Todo se arma en tu aparato. Nada se sube a ningún lado.</p>
+    <div class="par"><label><span data-t="hNombre">Título</span><input type="text" id="hNombre" name="titulo" autocomplete="off" maxlength="120"></label><label><span data-t="hArtista">Artista</span><input type="text" id="hArtista" name="artista" autocomplete="off" maxlength="120"></label></div>
+    <section class="hueco4" id="h1"><canvas class="figura" aria-hidden="true"></canvas><div><h3 data-t="cancion">La canción</h3><p data-t="h1"></p><div class="puestos"></div><div class="botones"><button type="button" class="boton hueco" data-elige="fCancion" data-t="elegirAudio">Elegir la canción</button></div><p class="nota" data-t="formatos"></p></div></section>
+    <section class="hueco4" id="h2"><canvas class="figura" aria-hidden="true"></canvas><div><h3><span data-t="pistas">Las pistas</span> <small data-t="hOpcional">Opcional</small></h3><p data-t="h2"></p><ul class="puestos"></ul><div class="botones"><button type="button" class="boton hueco" data-elige="fPistas" data-t="elegirPistas">Agregar pistas</button></div></div></section>
+    <section class="hueco4" id="h3"><canvas class="figura" aria-hidden="true"></canvas><div><h3><span data-t="taller">El taller</span> <small data-t="hOpcional">Opcional</small></h3><p data-t="h3"></p><div class="puestos"></div><div class="botones"><button type="button" class="boton hueco" data-elige="fProyecto" data-t="elegirProyecto">Elegir archivos</button><button type="button" class="boton hueco" id="bCarpeta" data-elige="fCarpeta" data-t="elegirCarpeta">Elegir una carpeta</button></div>
+      <div class="par tres"><label><span data-t="hPrograma">Programa</span><input type="text" id="hPrograma" name="programa" autocomplete="off" maxlength="60"></label><label><span data-t="hTempo">Tempo</span><input type="text" id="hTempo" name="tempo" inputmode="decimal" autocomplete="off" maxlength="8"></label><label><span data-t="hTono">Tono</span><input type="text" id="hTono" name="tono" autocomplete="off" maxlength="30"></label></div></div></section>
+    <section class="hueco4" id="h4"><canvas class="figura" aria-hidden="true"></canvas><div><h3><span data-t="semilla">La semilla</span> <small data-t="hOpcional">Opcional</small></h3><p data-t="h4"></p><div class="puestos"></div><div class="botones"><button type="button" class="boton hueco" data-elige="fVoz" data-t="elegirVoz">Agregar una nota de voz</button><button type="button" class="boton hueco" data-elige="fFoto" data-t="elegirFoto">Agregar una foto</button></div><label><span data-t="hCarta">¿Cómo nació?</span><textarea id="hCarta" name="carta" rows="3" maxlength="4000"></textarea></label></div></section>
+    <div class="pie"><p id="hAviso" role="status"></p><button type="button" class="boton hueco" data-cierra data-t="cerrarVentana">Cerrar</button><button class="boton" id="hArma" data-t="hArmar">Cerrar las muñecas</button></div>
+  </form>
+</dialog>
+
+<div id="ojo" class="laca" role="status" hidden><span></span><button class="boton chico" hidden></button></div>
+<input type="file" id="fAbrir" hidden>
+<input type="file" id="fCancion" accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.m4a" hidden>
+<input type="file" id="fPistas" accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.m4a,.zip" multiple hidden>
+<input type="file" id="fProyecto" multiple hidden>
+<input type="file" id="fCarpeta" webkitdirectory hidden>
+<input type="file" id="fVoz" accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.m4a" hidden>
+<input type="file" id="fFoto" accept="image/*" hidden>
+<script type="module" src="pagina.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

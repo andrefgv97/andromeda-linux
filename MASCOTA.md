@@ -18,8 +18,9 @@ Estos archivos son Sudo y llevan esa licencia:
 | `assets/sudo3d/original/` | El modelo 3D de Sudo |
 | `assets/sudo3d/Sudo.blend` y `assets/sudo3d/Sudo.glb` | Sudo en 3D, con su esqueleto y sus animaciones |
 | `assets/sudo3d/vivo/datos/` | Sudo en 3D para páginas, con sus plumas y sus trajes |
+| `assets/matrioska/pagina/cover.jpg` | La portada de la canción matrioska: Sudo tallado como muñecas rusas |
 
-Los guiones que arman a Sudo en 3D (los `.py`, `.js`, `.mjs`, `.sh` y `.html` de `assets/sudo3d/`) y el resto de la repo conservan su licencia libre. [REUSE.toml](REUSE.toml) dice lo mismo para las herramientas que leen licencias.
+Los guiones que arman a Sudo en 3D (los `.py`, `.js`, `.mjs`, `.sh` y `.html` de `assets/sudo3d/`, y los de `assets/matrioska/`) y el resto de la repo conservan su licencia libre. [REUSE.toml](REUSE.toml) dice lo mismo para las herramientas que leen licencias.
 
 ## Qué puedes hacer con Sudo
 

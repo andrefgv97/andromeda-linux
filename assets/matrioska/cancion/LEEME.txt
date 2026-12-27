@@ -1,0 +1,10 @@
+«Dos millones de años», un vals de Sudo.
+
+Esta es la carpeta con la que se hizo la canción. No hay grabaciones: cancion.py toca cada instrumento con física de cuerdas, madera y aire.
+
+Para volver a tocarla hacen falta Python 3, numpy, scipy y numba:
+  python3 cancion.py salida
+
+En la carpeta «salida» quedan la canción, cada pista por separado, la primera idea y las notas en MIDI. El MIDI se abre en cualquier programa de música.
+
+Los programas son software libre (GPL-2.0-or-later). La canción se hizo para probar la Canción matrioska de Andromeda Linux.

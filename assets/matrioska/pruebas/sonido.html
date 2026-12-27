@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>sonido</title>
+<!-- La página de sonido.py. SPDX-FileCopyrightText: 2026 Andromeda Linux · SPDX-License-Identifier: GPL-2.0-or-later -->
+<script type="module">
+import { Ayudante, Sonido } from '../pagina/sonido.js';
+const a = new Ayudante(new URL('../pagina/', location.href)), s = new Sonido(a); window.S = s;
+const m = (await a.pide('abre', { blob: await (await fetch('prueba.mka')).blob() })).munecas, f = i => ({ i, largo: m[i].largo, racimos: m[i].racimos, pistas: (i === 1 ? m[i].pistas.slice(1) : m[i].pistas.slice(0, 1)).map(p => ({ numero: p.numero, hz: p.hz })) });
+window.graba = async guion => {
+  s.despierta(48000); await s.c.audioWorklet.addModule(URL.createObjectURL(new Blob([`registerProcessor('oye', class extends AudioWorkletProcessor { process([i]) { if (i[0]) this.port.postMessage([currentFrame, i[0].slice(), (i[1] || i[0]).slice()]); return true; } })`], { type: 'text/javascript' })));
+  const n = new AudioWorkletNode(s.c, 'oye', { channelCount: 2, channelCountMode: 'explicit' }), q = []; n.port.onmessage = e => q.push(e.data); const g = s.c.createGain(); g.gain.value = 0; n.connect(g).connect(s.c.destination);
+  const une = () => { s.salida.connect(n); }; const c = s.canales.bind(s); s.canales = () => { c(); une(); }; const espera = seg => new Promise(o => setTimeout(o, seg * 1000)); s.pon(f(0)); s.toca(); une(); const marcas = await guion({ s, f, espera, m }); s.pausa(); await espera(.3);
+  const t0 = q[0][0], b = new Float32Array((q.at(-1)[0] - t0 + 128) * 2); for (const [t, x, y] of q) for (let k = 0; k < 128; k++) { b[(t - t0 + k) * 2] = x[k]; b[(t - t0 + k) * 2 + 1] = y[k]; } const u = new Uint8Array(b.buffer); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode(...u.subarray(i, i + 32768)); return { marcas, pcm: btoa(t), huecos: q.filter((x, i) => i && x[0] - q[i - 1][0] !== 128).length };
+};
+// Cuánto sube el tope lo que no llega a tocarlo: hay que quitárselo
+window.tope = async () => { const c = new OfflineAudioContext(1, 48000, 48000), o = c.createOscillator(), g = c.createGain(), l = c.createDynamicsCompressor(); g.gain.value = .1; l.threshold.value = -1.5; l.knee.value = 0; l.ratio.value = 20; l.attack.value = .002; l.release.value = .08; o.connect(g).connect(l).connect(c.destination); o.start(); const b = (await c.startRendering()).getChannelData(0); let p = 0; for (let i = 24000; i < 48000; i++) p = Math.max(p, Math.abs(b[i])); return 20 * Math.log10(p / .1); };
+window.listo = true;
+</script>
