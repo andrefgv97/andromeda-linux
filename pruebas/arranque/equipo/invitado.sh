@@ -1063,7 +1063,8 @@ dato torre_libreta "$(como andromeda-cabina libreta --json 2>/dev/null | jq -c '
 como andromeda-cabina libreta tachar todo >>/run/torre.txt 2>&1
 sleep 6
 di clic 330 905                          # la tira que aterrizó
-foto 8u-torre-entrega 8
+sleep 3
+foto 8u-torre-entrega 5
 di pulsa esc
 sleep 3
 di clic 1530 985                         # el botón rojo
