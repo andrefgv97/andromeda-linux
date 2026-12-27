@@ -237,6 +237,7 @@ class Hacer(ConCabina):
         self.assertEqual((examen.lista(), encargos.lista(), [c["nombre"] for c in cabinas.todas()], self.avisos), ([suyo], [], ["portada", "verso"], []))
         self.assertFalse([x for x in set(os.listdir("/var/tmp")) - antes if x.startswith("andromeda-examen")])
         self.assertEqual([q for q in self.vio if q != "va"], ["empieza", "quedo"] * 5)
+        self.assertEqual(encargos.nuevo("Uno mío")["numero"], 1, "el examen no gasta los números de la persona")
 
     def test_si_lo_hace_mal_dice_por_que(self):
         def flojo(usa):
@@ -272,6 +273,13 @@ class Hacer(ConCabina):
         self.assertEqual((examen._titulo_libre(), cabinas.leer("examen")), ("Examen", None))
         with examen._uno_a_la_vez(), self.assertRaisesRegex(cabinas.Fallo, "en curso"):
             self.hacer()
+
+    def test_su_cabina_no_recibe_tus_encargos(self):
+        cabinas.nueva("Examen")
+        cabinas.guardar({**cabinas.leer("examen"), "examen": True})
+        with self.assertRaisesRegex(cabinas.Fallo, "es de un examen"):
+            encargos.mandar(encargos.nuevo("Uno mío")["numero"], "examen")
+        self.assertEqual(encargos.lista()[0]["estado"], "espera")
 
     def test_escoger(self):
         self.assertEqual([x.clave for x in examen.escoger(internet=False)], [c for c in TAREAS if c != "instala"])
@@ -332,7 +340,7 @@ class EnLaTorre(ConCabina):
 
     def test_la_boleta(self):
         vacia = examen.boleta()
-        self.assertEqual((len(vacia["tareas"]), vacia["columnas"], vacia["va"], self.torre.tablita()), (10, [], None, {"va": False, "marcas": []}))
+        self.assertEqual((len(vacia["tareas"]), vacia["columnas"], vacia["va"], self.torre.tablita()), (10, [], None, {"va": False, "marcas": [], "ultimo": 0, "fallo": ""}))
         self.guardar("claude")
         self.guardar("codex")
         self.guardar("claude", mesa="no guardó la mezcla")
@@ -340,7 +348,7 @@ class EnLaTorre(ConCabina):
         self.assertEqual([(c["piloto"], c["numero"], c["cifras"]) for c in hoja["columnas"]], [("claude", 3, {"bien": "9 de 10", "tiempo": "10:10", "pasos": "30", "mal": 10}),
                                                                                               ("codex", 2, {"bien": "10 de 10", "tiempo": "10:10", "pasos": "30", "mal": 10})])
         self.assertEqual(hoja["columnas"][0]["tareas"]["mesa"], {"bien": False, "tiempo": "1:01", "motivo": "no guardó la mezcla"})
-        self.assertEqual(self.torre.tablita(), {"va": False, "marcas": [c != "mesa" for c in TAREAS]})
+        self.assertEqual(self.torre.tablita(), {"va": False, "marcas": [c != "mesa" for c in TAREAS], "ultimo": 3, "fallo": ""})
 
     def test_pedirlo_y_arrepentirse(self):
         self.assertIn("no está instalado", self.torre.hacer("examinar", {"cual": "claude"})["mensaje"])
@@ -361,15 +369,15 @@ class EnLaTorre(ConCabina):
             examen._apuntar(piloto="codex", pid=4321, n=3, de=10, clave="arregla", hechas=[self.una("nombres"), self.una("satura", "no dejó respuesta.txt")])
             hoja = examen.boleta()["va"]
             self.assertEqual((hoja["n"], hoja["clave"], [x["bien"] for x in hoja["tareas"].values()]), (3, "arregla", [True, False]))
-            self.assertEqual(self.torre.tablita(), {"va": True, "marcas": [True, False]})
+            self.assertEqual(self.torre.tablita(), {"va": True, "marcas": [True, False], "ultimo": 1, "fallo": ""})
             self.assertEqual(self.torre.hacer("examinar", {"cual": "codex"})["error"], "ocupado")
             with mock.patch("os.kill") as mata:
                 examen.parar()
             mata.assert_called_once_with(4321, signal.SIGTERM)
         self.assertIsNone(examen.va(), "se murió sin despedirse, y ese número ya puede ser de otro")
-        self.assertEqual(self.torre.tablita(), {"va": False, "marcas": [True] * 10})
+        self.assertEqual(self.torre.tablita(), {"va": False, "marcas": [True] * 10, "ultimo": 1, "fallo": ""})
         examen._apuntar(piloto="codex", fallo="No pudo ni empezar.")
-        self.assertEqual((examen.boleta()["va"]["fallo"], self.torre.tablita()["va"]), ("No pudo ni empezar.", False))
+        self.assertEqual((examen.boleta()["va"]["fallo"], self.torre.tablita()["va"], self.torre.tablita()["fallo"]), ("No pudo ni empezar.", False, "No pudo ni empezar."))
         examen.parar()                                                  # ya no hay nada que parar
         self.assertEqual(self.ordenes, [])
 

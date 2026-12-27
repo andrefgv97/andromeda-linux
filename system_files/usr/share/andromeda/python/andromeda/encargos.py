@@ -72,6 +72,11 @@ def lista():
     return _leer()["tiras"]
 
 
+def siguiente():
+    """El número que llevará la próxima. No es la última más uno: las que ya se fueron también contaron."""
+    return _leer()["siguiente"]
+
+
 def _cual(datos, numero):
     tira = next((e for e in datos["tiras"] if e["numero"] == int(numero)), None)
     if not tira:
@@ -100,9 +105,11 @@ def nuevo(texto):
     return tira
 
 
-def mandar(numero, cabina, nota=None):
+def mandar(numero, cabina, nota=None, examen=False):
     """La asigna a una cabina, la abre y, si tiene piloto, lo despierta."""
     conf = cabinas.existe(cabina)
+    if conf.get("examen") and not examen:
+        raise Fallo("Esa cabina es de un examen y se borra al terminar. Escoge otra.", "That booth belongs to an exam and is deleted afterwards. Choose another one.", "examen")
     with _abiertas() as datos:
         tira = _cual(datos, numero)
         otra = _volando(datos, cabina)
@@ -130,12 +137,15 @@ def regresar(numero):
     return tira
 
 
-def tirar(numero):
+def tirar(numero, prestado=False):
+    """Con «prestado» su número se puede volver a usar, si todavía no salió otra: los exámenes no gastan los tuyos."""
     with _abiertas() as datos:
         tira = _cual(datos, numero)
         if tira["estado"] == "vuela":
             _aterrizar_piloto(tira["cabina"])
         datos["tiras"].remove(tira)
+        if prestado and datos["siguiente"] == tira["numero"] + 1:
+            datos["siguiente"] = tira["numero"]
     return tira
 
 

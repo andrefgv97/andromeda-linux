@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -16,7 +17,7 @@ import tempfile
 import threading
 import time
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stdout, suppress
 from pathlib import Path
 from unittest import mock
 
@@ -274,7 +275,15 @@ class ConServicio(ConCasa):
         self.args = (self.s.dir / "interior.args").read_bytes().decode().split("\0")
         ambiente = {"PATH": os.environ["PATH"], "HOME": str(cabinas.carpeta("mezcla") / "casa"), "XDG_RUNTIME_DIR": os.environ["XDG_RUNTIME_DIR"], "TMPDIR": str(self.temporal),
                     "LANG": "es_MX.UTF-8", "ANDROMEDA_PYTHON": str(PYTHON)}
-        return subprocess.Popen([sys.executable, "-B", str(INTERIOR)], env=ambiente, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        suyo = subprocess.Popen([sys.executable, "-B", str(INTERIOR)], env=ambiente, stdin=subprocess.PIPE, stdout=subprocess.PIPE, start_new_session=True)
+        self.addCleanup(self.barrer, suyo.pid)
+        return suyo
+
+    @staticmethod
+    def barrer(grupo):
+        """Su bus. En una cabina de verdad se va con el espacio aislado; aquí se quedaría abierto."""
+        with suppress(ProcessLookupError):
+            os.killpg(grupo, signal.SIGKILL)
 
     def armar(self):
         with mock.patch.object(self.s, "proceso", self.proceso):

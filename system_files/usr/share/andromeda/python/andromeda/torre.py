@@ -28,17 +28,17 @@ def mirar():
         e = cabinas.estado(nombre)
         salida.append({**{k: conf[k] for k in ("nombre", "titulo", "color", "ancho", "alto", "internet")},
                        "carpetas": [{"dentro": c["dentro"], "modo": c["modo"]} for c in conf["carpetas"]],
-                       "piloto": encargos.piloto_de(conf), "agente": encargos.agente(nombre),
+                       "piloto": encargos.piloto_de(conf), "agente": encargos.agente(nombre), "examen": bool(conf.get("examen")),
                        "estado": {k: e[k] for k in ("lista", "nodo", "serie", "control", "pausa", "haciendo", "ventanas", "terminal", "toma", "mano", "x", "y") if k in e} if e else None,
                        "fallo": "" if e else cabinas.tropiezo(nombre)})
-    return {"cabinas": salida, "tiras": encargos.lista(), "pilotos": pilotos.lista(), "libreta": libreta.cuenta(), "examen": tablita()}
+    return {"cabinas": salida, "tiras": encargos.lista(), "siguiente": encargos.siguiente(), "pilotos": pilotos.lista(), "libreta": libreta.cuenta(), "examen": tablita()}
 
 
 def tablita():
     """Lo que se alcanza a ver de la tabla de exámenes sin abrirla: palomas y taches del que va o, si no, del último."""
     este, hechos = examen.va(), examen.lista()
     tareas = este["hechas"] if este and este.get("n") else hechos[-1]["tareas"] if hechos else []
-    return {"va": bool(este and not este.get("fallo")), "marcas": [bool(x.get("bien")) for x in tareas[:10]]}
+    return {"va": bool(este and not este.get("fallo")), "marcas": [bool(x.get("bien")) for x in tareas[:10]], "ultimo": hechos[-1]["numero"] if hechos else 0, "fallo": este and este.get("fallo") or ""}
 
 
 # ── Lo que se puede hacer ────────────────────────────────────────────────────

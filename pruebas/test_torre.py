@@ -49,8 +49,13 @@ class Tiras(ConCabina):
         encargos.entregar("verso", "Quedaron doce.")
         self.assertEqual((encargos.lista()[0]["estado"], encargos.en("verso"), self.avisos), ("llego", None, ["Verso aterrizó"]))
         encargos.quedarme(1)
-        self.assertEqual(encargos.lista(), [])
+        self.assertEqual((encargos.lista(), encargos.siguiente()), ([], 2))
         self.assertEqual(encargos.nuevo("Otra")["numero"], 2, "los números no se repiten")
+        encargos.nuevo("Y otra")
+        encargos.tirar(2, prestado=True)
+        self.assertEqual(encargos.siguiente(), 4, "ya salió otra después: ese número se queda gastado")
+        encargos.tirar(3, prestado=True)
+        self.assertEqual(encargos.siguiente(), 3)
 
     def test_una_a_la_vez_por_cabina(self):
         encargos.nuevo("Uno")
@@ -202,7 +207,8 @@ class Torre(Escritorio):
         self.assertEqual(self.hacer("mandar", numero=1, cabina="verso")["listo"]["estado"], "vuela")
         self.assertEqual(self.hacer("mandar", numero=9, cabina="verso")["error"], "no-existe")
         self.assertEqual(self.hacer("formatear")["error"], "otro")
-        self.assertEqual(json.loads(self.torre.Mirar())["tiras"][0]["cabina"], "verso")
+        luego = json.loads(self.torre.Mirar())
+        self.assertEqual((luego["tiras"][0]["cabina"], luego["siguiente"], luego["cabinas"][0]["examen"]), ("verso", 2, False))
         ordenes = self.hacer("conectar", cabina="verso")["listo"]
         self.assertEqual([ordenes[q] for q in ("claude", "codex")], [f"{q} mcp add cabina-verso -- andromeda cabina mcp verso" for q in ("claude", "codex")])
 

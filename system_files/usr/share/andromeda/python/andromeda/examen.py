@@ -232,7 +232,7 @@ def una(tarea, cual, limite=LIMITE, al_avanzar=lambda tira: None):
         nombre = conf["nombre"]
         cabinas.guardar({**conf, "examen": True, "piloto": cual})
         numero = encargos.nuevo(tarea.pide)["numero"]
-        encargos.mandar(numero, nombre)
+        encargos.mandar(numero, nombre, examen=True)
         tira, quieta, preguntas = _esperar(numero, nombre, tarea, limite, al_avanzar)
         motivo = t(f"no terminó en {round(limite / 60)} minutos", f"did not finish in {round(limite / 60)} minutes") if tira["estado"] == "vuela" else ""
         practica.usadas = tira["usadas"]
@@ -244,7 +244,7 @@ def una(tarea, cual, limite=LIMITE, al_avanzar=lambda tira: None):
             cabinas.sistema("stop", encargos.unidad_piloto(nombre))
         if numero:
             with contextlib.suppress(Fallo):                  # a lo mejor ya la quitaste tú
-                encargos.tirar(numero)
+                encargos.tirar(numero, prestado=True)
         if nombre and cabinas.leer(nombre):
             cabinas.borrar(nombre)
         cabinas.quitar(Path(base))
