@@ -23,6 +23,7 @@ import json, os, subprocess, sys
 de = sys.argv
 assert "--strict-mcp-config" in de and de[de.index("--tools") + 1] == "" and de[de.index("--allowedTools") + 1] == "mcp__cabina", de
 assert not os.listdir("."), "la carpeta no está vacía"
+assert os.environ["CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT"] == os.environ["CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS"] == "0", "se cansaría de esperarte"
 if os.environ.get("SE_CAE"): sys.exit(3)
 suyo = json.loads(de[de.index("--mcp-config") + 1])["mcpServers"]["cabina"]
 p = subprocess.Popen([suyo["command"], *suyo["args"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)

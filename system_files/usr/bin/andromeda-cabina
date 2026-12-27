@@ -14,6 +14,8 @@ ratón ni tus ventanas, y de tus archivos solo ve las carpetas que le compartas.
     andromeda cabina ver                      la ventana para verlas y tomar el control
     andromeda cabina correr NOMBRE "ORDEN"    corre algo en su terminal y te enseña lo que contesta
     andromeda cabina comandos NOMBRE          lo que se ha corrido en su terminal
+    andromeda cabina contestar NOMBRE "SÍ"    lo que pidió al levantar la mano (--no: ahora no)
+    andromeda cabina libreta                  lo que les estorbó a tus agentes (tachar 3, tachar todo)
     andromeda cabina pausa NOMBRE             la congela (seguir: la descongela)
     andromeda cabina fuerza NOMBRE 60         cuánto del equipo puede usar, de 5 a 100
     andromeda cabina memoria NOMBRE 4         su tope de memoria, en GB (auto: la mitad de la que tienes)
@@ -50,7 +52,7 @@ import threading
 
 sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
 sys.dont_write_bytecode = True
-from andromeda import cabinas, comun, encargos, tomas  # noqa: E402
+from andromeda import cabinas, comun, encargos, libreta, tomas  # noqa: E402
 from andromeda.cabinas import Fallo  # noqa: E402
 from andromeda.comun import Color, salir, t  # noqa: E402
 
@@ -67,6 +69,8 @@ def como_va(conf):
         return "cerrada", f"{Color.tenue}{t('cerrada', 'closed')}{Color.fin}" + (f"  {Color.amarillo}{fallo}{Color.fin}" if fallo else "")
     if e["control"] == "persona":
         return "tuya", t("la tienes tú", "you are in control")
+    if e.get("mano"):
+        return "mano", f"{Color.amarillo}{t('levantó la mano', 'raised its hand')}{Color.fin}  {e['mano']['pregunta']}"
     if e["pausa"]:
         return "pausa", f"{Color.amarillo}{t('en pausa', 'paused')}{t(' mientras grabas', ' while you record') if e['pausa'] == 'grabando' else ''}{Color.fin}"
     return "abierta", f"{Color.verde}{t('abierta', 'open')}{Color.fin}"
@@ -90,7 +94,8 @@ def cmd_lista(banderas):
     for conf in todas:
         compartidas = ", ".join(c["dentro"] + {"rw": "", "ro": t(" (solo leer)", " (read only)"), "tomas": t(f" (toma {conf.get('toma', 1)})", f" (take {conf.get('toma', 1)})")}[c["modo"]] for c in conf["carpetas"])
         print(f"  {PUNTOS.get(conf['color'], '')}●{Color.fin} {conf['titulo']:<18} {como_va(conf)[1]}" + (f"  {Color.tenue}{compartidas}{Color.fin}" if compartidas else ""))
-    print(f"\n  {Color.tenue}{t('Verlas: andromeda cabina ver', 'See them: andromeda cabina view')}{Color.fin}\n")
+    levantadas = [c["nombre"] for c in todas if (cabinas.estado(c["nombre"]) or {}).get("mano")]
+    print(f"\n  {Color.tenue}{t('Verlas: andromeda cabina ver', 'See them: andromeda cabina view')}" + (t(f" · Contestar: andromeda cabina contestar {levantadas[0]}", f" · Answer: andromeda cabina answer {levantadas[0]}") if levantadas else "") + f"{Color.fin}\n")
 
 
 def cmd_nueva(argumentos):
@@ -184,6 +189,59 @@ def cmd_comandos(nombre, banderas):
     if not lista:
         print("  " + t("Nada todavía.", "Nothing yet."))
     print()
+
+
+def cmd_contestar(nombre, palabras, banderas):
+    """Lo que pidió el agente al levantar la mano. Sin respuesta, la enseña y te la pregunta aquí."""
+    conf, e = cabinas.existe(nombre), cabinas.estado(nombre) or {}
+    pide = e.get("mano")
+    if not pide:
+        raise Fallo(f"«{conf['titulo']}» no tiene la mano levantada.", f"“{conf['titulo']}” does not have its hand raised.", "sin-mano")
+    no = bool({"--no"} & set(palabras))
+    texto = " ".join(p for p in palabras if p != "--no").strip()
+    if not no and not texto and "--json" not in banderas:
+        print(f"\n  {Color.negrita}{pide['pregunta']}{Color.fin}")
+        for i, o in enumerate(pide["opciones"], 1):
+            print(f"    {Color.cian}{i}{Color.fin} {o}")
+        if pide["pantalla"]:
+            print(f"\n  {t('Hazlo tú en su pantalla: andromeda cabina ver', 'Do it yourself on its screen: andromeda cabina view')} {nombre}\n")
+            return
+        if pide["delicada"]:
+            print(f"  {Color.amarillo}{t('Si es una contraseña, no la escribas aquí: toma el control y ponla en su pantalla.', 'If it is a password, do not type it here: take control and enter it on its screen.')}{Color.fin}")
+        try:
+            texto = input(f"  {t('Tu respuesta', 'Your answer')}: ").strip() if sys.stdin.isatty() else ""
+        except EOFError:
+            print()
+        if not texto:
+            return
+    if pide["opciones"] and texto.isdigit() and 1 <= int(texto) <= len(pide["opciones"]):
+        texto = pide["opciones"][int(texto) - 1]
+    r = cabinas.hablar(nombre, {"hacer": "contestar", "numero": pide["numero"], "texto": texto, "no": no})
+    if r.get("error"):
+        raise Fallo(r["mensaje"], r["mensaje"], r["error"])
+    print(json.dumps({"listo": True}) if "--json" in banderas else t("Contestado.", "Answered."))
+
+
+def cmd_libreta(argumentos, banderas):
+    if argumentos and SINONIMOS.get(argumentos[0], argumentos[0]) == "tachar":
+        cual = argumentos[1] if len(argumentos) > 1 else ""
+        if not cual.isdigit() and cual not in ("todo", "all"):
+            raise Fallo("Dime cuál nota: andromeda cabina libreta tachar 3 (o «todo»)", "Tell me which note: andromeda cabina notebook cross 3 (or “all”)")
+        cuantas = libreta.borrar(int(cual) if cual.isdigit() else None)
+        print(json.dumps({"listo": True, "tachadas": cuantas}) if "--json" in banderas else t("Tachado.", "Crossed out."))
+        return
+    notas = libreta.leer()
+    if "--json" in banderas:
+        print(json.dumps({"notas": notas}, ensure_ascii=False))
+        return
+    comun.titulo(t("Libreta de tropiezos", "Notebook of snags"), t("lo que les estorbó a tus agentes", "what got in your agents’ way"))
+    print()
+    for n in notas:
+        print(f"  {Color.negrita}{n['numero']:>3}{Color.fin}  {PUNTOS.get(n['color'], '')}●{Color.fin} {n['titulo']}  {Color.tenue}{comun.fecha(n['cuando'])}{' · ' + n['agente'] if n['agente'] else ''}{' · ×' + str(n['veces']) if n['veces'] > 1 else ''}{Color.fin}")
+        print(f"       {n['que']}" + (f"\n       {Color.cian}→{Color.fin} {n['ayudaria']}" if n["ayudaria"] else ""))
+    if not notas:
+        print("  " + t("Está en blanco: no se han quejado de nada.", "It is blank: they have not complained about anything."))
+    print(f"\n  {Color.tenue}{t('No sale de este equipo. Tachar una: andromeda cabina libreta tachar 3', 'It stays on this computer. Cross one out: andromeda cabina notebook cross 3')}{Color.fin}\n")
 
 
 def cmd_memoria(nombre, argumentos, banderas):
@@ -322,7 +380,7 @@ def cmd_demo():
 
 SINONIMOS = {"list": "lista", "new": "nueva", "open": "abrir", "view": "ver", "pause": "pausa", "resume": "seguir", "close": "cerrar", "changes": "cambios",
              "strength": "fuerza", "undo": "deshacer", "accept": "aceptar", "connect": "conectar", "delete": "borrar", "help": "ayuda", "do": "hacer",
-             "run": "correr", "commands": "comandos", "memory": "memoria",
+             "run": "correr", "commands": "comandos", "memory": "memoria", "answer": "contestar", "notebook": "libreta", "cross": "tachar",
              "takes": "tomas", "take": "toma", "choose": "elegir", "delete-take": "borrar-toma", "sheet": "hoja",
              "request": "encargo", "requests": "encargos", "send": "mandar", "return": "regresar", "discard": "tirar", "delivery": "entrega", "keep": "quedarme",
              "again": "repetir", "no-good": "no-sirve", "pilot": "piloto"}
@@ -446,6 +504,10 @@ def main():
             cmd_correr(cual(), argumentos[1] if len(argumentos) == 2 else shlex.join(argumentos[1:]), bool(banderas))
         elif orden == "comandos":
             cmd_comandos(cual(), banderas)
+        elif orden == "contestar":
+            cmd_contestar(cual(), argumentos[1:], banderas)
+        elif orden == "libreta":
+            cmd_libreta(argumentos, banderas)
         elif orden == "solo":
             nombre = cual()
             quedo = cabinas.solo(nombre)

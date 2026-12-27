@@ -352,8 +352,8 @@ class Maquina:
             print("   memoria:", self.orden("device_del", id="memoria"), flush=True)
 
     def pulsa(self, *teclas):
-        for tecla in teclas:
-            self.orden("send-key", keys=[{"type": "qcode", "data": tecla}])
+        for tecla in teclas:                 # «ctrl+alt+esc»: todas a la vez
+            self.orden("send-key", keys=[{"type": "qcode", "data": t} for t in tecla.split("+")])
             time.sleep(0.3)
 
     def apagar(self):
@@ -584,6 +584,8 @@ def juzgar_proteccion(datos):
                          ("piloto", "1:verso:llego 2:portada:llego quedan=0"), ("salir", "cara=escritorio avisos=false abiertas=0 tiras=")):
         pide(uno(f"torre_{cuando}") == debe, f"la torre, {cuando}: «{uno(f'torre_{cuando}')}» y debía ser «{debe}» · {uno('torre_diario')}")
     pide(uno("torre_llego").startswith("1:verso:llego 2::espera"), f"el encargo no llegó: {uno('torre_llego')} · {uno('torre_diario')}")
+    pide("pregunta La persona contestó: Lam entrega" in uno("torre_llego"), f"en la torre no se pudo contestar arrancando la pestaña: {uno('torre_llego')} · {uno('torre_diario')}")
+    pide(uno("torre_libreta") == '[["verso",true],["verso",true]] cara=torre avisos=true abiertas=2', f"la libreta de la torre: {uno('torre_libreta')} · {uno('torre_diario')}")
 
     for cuando, debe in (("antes", "encima=0 cara=escritorio ventanas=0 botones=1"), ("abierto", "encima=1 cara=escritorio ventanas=0"), ("entra", "encima=0 cara=consola ventanas=1"),
                          ("regresa", "encima=1 cara=consola ventanas=1 retrato=si"), ("salir", "encima=0 cara=escritorio ventanas=0"), ("bloqueo", "encima=0 cara=escritorio ventanas=0")):
@@ -612,6 +614,13 @@ def juzgar_proteccion(datos):
                             ("desvelo", r"antes=false trabaja=true pausa=false sigue=true luego=false", "el equipo no se queda despierto cuando debe"),
                             ("luego", r"nada 0", "al borrar la cabina queda algo suyo")):
         pide(re.fullmatch(debe, uno(f"taller_{cual}")), f"{que}: {uno(f'taller_{cual}')} · {uno('taller_dice')}")
+
+    for cual, debe, que in (("agente", r"tropiezo Apuntado\. Sigue con lo tuyo\. pregunta La persona contestó: La de la marea pregunta La persona contestó: marea "
+                                       r"pantalla La persona tomó el control y ya te lo devolvió\..* mira image +· abajo · agente", "al agente no le llegó lo que se contestó en el aviso de Plasma"),
+                            ("al_mando", r"Inicia sesión en Bandcamp para subir el disco\. · persona · espera · aviso=", "con la persona al mando, el agente ve la pantalla o el aviso se queda"),
+                            ("libreta", r'\[\["No hay con qué recortar un audio","Que venga ffmpeg",1,"claude-code"\]\]', "la libreta de tropiezos no quedó como debe")):
+        pide(re.fullmatch(debe, uno(f"mano_{cual}")), f"{que}: {uno(f'mano_{cual}')} · el aviso en {uno('mano_donde')} · {uno('mano_dice')}")
+    pide(re.fullmatch(r"puesta puesta /etc/claude-code/CLAUDE\.md:(\d+) /etc/codex/config\.toml:\1", uno("nota")), f"la nota de la casa no está donde la buscan los agentes: {uno('nota')}")
     notas.append(f"una toma borrada volvió en {vuelve[1] if vuelve else '?'} ms; la cabina, {uno('cabina_fader')}; Agujero Negro: {uno('agujero_servicio')}; "
                  f"una canción volvió con sus ventanas en {vuelve_igual[1] if vuelve_igual else '?'} ms")
     return fallos, [], notas

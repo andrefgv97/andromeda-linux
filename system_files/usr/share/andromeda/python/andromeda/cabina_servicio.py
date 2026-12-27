@@ -6,7 +6,8 @@ y el interior: un espacio aislado con bubblewrap donde corren las apps y la term
 
 Atiende dos vías: un enchufe de Unix con órdenes en JSON (el comando y los agentes, por
 MCP) y un objeto de D-Bus en la sesión de la persona (la ventana de Cabinas, cuando ella
-toma el control). Mientras la persona tiene el control o hay pausa, el agente espera.
+toma el control). Mientras la persona tiene el control o hay pausa, el agente espera; y con
+ella al mando tampoco ve la pantalla. Lo que el agente le pide a la persona va en manos.py.
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
@@ -17,6 +18,7 @@ import json
 import math
 import os
 import queue
+import select
 import shutil
 import signal
 import socket
@@ -30,7 +32,7 @@ import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 
-from . import cabinas, comun, cursores, desvelo, ei, encargos, ocupado, tomas, trabajos, wayland
+from . import cabinas, comun, cursores, desvelo, ei, encargos, manos, ocupado, tomas, trabajos, wayland
 from .comun import t
 
 BUS_PRIVADO = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
@@ -113,6 +115,9 @@ class Servicio(dbus.service.Object):
         self.memoria = self.ahogos = 0       # la que usan sus apps, y cuántas veces no les alcanzó
         self.aviso_ahogo = 0.0
         self.movido = 0.0                    # la última vez que algo trabajó aquí
+        self.mano = manos.Mano()             # lo que el agente te está pidiendo
+        self.aviso = None                    # …y su aviso, cuando ya hay con qué ponerlo
+        self.avisada = 0                     # el número de la última de la que ya se avisó
         self.desvelo = desvelo.Desvelo(f"Un agente trabaja en «{self.conf['titulo']}»", f"An agent is working in “{self.conf['titulo']}”")
         self.bucle = GLib.MainLoop()
 
@@ -332,10 +337,12 @@ class Servicio(dbus.service.Object):
                 "ancho": self.ancho, "alto": self.alto, "nodo": self.nodo, "serie": self.serie, "control": self.control, "pausa": self.pausa,
                 "x": round(self.x), "y": round(self.y), "actividad": self.actividad, "haciendo": self.haciendo, "apps": self.apps, "ventanas": self.apps if self.ventanas is None else self.ventanas,
                 "internet": self.conf["internet"], "fuerza": self.fuerza, "toma": self.toma, "terminal": self.tele, "corren": self.corren,
-                "memoria": self.memoria, "tope": self.tope, "despierto": self.desvelo.despierto,
+                "memoria": self.memoria, "tope": self.tope, "despierto": self.desvelo.despierto, "mano": self.mano.pide, "contesto": self.mano.sin_leer(),
                 "carpetas": [c["dentro"] for c in self.conf["carpetas"]], "sin_deshacer": self.sin_antes}
 
     def publicar(self):
+        if self.cerrando.is_set():           # su carpeta ya se está yendo
+            return
         estado = self.estado()
         comun.escribir_json(self.dir / "estado.json", estado)
         if self.lista:
@@ -404,6 +411,8 @@ class Servicio(dbus.service.Object):
     def ejecutar(self, p):
         que = p.get("hacer")
         if que == "ver":
+            if self.control == "persona" and p.get("persona") is not True:
+                self.permiso()               # contigo al mando no ve la pantalla: puedes estar escribiendo una contraseña
             return self.ver(p)
         if que == "apps":
             return self.al_interior({"hacer": "apps"})
@@ -564,7 +573,10 @@ class Servicio(dbus.service.Object):
             nueva = {**self.tele, "sigue": cuenta["sigue"], "codigo": cuenta["codigo"], "texto": cuenta.get("ultimo", self.tele["texto"])}
             if nueva != self.tele:
                 self.tele = nueva
-                self.contar_pronto()
+                if nueva["sigue"]:
+                    self.contar_pronto()
+                else:
+                    self.publicar()          # el final no espera: quien la pidió ya va a mirar cómo quedó
 
     def contar_pronto(self):
         """Una orden puede decir mil renglones en un segundo: la pantalla se entera, a lo más, cuatro veces."""
@@ -576,6 +588,97 @@ class Servicio(dbus.service.Object):
         self.contando = False
         self.publicar()
         return False
+
+    # ── La mano levantada ────────────────────────────────────────────────────
+    def levantar_mano(self, p, conexion=None):
+        """Lo que pide el agente: que lo atiendas, seguir esperando, saber qué contestaste o bajarla. Va en el hilo de su
+        conexión, así que puede esperar sin estorbarle a nadie."""
+        if p.get("leer"):
+            dicho = self.mano.leer()
+            self.publicar()
+            return {"listo": True, "dicho": dicho}
+        if p.get("bajar"):
+            if self.mano.bajar():
+                self.cambio_la_mano()
+            return {"listo": True}
+        if p.get("pregunta"):
+            antes = self.mano.numero
+            numero = self.mano.levantar(p["pregunta"], p.get("opciones") or (), p.get("en_pantalla") is True, int(p.get("de") or 0))
+            self.actividad = time.time()
+            if numero != antes:
+                self.cambio_la_mano()
+        else:
+            numero = int(p.get("numero") or (self.mano.dicho or self.mano.pide or {}).get("numero") or 0)
+            if not numero:
+                return {"error": "sin-mano", "mensaje": t("No has preguntado nada.", "You have not asked anything.")}
+
+        def se_fue():
+            if self.cerrando.is_set():
+                return True
+            try:                             # del otro lado ya colgaron
+                return conexion is not None and bool(select.select([conexion], [], [], 0)[0]) and not conexion.recv(1, socket.MSG_PEEK)
+            except OSError:
+                return True
+        dicho = self.mano.esperar(numero, max(0.0, float(p.get("esperar") or 0)), se_fue)
+        if dicho:
+            self.publicar()
+        elif se_fue() and self.mano.pide and self.mano.pide["numero"] == numero:
+            self.mano.bajar()                # nadie va a leer tu respuesta
+            self.cambio_la_mano()
+        return {"listo": True, "numero": numero, "dicho": dicho}
+
+    def contestar_mano(self, numero, como, texto=""):
+        """Lo que decides tú, venga de donde venga: el vidrio, la torre, el aviso o la terminal."""
+        if como == "texto" and not texto.strip():
+            return {"error": "vacia", "mensaje": t("Escribe tu respuesta.", "Write your answer.")}
+        if not self.mano.contestar(numero, como, texto):
+            return {"error": "sin-mano", "mensaje": t("Esa pregunta ya no está puesta.", "That question is no longer up.")}
+        self.cambio_la_mano()
+        return {"listo": True}
+
+    def cambio_la_mano(self):
+        self.publicar()
+        if self.aviso:
+            GLib.idle_add(self.poner_aviso)
+
+    def poner_aviso(self):
+        """El aviso, si hace falta: no en la torre, donde ya se ve, ni mientras grabas. Si no era el momento, se intenta otra vez al rato."""
+        pide = self.mano.pide
+        if not pide or self.control == "persona":
+            self.aviso.quitar()
+        elif self.avisada != pide["numero"]:
+            def mirar():
+                if not encargos.en_la_torre() and not ocupado.grabando():
+                    GLib.idle_add(avisar)
+
+            def avisar():
+                if self.mano.pide is pide and self.avisada != pide["numero"] and self.control != "persona":
+                    self.avisada = pide["numero"]
+                    if self.mano.insiste():
+                        self.aviso.quitar()
+                    else:
+                        self.aviso.poner(pide)
+                return False
+            threading.Thread(target=mirar, daemon=True).start()
+        return False
+
+    def toco_el_aviso(self, que, numero, texto, permiso):
+        if que in ("texto", "no"):
+            self.contestar_mano(numero, que, texto)
+        else:                                # aparte de este servicio: si no, cerrar la cabina cerraría también su ventana
+            subprocess.Popen(["systemd-run", "--user", "--quiet", "--collect", f"--setenv=XDG_ACTIVATION_TOKEN={permiso}", "/usr/libexec/andromeda-ventana", "cabinas",
+                              self.nombre + (":control" if que == "control" else "")], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def cuidar_la_mano(self):
+        """Cada tanto: si quien la levantó ya no está, se baja; si no era momento de avisarte, a lo mejor ya lo es."""
+        if self.mano.pide:
+            try:
+                os.kill(self.mano.de or os.getpid(), 0)
+            except OSError:
+                self.mano.bajar()
+                self.publicar()
+            if self.aviso:
+                self.poner_aviso()
 
     # ── Las tomas ────────────────────────────────────────────────────────────
     @staticmethod
@@ -706,7 +809,7 @@ class Servicio(dbus.service.Object):
     def no_se_entiende(e):
         return {"error": "orden", "mensaje": t(f"A la orden le falta algo o no se entiende: {e}", f"The order is missing something or makes no sense: {e}")}
 
-    def pedir(self, pedido, espera=90):
+    def pedir(self, pedido, espera=90, conexion=None):
         que = pedido.get("hacer")
         if que == "estado":
             return self.estado()
@@ -718,8 +821,12 @@ class Servicio(dbus.service.Object):
             return self.poner_fuerza(pedido.get("valor", 100))
         if que == "memoria":
             return self.poner_memoria()
-        if que in ("terminal", "trabajo"):
+        if que in ("terminal", "trabajo", "mano", "contestar"):
             try:
+                if que == "mano":
+                    return self.levantar_mano(pedido, conexion)
+                if que == "contestar":
+                    return self.contestar_mano(int(pedido.get("numero") or 0), "no" if pedido.get("no") else "texto", str(pedido.get("texto") or ""))
                 return self.terminal(pedido) if que == "terminal" else self.trabajo(pedido)
             except Interrumpida as e:
                 return {"error": "espera", "mensaje": str(e)}
@@ -755,8 +862,12 @@ class Servicio(dbus.service.Object):
             self.control = quien
             if quien == "persona" and self.pausa:
                 self.poner_pausa("")         # congelada no respondería
+            if quien == "persona":
+                self.mano.toman_el_control()
+            else:
+                self.mano.devuelven_el_control()
             self.cuidar_piloto()
-            self.publicar()
+            self.cambio_la_mano()
         return {"listo": True, "control": self.control}
 
     # ── El fader: cuánto del equipo le toca ──────────────────────────────────
@@ -864,11 +975,12 @@ class Servicio(dbus.service.Object):
     # ── Que el equipo no se duerma a medio trabajo ───────────────────────────
     def trabajando(self):
         """¿Hay un agente en lo suyo? Cinco minutos sin moverse y ya no cuenta; media hora, si tiene un encargo y sigue
-        conectado: algunos piensan largo. En pausa, contigo al mando o con poca batería, el equipo se duerme como siempre."""
+        conectado: algunos piensan largo. En pausa, contigo al mando, con poca batería o si solo espera a que le contestes,
+        el equipo se duerme como siempre."""
         if self.pausa or self.control == "persona" or ocupado.con_poca_bateria():
             return False
         quieto = time.time() - max(self.actividad, self.movido)
-        return quieto < CALMA or quieto < 6 * CALMA and bool(encargos.en(self.nombre) and encargos.agente(self.nombre))
+        return quieto < CALMA or quieto < 6 * CALMA and not self.mano.pide and bool(encargos.en(self.nombre) and encargos.agente(self.nombre))
 
     def soltar_todo(self):
         for clase, codigo in list(self.pulsado):
@@ -897,6 +1009,7 @@ class Servicio(dbus.service.Object):
             self.al_interior({"hacer": "trabajos" if self.corriendo else "hola"}, espera=0)
         if self.desvelo.poner(self.trabajando()):
             self.publicar()
+        self.cuidar_la_mano()
         return True
 
     def latido(self):
@@ -977,23 +1090,36 @@ class Servicio(dbus.service.Object):
         if self.control == "persona" and texto:
             self.manos.texto(str(texto)[:4000])
 
+    @dbus.service.method(INTERFAZ, in_signature="is", out_signature="")
+    def Contestar(self, numero, texto):
+        """Lo que escribiste en el vidrio, o la opción que arrancaste."""
+        self.contestar_mano(int(numero), "texto", str(texto))
+
+    @dbus.service.method(INTERFAZ, in_signature="i", out_signature="")
+    def AhoraNo(self, numero):
+        self.contestar_mano(int(numero), "no")
+
     # ── El enchufe de las órdenes ────────────────────────────────────────────
     def atender(self, conexion):
         with conexion:
             try:
                 conexion.settimeout(10)
                 pedido = json.loads(conexion.makefile("r", encoding="utf-8").readline(1 << 20) or "{}")
-                respuesta = self.pedir(pedido) if isinstance(pedido, dict) else {"error": "orden"}
+                respuesta = self.pedir(pedido, conexion=conexion) if isinstance(pedido, dict) else {"error": "orden"}
                 conexion.sendall((json.dumps(respuesta, ensure_ascii=False) + "\n").encode())
             except (OSError, ValueError):
                 pass
 
-    def puerta_de_ordenes(self):
+    def abrir_enchufe(self):
+        """Antes de decir que está lista: así nadie toca una puerta que todavía no existe."""
         ruta = self.dir / "control.sock"
         escucha = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         escucha.bind(str(ruta))
         os.chmod(ruta, 0o600)
         escucha.listen(16)
+        return escucha
+
+    def puerta_de_ordenes(self, escucha):
         while not self.cerrando.is_set():
             try:
                 conexion, _ = escucha.accept()
@@ -1011,8 +1137,9 @@ class Servicio(dbus.service.Object):
             bus = dbus.SessionBus()
             self._nombre_bus = dbus.service.BusName(f"{self.INTERFAZ}.c_{self.nombre.replace('-', '_')}", bus)
             dbus.service.Object.__init__(self, bus, "/org/andromedalinux/Cabina")
+            self.aviso = manos.Aviso(bus, self.conf["titulo"], self.toco_el_aviso)
             threading.Thread(target=self.obrero, daemon=True).start()
-            threading.Thread(target=self.puerta_de_ordenes, daemon=True).start()
+            threading.Thread(target=self.puerta_de_ordenes, args=(self.abrir_enchufe(),), daemon=True).start()
             threading.Thread(target=self.repartidor, daemon=True).start()
             self.fader.set()                 # con el fader donde se quedó la vez pasada
             self.lista = True
@@ -1040,6 +1167,9 @@ class Servicio(dbus.service.Object):
         self.cerrando.set()
         self.lista = False
         self.desvelo.poner(False)
+        self.mano.bajar()
+        if self.aviso:
+            self.aviso.quitar()
         if self.interior:
             self.cerrar_interior()
             try:

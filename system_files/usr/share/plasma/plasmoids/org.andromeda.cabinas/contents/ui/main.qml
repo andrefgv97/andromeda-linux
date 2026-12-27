@@ -40,6 +40,9 @@ PlasmoidItem {
     property var apps: []                   // las que se pueden abrir en una cabina
     property bool ocupada: false
     property string aviso: ""
+    readonly property var pide: actual && actual.estado && actual.estado.mano || null       // la elegida levantó la mano
+    property var levantadas: []             // cuáles la tienen arriba; como «nombres», solo cambia si de verdad cambia
+    property string tomarla: ""             // la llamaron desde un aviso para tomarle el control, en cuanto se sepa cómo está
     property int toma: 0
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
@@ -60,17 +63,30 @@ PlasmoidItem {
                 if (n.join(" ") !== nombres.join(" ")) {
                     nombres = n;
                 }
+                mirarManos();
                 if (!cabinas.some((c) => c.nombre === elegida)) {
                     elegida = cabinas.length > 0 ? cabinas[0].nombre : "";
                 }
+                if (tomarla !== "" && tomarla === elegida && actual && actual.estado) {
+                    tomarla = "";
+                    tomar(true);
+                }
             }
         });
+    }
+
+    function mirarManos() {
+        const arriba = cabinas.filter((c) => c.estado && c.estado.mano).map((c) => c.nombre);
+        if (arriba.join(" ") !== levantadas.join(" ")) {
+            levantadas = arriba;
+        }
     }
 
     // Lo que avisa una cabina al momento: «trabajando», «en pausa», quién tiene el control.
     function actualizar(nuevo) {
         if (nuevo && nuevo.nombre) {
             cabinas = cabinas.map((c) => c.nombre === nuevo.nombre ? Object.assign({}, c, { estado: nuevo, abierta: true }) : c);
+            mirarManos();
         }
     }
 
@@ -155,9 +171,10 @@ PlasmoidItem {
     fullRepresentation: Escenario {
         id: sala
         nombre: "cabinas"
-        // «cabinas mezcla» la elige; «cabinas mezcla:tomas» abre además su hoja.
+        // «cabinas mezcla» la elige; «cabinas mezcla:tomas» abre además su hoja, y «cabinas mezcla:control» te da el control.
         onArgumento: (cual) => {
             raiz.elegida = cual.split(":")[0];
+            raiz.tomarla = cual.endsWith(":control") ? raiz.elegida : "";
             raiz.refrescar();
             if (cual.endsWith(":tomas")) {
                 hojaDeTomas.empezar();
@@ -202,9 +219,9 @@ PlasmoidItem {
             anchors.horizontalCenter: principal.horizontalCenter
             y: 16
             calma: sala.calma
-            tono: !raiz.actual ? Estilo.violeta : raiz.mando ? "#FF3D6E" : raiz.actual.estado && raiz.actual.estado.pausa !== "" ? "#F5A524" : raiz.tono(raiz.actual)
+            tono: !raiz.actual ? Estilo.violeta : raiz.mando ? "#FF3D6E" : raiz.pide ? "#E8D21D" : raiz.actual.estado && raiz.actual.estado.pausa !== "" ? "#F5A524" : raiz.tono(raiz.actual)
             encendido: !!raiz.actual && !!raiz.actual.estado
-            texto: !raiz.actual ? Estilo.t("SIN CABINAS", "NO BOOTHS") : !raiz.actual.estado ? Estilo.t("CERRADA", "CLOSED") : raiz.mando ? Estilo.t("LA TIENES TÚ", "YOU ARE IN")
+            texto: !raiz.actual ? Estilo.t("SIN CABINAS", "NO BOOTHS") : !raiz.actual.estado ? Estilo.t("CERRADA", "CLOSED") : raiz.mando ? Estilo.t("LA TIENES TÚ", "YOU ARE IN") : raiz.pide ? Estilo.t("LEVANTÓ LA MANO", "HAND RAISED")
                    : raiz.actual.estado.pausa === "grabando" ? Estilo.t("SILENCIO, GRABAS", "QUIET, RECORDING") : raiz.actual.estado.pausa !== "" ? Estilo.t("EN PAUSA", "PAUSED")
                    : raiz.actual.estado.haciendo !== "" || raiz.actual.estado.terminal && raiz.actual.estado.terminal.sigue ? Estilo.t("TRABAJANDO", "WORKING") : Estilo.t("LISTA", "READY")
         }
@@ -224,9 +241,10 @@ PlasmoidItem {
             mando: raiz.mando
             calma: sala.calma
             toma: raiz.toma
-            onPedirFoto: ordenes.pedir([raiz.programa, "hacer", raiz.actual.nombre, '{"hacer":"ver","sin_cursor":true}'], () => { raiz.toma += 1; })
+            onPedirFoto: ordenes.pedir([raiz.programa, "hacer", raiz.actual.nombre, '{"hacer":"ver","persona":true,"sin_cursor":true}'], () => { raiz.toma += 1; })
             onCambio: (nuevo) => raiz.actualizar(nuevo)
             onSoltar: raiz.tomar(false)
+            onPideControl: raiz.tomar(true)
             onMandoChanged: if (mando) forceActiveFocus()
         }
 
@@ -270,7 +288,10 @@ PlasmoidItem {
             visible: raiz.cabinas.length > 1
 
             Repeater {
-                model: raiz.nombres.filter((n) => n !== raiz.elegida).slice(0, 3)
+                model: {
+                    const otras = raiz.nombres.filter((n) => n !== raiz.elegida);
+                    return otras.length <= 3 ? otras : otras.filter((n) => raiz.levantadas.includes(n)).concat(otras.filter((n) => !raiz.levantadas.includes(n))).slice(0, 3);
+                }
 
                 Item {
                     id: otra
@@ -290,7 +311,7 @@ PlasmoidItem {
                         calma: sala.calma
                         toma: otra.fotos
                         onCambio: (nuevo) => raiz.actualizar(nuevo)
-                        onPedirFoto: ordenes.pedir([raiz.programa, "hacer", otra.modelData, '{"hacer":"ver","sin_cursor":true}'], () => { otra.fotos += 1; })
+                        onPedirFoto: ordenes.pedir([raiz.programa, "hacer", otra.modelData, '{"hacer":"ver","persona":true,"sin_cursor":true}'], () => { otra.fotos += 1; })
                     }
 
                     Rotulo {
@@ -303,13 +324,13 @@ PlasmoidItem {
                         tono: raiz.tono(otra.cabina)
                     }
 
-                    // Un foquito con el color de la cabina: encendido si el agente trabaja.
+                    // Un foquito con el color de la cabina: encendido si el agente trabaja, amarillo si te necesita.
                     Rectangle {
                         anchors { right: parent.right; rightMargin: 8; top: parent.top; topMargin: 5 }
                         width: 10
                         height: 10
                         radius: 5
-                        color: otra.cabina && otra.cabina.estado ? raiz.tono(otra.cabina) : "#2A2550"
+                        color: !otra.cabina || !otra.cabina.estado ? "#2A2550" : otra.cabina.estado.mano ? "#FFE83D" : raiz.tono(otra.cabina)
                         border.width: 1
                         border.color: Qt.rgba(1, 1, 1, 0.4)
                     }
@@ -520,13 +541,18 @@ PlasmoidItem {
                     }
 
                     Text {
-                        anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+                        readonly property bool pedido: raiz.aviso === "" && raiz.mando && raiz.pide !== null
+                        anchors { bottom: parent.bottom; bottomMargin: pedido ? -4 : 0; horizontalCenter: parent.horizontalCenter }
                         width: parent.width + 30
-                        height: 24
+                        height: pedido ? 32 : 24
                         horizontalAlignment: Text.AlignHCenter
-                        text: raiz.aviso !== "" ? raiz.aviso : raiz.mando ? Estilo.t("Ctrl + Alt + Esc para devolverlo", "Ctrl + Alt + Esc to give it back") : raiz.actual && raiz.actual.carpetas.length > 0
+                        wrapMode: pedido ? Text.WordWrap : Text.NoWrap
+                        maximumLineCount: 2
+                        lineHeight: 0.95
+                        textFormat: Text.PlainText
+                        text: raiz.aviso !== "" ? raiz.aviso : pedido ? raiz.pide.pregunta : raiz.mando ? Estilo.t("Ctrl + Alt + Esc para devolverlo", "Ctrl + Alt + Esc to give it back") : raiz.actual && raiz.actual.carpetas.length > 0
                               ? raiz.actual.carpetas.map((c) => c.dentro).join(", ") : Estilo.t("Sin carpetas compartidas", "No shared folders")
-                        color: raiz.aviso !== "" ? "#FFB4C8" : Qt.rgba(0.91, 0.90, 1, 0.7)
+                        color: raiz.aviso !== "" ? "#FFB4C8" : pedido ? "#FFF08A" : Qt.rgba(0.91, 0.90, 1, 0.7)
                         font.family: Estilo.letra
                         font.pixelSize: 12
                         elide: Text.ElideRight

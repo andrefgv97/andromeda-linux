@@ -842,7 +842,8 @@ def grano():
 def torre():
     """Las piezas del tablero, al doble de su tamaño. Las que se estiran llevan sus esquinas completas."""
     for nombre, ancho, alto, muestras in (("monitor", 800, 600, 3), ("bahia", 800, 600, 3), ("porta", 840, 92, 4), ("impresora", 880, 260, 4), ("hongo0", 400, 400, 4), ("hongo1", 400, 400, 4),
-                                          ("korry0", 220, 150, 4), ("korry1", 220, 150, 4), ("repisa", 400, 112, 4), ("parteluz", 100, 400, 4), ("placa", 400, 84, 4), ("tabla", 1300, 1610, 2)):
+                                          ("korry0", 220, 150, 4), ("korry1", 220, 150, 4), ("repisa", 400, 112, 4), ("parteluz", 100, 400, 4), ("placa", 400, 84, 4), ("tabla", 1300, 1610, 2),
+                                          ("libreta", 340, 380, 4), ("espiral", 400, 90, 4)):
         en_dos(nombre, objeto(f"relieve:{nombre}", ancho, alto, muestras), 86, TORRE)
 
 

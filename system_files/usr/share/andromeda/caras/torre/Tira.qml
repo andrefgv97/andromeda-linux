@@ -22,6 +22,7 @@ Item {
     property bool escribe: false                 // es la que está saliendo de la impresora
     readonly property bool espera: datos.estado === "espera"
     readonly property bool aterrizo: datos.estado === "llego"
+    readonly property var pide: !espera && !aterrizo && cabina && cabina.estado && cabina.estado.mano || null       // su agente te está pidiendo algo
     readonly property color plastico: espera ? "#f2a71b" : aterrizo ? (datos.fallo ? "#e2412c" : "#2faa6e") : cabina ? cabina.tono : "#9aa5a0"
     readonly property color hueso: luz.tinta(Qt.rgba(0.955, 0.940, 0.880, 1), 0.85)
     readonly property color letra: "#1b2723"
@@ -31,6 +32,9 @@ Item {
         }
         if (aterrizo) {
             return (cabina ? cabina.titulo + " · " : "") + (datos.fallo || datos.entrega || "").split("\n")[0];
+        }
+        if (pide) {
+            return Estilo.t("Levantó la mano: ", "Raised its hand: ") + pide.pregunta;
         }
         return datos.avance || (datos.leido ? Estilo.t("En vuelo", "In flight") : Estilo.t("Lista para despegar: su agente no la ha leído", "Ready for take-off: its agent has not read it yet"));
     }
@@ -95,7 +99,7 @@ Item {
                 text: tira.renglon
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
-                color: tira.datos.fallo ? "#a3200f" : Qt.alpha(tira.letra, 0.74)
+                color: tira.datos.fallo || tira.pide ? "#a3200f" : Qt.alpha(tira.letra, 0.74)
                 font { family: "B612"; pixelSize: 12 }
             }
         }

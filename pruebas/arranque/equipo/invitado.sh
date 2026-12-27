@@ -662,6 +662,66 @@ dato taller_desvelo "${desvelo} luego=$(suspension)"
 dato taller_luego "$([[ -e "/var/home/${quien}/.cache/andromeda/cabinas/taller" ]] && echo queda || echo nada) $(pgrep -u "${quien}" -fc 'Midiendo la canción')"
 dato taller_dice "$(tail -c 500 /run/taller.txt | tr '\n' ' ') · $(como journalctl --user --no-pager -o cat -u 'andromeda-cabina@taller.service' 2>/dev/null | tail -n 5 | tr '\n' ' ' | head -c 500)"
 
+# ── Levantar la mano: la persona contesta desde el aviso de Plasma, o toma el control y el agente deja de ver ──
+mano() { como andromeda-cabina lista --json 2>/dev/null | jq -r '.cabinas[0].estado | "\(.mano.pregunta // "abajo") · \(.control)"'; }
+# shellcheck disable=SC2329  # la llama espera
+con_mano() { [[ "$(mano)" == "$1"* ]]; }
+aviso() { # dónde está el aviso que se ve: X Y ANCHO ALTO
+    como env PYTHONPATH=/usr/share/andromeda/python python3 -B -c '
+from andromeda.ventanas import Ventanas
+suyos = Ventanas()._pedir("decir(workspace.windowList().filter((w) => w.notification || w.criticalNotification).map((w) => ficha(w).geo));")
+print(*(suyos[-1] if suyos else []))' 2>/dev/null
+}
+toca_aviso() { # toca_aviso DESDE_LA_DERECHA: un clic en su renglón de botones
+    local x y ancho alto
+    read -r x y ancho alto <<<"$(aviso)"
+    [[ -n "${alto}" ]] && di clic $((x + ancho - $1)) $((y + alto - 28))
+}
+como timeout 90 andromeda-cabina nueva portada --sin-internet >/run/mano.txt 2>&1
+como timeout 400 python3 "${casa}/agente.py" portada "tropiezo=No hay con qué recortar un audio|Que venga ffmpeg" "pregunta=¿Cuál portada sigo?|La del faro|La de la marea" \
+    "pregunta=¿Cómo se llama la canción?" "pantalla=Inicia sesión en Bandcamp para subir el disco." mira >/run/agente.txt 2>&1 &
+suyo=$!
+espera 60 con_mano "¿Cuál"
+sleep 5
+donde="$(aviso)"
+foto 8l-mano-opciones
+toca_aviso 60                             # la última opción, pegada a la derecha
+espera 15 con_mano "¿Cómo" || como andromeda-cabina contestar portada "por la terminal" >>/run/mano.txt 2>&1
+espera 15 con_mano "¿Cómo"
+sleep 5
+donde+=" / $(aviso)"
+foto 8m-mano-escribir
+toca_aviso 260                            # el renglón para escribir
+sleep 1
+di pulsa m a r e a
+sleep 2
+foto 8n-mano-escrita
+di pulsa ret
+espera 15 con_mano "Inicia" || como andromeda-cabina contestar portada "por la terminal" >>/run/mano.txt 2>&1
+espera 15 con_mano "Inicia"
+sleep 5
+donde+=" / $(aviso)"
+foto 8o-mano-pantalla
+toca_aviso 180                            # «Tomar el control», a la izquierda de «Ahora no»
+espera 30 con_mano "Inicia sesión en Bandcamp para subir el disco. · persona"
+al_mando="$(mano)"
+sleep 6
+foto 8p-mano-al-mando
+dato mano_al_mando "${al_mando} · $(como andromeda-cabina hacer portada '{"hacer": "ver"}' 2>&1 | jq -r '.error // "ve"') · aviso=$(aviso)"
+di pulsa ctrl+alt+esc                     # lo devuelve, y con eso queda contestada
+espera 20 con_mano "abajo · agente" || como busctl --user call org.andromedalinux.Cabina.c_portada /org/andromedalinux/Cabina org.andromedalinux.Cabina TomarControl b false >>/run/mano.txt 2>&1
+espera 20 con_mano "abajo" || como andromeda-cabina contestar portada --no >>/run/mano.txt 2>&1
+wait "${suyo}"
+dato mano_agente "$(tr '\n' ' ' </run/agente.txt) · $(mano)"
+dato mano_donde "${donde}"
+dato mano_libreta "$(como andromeda-cabina libreta --json 2>/dev/null | jq -c '[.notas[] | [.que, .ayudaria, .veces, .agente]]')"
+# La nota de la casa, donde la buscan los agentes: en el equipo y adentro de la cabina.
+dato nota "$(como andromeda nota --json | jq -r '[.archivos[]] | join(" ")') $(como andromeda-cabina correr portada 'grep -c "^- " /etc/claude-code/CLAUDE.md /etc/codex/config.toml' 2>/dev/null | tr '\n' ' ')"
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-cabinas'
+como andromeda-cabina libreta tachar todo >>/run/mano.txt 2>&1
+como andromeda-cabina borrar portada --json >>/run/mano.txt 2>&1
+dato mano_dice "$(tail -c 400 /run/mano.txt | tr '\n' ' ') · $(como journalctl --user --no-pager -o cat -u 'andromeda-cabina@portada.service' 2>/dev/null | tail -n 5 | tr '\n' ' ' | head -c 500)"
+
 # ── Constelaciones: dejar una canción y que vuelva como estaba ───────────────
 como sh -c 'echo "Am F C G" >"$1"/acordes.txt' - "${cancion}"
 donde() { # donde: el lugar de cada ventana de la canción, con el nombre de su archivo
@@ -971,19 +1031,40 @@ espera 20 impresa
 dato torre_escrita "$(tiras) $(como andromeda-cabina encargos --json 2>/dev/null | jq -r '.encargos[0].texto')"
 como andromeda-cabina mandar 1 verso >>/run/torre.txt 2>&1
 como andromeda-cabina encargo "Tres bocetos de portada" >>/run/torre.txt 2>&1
-como python3 "${casa}/agente.py" verso lee "avance=Voy en la quinta: silenciosa, borrosa, mariposa" duerme=45 "entrega=Van doce rimas para «nebulosa», de la más clara a la más rara." >/run/agente.txt 2>&1 &
+como timeout 400 python3 "${casa}/agente.py" verso lee "avance=Voy en la quinta: silenciosa, borrosa, mariposa" duerme=45 "tropiezo=No hay con qué oír el coro en otro tono|Un afinador en la cabina" \
+    "tropiezo=El editor de texto no abre archivos .docx" "pregunta=¿Con cuál tono sigo? El coro queda alto en Lam.|Lam|Solm|Fa#m" "entrega=Van doce rimas para «nebulosa», de la más clara a la más rara." >/run/agente.txt 2>&1 &
+suyo=$!
 sleep 26
 # shellcheck disable=SC2016  # lo de adentro lo expande la cabina
 como timeout 30 andromeda-cabina correr portada 'for i in nebulosa faro marea; do echo "Boceto: $i"; done' >>/run/torre.txt 2>&1
 sleep 6
 dato torre_vuela "$(tiras)"
 foto 8t-torre 6
-wait $!
+# En la torre no hay avisos: el cartón sale en el monitor, y se contesta arrancando una pestaña.
+de_verso() { como andromeda-cabina lista --json 2>/dev/null | jq -r '.cabinas[] | select(.nombre == "verso") | .estado.mano.pregunta // "abajo"'; }
+# shellcheck disable=SC2329  # la llama espera
+en_verso() { [[ "$(de_verso)" == "$1"* ]]; }
+espera 60 en_verso "¿Con cuál"
+sleep 3
+di clic 1776 498                          # su monitor, en la pared: pasa al grande
+sleep 4
+foto 8t2-torre-mano
+di clic 760 778                           # la pestaña de «Lam»
+espera 15 en_verso abajo || como andromeda-cabina contestar verso "por la terminal" >>/run/torre.txt 2>&1
+wait "${suyo}"
 espera 20 aterrizo verso
 dato torre_llego "$(tiras) · $(tr '\n' ' ' </run/agente.txt)"
+di clic 115 285                           # la libreta, en la repisa
+sleep 4
+foto 8t3-torre-libreta
+di pulsa esc                              # la cierra, sin salir de la torre
+sleep 2
+dato torre_libreta "$(como andromeda-cabina libreta --json 2>/dev/null | jq -c '[.notas[] | [.titulo, .visto]]') $(torre)"
+como andromeda-cabina libreta tachar todo >>/run/torre.txt 2>&1
 sleep 6
 di clic 330 905                          # la tira que aterrizó
-foto 8u-torre-entrega 8
+sleep 3
+foto 8u-torre-entrega 5
 di pulsa esc
 sleep 3
 di clic 1530 985                         # el botón rojo

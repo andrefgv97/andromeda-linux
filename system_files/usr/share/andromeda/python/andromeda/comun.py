@@ -4,6 +4,9 @@ SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
 """
 
+import contextlib
+import copy
+import fcntl
 import json
 import os
 import re
@@ -154,6 +157,21 @@ def escribir_json(ruta, datos, modo=0o600):
         raise
 
 
+@contextlib.contextmanager
+def json_a_solas(ruta, leer):
+    """Un archivo que cambian varios programas: lo que da «leer», sin que nadie más lo toque mientras tanto. Al salir se
+    guarda, si cambió."""
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    with open(ruta.with_suffix(".lock"), "w") as candado:
+        fcntl.flock(candado, fcntl.LOCK_EX)
+        datos = leer()
+        antes = copy.deepcopy(datos)
+        yield datos
+        if datos != antes:
+            escribir_json(ruta, datos)
+
+
 # ── Fechas y tamaños ─────────────────────────────────────────────────────────
 _MESES_ES = "ene feb mar abr may jun jul ago sep oct nov dic".split()
 _MESES_EN = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
@@ -200,6 +218,12 @@ def minutos(segundos):
     """«4:07»"""
     s = max(0, int(segundos))
     return f"{s // 60}:{s % 60:02d}"
+
+
+def en_un_renglon(texto, largo):
+    """Lo que escribió otro (un agente, por ejemplo), para enseñarlo: en un renglón y sin letras invisibles, que en la
+    terminal mueven el cursor o voltean lo que se lee."""
+    return re.sub(r"\s+", " ", re.sub(r"[\x00-\x08\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", "", str(texto))).strip()[:largo]
 
 
 # ── Avisos del escritorio ────────────────────────────────────────────────────

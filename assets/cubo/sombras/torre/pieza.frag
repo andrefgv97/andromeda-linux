@@ -86,9 +86,12 @@ void main()
     vec2 p = qt_TexCoord0 * (medida + 2.0 * margen) - margen;
     float al = 0.0;
     vec3 c = vec3(0);
+    // Las imágenes se leen también donde no hay pieza: adentro de la condición, la tarjeta no sabe qué tan chicas se ven
+    // en la orilla, toma la versión más borrosa y pinta una raya.
+    vec2 e = clamp(p, vec2(0), medida);
+    vec2 uv = vec2(estira(e.x, medida.x, fuente.x, corte.x, corte.z), estira(e.y, medida.y, fuente.y, corte.y, corte.w)) / fuente;
+    vec4 t = texture(color, uv), r = texture(relieve, uv);
     if (all(greaterThanEqual(p, vec2(0))) && all(lessThanEqual(p, medida))) {
-        vec2 uv = vec2(estira(p.x, medida.x, fuente.x, corte.x, corte.z), estira(p.y, medida.y, fuente.y, corte.y, corte.w)) / fuente;
-        vec4 t = texture(color, uv), r = texture(relieve, uv);
         al = t.a;
         if (al > 0.004) {
             vec3 pinta = pow(t.rgb / al, vec3(2.2));

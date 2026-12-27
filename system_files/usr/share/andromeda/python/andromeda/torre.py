@@ -13,7 +13,7 @@ import subprocess
 import dbus
 from gi.repository import Gio, GLib
 
-from . import cabinas, comun, encargos
+from . import cabinas, comun, encargos, libreta
 from .cabinas import Fallo
 from .comun import t
 
@@ -29,9 +29,9 @@ def mirar():
         salida.append({**{k: conf[k] for k in ("nombre", "titulo", "color", "ancho", "alto", "internet")},
                        "carpetas": [{"dentro": c["dentro"], "modo": c["modo"]} for c in conf["carpetas"]],
                        "piloto": encargos.piloto_de(conf), "agente": encargos.agente(nombre),
-                       "estado": {k: e[k] for k in ("lista", "nodo", "serie", "control", "pausa", "haciendo", "ventanas", "terminal", "toma", "x", "y") if k in e} if e else None,
+                       "estado": {k: e[k] for k in ("lista", "nodo", "serie", "control", "pausa", "haciendo", "ventanas", "terminal", "toma", "mano", "x", "y") if k in e} if e else None,
                        "fallo": "" if e else cabinas.tropiezo(nombre)})
-    return {"cabinas": salida, "tiras": encargos.lista(), "pilotos": encargos.pilotos()}
+    return {"cabinas": salida, "tiras": encargos.lista(), "pilotos": encargos.pilotos(), "libreta": libreta.cuenta()}
 
 
 # ── Lo que se puede hacer ────────────────────────────────────────────────────
@@ -68,7 +68,13 @@ def ventana(cabina):
 
 def foto(cabina):
     """Lo que se ve en una cabina, si no hay con qué pintarla en vivo. Sin cursor (ese lo pone la ventana), y aparte de la que ve su agente."""
-    return cabinas.hablar(cabina, {"hacer": "ver", "sin_cursor": True, "archivo": str(cabinas.sesion(cabinas.existe(cabina)["nombre"]) / "monitor.png")}, espera=15).get("archivo", "")
+    return cabinas.hablar(cabina, {"hacer": "ver", "persona": True, "sin_cursor": True, "archivo": str(cabinas.sesion(cabinas.existe(cabina)["nombre"]) / "monitor.png")}, espera=15).get("archivo", "")
+
+
+def tropiezos():
+    """La libreta abierta: sus notas, y lo mismo para llevárselo."""
+    notas = libreta.leer()
+    return {"notas": [{**n, "cuando": comun.fecha(n["cuando"])} for n in reversed(notas)], "texto": libreta.en_texto(notas)}
 
 
 ORDENES = {
@@ -88,6 +94,9 @@ ORDENES = {
     "conectar": lambda d: conectar(d["cabina"]),
     "foto": lambda d: foto(d["cabina"]),
     "ventana": lambda d: ventana(cabinas.existe(d["cabina"])["nombre"]),
+    "libreta": lambda d: tropiezos(),
+    "tachar": lambda d: libreta.borrar(d["numero"]) and tropiezos(),
+    "vaciar": lambda d: libreta.borrar() and None,
 }
 
 

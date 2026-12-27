@@ -519,7 +519,124 @@ def circulo():
     guardar(np.dstack([np.full((h, w), 0.78, np.float32), np.full((h, w), 0.10, np.float32), np.full((h, w), 0.12, np.float32), alfa]), "cabinas", "circulo")
 
 
+# ── El letrero que un agente te enseña por el vidrio ─────────────────────────
+KRAFT, ROTO = np.array([0.735, 0.575, 0.392], np.float32), np.array([0.835, 0.690, 0.505], np.float32)
+CANAL = 15                                                     # lo que mide una onda del cartón
+
+
+def _kraft(h, w, x):
+    """Cartón corrugado: la fibra revuelta del papel, motas y, por debajo, las ondas que apenas se marcan. Se repite a lo alto."""
+    fibra = ruido(h, w, (3, 16), 2) * 0.4 + ruido(h, w, (16, 3), 2) * 0.3 + ruido(h, w, 5, 2) * 0.3
+    luz = 1 + 0.17 * (fibra - 0.5) + 0.07 * (ruido(h, w, 128, 3) - 0.5) + grano(h, w, 0.012)
+    luz += 0.017 * np.cos(2 * math.pi * x / CANAL + 0.7 * ruido(h, w, 128, 2))
+    motas = ruido(h, w, 3.2, 1)
+    luz -= 0.17 * np.clip((motas - 0.86) / 0.14, 0, 1)
+    luz += 0.12 * np.clip((ruido(h, w, (2.4, 9), 1) - 0.88) / 0.12, 0, 1)
+    return luz
+
+
+def _con_sombra(color, forma, baja, difusa, fuerza):
+    """La pieza y, detrás, la sombra que echa sobre lo que tapa."""
+    de = Image.fromarray((np.clip(forma, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(difusa))
+    sombra = np.roll(np.asarray(de, np.float32) / 255, baja, 0) * fuerza
+    sombra[:baja] = 0
+    alfa = forma + sombra * (1 - forma)
+    return np.dstack([np.clip(color, 0, 1) * (forma / np.maximum(alfa, 1e-4))[..., None], alfa])
+
+
+def carton():
+    """El letrero: un pedazo de caja arrancado a mano. A lo ancho mide siempre lo mismo; a lo alto se repite por en medio
+    (100 arriba, 256 que se repiten, 100 abajo). Donde se rasgó, se le ven las ondas."""
+    m, centro, orilla = 28, 256, 100
+    w, h = 1120 + 2 * m, 2 * orilla + centro
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    vuelta = (np.arange(h) - orilla) % centro
+    luz = _kraft(centro, w, x[:centro])[vuelta]
+
+    def rasgada(largo, n, fino=0.35):                          # una orilla: por dónde va, y hasta dónde se le fue la hoja de encima
+        base = ruido(n, 4, (largo, 4), 3)[:, 0] * (1 - fino) + ruido(n, 4, (7, 4), 2)[:, 0] * fino
+        return base
+    izq, der = (m + 3 + 9 * rasgada(64, centro)[vuelta] for _ in range(2))
+    arr, aba = (m + 3 + 9 * rasgada(80, w) for _ in range(2))
+    d = np.minimum(np.minimum(x - izq[:, None], w - 1 - der[:, None] - x), np.minimum(y - arr[None], h - 1 - aba[None] - y))
+    mordida = np.clip(ruido(centro, w, 64, 3)[vuelta] * 1.9 - 0.62, 0, 1) * 23 + 5 + 5 * ruido(centro, w, 7, 2)[vuelta]
+    falta = np.clip(mordida - d, 0, 1)                         # 1: sin la hoja de encima
+    onda = 0.5 + 0.5 * np.cos(2 * math.pi * x / CANAL)
+    color = KRAFT * luz[..., None] * (1 - falta[..., None]) + ROTO * ((0.80 + 0.26 * onda) * (1 + 0.6 * (luz - 1)))[..., None] * falta[..., None]
+    color *= (1 - 0.30 * np.exp(-np.abs(d - mordida - 1.5) / 2.2) * (d > mordida - 1))[..., None]          # el filito de la hoja, y su sombra
+    color *= (1 - 0.16 * np.exp(-np.clip(d, 0, None) / 16))[..., None]
+    # Un doblez en la esquina, de cuando era caja. No baja de la orilla de arriba: lo de en medio se repite.
+    doblez = ((x - (w - m - 118)) * 0.56 - (y - m)) / math.hypot(0.56, 1)
+    color *= (1 + 0.16 * np.exp(-((doblez - 2.2) / 2.0) ** 2) - 0.22 * np.exp(-((doblez + 1.6) / 2.4) ** 2) + 0.045 * np.clip(doblez / 6, 0, 1))[..., None]
+    guardar(_con_sombra(color, np.clip(d + 0.5, 0, 1), 9, 9, 0.62), "cabinas", "carton", paleta="fina")
+
+
+def tirita():
+    """Una respuesta para arrancar: cortada con tijeras a los lados y agarrada de arriba por una línea de piquetes. Lo que
+    queda arriba de los piquetes todavía es letrero, y tapa su orilla."""
+    m, w, h, corte = 16, 192, 174, 56
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    luz = _kraft(h, w, x)
+    lados = 1.6 * ruido(h, 4, (30, 4), 2)[:, 0]
+    izq, der = x - m - lados[:, None], w - 1 - m - lados[::-1, None] - x
+    d = np.minimum(np.minimum(izq, der), h - 21 - 2.2 * ruido(4, w, (4, 40), 2)[0][None] - y)
+    # Se enrosca un poco hacia ti: más clara a media altura, y en sombra abajo.
+    luz = luz * (1 + 0.10 * np.exp(-((y - corte - 45) / 22) ** 2) - 0.20 * np.clip((y - corte - 57) / 40, 0, 1))
+    color = KRAFT * luz[..., None]
+    suelta = np.clip(y - corte + 0.5, 0, 1)
+    color *= (1 + suelta * (0.20 * np.exp(-np.abs(izq - 1) / 1.3) - 0.26 * np.exp(-np.abs(der - 1) / 1.6)))[..., None]
+    rayita = (x % 16 < 10) * np.clip(np.minimum(izq, der), 0, 1)
+    color *= (1 - 0.62 * np.exp(-((y - corte) / 1.3) ** 2) * rayita + 0.20 * np.exp(-((y - corte - 3) / 1.4) ** 2) * rayita)[..., None]
+    a = _con_sombra(color, np.clip(d + 0.5, 0, 1) * suelta, 6, 6, 0.55)
+    raiz = (1 - suelta) * np.clip(np.minimum(x, w - 1 - x) / 14, 0, 1) * np.clip((y - 2) / 12, 0, 1)        # se funde con lo de al lado
+    alfa = np.maximum(a[..., 3], raiz)
+    a[..., :3] = np.where(raiz[..., None] > 0, np.clip(color, 0, 1), a[..., :3])
+    a[..., 3] = alfa
+    guardar(a, "cabinas", "tirita", paleta="fina")
+
+
+def papelito():
+    """Donde escribes tú: una tira de papel blanco pegada al cartón, rasgada de un lado."""
+    m, w, h = 14, 260, 104
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    fibra = ruido(h, w, (3, 20), 2) * 0.5 + ruido(h, w, (20, 3), 2) * 0.5
+    luz = 0.955 + 0.05 * (fibra - 0.5) + 0.03 * (ruido(h, w, 90, 2) - 0.5) + grano(h, w, 0.008)
+    rota = 10 * ruido(h, 4, (26, 4), 3)[:, 0]
+    d = np.minimum(np.minimum(x - m - 1.2 * ruido(h, 4, (40, 4), 2)[:, 0][:, None], w - 1 - m - rota[:, None] - x), np.minimum(y - m, h - 1 - m - y))
+    color = np.stack([luz, luz * 0.988, luz * 0.945], -1)
+    color *= (1 - 0.10 * np.exp(-np.clip(w - 1 - m - rota[:, None] - x, 0, None) / 5) - 0.07 * np.exp(-np.clip(d, 0, None) / 7))[..., None]
+    guardar(_con_sombra(color, np.clip(d + 0.5, 0, 1), 4, 4, 0.42), "cabinas", "papelito", paleta="fina")
+
+
+def mano():
+    """La mano que se levanta, dibujada con plumón de un solo trazo; a los lados, las rayitas de «¡aquí!»."""
+    w, h = 220, 220
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    x, y = x + 2.0 * (ruido(h, w, 46, 2) - 0.5) * 2, y + 2.0 * (ruido(h, w, 46, 2) - 0.5) * 2         # el pulso
+
+    def hueso(ax, ay, bx, by, r):
+        t_ = np.clip(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)
+        return np.hypot(x - ax - t_ * (bx - ax), y - ay - t_ * (by - ay)) - r
+
+    def junta(a, b, k):
+        f = np.clip(0.5 + 0.5 * (b - a) / k, 0, 1)
+        return b * (1 - f) + a * f - k * f * (1 - f)
+    palma = np.hypot(np.maximum(np.abs(x - 110) - 20, 0), np.maximum(np.abs(y - 138) - 14, 0)) - 24
+    figura = palma
+    for dedo in ((84, 118, 72, 60, 11.5), (102, 112, 98, 42, 12), (120, 112, 125, 48, 11.8), (137, 120, 151, 72, 10.3), (84, 152, 50, 116, 11.5)):
+        figura = junta(figura, hueso(*dedo), 5.5)
+    figura = junta(figura, np.maximum(np.abs(x - 110) - 25, np.abs(y - 190) - 40), 9)
+    trazo = np.abs(figura) - 3.9 - 1.1 * (ruido(h, w, 38, 2) - 0.5) * 2
+    trazo = np.where(y > 204, 99, trazo)                       # la muñeca queda abierta
+    for ax, ay, bx, by in ((40, 62, 26, 48), (30, 84, 12, 79), (178, 50, 191, 35), (188, 73, 206, 67)):
+        trazo = np.minimum(trazo, hueso(ax, ay, bx, by, 3.6))
+    tinta = np.clip(0.6 - trazo + 0.9 * (ruido(h, w, 5, 2) - 0.5), 0, 1)
+    alfa = tinta * (0.86 + 0.14 * ruido(h, w, (3, 26), 2))
+    guardar(np.dstack([np.full((h, w), 0.085, np.float32), np.full((h, w), 0.070, np.float32), np.full((h, w), 0.075, np.float32), alfa]), "cabinas", "mano")
+
+
 if __name__ == "__main__":
-    todas = {f.__name__: f for f in (disco, disco_luz, brazo, espuma, marco, vidrio, consola, tornillo, letrero, teclas, capsula, papel, broche, sellos, franjas, canal, fader, hoja, continuo, cinta, circulo)}
+    todas = {f.__name__: f for f in (disco, disco_luz, brazo, espuma, marco, vidrio, consola, tornillo, letrero, teclas, capsula, papel, broche, sellos, franjas, canal, fader, hoja, continuo, cinta, circulo,
+                                     carton, tirita, papelito, mano)}
     for cual in sys.argv[1:] or todas:
         todas[cual]()
