@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """Un agente de mentira, para la prueba de arranque: habla MCP con su cabina igual que uno de verdad.
 
-    agente.py CABINA PASO…      lee, avance=FRASE, entrega=TEXTO, corre=ORDEN, duerme=SEGUNDOS
+    agente.py CABINA PASO…      lee, avance=FRASE, entrega=TEXTO, corre=ORDEN, duerme=SEGUNDOS, mira,
+                                pregunta=TEXTO|OPCIÓN|…, pantalla=TEXTO, tropiezo=QUÉ|LO QUE AYUDARÍA
     claude … --mcp-config JSON  instalado con ese nombre, hace de piloto: lee su encargo, avisa y entrega
 """
 import json
@@ -27,7 +28,7 @@ def pide(metodo, **datos):
 
 
 def usa(herramienta, **datos):
-    return pide("tools/call", name=herramienta, arguments=datos)["content"][0]["text"]
+    return "\n".join(c.get("text", c["type"]) for c in pide("tools/call", name=herramienta, arguments=datos)["content"])
 
 
 pide("initialize", clientInfo={"name": "claude-code"})
@@ -36,8 +37,10 @@ for paso in pasos:
     if que == "duerme":
         time.sleep(float(con))
     else:
+        uno, *otros = con.split("|")
         dice = {"lee": lambda: usa("encargo"), "avance": lambda: usa("avance", frase=con), "entrega": lambda: usa("entregar", resumen=con),
-                "corre": lambda: usa("terminal", orden=con, segundos=45)}[que]()
+                "corre": lambda: usa("terminal", orden=con, segundos=45), "mira": lambda: usa("ver"), "tropiezo": lambda: usa("tropiezo", que=uno, ayudaria="".join(otros)),
+                "pregunta": lambda: usa("levantar_mano", pregunta=uno, opciones=otros), "pantalla": lambda: usa("levantar_mano", pregunta=con, en_pantalla=True)}[que]()
         print(que, dice.replace("\n", " ")[-400:], flush=True)
 cabina.stdin.close()
 cabina.wait(10)

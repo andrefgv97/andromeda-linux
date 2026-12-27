@@ -309,6 +309,14 @@ if [[ -e "${ROOT}/usr/share/homebrew.tar.zst" ]]; then
     grep -q 'linuxbrew/\.linuxbrew/bin/brew$' /tmp/homebrew.txt
     rm /tmp/homebrew.txt
 fi
+# La nota de la casa: los agentes de IA que instale la persona la encuentran donde la buscan, y es la de esta versión.
+# Andromeda no trae ninguno: si un día viniera uno en la base, que se sepa aquí.
+[[ -x "${ROOT}/usr/bin/andromeda-nota" ]]
+nota="$(ANDROMEDA_NOTA_RAIZ="${ROOT:-/}" ANDROMEDA_PYTHON="${ROOT}/usr/share/andromeda/python" "${ROOT}/usr/bin/andromeda-nota" --json)"
+[[ "$(jq -c '.archivos' <<<"${nota}")" == '{"/etc/claude-code/CLAUDE.md":"puesta","/etc/codex/config.toml":"puesta"}' ]]
+for agente in claude codex; do
+    [[ ! -e "${ROOT}/usr/bin/${agente}" ]]
+done
 # Cada ventana tiene su programa (paso 76), y su acceso del menú dice cuál es: por ahí la
 # reconoce el dock.
 for ventana in despegue ecos cabinas cuarentena estudio suena escenario actualizar agujero constelaciones; do
@@ -320,9 +328,9 @@ for ventana in despegue ecos cabinas cuarentena estudio suena escenario actualiz
     grep -qx 'SingleMainWindow=true' "${acceso}"
 done
 [[ -s "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.ideas/contents/ui/SeMeFue.qml" ]]
-declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Canal Cursor Letrero Rotulo Tecla Nueva Selector Cambios HojaDeTomas Teletipo" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid"
+declare -A piezas=([ecos]="Disco Renglon Boleto" [cabinas]="Ventanal Canal Cursor Letrero Rotulo Tecla Nueva Selector Cambios HojaDeTomas Teletipo Cartel" [cuarentena]="Capsula Hoja Expediente Sello Monitor Polaroid"
     [suena]="Pedalera Pedal Cable Bafle Letrero" [constelaciones]="Lamina Ocular Arco Nota Placa Renglon")
-declare -A dibujos=([ecos]="disco disco-luz brazo" [cabinas]="espuma marco vidrio consola tornillo letrero letrero-vidrio tecla tecla-luz boton-rojo canal ranura fader hoja cinta circulo papel-continuo"
+declare -A dibujos=([ecos]="disco disco-luz brazo" [cabinas]="espuma marco vidrio consola tornillo letrero letrero-vidrio tecla tecla-luz boton-rojo canal ranura fader hoja cinta circulo papel-continuo carton tirita papelito mano"
     [cuarentena]="capsula-atras capsula-frente papel broche franjas sello-peligroso-es sello-sospechoso-es sello-nada-raro-es sello-sin-probar-es sello-peligroso-en"
     [suena]="tablero pedal-entrada pedal-programa pedal-suyo pedal-equipo perilla perilla-marca mirilla mirilla-vidrio aguja aguja-vidrio pisada pisada-abajo
         foco-apagado foco-encendido foco-ambar foco-rojo cinta-1 cinta-2 cinta-3 clavija clavija-suelta bafle cono cono-luz letrero sudo nota-1 nota-2"
