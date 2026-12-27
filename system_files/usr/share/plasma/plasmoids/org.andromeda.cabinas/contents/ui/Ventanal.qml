@@ -35,6 +35,7 @@ Item {
     property int toma: 0
     signal pedirFoto()
     signal cambio(var nuevo)           // la cabina avisa en cuanto cambia su estado
+    signal pideControl()               // aceptaste hacer tú lo que te pidió
 
     readonly property real borde: 72 * e
     readonly property real proporcion: ancho / alto
@@ -153,7 +154,7 @@ Item {
             alto: parent.height / lejos * 0.8
             orden: ventanal.abierta && ventanal.estado.terminal ? ventanal.estado.terminal : null
             corto: ventanal.abierta && ventanal.estado.ventanas > 0
-            escondido: ventanal.mando && corto       // con el control en la mano, la pantalla es tuya
+            escondido: ventanal.mando && corto || cartel.puesto       // con el control en la mano, la pantalla es tuya
             calma: ventanal.calma
         }
 
@@ -190,7 +191,7 @@ Item {
         Column {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.verticalCenter; bottomMargin: 34 }
             width: Math.min(parent.width - 60, 430)
-            visible: ventanal.abierta && ventanal.grande && ventanal.estado.ventanas === 0 && !teletipo.puesto
+            visible: ventanal.abierta && ventanal.grande && ventanal.estado.ventanas === 0 && !teletipo.puesto && !cartel.puesto
             spacing: 8
 
             Text {
@@ -223,6 +224,19 @@ Item {
             color: "#0B0820"
             opacity: ventanal.abierta && ventanal.estado.pausa !== "" ? 0.58 : 0
             Behavior on opacity { NumberAnimation { duration: ventanal.calma ? 0 : 300 } }
+        }
+
+        // Lo que te pide, si levantó la mano. También en pausa se puede contestar.
+        Cartel {
+            id: cartel
+            anchors.fill: parent
+            mano: ventanal.abierta && ventanal.estado.mano ? ventanal.estado.mano : null
+            grande: ventanal.grande
+            escondido: ventanal.mando
+            calma: ventanal.calma
+            onContestado: (texto) => ventanal.llamar("Contestar", [new DBus.int32(mano.numero), new DBus.string(texto)], "(is)")
+            onAhoraNo: ventanal.llamar("AhoraNo", [new DBus.int32(mano.numero)], "(i)")
+            onControl: ventanal.pideControl()
         }
 
         Image {

@@ -38,6 +38,7 @@ Window {
     property var abriendo: ({})
     property string pagina: ""                   // "nueva" o "quien", en el monitor grande
     property var entregada: null
+    property var hojeada: null                   // la libreta de tropiezos, abierta
 
     readonly property var cabinas: vista.cabinas.map((c) => Object.assign({}, c, { tono: Qt.color(tonos[c.color] || tonos.violeta) }))
     readonly property var grande: cabinas.find((c) => c.nombre === a.grande) || cabinas[0] || null
@@ -86,9 +87,12 @@ Window {
         if (!d || d.error || !d.cabinas) {
             return;
         }
-        const antes = {};
+        const antes = {}, pedian = {};
         for (const e of vista.tiras) {
             antes[e.numero] = e;
+        }
+        for (const c of vista.cabinas) {
+            pedian[c.nombre] = c.estado && c.estado.mano ? c.estado.mano.numero : 0;
         }
         vista = d;
         for (const e of d.tiras) {
@@ -97,6 +101,12 @@ Window {
                 const c = cabinas.find((x) => x.nombre === e.cabina);
                 decir((e.fallo ? Estilo.t("%1 no llegó: %2", "%1 did not make it: %2") : Estilo.t("%1 terminó: %2", "%1 is done: %2")).arg(c ? c.titulo : e.cabina).arg(e.fallo || e.texto.split("\n")[0]), 9);
                 (e.fallo ? suenaFalla : suenaRadio).play();
+            }
+        }
+        for (const c of d.cabinas) {
+            if (vio && c.estado && c.estado.mano && c.estado.mano.numero !== pedian[c.nombre]) {
+                decir(Estilo.t("%1 levantó la mano: %2", "%1 raised its hand: %2").arg(c.titulo).arg(c.estado.mano.pregunta), 9);
+                suenaRadio.play();
             }
         }
         vio = true;
@@ -226,6 +236,10 @@ Window {
         suenaAlto.play();
         const v = !alto;
         hacer("alto", { valor: v }, () => decir(v ? Estilo.t("Todas quietas. Nada se mueve hasta que tú digas.", "Everyone holds. Nothing moves until you say so.") : Estilo.t("Que sigan.", "Carry on.")));
+    }
+    function hojear() {
+        suenaRiel.play();
+        hacer("libreta", {}, (d) => hojeada = d);
     }
     function revisar(tira) {
         suenaRiel.play();
@@ -549,6 +563,7 @@ Window {
                     foto: raiz.grande ? raiz.fotos[raiz.grande.nombre] || "" : ""
                     onPideFoto: raiz.retratar(raiz.grande.nombre)
                     onSoltar: raiz.soltar()
+                    onPideControl: raiz.tomar()
                 }
                 Rectangle { anchors.fill: parent; visible: pantalla.mando; color: "transparent"; border { width: 3; color: "#FF5C86" } }
                 Rectangle { anchors.fill: parent; visible: aire.sobre !== null && raiz.grande !== null && aire.sobre.nombre === raiz.grande.nombre && aire.enGrande; color: raiz.grande ? Qt.alpha(raiz.grande.tono, 0.22) : "transparent"; border { width: 4; color: raiz.grande ? raiz.grande.tono : "white" } }
@@ -746,6 +761,44 @@ Window {
             Accessible.onPressAction: raiz.alCubo()
         }
 
+        // ── La libreta de tropiezos, recargada en el ventanal ──
+        Item {
+            id: cuaderno
+            readonly property int nuevas: raiz.vista.libreta ? raiz.vista.libreta.nuevas : 0
+            readonly property bool encima: tocaCuaderno.containsMouse || activeFocus
+
+            x: cuarto.iz + 16
+            y: cuarto.repisa - 17 - height
+            width: 136
+            height: 152
+            rotation: encima ? -1.5 : -4
+            transformOrigin: Item.BottomLeft
+            activeFocusOnTab: true
+            Behavior on rotation { enabled: !raiz.quieto; NumberAnimation { duration: 120 } }
+
+            // Cuántas no has visto, en una pestañita que se asoma.
+            Rectangle {
+                x: 112
+                y: 74
+                width: 34
+                height: 25
+                radius: 2
+                visible: cuaderno.nuevas > 0
+                gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0.2; color: laLuz.tinta(Qt.rgba(0.80, 0.66, 0.10, 1)) } GradientStop { position: 0.6; color: laLuz.tinta(Qt.rgba(1.0, 0.86, 0.26, 1)) } }
+                Text { anchors { right: parent.right; rightMargin: 7; verticalCenter: parent.verticalCenter; verticalCenterOffset: 1 } text: cuaderno.nuevas; color: "#1d3a7a"; font { family: "Kalam"; pixelSize: 18; bold: true } }
+            }
+            Pieza { anchors.fill: parent; cual: "libreta"; luz: laLuz; donde: Qt.vector2d(cuaderno.x, cuaderno.y); escala: 0.8; sombra: 0 }
+            Text { x: 31; y: 50; width: 65; height: 27; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: Estilo.t("Tropiezos", "Snags"); color: laLuz.tinta(Qt.rgba(0.11, 0.20, 0.42, 1)); font { family: "Kalam"; pixelSize: Estilo.t(14, 18) } }
+            Rectangle { anchors { fill: parent; margins: 6; topMargin: 2 } visible: cuaderno.activeFocus; radius: 9; color: "transparent"; border { width: 3; color: "#ffffff" } }
+            MouseArea { id: tocaCuaderno; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: raiz.hojear() }
+            Keys.onReturnPressed: raiz.hojear()
+            Keys.onSpacePressed: raiz.hojear()
+            Accessible.role: Accessible.Button
+            Accessible.name: Estilo.t("Libreta de tropiezos", "Notebook of snags")
+            Accessible.description: nuevas > 0 ? Estilo.t("%1 sin ver", "%1 not seen yet").arg(nuevas) : ""
+            Accessible.onPressAction: raiz.hojear()
+        }
+
         // ── Sudo, de turno ──
         Item {
             id: sudo
@@ -859,11 +912,25 @@ Window {
             onRepetida: (nota) => raiz.hacer("repetir", { numero: raiz.entregada.numero, nota: nota }, () => raiz.entregada = null)
             onRechazada: raiz.hacer("no-sirve", { numero: raiz.entregada.numero }, () => { raiz.entregada = null; raiz.decir(Estilo.t("Tus carpetas quedaron como estaban.", "Your folders are back to how they were.")); })
         }
+
+        Libreta {
+            anchors.fill: parent
+            luz: laLuz
+            quieto: raiz.quieto
+            datos: raiz.hojeada
+            tonos: raiz.tonos
+            conocidos: raiz.conocidos
+            focus: abierta
+            onRaspa: suenaImprime.play()
+            onTachada: (numero) => raiz.hacer("tachar", { numero: numero }, (d) => raiz.hojeada = d)
+            onVaciada: raiz.hacer("vaciar", {}, () => raiz.hojeada = { notas: [], texto: "" })
+            onCerrada: raiz.hojeada = null
+        }
     }
 
     Shortcut {
         sequences: ["Escape"]
         enabled: !raiz.mando
-        onActivated: raiz.entregada ? raiz.entregada = null : raiz.pagina ? raiz.pagina = "" : raiz.alCubo()
+        onActivated: raiz.hojeada ? raiz.hojeada = null : raiz.entregada ? raiz.entregada = null : raiz.pagina ? raiz.pagina = "" : raiz.alCubo()
     }
 }

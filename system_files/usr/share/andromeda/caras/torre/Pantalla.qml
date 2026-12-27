@@ -34,8 +34,10 @@ Item {
     property real uso: 0                         // cuánto del procesador usa
     property string foto: ""                     // si no hay con qué pintarla en vivo, la última que se le tomó
     readonly property bool enVivo: vivo.item !== null && vivo.item.ready === true
+    readonly property alias cartel: elCartel
     signal soltar()
     signal pideFoto()
+    signal pideControl()
 
     clip: true
 
@@ -127,7 +129,7 @@ Item {
         alto: parent.height / lejos * 0.8
         orden: pantalla.abierta && pantalla.estado.terminal ? pantalla.estado.terminal : null
         corto: pantalla.abierta && pantalla.estado.ventanas > 0
-        escondido: pantalla.mando && corto           // con el control en la mano, la pantalla es tuya
+        escondido: pantalla.mando && corto || elCartel.puesto           // con el control en la mano, la pantalla es tuya
         calma: pantalla.quieto
     }
 
@@ -136,7 +138,7 @@ Item {
         anchors { centerIn: parent; verticalCenterOffset: pantalla.abierta ? -parent.height * 0.17 : 0 }     // sin encimarse al cursor, que empieza en medio
         width: parent.width * 0.8
         spacing: pantalla.grande ? 10 : 2
-        visible: pantalla.cabina !== null && (!pantalla.abierta || pantalla.grande && pantalla.estado.ventanas === 0 && !pantalla.conTira && !teletipo.puesto)
+        visible: pantalla.cabina !== null && (!pantalla.abierta || pantalla.grande && pantalla.estado.ventanas === 0 && !pantalla.conTira && !teletipo.puesto && !elCartel.puesto)
 
         Text {
             width: parent.width
@@ -170,6 +172,19 @@ Item {
         spacing: pantalla.grande ? 14 : 5
         visible: pantalla.enPausa
         Repeater { model: 2; Rectangle { width: pantalla.grande ? 16 : 5; height: pantalla.grande ? 58 : 18; radius: 2; color: "#ffc861" } }
+    }
+
+    // Lo que te pide su agente, si levantó la mano.
+    Cabinas.Cartel {
+        id: elCartel
+        anchors.fill: parent
+        mano: pantalla.abierta && pantalla.estado.mano ? pantalla.estado.mano : null
+        grande: pantalla.grande
+        escondido: pantalla.mando
+        calma: pantalla.quieto
+        onContestado: (texto) => pantalla.llamar("Contestar", [new DBus.int32(mano.numero), new DBus.string(texto)], "(is)")
+        onAhoraNo: pantalla.llamar("AhoraNo", [new DBus.int32(mano.numero)], "(i)")
+        onControl: pantalla.pideControl()
     }
 
     DBus.SignalWatcher {

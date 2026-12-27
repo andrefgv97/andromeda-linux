@@ -17,9 +17,6 @@ SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
 """
 
-import contextlib
-import copy
-import fcntl
 import json
 import os
 import re
@@ -56,17 +53,9 @@ def _leer():
     return {"siguiente": max([siguiente if isinstance(siguiente, int) else 1, *(e["numero"] + 1 for e in tiras)]), "tiras": tiras}
 
 
-@contextlib.contextmanager
 def _abiertas():
     """Las tiras, sin que nadie más las cambie mientras tanto. Al salir se guardan, si cambiaron."""
-    ruta().parent.mkdir(parents=True, exist_ok=True)
-    with open(ruta().with_suffix(".lock"), "w") as candado:
-        fcntl.flock(candado, fcntl.LOCK_EX)
-        datos = _leer()
-        antes = copy.deepcopy(datos)
-        yield datos
-        if datos != antes:
-            comun.escribir_json(ruta(), datos)
+    return comun.json_a_solas(ruta(), _leer)
 
 
 def lista():
@@ -156,7 +145,7 @@ def avance(cabina, frase):
         tira = _volando(datos, cabina)
         if tira:
             tira["leido"] = tira["leido"] or time.time()
-            tira["avance"] = re.sub(r"\s+", " ", str(frase)).strip()[:FRASE]
+            tira["avance"] = comun.en_un_renglon(frase, FRASE)
     return tira
 
 
@@ -168,7 +157,7 @@ def entregar(cabina, resumen, fallo="", numero=None):
             return None
         tira.update(estado="llego", llego=time.time(), entrega=str(resumen).strip()[:LARGO], fallo=str(fallo)[:FRASE])
     conf = cabinas.leer(cabina) or {"titulo": cabina}
-    if not _en_la_torre():
+    if not en_la_torre():
         comun.avisar(t(f"{conf['titulo']} aterrizó", f"{conf['titulo']} landed") if not fallo else t(f"{conf['titulo']} no llegó", f"{conf['titulo']} did not make it"),
                      f"{tira['numero']:02d} · {titulo(tira)}", "andromeda-torre", t("Cabinas", "Booths"))
     return tira
@@ -180,7 +169,8 @@ def titulo(tira, largo=80):
     return uno if len(uno) <= largo else uno[:largo - 1].rstrip() + "…"
 
 
-def _en_la_torre():
+def en_la_torre():
+    """¿La persona está ahí? Entonces lo ve sin que haga falta un aviso."""
     from . import cubo
     return cubo.estado()["cara"] == "torre"
 
@@ -262,22 +252,27 @@ def _buscar(programa):
     return shutil.which(programa) or shutil.which(programa, path=os.pathsep.join(map(str, otras))) or ""
 
 
+# Cuando levanta la mano se queda esperándote en esa misma llamada, sin gastar nada mientras: que Claude Code no la dé
+# por perdida a la media hora ni la mande al fondo a los dos minutos. https://code.claude.com/docs/en/env-vars
+SIN_PRISA = {"CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": "0", "CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS": "0"}
+
+
 def _claude(programa, cabina):
     """Claude Code sin ventana, y nada más con lo de su cabina: sin sus herramientas de archivos ni de terminal,
     y sin poder pedir otras. https://code.claude.com/docs/en/cli-reference"""
     servidores = {"mcpServers": {"cabina": {"command": "andromeda", "args": ["cabina", "mcp", cabina]}}}
     return [programa, "--print", "--output-format", "text", "--no-session-persistence", "--permission-mode", "dontAsk", "--tools", "",
             "--allowedTools", "mcp__cabina", "--strict-mcp-config", "--mcp-config", json.dumps(servidores), "--",
-            t("Atiendes una cabina de la torre de control de Andromeda Linux. Lee tu encargo con la herramienta «encargo», hazlo dentro de la cabina, cuenta en qué vas con «avance» y, al terminar, usa «entregar».",
-              "You are in charge of a booth in the Andromeda Linux control tower. Read your request with the “encargo” tool, do it inside the booth, say how it is going with “avance” and, when you finish, use “entregar”.")]
+            t("Atiendes una cabina de la torre de control de Andromeda Linux. Lee tu encargo con la herramienta «encargo», hazlo dentro de la cabina, cuenta en qué vas con «avance» y, al terminar, usa «entregar». Si no puedes seguir sin la persona, llámala con «levantar_mano».",
+              "You are in charge of a booth in the Andromeda Linux control tower. Read your request with the “encargo” tool, do it inside the booth, say how it is going with “avance” and, when you finish, use “entregar”. If you cannot go on without the person, call them with “levantar_mano”.")]
 
 
-PILOTOS = {"claude": ("Claude Code", _claude)}
+PILOTOS = {"claude": ("Claude Code", _claude, SIN_PRISA)}
 
 
 def pilotos():
     """Los que sabemos llamar, y si están instalados."""
-    return [{"id": cual, "nombre": nombre, "hay": bool(_buscar(cual))} for cual, (nombre, _) in PILOTOS.items()]
+    return [{"id": cual, "nombre": nombre, "hay": bool(_buscar(cual))} for cual, (nombre, *_) in PILOTOS.items()]
 
 
 def piloto_de(conf):
@@ -332,7 +327,7 @@ def volar(cabina):
             time.sleep(1)                 # todavía no despierta a nadie: no gasta mientras no pueda trabajar
         # En una carpeta vacía: así no recoge instrucciones ni permisos de ninguna otra.
         with tempfile.TemporaryDirectory(prefix="andromeda-piloto-") as vacia:
-            hecho = subprocess.run(PILOTOS[cual][1](programa, cabina), cwd=vacia, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, errors="replace")
+            hecho = subprocess.run(PILOTOS[cual][1](programa, cabina), cwd=vacia, env={**os.environ, **PILOTOS[cual][2]}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, errors="replace")
     except (Fallo, OSError) as error:
         entregar(cabina, "", str(error), numero)
         return 1

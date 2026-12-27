@@ -77,7 +77,7 @@ Item {
         }
     }
 
-    // Su foco: apagado si está cerrada, ámbar en pausa, verde si trabaja.
+    // Su foco: apagado si está cerrada, amarillo si te necesita, ámbar en pausa, verde si trabaja.
     Rectangle {
         x: 13
         anchors.verticalCenter: cinta.verticalCenter
@@ -85,7 +85,7 @@ Item {
         height: 9
         radius: 4.5
         visible: chico.cabina !== null
-        color: !vidrio.abierta ? "#26302d" : vidrio.enPausa ? "#ffb52e" : chico.tira ? "#46f0a0" : "#2c6b50"
+        color: !vidrio.abierta ? "#26302d" : vidrio.estado.mano ? "#fff04a" : vidrio.enPausa ? "#ffb52e" : chico.tira ? "#46f0a0" : "#2c6b50"
         border { width: 1; color: "#80000000" }
     }
 

@@ -21,29 +21,32 @@ Item {
     implicitWidth: Math.max(150, rotulo.implicitWidth + 56)
     implicitHeight: 46
 
-    // La luz que cae alrededor.
+    // La luz que cae alrededor: un círculo aplastado, para que se apague antes de llegar a su orilla.
     Shape {
+        id: luz
+        readonly property real radio: letrero.width * 1.05
         anchors.centerIn: parent
-        width: parent.width * 2.2
-        height: 190
+        width: radio * 2
+        height: radio * 2
         opacity: letrero.encendido ? 1 : 0
+        transform: Scale { origin { x: luz.radio; y: luz.radio } yScale: 95 / luz.radio }
 
         Behavior on opacity { NumberAnimation { duration: letrero.calma ? 0 : 260 } }
 
         ShapePath {
             strokeWidth: -1
             fillGradient: RadialGradient {
-                centerX: letrero.width * 1.1; centerY: 95
+                centerX: luz.radio; centerY: luz.radio
                 focalX: centerX; focalY: centerY
-                centerRadius: letrero.width * 1.05
+                centerRadius: luz.radio
                 GradientStop { position: 0; color: Qt.rgba(letrero.tono.r, letrero.tono.g, letrero.tono.b, 0.42) }
                 GradientStop { position: 0.5; color: Qt.rgba(letrero.tono.r, letrero.tono.g, letrero.tono.b, 0.10) }
                 GradientStop { position: 1; color: Qt.rgba(letrero.tono.r, letrero.tono.g, letrero.tono.b, 0) }
             }
             startX: 0; startY: 0
-            PathLine { x: letrero.width * 2.2; y: 0 }
-            PathLine { x: letrero.width * 2.2; y: 190 }
-            PathLine { x: 0; y: 190 }
+            PathLine { x: luz.width; y: 0 }
+            PathLine { x: luz.width; y: luz.height }
+            PathLine { x: 0; y: luz.height }
         }
     }
 

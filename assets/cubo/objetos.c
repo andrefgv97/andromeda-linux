@@ -72,7 +72,7 @@ static inline float cilindro(V p, float r, float h, float f) { return caja2(hip(
 static inline float dona(V p, float R, float r) { return hip(hip(p.x, p.y) - R, p.z) - r; }
 
 enum { NADA, CERAMICA, ESMALTE, LACA, FERULA, GOMA, MADERA, GRAFITO, CUERO, ALUMINIO, ACERO, EMBLEMA, COJIN, ORO, PLASTICO, HULE, TRENZA, BAQUELITA, LATON, TORNEADO, HULE_NEGRO, RAYA, CROMO, NOGAL, PLASTICO_TV, BRONCE, BISEL, HUECO,
-       PINTURA, HIERRO, PIZARRA, PINO, SEDA, OPALO, VITRAL, NEGRO, GIS, FIELTRO, ARRUGADO, ANODIZADO, ANODIZADO_NEGRO, PLASTICO_MATE, AMARILLO, ROJO, FIBRA };
+       PINTURA, HIERRO, PIZARRA, PINO, SEDA, OPALO, VITRAL, NEGRO, GIS, FIELTRO, ARRUGADO, ANODIZADO, ANODIZADO_NEGRO, PLASTICO_MATE, AMARILLO, ROJO, FIBRA, TELA, HOJAS };
 static V TINTE = {.5f, .5f, .5f};                 /* el color del plástico, para lo que lo lleva */
 typedef struct { float d; int m; } D;
 static inline D une(D a, float d, int m) { if (d < a.d) { a.d = d; a.m = m; } return a; }
@@ -595,6 +595,42 @@ static D tabla(V p) {
     return o;
 }
 
+/* Los aros de una libreta: alambre redondo que sale por un hoyo del papel, da la vuelta por encima de la orilla y
+   regresa por atrás. «n» de cada lado del de en medio. Con «hoyo» se sabe dónde perforar. */
+static inline float aros(V p, float paso, float n, float y0, float z0, float R, float r, float *hoyo) {
+    float x = p.x - cl(floorf(p.x / paso + .5f), -n, n) * paso, y = p.y - y0;
+    *hoyo = hip(x, y + R);
+    return hip(hip(y, p.z - z0) - R, x) - r;
+}
+
+/* La libreta de tropiezos: tapas de tela con esquineras de latón, una etiqueta, su liga y el lápiz metido en los aros. */
+static D libreta(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, y = p.y, z = p.z, Y = y + .075f, hoyo, aro = aros(p, .124f, 4, .715f, .085f, .112f, .0135f, &hoyo);
+    o = une(o, fmaxf(losa(x, Y, z, .62f, .79f, .05f, 0, .034f, .012f), .024f - hoyo), TELA);
+    o = une(o, fmaxf(losa(x - .004f, Y, z, .597f, .768f, .03f, .034f, .118f, .004f), .024f - hoyo) * .8f, HOJAS);
+    o = une(o, smax(losa(x, Y, z, .62f, .79f, .05f, .118f, .156f, .015f), .026f - hoyo, .008f), TELA);
+    o = une(o, losa(x + .055f, y - .165f, z, .405f, .165f, .018f, .148f, .163f, .004f), RAYA);
+    /* las esquineras: una lámina doblada sobre cada punta de abajo */
+    float sx = fabsf(x), punta = (.62f - sx + (.79f + Y)) * .7071f, lamina = losa(x, Y, z, .632f, .802f, .06f, .10f, .172f, .016f);
+    o = une(o, smax(lamina, punta - .135f, .010f), LATON);
+    o = une(o, fmaxf(lar(v(sx - .565f, Y + .735f, z - .166f)) - .017f, .160f - z), LATON);
+    o = une(o, losa(x - .556f, Y, z, .018f, .803f, .008f, .10f, .176f, .006f), HULE_NEGRO);
+    o = une(o, aro * .9f, CROMO);
+    D l = lapiz(por(v(x * .9986f + (y - .735f) * .0524f - .03f, (y - .735f) * .9986f - x * .0524f, z - .030f), 1 / .185f));
+    return une(o, l.d * .185f, l.m);
+}
+
+/* Los aros de cerca, para la hoja abierta: diez por pieza, y se repite. */
+static D espiral(V p) {
+    D o = {1e9f, NADA};
+    float hoyo, paso = .4f, x = p.x - paso * .5f;
+    V q = v(x - paso * floorf(x / paso + .5f), p.y, p.z);
+    float aro = aros(q, paso, 0, .06f, .04f, .27f, .034f, &hoyo);
+    o = une(o, fmaxf(hoyo - .085f, fabsf(p.z - .004f) - .004f), NEGRO);
+    return une(o, aro * .9f, CROMO);
+}
+
 typedef D (*Mapa)(V);
 static Mapa mapa;
 
@@ -754,6 +790,12 @@ static M materia(int m, V p, V *n) {
     else if (m == AMARILLO) { float g = nube(por(p, 3.f), 4), k = esc(.66f, .72f, nube(por(p, 9.f), 4)); a.color = mezv(por(v(.86f, .56f, .045f), .84f + .28f * g), v(.20f, .16f, .10f), k * .55f); a.aspero = .36f; a.barniz = .9f; }
     else if (m == ROJO) { a.color = por(v(.62f, .026f, .020f), .90f + .20f * nube(por(p, 4.f), 3)); a.aspero = .26f; a.barniz = 1; }
     else if (m == FIBRA) { float g = ruido(por(p, 34)), h = nube(v(p.x * 9, p.y * 9, 2), 4); a.color = por(mezv(v(.235f, .128f, .064f), v(.340f, .200f, .108f), h), .82f + .30f * g); a.aspero = .62f; n->x += .10f * (g - .5f); *n = uni(*n); }
+    else if (m == TELA) {
+        /* tela de encuadernar: un hilo pasa por encima y el que lo cruza, por debajo. Donde se agarra, ya está luida */
+        float u = p.x * 78, w = p.y * 78, sube = sinf(u * 3.1416f) * sinf(w * 3.1416f), h = nube(por(p, 5.f), 4), uso = esc(.05f, .0f, .62f - fabsf(p.x)) + esc(.05f, .0f, .79f - fabsf(p.y + .075f));
+        a.color = por(mezv(TINTE, v(.23f, .27f, .38f), cl(uso * .30f * esc(.35f, .7f, h), 0, 1)), .74f + .34f * h + .16f * sube); a.aspero = .82f;
+        n->x += .20f * cosf(u * 3.1416f) * sinf(w * 3.1416f); n->y += .20f * sinf(u * 3.1416f) * cosf(w * 3.1416f); *n = uni(*n);
+    } else if (m == HOJAS) { a.color = por(v(.80f, .76f, .66f), .70f + .30f * esc(.25f, .7f, ruido(v(p.x * 3, p.y * 3, p.z * 190)))); a.aspero = .9f; }
     return a;
 }
 
@@ -865,6 +907,8 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[1], "parteluz")) { mapa = parteluz; ancho = .5f; alto = .1f; lejos = 400; SUELO = 0; TINTE = v(.135f, .190f, .165f); }
     else if (!strcmp(argv[1], "placa")) { mapa = placa; ancho = 2.f; alto = .05f; lejos = 60; SUELO = 0; }
     else if (!strcmp(argv[1], "tabla")) { mapa = tabla; ancho = 6.5f; cy = .19f; alto = .1f; lejos = 60; SUELO = 0; }
+    else if (!strcmp(argv[1], "libreta")) { mapa = libreta; ancho = 1.7f; alto = .1f; lejos = 60; SUELO = 0; TINTE = v(.022f, .052f, .150f); }
+    else if (!strcmp(argv[1], "espiral")) { mapa = espiral; ancho = 4.f; alto = .1f; lejos = 400; SUELO = 0; }
     else if (!strcmp(argv[1], "dado")) { mapa = dado_parado; ancho = 1.9f; alto = .9f; lejos = 40; SUELO = 0; }
     else return 2;
     if (plano) { en_relieve(W, H, S, ancho, cx, cy, alto, lejos); return 0; }
