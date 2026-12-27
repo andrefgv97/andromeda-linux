@@ -12,4 +12,4 @@ temporal="$(mktemp -d)"
 trap 'rm -rf "${temporal}"' EXIT
 npm install --prefix "${temporal}" --no-audit --no-fund --loglevel error "@anthropic-ai/claude-code@${CLAUDE:-latest}" "@openai/codex@${CODEX:-latest}"
 cd "${aqui}"
-ANDROMEDA_PRUEBA_PILOTOS="${temporal}/node_modules/.bin" "${PYTHON:-python3}" -B -W ignore::ResourceWarning -m unittest -v test_pilotos.LosDeVerdad
+env -u LC_ALL -u LANGUAGE LANG=es_MX.UTF-8 ANDROMEDA_PRUEBA_PILOTOS="${temporal}/node_modules/.bin" "${PYTHON:-python3}" -B -W ignore::ResourceWarning -m unittest -v test_pilotos.LosDeVerdad
