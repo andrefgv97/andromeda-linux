@@ -125,7 +125,8 @@ class Calificar(unittest.TestCase):
         self.assertIn("no lo escribió en la ventana", self.queda(recado_txt=examen_tareas.RECADO))
         self.p.usadas = {"escribir": 1}
         self.assertEqual(self.queda(), "")
-        self.assertIn("tal cual", self.queda(recado_txt=examen_tareas.RECADO.replace("ü", "u")))
+        self.assertIn("tal cual: dice «Trae el guiro, la jarana", self.queda(recado_txt=examen_tareas.RECADO.replace("ü", "u")))
+        self.assertIn("son 3 renglones y dejó 2", self.queda(recado_txt="\n".join(examen_tareas.RECADO.splitlines()[:2])))
 
     def test_la_mesa(self):
         self.practica("mesa").usadas = {"clic": 4}

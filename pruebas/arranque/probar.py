@@ -588,6 +588,7 @@ def juzgar_proteccion(datos):
          f"el examen no se puede aprobar: {uno('examen')} · {uno('examen_dice')}")
     pide(re.fullmatch(r"1 claude 0-de-mentira un guion true  0 2", uno("examen_luego")), f"el examen dejó algo o no se guardó: {uno('examen_luego')}")
     pide(uno("examen_parado") == "success  0 2 1 cara=torre avisos=true abiertas=2", f"el examen que se paró desde la torre dejó algo: {uno('examen_parado')} · {uno('torre_diario')}")
+    pide(uno("letras").startswith("|".join(f"Renglón {n}: el güiro, la jarana y ¡olé!" for n in range(1, 13))), f"con el procesador ocupado, lo que escribe un agente se revuelve: {uno('letras')} · {uno('torre_diario')}")
     pide("pregunta La persona contestó: Lam entrega" in uno("torre_llego"), f"en la torre no se pudo contestar arrancando la pestaña: {uno('torre_llego')} · {uno('torre_diario')}")
     pide(uno("torre_libreta") == '[["verso",true],["verso",true]] cara=torre avisos=true abiertas=2', f"la libreta de la torre: {uno('torre_libreta')} · {uno('torre_diario')}")
 

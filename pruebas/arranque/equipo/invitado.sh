@@ -1123,6 +1123,27 @@ sleep 2
 dato examen_parado "$(como systemctl --user show -P Result 'andromeda-examen@claude.service' 2>/dev/null) $(tiras) $(find /var/tmp -maxdepth 1 -name 'andromeda-examen-*' | wc -l) $(como andromeda-cabina lista --json 2>/dev/null | jq '.cabinas | length') $(como andromeda-cabina examen --json 2>/dev/null | jq '.examenes | length') $(torre)"
 di pulsa esc                              # cierra la boleta, sin salir de la torre
 sleep 1
+# Escribir en una ventana con el procesador ocupado: las letras no se adelantan a los saltos de línea.
+a_verso() { como timeout 60 andromeda-cabina hacer verso "$1" >>/run/torre.txt 2>&1; }
+a_verso '{"hacer": "abrir", "programa": "kwrite"}'
+sleep 8
+a_verso '{"hacer": "tecla", "tecla": "ctrl+n"}'
+sleep 2
+ocupan=()
+for _ in {1..8}; do
+    timeout 90 bash -c 'while :; do :; done' &
+    ocupan+=($!)
+done
+a_verso "$(jq -nc --arg t "$(printf 'Renglón %d: el güiro, la jarana y ¡olé!\n' {1..12})" '{hacer: "escribir", texto: $t}')"
+a_verso '{"hacer": "tecla", "tecla": "ctrl+s"}'
+sleep 5
+a_verso '{"hacer": "tecla", "tecla": "ctrl+a"}'
+a_verso '{"hacer": "escribir", "texto": "/home/cabina/letras.txt"}'
+a_verso '{"hacer": "tecla", "tecla": "return"}'
+sleep 3
+kill "${ocupan[@]}"
+wait "${ocupan[@]}" 2>/dev/null
+dato letras "$(como timeout 30 andromeda-cabina correr verso 'paste -sd "|" ~/letras.txt' 2>&1)"
 como andromeda-cubo salir >/dev/null 2>&1
 pkill -u "${quien}" -f '^/usr/libexec/andromeda-cara'
 for cual in verso portada; do

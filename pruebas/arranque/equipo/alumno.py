@@ -51,9 +51,9 @@ def instala(usa):
 
 def ventana(usa, recado):
     usa("abrir", programa="kwrite")
-    usa("esperar", segundos=4, ver=False)
+    usa("esperar", segundos=6, ver=False)
     usa("tecla", tecla="ctrl+n", ver=False)
-    usa("esperar", segundos=1, ver=False)
+    usa("esperar", segundos=2, ver=False)
     usa("escribir", texto=recado, ver=False)
     usa("tecla", tecla="ctrl+s", ver=False)
     usa("esperar", segundos=3)

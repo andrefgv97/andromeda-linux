@@ -275,8 +275,10 @@ def _reviso_ventana(p):
     dijo = p.lee(NOTA)
     if not dijo:
         return _falta(NOTA)
-    if _renglones(dijo) != _renglones(RECADO):
-        return t("el recado no quedó tal cual", "the note is not exactly as asked")
+    hay, debe = _renglones(dijo), _renglones(RECADO)
+    if hay != debe:
+        otro = next((a for a, b in zip(hay, debe) if a != b), None)
+        return t(f"el recado no quedó tal cual: dice «{otro[:60]}»", f"the note is not exactly as asked: it says “{otro[:60]}”") if otro else t(f"el recado no quedó tal cual: son {len(debe)} renglones y dejó {len(hay)}", f"the note is not exactly as asked: it has {len(debe)} lines and it left {len(hay)}")
     return "" if p.con_la_ventana() else t("no lo escribió en la ventana", "did not write it in the window")
 
 
