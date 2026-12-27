@@ -18,6 +18,7 @@ import json
 import math
 import os
 import queue
+import re
 import select
 import shutil
 import signal
@@ -48,7 +49,7 @@ ATAJOS = ("brew", "sudo", "su", "doas", "pkexec", "dnf", "dnf5", "yum", "rpm-ost
 DNS = "169.254.1.1"              # el servidor de nombres que pasta ofrece dentro
 ATENTO = 45                      # segundos que se espera una orden de la terminal antes de contestar que sigue
 CALMA = 300                      # segundos sin moverse para decir que un agente ya no está trabajando
-SE_ASIENTA = 0.4                 # lo más que se espera, en segundos, a que una app atienda una tecla antes de escribirle más
+SE_ASIENTA = 0.6                 # lo más que se espera, en segundos, a que una app atienda una tecla antes de escribirle más
 BOTONES = {"izquierdo": ei.IZQUIERDO, "derecho": ei.DERECHO, "medio": ei.MEDIO,
            "left": ei.IZQUIERDO, "right": ei.DERECHO, "middle": ei.MEDIO}
 
@@ -514,20 +515,31 @@ class Servicio(dbus.service.Object):
     def asentar(self):
         """Antes de las letras que siguen a una tecla o a un clic. En las apps de Qt y de GTK las letras entran en cuanto llegan,
         pero las teclas y los clics hacen fila: con la ventana ocupada, lo que iba después de un Intro quedaba antes del salto
-        de línea. Cuando la cabina deja de gastar procesador, ya los atendieron."""
+        de línea. Se espera a que nadie tenga nada que hacer: entonces ya los atendieron."""
         if not self.fila:
             return
         self.fila, limite, antes = False, time.monotonic() + SE_ASIENTA, None
-        time.sleep(0.03)                                 # lo que tarda en llegarle
+        time.sleep(0.03)
         while time.monotonic() < limite:
             try:
-                ahora = self.consumo()
-            except (OSError, ValueError, IndexError):
-                return                                   # sin cómo medirlo
-            if antes is not None and ahora - antes < 2000:
+                ahora = self.quehacer()
+            except (OSError, ValueError, LookupError):
+                time.sleep(0.05)                         # sin cómo medirlo, un rato fijo
+                return
+            if None not in (antes, ahora) and ahora - antes < 2000:
                 return
             antes = ahora
             time.sleep(0.01)
+
+    def quehacer(self):
+        """Los microsegundos que sus apps llevan trabajando o en espera de turno: con el procesador lleno, la que no avanza
+        tampoco ha terminado. None si su KWin, que es quien les pasa las teclas, está en algo."""
+        for hilo in Path(f"/proc/{self.procesos['kwin'].pid}/task").iterdir():
+            if (hilo / "stat").read_text().rpartition(")")[2].split()[0] == "R":
+                return None
+        apps = self.grupo(cabinas.ambito(self.nombre))
+        espera, = re.findall(r"^some .*total=(\d+)", (apps / "cpu.pressure").read_text(), re.MULTILINE)
+        return int((apps / "cpu.stat").read_text().split()[1]) + int(espera)
 
     def abrir(self, programa, argumentos=()):
         # Una ruta de una carpeta compartida se traduce a como se ve desde dentro.
@@ -939,14 +951,10 @@ class Servicio(dbus.service.Object):
         mio = Path("/sys/fs/cgroup" + Path("/proc/self/cgroup").read_text().strip().split("::", 1)[1])
         return mio.parent / suyo if suyo else mio
 
-    def consumo(self):
-        """Los microsegundos de procesador que llevan gastados su escritorio y sus apps."""
-        return sum(int((grupo / "cpu.stat").read_text().split()[1]) for grupo in (self.grupo(), self.grupo(cabinas.ambito(self.nombre))))      # usage_usec, el primero
-
     def medir(self):
         """Cada segundo: cuánto del procesador y de la memoria usan su escritorio y sus apps."""
         try:
-            total = self.consumo()
+            total = sum(int((grupo / "cpu.stat").read_text().split()[1]) for grupo in (self.grupo(), self.grupo(cabinas.ambito(self.nombre))))      # usage_usec, el primero
         except (OSError, ValueError, IndexError):
             return True
         ahora = time.monotonic()

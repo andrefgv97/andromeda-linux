@@ -316,7 +316,7 @@ class LasLetras(ConServicio):
             self.atender()
             self.quedo.append(letras)
         self.s.manos = type("App", (), {"tecla": tecla, "texto": texto})()
-        self.s.consumo = lambda: int(min(time.monotonic(), self.ocupada) * 1e6)            # gasta mientras atiende
+        self.s.quehacer = lambda: int(min(time.monotonic(), self.ocupada) * 1e6)            # crece mientras atiende
 
     def atender(self, ya=False):
         if ya or time.monotonic() >= self.ocupada:
@@ -345,12 +345,24 @@ class LasLetras(ConServicio):
 
         def nunca():
             raise OSError
-        self.s.consumo = nunca
-        self.assertLess(self.escribe("a\nb")[1], 0.12, "sin cómo medir, se espera lo de siempre")
+        self.s.quehacer = nunca
+        self.assertLess(self.escribe("a\nb")[1], 0.25, "sin cómo medir, se espera un rato fijo")
 
     def test_una_app_que_no_para_no_lo_atora(self):
-        self.s.consumo = lambda: int(time.monotonic() * 1e6)
+        self.s.quehacer = lambda: int(time.monotonic() * 1e6)
         self.assertLess(self.escribe("a\nb")[1], 1.5 * cabina_servicio.SE_ASIENTA)
+
+    def test_que_hacer_es_trabajar_y_esperar_turno(self):
+        """Con el procesador lleno, una app que no avanza todavía no termina. Y mientras KWin trabaje, falta que le llegue."""
+        del self.s.quehacer
+        (self.casa / "cpu.stat").write_text("usage_usec 700\nuser_usec 500\nsystem_usec 200\n")
+        (self.casa / "cpu.pressure").write_text("some avg10=1.20 avg60=0.00 avg300=0.00 total=5300\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=9\n")
+        dormido = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(lambda: (dormido.kill(), dormido.wait()))
+        with mock.patch.object(self.s, "grupo", lambda suyo="": self.casa), mock.patch.dict(self.s.procesos, kwin=dormido):
+            espera(lambda: self.s.quehacer() == 6000)
+            self.s.procesos["kwin"] = mock.Mock(pid=os.getpid())         # quien pregunta está trabajando
+            self.assertIsNone(self.s.quehacer())
 
 
 class EnElServicio(ConServicio):
