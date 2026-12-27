@@ -1,0 +1,12 @@
+# El examen de un agente, cuando se lo pides desde la torre (ver «andromeda cabina examen»). Va aparte para que siga
+# aunque salgas de ahí. Solo lo arrancas tú; al pararlo borra la cabina que estaba usando.
+[Unit]
+Description=Examen de %i
+Documentation=https://github.com/andrefgv97/andromeda-linux
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/andromeda-cabina examen %i --si
+KillMode=mixed
+SuccessExitStatus=143
+TimeoutStopSec=60

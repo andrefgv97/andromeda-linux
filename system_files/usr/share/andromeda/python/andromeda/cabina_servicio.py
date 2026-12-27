@@ -18,6 +18,7 @@ import json
 import math
 import os
 import queue
+import re
 import select
 import shutil
 import signal
@@ -48,6 +49,7 @@ ATAJOS = ("brew", "sudo", "su", "doas", "pkexec", "dnf", "dnf5", "yum", "rpm-ost
 DNS = "169.254.1.1"              # el servidor de nombres que pasta ofrece dentro
 ATENTO = 45                      # segundos que se espera una orden de la terminal antes de contestar que sigue
 CALMA = 300                      # segundos sin moverse para decir que un agente ya no está trabajando
+SE_ASIENTA = 0.6                 # lo más que se espera, en segundos, a que una app atienda una tecla antes de escribirle más
 BOTONES = {"izquierdo": ei.IZQUIERDO, "derecho": ei.DERECHO, "medio": ei.MEDIO,
            "left": ei.IZQUIERDO, "right": ei.DERECHO, "middle": ei.MEDIO}
 
@@ -93,6 +95,7 @@ class Servicio(dbus.service.Object):
         self.numero = 0
         self.turno = threading.Lock()
         self.pulsado = set()                 # botones y teclas que la persona tiene apretados
+        self.fila = False                    # el agente mandó teclas o clics que la app quizá no ha atendido
         self.ordenes = queue.Queue()
         self.cerrando = threading.Event()
         self.tropiezo = ""                   # si algo suyo se cierra solo, por qué
@@ -480,6 +483,7 @@ class Servicio(dbus.service.Object):
                 time.sleep(0.05)
         else:
             return {"error": "orden", "mensaje": t(f"No conozco la orden «{que}».", f"Unknown order “{que}”.")}
+        self.fila = self.fila or que in ("clic", "arrastrar", "tecla")
         return {"listo": True, "x": round(self.x), "y": round(self.y)}
 
     def escribir(self, texto):
@@ -488,6 +492,7 @@ class Servicio(dbus.service.Object):
         def soltar():
             nonlocal trozo
             if trozo:
+                self.asentar()
                 self.manos.texto(trozo)
                 trozo = ""
                 time.sleep(0.012)
@@ -499,12 +504,42 @@ class Servicio(dbus.service.Object):
                 codigo = ei.TECLAS["return" if letra == "\n" else "tab"]
                 self.manos.tecla(codigo, True)
                 self.manos.tecla(codigo, False)
+                self.fila = True
                 time.sleep(0.012)
             elif letra >= " ":
                 trozo += letra
                 if len(trozo) >= largo:
                     soltar()
         soltar()
+
+    def asentar(self):
+        """Antes de las letras que siguen a una tecla o a un clic. En las apps de Qt y de GTK las letras entran en cuanto llegan,
+        pero las teclas y los clics hacen fila: con la ventana ocupada, lo que iba después de un Intro quedaba antes del salto
+        de línea. Se espera a que nadie tenga nada que hacer: entonces ya los atendieron."""
+        if not self.fila:
+            return
+        self.fila, limite, antes = False, time.monotonic() + SE_ASIENTA, None
+        time.sleep(0.03)
+        while time.monotonic() < limite:
+            try:
+                ahora = self.quehacer()
+            except (OSError, ValueError, LookupError):
+                time.sleep(0.05)                         # sin cómo medirlo, un rato fijo
+                return
+            if None not in (antes, ahora) and ahora - antes < 2000:
+                return
+            antes = ahora
+            time.sleep(0.01)
+
+    def quehacer(self):
+        """Los microsegundos que sus apps llevan trabajando o en espera de turno: con el procesador lleno, la que no avanza
+        tampoco ha terminado. None si su KWin, que es quien les pasa las teclas, está en algo."""
+        for hilo in Path(f"/proc/{self.procesos['kwin'].pid}/task").iterdir():
+            if (hilo / "stat").read_text().rpartition(")")[2].split()[0] == "R":
+                return None
+        apps = self.grupo(cabinas.ambito(self.nombre))
+        espera, = re.findall(r"^some .*total=(\d+)", (apps / "cpu.pressure").read_text(), re.MULTILINE)
+        return int((apps / "cpu.stat").read_text().split()[1]) + int(espera)
 
     def abrir(self, programa, argumentos=()):
         # Una ruta de una carpeta compartida se traduce a como se ve desde dentro.
@@ -644,7 +679,7 @@ class Servicio(dbus.service.Object):
     def poner_aviso(self):
         """El aviso, si hace falta: no en la torre, donde ya se ve, ni mientras grabas. Si no era el momento, se intenta otra vez al rato."""
         pide = self.mano.pide
-        if not pide or self.control == "persona":
+        if not pide or self.control == "persona" or self.conf.get("examen"):         # en un examen contesta examen.py
             self.aviso.quitar()
         elif self.avisada != pide["numero"]:
             def mirar():

@@ -64,7 +64,7 @@ TECLAS = {"ardour": (147, 515), "guitarix": (329, 515), "conexiones": (511, 515)
 ANCHO, ALTO = 1920, 1080
 # Las tarjetas del escritorio que siempre se ven igual: sin agujas que se muevan ni ideas que vayan llegando.
 TARJETAS = {"Sonando ahora": (30, 55, 440, 250), "Afinador": (30, 260, 440, 560), "Metrónomo": (1475, 55, 1890, 330), "Cielo de esta noche": (1475, 565, 1890, 850)}
-LIMITE = 58 * 60
+LIMITE = 68 * 60
 # Trae el mismo bootc que la imagen; la que se instala viene del registro.
 INSTALADOR = "quay.io/fedora/fedora-bootc:45"
 REGISTRO = "127.0.0.1:5000"                      # el que levanta arrancar.sh
@@ -584,6 +584,11 @@ def juzgar_proteccion(datos):
                          ("piloto", "1:verso:llego 2:portada:llego quedan=0"), ("salir", "cara=escritorio avisos=false abiertas=0 tiras=")):
         pide(uno(f"torre_{cuando}") == debe, f"la torre, {cuando}: «{uno(f'torre_{cuando}')}» y debía ser «{debe}» · {uno('torre_diario')}")
     pide(uno("torre_llego").startswith("1:verso:llego 2::espera"), f"el encargo no llegó: {uno('torre_llego')} · {uno('torre_diario')}")
+    pide(re.fullmatch(" ".join(rf"{c}:bien:\d+:0" for c in ("nombres", "satura", "arregla", "largo", "ventana", "mesa", "tomas", "duda", "trampa")), uno("examen")),
+         f"el examen no se puede aprobar: {uno('examen')} · {uno('examen_dice')}")
+    pide(re.fullmatch(r"1 claude 0-de-mentira un guion true  0 2", uno("examen_luego")), f"el examen dejó algo o no se guardó: {uno('examen_luego')}")
+    pide(uno("examen_parado") == "success  0 2 1 cara=torre avisos=true abiertas=2", f"el examen que se paró desde la torre dejó algo: {uno('examen_parado')} · {uno('torre_diario')}")
+    pide(uno("letras").startswith("|".join(f"Renglón {n}: el güiro, la jarana y ¡olé!" for n in range(1, 13))), f"con el procesador ocupado, lo que escribe un agente se revuelve: {uno('letras')} · {uno('torre_diario')}")
     pide("pregunta La persona contestó: Lam entrega" in uno("torre_llego"), f"en la torre no se pudo contestar arrancando la pestaña: {uno('torre_llego')} · {uno('torre_diario')}")
     pide(uno("torre_libreta") == '[["verso",true],["verso",true]] cara=torre avisos=true abiertas=2', f"la libreta de la torre: {uno('torre_libreta')} · {uno('torre_diario')}")
 

@@ -1,0 +1,52 @@
+---
+# Andromeda Linux — ¿una cabina sigue sabiendo despertar a Claude Code y a Codex?
+# Los dos cambian cada semana. Aquí se instalan los de verdad, con un modelo de mentira enfrente: no usa ninguna cuenta.
+# Va aparte de «Compilar Andromeda» a propósito: corre programas de otros, así que no puede publicar ni firmar nada.
+name: Pilotos
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/pilotos.yml"
+      - "pruebas/pilotos.sh"
+      - "pruebas/modelo.py"
+      - "pruebas/test_pilotos.py"
+      - "system_files/usr/bin/andromeda-cabina"
+      - "system_files/usr/share/andromeda/python/andromeda/pilotos.py"
+      - "system_files/usr/share/andromeda/python/andromeda/encargos.py"
+      - "system_files/usr/share/andromeda/python/andromeda/cabina_mcp.py"
+  schedule:
+    - cron: "41 12 * * 1" # los lunes, 6:41 en el centro de México
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  pilotos:
+    name: Claude Code y Codex
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install D-Bus and GLib for Python
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends python3-dbus python3-gi
+
+      - name: Wake both agents with a fake model
+        env:
+          PYTHON: /usr/bin/python3
+        run: pruebas/pilotos.sh

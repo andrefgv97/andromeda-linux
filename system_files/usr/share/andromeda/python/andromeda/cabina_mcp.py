@@ -15,7 +15,7 @@ import sys
 import threading
 import time
 
-from . import cabinas, encargos, libreta, tomas
+from . import cabinas, comun, encargos, libreta, tomas
 from .comun import t
 
 VERSIONES = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -34,6 +34,7 @@ DE_LA_TORRE = ("encargo", "avance", "entregar", "tropiezo")
 
 # Cuánto se espera a la persona en una sola llamada. Casi todos los clientes se rinden pronto; Claude Code aguanta más
 # de un día, y a los dos minutos lo pasa al fondo y sigue con otra cosa: https://code.claude.com/docs/en/mcp
+# Codex se rinde al minuto, salvo cuando lo despierta la cabina: ahí se le pide aguantar, y se avisa en ANDROMEDA_PACIENCIA.
 PACIENTES = {"claude-code": 24 * 3600}
 LATIDO = 50                                # segundos entre un «sigo esperando» y otro, para que no lo den por perdido
 
@@ -194,11 +195,19 @@ def _contesto(d):
             "baja": t("Esa pregunta ya no está puesta.", "That question is no longer up.")}[d["como"]]
 
 
+def _paciencia(cliente):
+    dicha = os.environ.get("ANDROMEDA_PACIENCIA", "")
+    return int(dicha) if dicha.isdigit() else PACIENTES.get(cliente, ATENTO)
+
+
 class Servidor:
     def __init__(self, nombre):
+        # Hay agentes (Codex) que lo llaman casi sin variables, y sin esta no hay cómo pedirle a tu sesión que abra la cabina.
+        os.environ.setdefault("XDG_RUNTIME_DIR", str(comun.carpeta_sesion().parent))
         self.nombre = nombre
         self.conf = cabinas.existe(nombre)
         self.cliente = ""
+        self.version = ""
         self.turno = threading.Lock()              # para escribir: contesta más de un hilo
         self.esperando = set()                     # las llamadas que esperan a la persona…
         self.canceladas = set()                    # …y las que el cliente ya no quiere
@@ -240,7 +249,7 @@ class Servidor:
         if antes and not argumentos.get("pregunta"):
             return antes, False
         pedido = {"pregunta": argumentos.get("pregunta"), "opciones": argumentos.get("opciones"), "en_pantalla": argumentos.get("en_pantalla") is True} if argumentos.get("pregunta") else {}
-        limite, vueltas = time.monotonic() + (PACIENTES.get(self.cliente, ATENTO) if argumentos.get("esperar", True) is not False else 0), 0
+        limite, vueltas = time.monotonic() + (_paciencia(self.cliente) if argumentos.get("esperar", True) is not False else 0), 0
         while True:
             falta = max(0, limite - time.monotonic())
             r = cabinas.hablar(self.nombre, {**pedido, "hacer": "mano", "de": os.getpid(), "esperar": min(LATIDO, falta)}, espera=LATIDO + 20)
@@ -299,7 +308,8 @@ class Servidor:
     def responder(self, mensaje):
         metodo, parametros = mensaje.get("method"), mensaje.get("params") or {}
         if metodo == "initialize":
-            pedida, self.cliente = parametros.get("protocolVersion"), str((parametros.get("clientInfo") or {}).get("name", ""))
+            cliente = parametros.get("clientInfo") or {}
+            pedida, self.cliente, self.version = parametros.get("protocolVersion"), str(cliente.get("name", "")), str(cliente.get("version", ""))
             encargos.llego_agente(self.nombre, self.cliente)
             return {"protocolVersion": pedida if pedida in VERSIONES else VERSIONES[0], "capabilities": {"tools": {"listChanged": False}},
                     "serverInfo": {"name": "andromeda-cabina", "title": f"{t('Cabina', 'Booth')} {self.conf['titulo']}", "version": "1"},
@@ -312,9 +322,12 @@ class Servidor:
             nombre = parametros.get("name")
             if nombre not in {h["name"] for h in herramientas(self.conf)}:
                 raise LookupError(nombre)
+            de_que_va = parametros.get("_meta") if isinstance(parametros.get("_meta"), dict) else {}
+            suyo = de_que_va.get("x-codex-turn-metadata")                     # Codex dice aquí con qué modelo trabaja; Claude Code, al irse
+            encargo = encargos.paso(self.nombre, nombre, {"cliente": self.cliente, "version": self.version, "modelo": suyo.get("model") if isinstance(suyo, dict) else ""})
             try:
                 if nombre == "levantar_mano":
-                    ficha = (parametros.get("_meta") or {}).get("progressToken")
+                    ficha = de_que_va.get("progressToken")
 
                     def avisar(vueltas):
                         if ficha is not None:
@@ -325,6 +338,8 @@ class Servidor:
                     contenido += self.lo_que_contesto()
             except cabinas.Fallo as f:
                 contenido, mal = [{"type": "text", "text": str(f)}], True
+            if mal:
+                encargos.tropezon(encargo)
             return {"content": contenido, "isError": mal}
         raise LookupError(metodo)
 

@@ -749,7 +749,8 @@ PlasmoidItem {
             relleno: 26
             width: 600
             height: pasos.implicitHeight + 64
-            readonly property string orden: raiz.actual ? "claude mcp add cabina-" + raiz.actual.nombre + " -- andromeda cabina mcp " + raiz.actual.nombre : ""
+            property string agente: "claude"
+            readonly property string orden: raiz.actual ? agente + " mcp add cabina-" + raiz.actual.nombre + " -- andromeda cabina mcp " + raiz.actual.nombre : ""
 
             ColumnLayout {
                 id: pasos
@@ -766,13 +767,19 @@ PlasmoidItem {
 
                 Text {
                     Layout.fillWidth: true
-                    text: Estilo.t("La cabina habla MCP, así que sirve con cualquier agente que use servidores MCP. Con Claude Code, pega esto en una terminal:",
-                                   "The booth speaks MCP, so it works with any agent that uses MCP servers. With Claude Code, paste this in a terminal:")
+                    text: Estilo.t("La cabina habla MCP, así que sirve con cualquier agente que use servidores MCP. Escoge el tuyo y pega esto en una terminal:",
+                                   "The booth speaks MCP, so it works with any agent that uses MCP servers. Choose yours and paste this in a terminal:")
                     color: Estilo.textoSuave
                     font.family: Estilo.letra
                     font.pixelSize: 14
                     wrapMode: Text.WordWrap
                     lineHeight: 1.15
+                }
+
+                RowLayout {
+                    spacing: 10
+                    Boton { implicitHeight: 40; texto: "Claude Code"; destacado: conectar.agente === "claude"; onClicked: conectar.agente = "claude" }
+                    Boton { implicitHeight: 40; texto: "Codex"; destacado: conectar.agente === "codex"; onClicked: conectar.agente = "codex" }
                 }
 
                 Rectangle {

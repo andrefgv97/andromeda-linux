@@ -29,7 +29,7 @@ Window {
     readonly property var conocidos: ({ "claude-code": "Claude Code", "claude-ai": "Claude", "codex-mcp-client": "Codex", "gemini-cli-mcp-client": "Gemini CLI" })
     readonly property var pinturas: ({ verde: "#6b9a86", azul: "#5f83a6", arena: "#b99d72" })
 
-    property var vista: ({ cabinas: [], tiras: [], pilotos: [] })
+    property var vista: ({ cabinas: [], tiras: [], pilotos: [], siguiente: 1, examen: { va: false, marcas: [], ultimo: 0, fallo: "" } })
     property bool vio: false
     property bool saliendo: false
     property bool lista: false
@@ -39,6 +39,7 @@ Window {
     property string pagina: ""                   // "nueva" o "quien", en el monitor grande
     property var entregada: null
     property var hojeada: null                   // la libreta de tropiezos, abierta
+    property var boleta: null                    // la de los exámenes
 
     readonly property var cabinas: vista.cabinas.map((c) => Object.assign({}, c, { tono: Qt.color(tonos[c.color] || tonos.violeta) }))
     readonly property var grande: cabinas.find((c) => c.nombre === a.grande) || cabinas[0] || null
@@ -53,7 +54,7 @@ Window {
     }
     readonly property var esperan: vista.tiras.filter((e) => e.estado === "espera")
     readonly property var llegaron: vista.tiras.filter((e) => e.estado === "llego").sort((x, y) => y.llego - x.llego)
-    readonly property var destino: grande && !tiraDe[grande.nombre] ? grande : cabinas.find((c) => !tiraDe[c.nombre]) || null
+    readonly property var destino: cabinas.filter((c) => !tiraDe[c.nombre] && !c.examen).sort((x, y) => (y === grande) - (x === grande))[0] || null      // la grande, si está libre
     readonly property bool hayAbiertas: cabinas.some((c) => c.estado && c.estado.lista)
     readonly property bool alto: hayAbiertas && cabinas.every((c) => !c.estado || !c.estado.lista || c.estado.pausa === "persona" || c.estado.control === "persona")
 
@@ -94,17 +95,30 @@ Window {
         for (const c of vista.cabinas) {
             pedian[c.nombre] = c.estado && c.estado.mano ? c.estado.mano.numero : 0;
         }
+        // La cabina de un examen no te habla a cada encargo: se dice una vez, al final.
+        const callan = vista.cabinas.concat(d.cabinas).filter((c) => c.examen).map((c) => c.nombre);
+        if (vio && d.examen.ultimo > vista.examen.ultimo) {
+            suenaRadio.play();
+            if (!boleta) {
+                decir(Estilo.t("El examen ya está: %1 de %2 bien. Tócalo en la repisa para verlo.", "The exam is done: %1 of %2 right. Tap it on the sill to see it.").arg(d.examen.marcas.filter((m) => m).length).arg(d.examen.marcas.length), 9);
+            }
+        } else if (vio && d.examen.fallo && d.examen.fallo !== vista.examen.fallo) {
+            suenaFalla.play();
+            if (!boleta) {
+                decir(d.examen.fallo, 9);
+            }
+        }
         vista = d;
         for (const e of d.tiras) {
             const era = antes[e.numero];
-            if (vio && era && era.estado === "vuela" && e.estado === "llego") {
+            if (vio && era && era.estado === "vuela" && e.estado === "llego" && !callan.includes(e.cabina)) {
                 const c = cabinas.find((x) => x.nombre === e.cabina);
                 decir((e.fallo ? Estilo.t("%1 no llegó: %2", "%1 did not make it: %2") : Estilo.t("%1 terminó: %2", "%1 is done: %2")).arg(c ? c.titulo : e.cabina).arg(e.fallo || e.texto.split("\n")[0]), 9);
                 (e.fallo ? suenaFalla : suenaRadio).play();
             }
         }
         for (const c of d.cabinas) {
-            if (vio && c.estado && c.estado.mano && c.estado.mano.numero !== pedian[c.nombre]) {
+            if (vio && c.estado && c.estado.mano && c.estado.mano.numero !== pedian[c.nombre] && !c.examen) {
                 decir(Estilo.t("%1 levantó la mano: %2", "%1 raised its hand: %2").arg(c.titulo).arg(c.estado.mano.pregunta), 9);
                 suenaRadio.play();
             }
@@ -117,6 +131,7 @@ Window {
             }
         }
         abriendo = quedan;
+        refrescarBoleta();                                       // se va llenando mientras la ves
         if (mando && !cabinas.some((c) => c.nombre === mando && c.estado && c.estado.control === "persona") && !tomando.running) {
             mando = "";
         }
@@ -241,6 +256,21 @@ Window {
         suenaRiel.play();
         hacer("libreta", {}, (d) => hojeada = d);
     }
+    function verBoleta() {
+        suenaRiel.play();
+        hacer("boleta", {}, (d) => boleta = d);
+    }
+    function refrescarBoleta() {
+        if (boleta) {                            // sin «hacer», que al terminar vuelve a mirar, y así sin fin
+            servicio.pedir(".Torre", "Hacer", "(ss)", [new DBus.string("boleta"), new DBus.string("{}")], (r) => {
+                if (boleta && r.listo) {
+                    boleta = r.listo;
+                }
+            });
+        }
+    }
+    // Si el examen se muere de golpe, nadie avisa: por eso se vuelve a preguntar.
+    Timer { interval: 5000; repeat: true; running: raiz.boleta !== null && raiz.boleta.va !== null && !raiz.boleta.va.fallo; onTriggered: raiz.refrescarBoleta() }
     function revisar(tira) {
         suenaRiel.play();
         hacer("entrega", { numero: tira.numero }, (d) => entregada = d);
@@ -502,7 +532,7 @@ Window {
                 escribe: true
                 suelta: false
                 luz: laLuz
-                datos: ({ numero: raiz.vista.tiras.reduce((n, e) => Math.max(n, e.numero), 0) + 1, texto: "", estado: "espera" })
+                datos: ({ numero: raiz.vista.siguiente || 1, texto: "", estado: "espera" })
                 NumberAnimation on y { id: avanza; from: -46; to: 0; duration: raiz.quieto ? 0 : 340; easing.type: Easing.OutCubic }
             }
             TextInput {
@@ -609,7 +639,7 @@ Window {
             Text {
                 anchors { left: cinta.right; leftMargin: 16; right: teclas.left; rightMargin: 14; verticalCenter: cinta.verticalCenter }
                 visible: raiz.grande !== null
-                text: !raiz.grande ? "" : raiz.grande.agente ? Estilo.t("Atiende %1", "%1 in charge").arg(raiz.conocidos[raiz.grande.agente] || raiz.grande.agente) : raiz.grande.piloto ? Estilo.t("La atiende Claude Code", "Claude Code in charge") : Estilo.t("Nadie la atiende", "Nobody in charge")
+                text: !raiz.grande ? "" : raiz.grande.agente ? Estilo.t("Atiende %1", "%1 in charge").arg(raiz.conocidos[raiz.grande.agente] || raiz.grande.agente) : raiz.grande.piloto ? Estilo.t("La atiende %1", "%1 in charge").arg(raiz.vista.pilotos.find((p) => p.id === raiz.grande.piloto)?.nombre ?? raiz.grande.piloto) : Estilo.t("Nadie la atiende", "Nobody in charge")
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
@@ -799,6 +829,17 @@ Window {
             Accessible.onPressAction: raiz.hojear()
         }
 
+        // ── Los exámenes, a su lado ──
+        Tablilla {
+            x: cuarto.iz + 170
+            y: cuarto.repisa - 16 - height
+            luz: laLuz
+            quieto: raiz.quieto
+            marcas: raiz.vista.examen.marcas
+            va: raiz.vista.examen.va
+            onTocada: raiz.verBoleta()
+        }
+
         // ── Sudo, de turno ──
         Item {
             id: sudo
@@ -926,11 +967,25 @@ Window {
             onVaciada: raiz.hacer("vaciar", {}, () => raiz.hojeada = { notas: [], texto: "" })
             onCerrada: raiz.hojeada = null
         }
+
+        Boleta {
+            id: laBoleta
+            anchors.fill: parent
+            luz: laLuz
+            quieto: raiz.quieto
+            datos: raiz.boleta
+            pilotos: raiz.vista.pilotos
+            focus: abierta
+            onGolpe: suenaSello.play()
+            onPedida: (cual) => raiz.hacer("examinar", { cual: cual }, (d) => raiz.boleta = d)
+            onParada: raiz.hacer("parar-examen", {}, (d) => raiz.boleta = d)
+            onCerrada: raiz.boleta = null
+        }
     }
 
     Shortcut {
         sequences: ["Escape"]
         enabled: !raiz.mando
-        onActivated: raiz.hojeada ? raiz.hojeada = null : raiz.entregada ? raiz.entregada = null : raiz.pagina ? raiz.pagina = "" : raiz.alCubo()
+        onActivated: raiz.boleta ? laBoleta.atras() : raiz.hojeada ? raiz.hojeada = null : raiz.entregada ? raiz.entregada = null : raiz.pagina ? raiz.pagina = "" : raiz.alCubo()
     }
 }

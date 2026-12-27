@@ -14,7 +14,7 @@ Pagina {
     property var cabina: null
     property var pilotos: []
     readonly property string nombre: cabina ? cabina.nombre : ""
-    readonly property string orden: "claude mcp add cabina-" + nombre + " -- andromeda cabina mcp " + nombre
+    readonly property string orden: " mcp add cabina-" + nombre + " -- andromeda cabina mcp " + nombre
     readonly property string pide: Estilo.t("Atiende los encargos de tu cabina: léelos con «encargo» y entrégalos con «entregar». Cuando no haya, espera a que llegue otro.",
                                             "Handle your booth’s requests: read them with “encargo” and deliver them with “entregar”. When there are none, wait for another one.")
     signal escogido(string cual)
@@ -35,8 +35,9 @@ Pagina {
         width: parent.width
         spacing: 12
         visible: quien.cabina !== null && quien.cabina.piloto === ""
-        Text { width: parent.width; text: Estilo.t("Con Claude Code, escribe esto una vez en la terminal:", "With Claude Code, type this once in the terminal:"); wrapMode: Text.WordWrap; color: quien.claro; font { family: "B612"; pixelSize: 15 } }
-        Copia { width: parent.width; texto: quien.orden }
+        Text { width: parent.width; text: Estilo.t("Escribe el tuyo una vez en la terminal: arriba, Claude Code; abajo, Codex.", "Type yours once in the terminal: Claude Code above, Codex below."); wrapMode: Text.WordWrap; color: quien.claro; font { family: "B612"; pixelSize: 15 } }
+        Copia { width: parent.width; texto: "claude" + quien.orden }
+        Copia { width: parent.width; texto: "codex" + quien.orden }
         Text { width: parent.width; text: Estilo.t("Y después pídele esto, para que se quede atento:", "Then ask it this, so it stays on watch:"); wrapMode: Text.WordWrap; color: quien.claro; font { family: "B612"; pixelSize: 15 } }
         Copia { width: parent.width; texto: quien.pide }
         Text { width: parent.width; text: Estilo.t("Sirve cualquier agente que use MCP: su orden es «andromeda cabina mcp %1».", "Any agent that uses MCP will do: its command is “andromeda cabina mcp %1”.").arg(quien.nombre); wrapMode: Text.WordWrap; color: Qt.alpha(quien.claro, 0.7); font { family: "B612"; pixelSize: 14 } }

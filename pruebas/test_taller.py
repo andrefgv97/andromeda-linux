@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -16,7 +17,7 @@ import tempfile
 import threading
 import time
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stdout, suppress
 from pathlib import Path
 from unittest import mock
 
@@ -274,7 +275,15 @@ class ConServicio(ConCasa):
         self.args = (self.s.dir / "interior.args").read_bytes().decode().split("\0")
         ambiente = {"PATH": os.environ["PATH"], "HOME": str(cabinas.carpeta("mezcla") / "casa"), "XDG_RUNTIME_DIR": os.environ["XDG_RUNTIME_DIR"], "TMPDIR": str(self.temporal),
                     "LANG": "es_MX.UTF-8", "ANDROMEDA_PYTHON": str(PYTHON)}
-        return subprocess.Popen([sys.executable, "-B", str(INTERIOR)], env=ambiente, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        suyo = subprocess.Popen([sys.executable, "-B", str(INTERIOR)], env=ambiente, stdin=subprocess.PIPE, stdout=subprocess.PIPE, start_new_session=True)
+        self.addCleanup(self.barrer, suyo.pid)
+        return suyo
+
+    @staticmethod
+    def barrer(grupo):
+        """Su bus. En una cabina de verdad se va con el espacio aislado; aquí se quedaría abierto."""
+        with suppress(ProcessLookupError):
+            os.killpg(grupo, signal.SIGKILL)
 
     def armar(self):
         with mock.patch.object(self.s, "proceso", self.proceso):
@@ -289,6 +298,71 @@ class ConServicio(ConCasa):
 
     def pregunta(self, numero, **mas):
         return self.s.pedir({"hacer": "trabajo", "numero": numero, **mas})
+
+
+class LasLetras(ConServicio):
+    """Lo que escribe un agente en una ventana ocupada. En Qt las letras entran en cuanto llegan y las teclas hacen fila."""
+
+    def setUp(self):
+        super().setUp()
+        self.quedo, self.fila, self.ocupada, tarda = [], [], 0.0, 0.08
+
+        def tecla(_, codigo, abajo):
+            if abajo:
+                self.fila.append({28: "\n", 15: "\t"}.get(codigo, ""))
+                self.ocupada = time.monotonic() + tarda
+
+        def texto(_, letras):
+            self.atender()
+            self.quedo.append(letras)
+        self.s.manos = type("App", (), {"tecla": tecla, "texto": texto})()
+        self.s.quehacer = lambda: int(min(time.monotonic(), self.ocupada) * 1e6)            # crece mientras atiende
+
+    def atender(self, ya=False):
+        if ya or time.monotonic() >= self.ocupada:
+            self.quedo += self.fila
+            self.fila.clear()
+
+    def escribe(self, texto):
+        antes = time.monotonic()
+        self.assertTrue(self.s.ejecutar({"hacer": "escribir", "texto": texto})["listo"])
+        tardo = time.monotonic() - antes
+        self.atender(ya=True)
+        return "".join(self.quedo), tardo
+
+    def test_no_se_adelantan_a_un_intro(self):
+        for texto in ("a las 7.\nTrae el güiro\n\n\t— Sudo\n", "Un párrafo largo, que va a trozos. " * 5 + "\nY otro.\n" + "Fin. " * 9):
+            self.quedo.clear()
+            self.assertEqual(self.escribe(texto)[0], texto)
+
+    def test_tampoco_a_una_tecla_de_antes(self):
+        self.s.ejecutar({"hacer": "tecla", "tecla": "return"})
+        self.assertEqual(self.escribe("hola")[0], "\nhola")
+
+    def test_sin_teclas_no_se_espera(self):
+        self.assertLess(self.escribe("hola")[1], 0.08)
+        self.quedo.clear()
+
+        def nunca():
+            raise OSError
+        self.s.quehacer = nunca
+        self.assertLess(self.escribe("a\nb")[1], 0.25, "sin cómo medir, se espera un rato fijo")
+
+    def test_una_app_que_no_para_no_lo_atora(self):
+        self.s.quehacer = lambda: int(time.monotonic() * 1e6)
+        self.assertLess(self.escribe("a\nb")[1], 1.5 * cabina_servicio.SE_ASIENTA)
+
+    def test_que_hacer_es_trabajar_y_esperar_turno(self):
+        """Con el procesador lleno, una app que no avanza todavía no termina. Y mientras KWin trabaje, falta que le llegue."""
+        del self.s.quehacer
+        (self.casa / "cpu.stat").write_text("usage_usec 700\nuser_usec 500\nsystem_usec 200\n")
+        (self.casa / "cpu.pressure").write_text("some avg10=1.20 avg60=0.00 avg300=0.00 total=5300\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=9\n")
+        dormido = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(lambda: (dormido.kill(), dormido.wait()))
+        with mock.patch.object(self.s, "grupo", lambda suyo="": self.casa), mock.patch.dict(self.s.procesos, kwin=dormido):
+            espera(lambda: self.s.quehacer() == 6000)
+            self.s.procesos["kwin"] = mock.Mock(pid=os.getpid())         # quien pregunta está trabajando
+            self.assertIsNone(self.s.quehacer())
 
 
 class EnElServicio(ConServicio):

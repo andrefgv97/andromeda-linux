@@ -1,4 +1,5 @@
 [
+ {"id": "examen", "es": "Codex también puede ser piloto de una cabina, y un examen de diez encargos te dice cuál de tus agentes trabaja mejor aquí", "en": "Codex can pilot a booth too, and an exam with ten requests tells you which of your agents works best on this computer"},
  {"id": "mano", "es": "Tus agentes levantan la mano: preguntan en un cartón pegado al vidrio o en un aviso, y ahí mismo les contestas", "en": "Your agents raise their hand: they ask on a cardboard sign on the glass or in a notification, and you answer right there"},
  {"id": "teletipo", "es": "Tus agentes ya tienen terminal: ves sus órdenes salir en papel continuo, e instalan lo que les falte sin tocar tu sistema", "en": "Your agents now have a terminal: watch their commands print on fanfold paper, and they install what they lack in their booth"},
  {"id": "ambiente", "es": "Ambiente y música lenta en cada tema: un clic en el caracol o en la cajita de la barra. Se callan si suena otra cosa", "en": "Ambience and slow music in every theme: one click on the shell or the music box on the bar. They hush if something else plays"},

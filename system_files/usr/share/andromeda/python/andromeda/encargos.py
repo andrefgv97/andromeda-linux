@@ -7,8 +7,9 @@ Una tira se escribe en la torre (la cara Cabinas del Cubo) o con «andromeda cab
     llego       aterrizó. Falta que la revises: te la quedas, que la repita, o no te sirve
 
 Quien la atiende es el agente que tú conectes a esa cabina. Andromeda no trae ninguno: si tienes uno
-instalado que sepamos llamar (hoy, Claude Code), la cabina puede despertarlo sola con cada encargo;
-de fábrica, no lo hace.
+instalado que sepamos llamar (pilotos.py), la cabina puede despertarlo sola con cada encargo; de fábrica,
+no lo hace. De cada vuelta se cuenta cuántas veces usó una herramienta, cuántas salieron mal y, si lo
+dice él, cuánto gastó.
 
     ~/.local/share/andromeda/encargos.json          las tiras
     $XDG_RUNTIME_DIR/andromeda/agentes/NOMBRE.json  quién está conectado a esa cabina
@@ -17,25 +18,28 @@ SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
 """
 
-import json
+import collections
+import copy
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
-from pathlib import Path
 
-from . import cabinas, comun, tomas
+from . import cabinas, comun, pilotos, tomas
 from .cabinas import Fallo
 from .comun import t
+from .pilotos import PILOTOS
 
 LARGO = 4000                              # letras en un encargo
-FRASE = 200                               # y en lo que cuenta el agente mientras trabaja
+FRASE = 200                               # en lo que cuenta el agente mientras trabaja
+QUEJA = 400                               # y en por qué no llegó
 ESTADOS = ("espera", "vuela", "llego")
+CUENTA = {"pasos": 0, "tropezones": 0, "usadas": {}, "quien": {}, "gasto": {}}        # lo de esta vuelta: empieza de cero en cada una
 DE_FABRICA = {"numero": 0, "texto": "", "nota": "", "cabina": "", "estado": "espera", "creado": 0.0, "salio": 0.0, "leido": 0.0,
-              "avance": "", "llego": 0.0, "entrega": "", "fallo": "", "vueltas": 0}
+              "avance": "", "llego": 0.0, "entrega": "", "fallo": "", "vueltas": 0, **CUENTA}
 
 
 def ruta():
@@ -43,11 +47,17 @@ def ruta():
 
 
 # ── Las tiras ────────────────────────────────────────────────────────────────
+def _de_su_clase(clave, valor):
+    """Letras donde van letras, y así: el archivo lo pudo tocar cualquiera."""
+    suyo = DE_FABRICA.get(clave)
+    return suyo is not None and any(isinstance(valor, c) and isinstance(suyo, c) for c in (str, dict, (int, float)))
+
+
 def _leer():
     datos = comun.leer_json(ruta())
     datos = datos if isinstance(datos, dict) else {}
     guardadas = datos.get("tiras")
-    tiras = [{**DE_FABRICA, **{k: v for k, v in e.items() if k in DE_FABRICA and isinstance(v, str) == isinstance(DE_FABRICA[k], str)}}
+    tiras = [copy.deepcopy(DE_FABRICA) | {k: v for k, v in e.items() if _de_su_clase(k, v)}
              for e in (guardadas if isinstance(guardadas, list) else []) if isinstance(e, dict) and isinstance(e.get("numero"), int) and e.get("estado") in ESTADOS]
     siguiente = datos.get("siguiente")
     return {"siguiente": max([siguiente if isinstance(siguiente, int) else 1, *(e["numero"] + 1 for e in tiras)]), "tiras": tiras}
@@ -60,6 +70,11 @@ def _abiertas():
 
 def lista():
     return _leer()["tiras"]
+
+
+def siguiente():
+    """El número que llevará la próxima. No es la última más uno: las que ya se fueron también contaron."""
+    return _leer()["siguiente"]
 
 
 def _cual(datos, numero):
@@ -84,15 +99,17 @@ def nuevo(texto):
     if not limpio:
         raise Fallo("Escribe qué quieres que haga.", "Write what you want done.", "vacio")
     with _abiertas() as datos:
-        tira = {**DE_FABRICA, "numero": datos["siguiente"], "texto": limpio, "creado": time.time()}
+        tira = copy.deepcopy(DE_FABRICA) | {"numero": datos["siguiente"], "texto": limpio, "creado": time.time()}
         datos["siguiente"] += 1
         datos["tiras"].append(tira)
     return tira
 
 
-def mandar(numero, cabina, nota=None):
+def mandar(numero, cabina, nota=None, examen=False):
     """La asigna a una cabina, la abre y, si tiene piloto, lo despierta."""
     conf = cabinas.existe(cabina)
+    if conf.get("examen") and not examen:
+        raise Fallo("Esa cabina es de un examen y se borra al terminar. Escoge otra.", "That booth belongs to an exam and is deleted afterwards. Choose another one.", "examen")
     with _abiertas() as datos:
         tira = _cual(datos, numero)
         otra = _volando(datos, cabina)
@@ -100,7 +117,7 @@ def mandar(numero, cabina, nota=None):
             raise Fallo(f"«{conf['titulo']}» todavía está con el encargo {otra['numero']:02d}.", f"“{conf['titulo']}” is still on request {otra['numero']:02d}.", "ocupada")
         if tira["estado"] == "vuela" and tira["cabina"] != cabina:
             _aterrizar_piloto(tira["cabina"])
-        tira.update(cabina=cabina, estado="vuela", salio=time.time(), leido=0.0, avance="", llego=0.0, entrega="", fallo="", vueltas=tira["vueltas"] + 1)
+        tira.update(cabina=cabina, estado="vuela", salio=time.time(), leido=0.0, avance="", llego=0.0, entrega="", fallo="", vueltas=tira["vueltas"] + 1, **copy.deepcopy(CUENTA))
         if nota is not None:
             tira["nota"] = str(nota).strip()[:LARGO]
     if piloto_de(conf):
@@ -116,16 +133,19 @@ def regresar(numero):
         tira = _cual(datos, numero)
         if tira["estado"] == "vuela":
             _aterrizar_piloto(tira["cabina"])
-        tira.update(cabina="", estado="espera", salio=0.0, leido=0.0, avance="", llego=0.0, entrega="", fallo="")
+        tira.update(cabina="", estado="espera", salio=0.0, leido=0.0, avance="", llego=0.0, entrega="", fallo="", **copy.deepcopy(CUENTA))
     return tira
 
 
-def tirar(numero):
+def tirar(numero, prestado=False):
+    """Con «prestado» su número se puede volver a usar, si todavía no salió otra: los exámenes no gastan los tuyos."""
     with _abiertas() as datos:
         tira = _cual(datos, numero)
         if tira["estado"] == "vuela":
             _aterrizar_piloto(tira["cabina"])
         datos["tiras"].remove(tira)
+        if prestado and datos["siguiente"] == tira["numero"] + 1:
+            datos["siguiente"] = tira["numero"]
     return tira
 
 
@@ -149,15 +169,46 @@ def avance(cabina, frase):
     return tira
 
 
+def paso(cabina, herramienta, quien=None):
+    """Usó una herramienta: se cuenta en su tira. Contesta el número de la tira, o 0 si esta cabina no tiene encargo."""
+    with _abiertas() as datos:
+        tira = _volando(datos, cabina)
+        if not tira:
+            return 0
+        tira["pasos"] += 1
+        tira["usadas"][herramienta] = tira["usadas"].get(herramienta, 0) + 1
+        tira["quien"].update({k: comun.en_un_renglon(v, 60) for k, v in (quien or {}).items() if v})
+        return tira["numero"]
+
+
+def tropezon(numero):
+    """Lo último que usó salió mal. Va por número: entregar también puede salir mal, y para entonces ya no vuela."""
+    _apuntar(numero, lambda tira: tira.update(tropezones=tira["tropezones"] + 1))
+
+
+def gasto(numero, cuanto):
+    """Lo que dijo que gastó, al irse."""
+    _apuntar(numero, lambda tira: tira.update(gasto=cuanto))
+
+
+def _apuntar(numero, que):
+    with _abiertas() as datos:
+        tira = next((e for e in datos["tiras"] if e["numero"] == numero), None)
+        if tira:                             # si no, ya la quitaste
+            que(tira)
+
+
 def entregar(cabina, resumen, fallo="", numero=None):
     """Aterriza la tira de esta cabina (solo si es ese número, cuando se dice)."""
     with _abiertas() as datos:
         tira = _volando(datos, cabina)
         if not tira or numero not in (None, tira["numero"]):
             return None
-        tira.update(estado="llego", llego=time.time(), entrega=str(resumen).strip()[:LARGO], fallo=str(fallo)[:FRASE])
+        # También cuentan sus órdenes que terminaron con error, aunque la terminal haya servido.
+        con_error = sum(1 for c in cabinas.comandos(cabina) if c["cuando"] >= tira["salio"] and c.get("codigo") and not c.get("persona"))
+        tira.update(estado="llego", llego=time.time(), entrega=str(resumen).strip()[:LARGO], fallo=str(fallo)[:QUEJA], tropezones=tira["tropezones"] + con_error)
     conf = cabinas.leer(cabina) or {"titulo": cabina}
-    if not en_la_torre():
+    if not conf.get("examen") and not en_la_torre():             # diez avisos seguidos no le sirven a nadie: examen.py da uno al final
         comun.avisar(t(f"{conf['titulo']} aterrizó", f"{conf['titulo']} landed") if not fallo else t(f"{conf['titulo']} no llegó", f"{conf['titulo']} did not make it"),
                      f"{tira['numero']:02d} · {titulo(tira)}", "andromeda-torre", t("Cabinas", "Booths"))
     return tira
@@ -167,6 +218,23 @@ def titulo(tira, largo=80):
     """El primer renglón, para las tiras y los avisos."""
     uno = tira["texto"].split("\n")[0]
     return uno if len(uno) <= largo else uno[:largo - 1].rstrip() + "…"
+
+
+def cifras(pasos, tropezones, segundos, tokens=0):
+    """«14 pasos · 2 salieron mal · 3:20 · 45 mil tokens»: lo que le tomó."""
+    if tokens >= 1_000_000:
+        dichos = t(f"{tokens / 1e6:.1f} millones de tokens", f"{tokens / 1e6:.1f}M tokens")
+    else:
+        dichos = t(f"{round(tokens / 1000)} mil tokens", f"{round(tokens / 1000)}k tokens") if tokens >= 1000 else f"{tokens} tokens" if tokens else ""
+    mal = comun.cuantos(tropezones, t("salió mal", "went wrong"), t("salieron mal", "went wrong")) if tropezones else ""
+    return " · ".join(filter(None, (comun.cuantos(pasos, t("paso", "step"), t("pasos", "steps")), mal, comun.minutos(segundos), dichos)))
+
+
+def cuenta(tira):
+    """Lo mismo, de una tira que ya aterrizó; "" si la atendió alguien que no usó ninguna herramienta."""
+    if tira["estado"] != "llego" or not tira["pasos"]:
+        return ""
+    return cifras(tira["pasos"], tira["tropezones"], tira["llego"] - (tira["leido"] or tira["salio"]), sum(tira["gasto"].get(k) or 0 for k in ("entrada", "salida")))
 
 
 def en_la_torre():
@@ -186,7 +254,7 @@ def entrega(numero):
         toma = _toma(conf)
         if toma:
             cambios += [{"que": c["que"], "carpeta": c["carpeta"], "ruta": c["ruta"], "donde": c["aqui"]} for c in tomas.cambios(conf["nombre"], toma, faltan=True)]
-    return {**tira, "titulo": conf["titulo"] if conf else tira["cabina"], "toma": toma, "cambios": cambios[:200], "cuantos": len(cambios)}
+    return {**tira, "titulo": conf["titulo"] if conf else tira["cabina"], "toma": toma, "cambios": cambios[:200], "cuantos": len(cambios), "cuenta": cuenta(tira)}
 
 
 def _toma(conf):
@@ -246,35 +314,6 @@ def agente(cabina):
         return ""
 
 
-def _buscar(programa):
-    """También donde lo ponen los instaladores para una sola cuenta, que una sesión gráfica no siempre mira."""
-    otras = [comun.casa() / ".local/bin", comun.casa() / ".npm-global/bin", Path("/home/linuxbrew/.linuxbrew/bin")]
-    return shutil.which(programa) or shutil.which(programa, path=os.pathsep.join(map(str, otras))) or ""
-
-
-# Cuando levanta la mano se queda esperándote en esa misma llamada, sin gastar nada mientras: que Claude Code no la dé
-# por perdida a la media hora ni la mande al fondo a los dos minutos. https://code.claude.com/docs/en/env-vars
-SIN_PRISA = {"CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": "0", "CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS": "0"}
-
-
-def _claude(programa, cabina):
-    """Claude Code sin ventana, y nada más con lo de su cabina: sin sus herramientas de archivos ni de terminal,
-    y sin poder pedir otras. https://code.claude.com/docs/en/cli-reference"""
-    servidores = {"mcpServers": {"cabina": {"command": "andromeda", "args": ["cabina", "mcp", cabina]}}}
-    return [programa, "--print", "--output-format", "text", "--no-session-persistence", "--permission-mode", "dontAsk", "--tools", "",
-            "--allowedTools", "mcp__cabina", "--strict-mcp-config", "--mcp-config", json.dumps(servidores), "--",
-            t("Atiendes una cabina de la torre de control de Andromeda Linux. Lee tu encargo con la herramienta «encargo», hazlo dentro de la cabina, cuenta en qué vas con «avance» y, al terminar, usa «entregar». Si no puedes seguir sin la persona, llámala con «levantar_mano».",
-              "You are in charge of a booth in the Andromeda Linux control tower. Read your request with the “encargo” tool, do it inside the booth, say how it is going with “avance” and, when you finish, use “entregar”. If you cannot go on without the person, call them with “levantar_mano”.")]
-
-
-PILOTOS = {"claude": ("Claude Code", _claude, SIN_PRISA)}
-
-
-def pilotos():
-    """Los que sabemos llamar, y si están instalados."""
-    return [{"id": cual, "nombre": nombre, "hay": bool(_buscar(cual))} for cual, (nombre, *_) in PILOTOS.items()]
-
-
 def piloto_de(conf):
     """El que despierta sola la cabina; "" si lo conectas tú."""
     return conf.get("piloto") if conf.get("piloto") in PILOTOS else ""
@@ -284,8 +323,8 @@ def poner_piloto(cabina, cual):
     conf = cabinas.existe(cabina)
     if cual and cual not in PILOTOS:
         raise Fallo(f"No sé llamar a «{cual}». Conéctalo tú: andromeda cabina conectar {cabina}", f"I do not know how to call “{cual}”. Connect it yourself: andromeda cabina connect {cabina}", "piloto")
-    if cual and not _buscar(cual):
-        raise Fallo(f"{PILOTOS[cual][0]} no está instalado en este equipo.", f"{PILOTOS[cual][0]} is not installed on this computer.", "piloto")
+    if cual and not pilotos.buscar(cual):
+        raise Fallo(f"{PILOTOS[cual].nombre} no está instalado en este equipo.", f"{PILOTOS[cual].nombre} is not installed on this computer.", "piloto")
     conf["piloto"] = cual
     cabinas.guardar(conf)
     if cual and (en(cabina) or {"leido": 1})["leido"] == 0:
@@ -313,31 +352,52 @@ def se_cierra(cabina):
         regresar(tira["numero"])
 
 
+def _correr(orden, carpeta, entorno):
+    """Corre el programa y espera a que termine. Lo que se queja se ve de una vez en el diario, y el final se guarda:
+    si se detiene, ahí suele estar el porqué."""
+    with subprocess.Popen(orden, cwd=carpeta, env=entorno, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace") as programa:
+        quejas = collections.deque(maxlen=8)
+
+        def oir():
+            for renglon in programa.stderr:
+                print(renglon, end="", file=sys.stderr, flush=True)
+                quejas.append(renglon.strip())
+        oido = threading.Thread(target=oir, daemon=True)
+        oido.start()
+        salida = programa.stdout.read()
+        oido.join(5)
+    return programa.returncode, salida, "\n".join(filter(None, quejas))
+
+
 def volar(cabina):
     """Lo corre andromeda-piloto@.service: despierta al agente con su encargo y espera a que termine."""
     conf = cabinas.existe(cabina)
     tira, cual = en(cabina), piloto_de(conf)
     if not tira or not cual:
         return 0
-    numero, nombre, programa = tira["numero"], PILOTOS[cual][0], _buscar(cual)
+    numero, suyo, programa = tira["numero"], PILOTOS[cual], pilotos.buscar(cual)
     try:
         if not programa:
-            raise Fallo(f"{nombre} ya no está instalado.", f"{nombre} is no longer installed.", "piloto")
+            raise Fallo(f"{suyo.nombre} ya no está instalado.", f"{suyo.nombre} is no longer installed.", "piloto")
         while cabinas.encender(cabina).get("pausa"):
             time.sleep(1)                 # todavía no despierta a nadie: no gasta mientras no pueda trabajar
         # En una carpeta vacía: así no recoge instrucciones ni permisos de ninguna otra.
         with tempfile.TemporaryDirectory(prefix="andromeda-piloto-") as vacia:
-            hecho = subprocess.run(PILOTOS[cual][1](programa, cabina), cwd=vacia, env={**os.environ, **PILOTOS[cual][2]}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, errors="replace")
-    except (Fallo, OSError) as error:
+            codigo, salida, quejas = _correr(suyo.arma(programa, cabina), vacia, pilotos.entorno(programa, **suyo.entorno))
+    except (Fallo, OSError, subprocess.SubprocessError) as error:
         entregar(cabina, "", str(error), numero)
         return 1
-    dicho = hecho.stdout.strip()
+    dicho, cuanto = suyo.lee(salida)
+    dicho = dicho or (quejas if codigo else "")
     print(dicho[-LARGO:], file=sys.stderr, flush=True)
-    if hecho.returncode:
-        entregar(cabina, dicho, t(f"{nombre} se detuvo antes de terminar (código {hecho.returncode}).", f"{nombre} stopped before finishing (code {hecho.returncode})."), numero)
-    else:
+    gasto(numero, cuanto)
+    if not codigo:
         entregar(cabina, dicho, "", numero)          # si ya la entregó él mismo, esto no hace nada
-    return hecho.returncode
+    elif re.search("not logged in", dicho, re.IGNORECASE):
+        entregar(cabina, "", t(f"Todavía no entras a tu cuenta de {suyo.nombre}: {suyo.entrar}.", f"You have not signed in to {suyo.nombre} yet: {suyo.entrar}."), numero)
+    else:
+        entregar(cabina, dicho, t(f"{suyo.nombre} se detuvo antes de terminar (código {codigo}).", f"{suyo.nombre} stopped before finishing (code {codigo})."), numero)
+    return codigo
 
 
 def se_cayo(cabina):

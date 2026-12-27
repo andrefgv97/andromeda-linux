@@ -3,16 +3,18 @@
 
     agente.py CABINA PASO…      lee, avance=FRASE, entrega=TEXTO, corre=ORDEN, duerme=SEGUNDOS, mira,
                                 pregunta=TEXTO|OPCIÓN|…, pantalla=TEXTO, tropiezo=QUÉ|LO QUE AYUDARÍA
-    claude … --mcp-config JSON  instalado con ese nombre, hace de piloto: lee su encargo, avisa y entrega
+    claude … --mcp-config JSON  instalado con ese nombre, hace de piloto: lee su encargo, avisa y entrega. Si es uno
+                                del examen, lo resuelve (alumno.py, a su lado)
 """
 import json
 import subprocess
 import sys
 import time
 
-if "--mcp-config" in sys.argv:
+de_piloto = "--mcp-config" in sys.argv
+if de_piloto:
     suyo = json.loads(sys.argv[sys.argv.index("--mcp-config") + 1])["mcpServers"]["cabina"]
-    orden, pasos = [suyo["command"], *suyo["args"]], ["lee", "avance=Ya leí lo que quieres", "entrega=Listo, con mi piloto"]
+    orden, pasos = [suyo["command"], *suyo["args"]], []
 else:
     orden, pasos = ["andromeda-cabina", "mcp", sys.argv[1]], sys.argv[2:]
 cabina = subprocess.Popen(orden, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
@@ -31,7 +33,16 @@ def usa(herramienta, **datos):
     return "\n".join(c.get("text", c["type"]) for c in pide("tools/call", name=herramienta, arguments=datos)["content"])
 
 
-pide("initialize", clientInfo={"name": "claude-code"})
+pide("initialize", clientInfo={"name": "claude-code", "version": "0-de-mentira"})
+if de_piloto:
+    import alumno
+    encargo = usa("encargo")
+    if alumno.sabe(encargo):
+        alumno.resolver(usa, encargo)
+    else:
+        usa("avance", frase="Ya leí lo que quieres")
+        usa("entregar", resumen="Listo, con mi piloto")
+    print(json.dumps({"type": "result", "result": "Listo.", "usage": {"input_tokens": 900, "output_tokens": 100}, "modelUsage": {"un guion": {"outputTokens": 100}}, "total_cost_usd": 0}))
 for paso in pasos:
     que, _, con = paso.partition("=")
     if que == "duerme":

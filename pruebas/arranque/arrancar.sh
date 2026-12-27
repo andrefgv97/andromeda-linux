@@ -37,7 +37,7 @@ done
 
 # La misma versión de cosign que firma al publicar (build.yml).
 cosign="${carpeta}/cosign"
-curl -fsSL --retry 4 -o "${cosign}" https://github.com/sigstore/cosign/releases/download/v3.1.5/cosign-linux-amd64
+curl -fsSL --retry 5 --retry-all-errors -o "${cosign}" https://github.com/sigstore/cosign/releases/download/v3.1.5/cosign-linux-amd64
 echo "912502def4baf810eaf36b210a4f51e1da214f9f6d664e2a9a2154cfc67ee0d6  ${cosign}" | sha256sum --check --quiet
 chmod 755 "${cosign}"
 

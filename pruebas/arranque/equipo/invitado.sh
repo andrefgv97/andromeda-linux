@@ -1084,6 +1084,66 @@ sleep 3
 dato torre_piloto "$(tiras) quedan=$(como systemctl --user list-units --no-legend --plain --state=active 'andromeda-piloto@*' | wc -l)"
 como andromeda-cabina quedarme 1 >>/run/torre.txt 2>&1
 como andromeda-cabina no-sirve 2 >>/run/torre.txt 2>&1
+# El examen, con un alumno que sí sabe (alumno.py): que se pueda hacer dentro de una cabina de verdad y que se califique
+# bien. «El letrero» no va: aquí no hay internet.
+install -o "${quien}" -g "${quien}" -m 0644 "${casa}/alumno.py" "/var/home/${quien}/.local/bin/alumno.py"
+restorecon -R "/var/home/${quien}/.local" 2>/dev/null
+# shellcheck disable=SC2329  # la llama espera
+{
+    va_en() { como andromeda-cabina encargos --json 2>/dev/null | jq -e --arg c "$1" '[.encargos[] | select(.cabina == "examen" and (.texto | contains($c)))] | length > 0' >/dev/null; }
+}
+como timeout 600 andromeda-cabina examen claude --si --sin-internet --minutos 3 --json >/run/examen.txt 2>&1 &
+suyo=$!
+espera 300 va_en "«Recado»"
+sleep 13
+foto 8u2-examen-recado 5
+espera 60 va_en "«Mesa»"
+sleep 9
+foto 8u3-examen-mesa 5
+wait "${suyo}"
+dato examen "$(tail -n 1 /run/examen.txt | jq -r '[.tareas[] | "\(.clave):\(if .bien then "bien" else .motivo end):\(.pasos):\(.tropezones)"] | join(" ")' 2>&1)"
+dato examen_luego "$(como andromeda-cabina examen --json 2>/dev/null | jq -r '.examenes[0] | "\(.numero) \(.piloto) \(.version) \(.modelo) \(.sistema != "")"') $(tiras) $(find /var/tmp -maxdepth 1 -name 'andromeda-examen-*' | wc -l) $(como andromeda-cabina lista --json 2>/dev/null | jq '.cabinas | length')"
+dato examen_dice "$(tail -c 500 /run/examen.txt | tr '\n' ' ')"
+# La boleta, en la repisa, ya trae ese. Desde ahí se pide otro, y al pararlo a la mitad no deja nada.
+# shellcheck disable=SC2329  # la llama espera
+sin_examen() { [[ "$(como systemctl --user is-active 'andromeda-examen@claude.service' 2>/dev/null)" =~ ^(inactive|failed)$ ]]; }
+di clic 270 300                           # la tabla de los exámenes, junto a la libreta
+sleep 4
+foto 8u4-examen-boleta 3
+di clic 890 859                           # el sello de «Examen a Claude»
+sleep 2
+di clic 874 859                           # «Empezar»
+espera 90 va_en "«Exportar»"
+sleep 6
+foto 8u5-examen-va 3
+di clic 890 859                           # «Pararlo»
+sleep 2
+espera 60 sin_examen
+sleep 2
+dato examen_parado "$(como systemctl --user show -P Result 'andromeda-examen@claude.service' 2>/dev/null) $(tiras) $(find /var/tmp -maxdepth 1 -name 'andromeda-examen-*' | wc -l) $(como andromeda-cabina lista --json 2>/dev/null | jq '.cabinas | length') $(como andromeda-cabina examen --json 2>/dev/null | jq '.examenes | length') $(torre)"
+di pulsa esc                              # cierra la boleta, sin salir de la torre
+sleep 1
+# Escribir en una ventana con el procesador ocupado: las letras no se adelantan a los saltos de línea.
+a_verso() { como timeout 60 andromeda-cabina hacer verso "$1" >>/run/torre.txt 2>&1; }
+a_verso '{"hacer": "abrir", "programa": "kwrite"}'
+sleep 8
+a_verso '{"hacer": "tecla", "tecla": "ctrl+n"}'
+sleep 2
+ocupan=()
+for _ in {1..8}; do
+    timeout 90 bash -c 'while :; do :; done' &
+    ocupan+=($!)
+done
+a_verso "$(jq -nc --arg t "$(printf 'Renglón %d: el güiro, la jarana y ¡olé!\n' {1..12})" '{hacer: "escribir", texto: $t}')"
+a_verso '{"hacer": "tecla", "tecla": "ctrl+s"}'
+sleep 5
+a_verso '{"hacer": "tecla", "tecla": "ctrl+a"}'
+a_verso '{"hacer": "escribir", "texto": "/home/cabina/letras.txt"}'
+a_verso '{"hacer": "tecla", "tecla": "return"}'
+sleep 3
+kill "${ocupan[@]}"
+wait "${ocupan[@]}" 2>/dev/null
+dato letras "$(como timeout 30 andromeda-cabina correr verso 'paste -sd "|" ~/letras.txt' 2>&1)"
 como andromeda-cubo salir >/dev/null 2>&1
 pkill -u "${quien}" -f '^/usr/libexec/andromeda-cara'
 for cual in verso portada; do
