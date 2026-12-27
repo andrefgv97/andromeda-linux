@@ -72,7 +72,7 @@ static inline float cilindro(V p, float r, float h, float f) { return caja2(hip(
 static inline float dona(V p, float R, float r) { return hip(hip(p.x, p.y) - R, p.z) - r; }
 
 enum { NADA, CERAMICA, ESMALTE, LACA, FERULA, GOMA, MADERA, GRAFITO, CUERO, ALUMINIO, ACERO, EMBLEMA, COJIN, ORO, PLASTICO, HULE, TRENZA, BAQUELITA, LATON, TORNEADO, HULE_NEGRO, RAYA, CROMO, NOGAL, PLASTICO_TV, BRONCE, BISEL, HUECO,
-       PINTURA, HIERRO, PIZARRA, PINO, SEDA, OPALO, VITRAL, NEGRO, GIS, FIELTRO, ARRUGADO, ANODIZADO, ANODIZADO_NEGRO, PLASTICO_MATE, AMARILLO, ROJO, FIBRA, TELA, HOJAS };
+       PINTURA, HIERRO, PIZARRA, PINO, SEDA, OPALO, VITRAL, NEGRO, GIS, FIELTRO, ARRUGADO, ANODIZADO, ANODIZADO_NEGRO, PLASTICO_MATE, AMARILLO, ROJO, FIBRA, TELA, HOJAS, PAPEL };
 static V TINTE = {.5f, .5f, .5f};                 /* el color del plástico, para lo que lo lleva */
 typedef struct { float d; int m; } D;
 static inline D une(D a, float d, int m) { if (d < a.d) { a.d = d; a.m = m; } return a; }
@@ -595,6 +595,22 @@ static D tabla(V p) {
     return o;
 }
 
+/* La de los exámenes, chica y recargada en el vidrio: dos hojas, una con la esquina levantada, y la pinza más ancha para
+   que de lejos se entienda qué es. */
+static D tablilla(V p) {
+    D o = {1e9f, NADA};
+    float x = p.x, Y = p.y + .075f, z = p.z, H = Y + .05f, C = Y - .735f;
+    o = une(o, losa(x, Y, z, .66f, .835f, .06f, 0, .055f, .014f), FIBRA);
+    o = une(o, losa(x * .9994f + H * .035f, H * .9994f - x * .035f, z, .580f, .722f, .006f, .054f, .061f, .002f), PAPEL);
+    float punta = fmaxf((x / .575f - H / .715f) * .5f - .60f, 0) / .40f;
+    o = une(o, losa(x, H, z - .105f * punta * punta, .575f, .715f, .006f, .061f, .068f, .002f) * .75f, PAPEL);
+    o = une(o, losa(x, C, z, .36f, .072f, .020f, .050f, .092f, .010f), ACERO);
+    o = une(o, caja2(hip(C + .064f, z - .088f), x, .036f, .35f, .008f), ACERO);
+    o = une(o, smax(losa(x, C - .066f, z, .19f, .125f, .060f, .078f, .108f, .010f), -(hip(x, C - .118f) - .038f), .008f), ACERO);
+    for (int i = -1; i < 2; i += 2) o = une(o, fmaxf(lar(v(x - i * .285f, C + .004f, z - .086f)) - .022f, .088f - z), LATON);
+    return o;
+}
+
 /* Los aros de una libreta: alambre redondo que sale por un hoyo del papel, da la vuelta por encima de la orilla y
    regresa por atrás. «n» de cada lado del de en medio. Con «hoyo» se sabe dónde perforar. */
 static inline float aros(V p, float paso, float n, float y0, float z0, float R, float r, float *hoyo) {
@@ -795,6 +811,9 @@ static M materia(int m, V p, V *n) {
         float u = p.x * 78, w = p.y * 78, sube = sinf(u * 3.1416f) * sinf(w * 3.1416f), h = nube(por(p, 5.f), 4), uso = esc(.05f, .0f, .62f - fabsf(p.x)) + esc(.05f, .0f, .79f - fabsf(p.y + .075f));
         a.color = por(mezv(TINTE, v(.23f, .27f, .38f), cl(uso * .30f * esc(.35f, .7f, h), 0, 1)), .74f + .34f * h + .16f * sube); a.aspero = .82f;
         n->x += .20f * cosf(u * 3.1416f) * sinf(w * 3.1416f); n->y += .20f * sinf(u * 3.1416f) * cosf(w * 3.1416f); *n = uni(*n);
+    } else if (m == PAPEL) {
+        float q = nube(v(p.x * 5, p.y * 5, 3), 4), f = ruido(v(p.x * 46 + 9 * q, p.y * 120, 1));
+        a.color = por(v(.85f, .81f, .71f), .90f + .09f * q + .05f * f); a.aspero = .92f; n->x += .05f * (f - .5f); n->y += .05f * (q - .5f); *n = uni(*n);
     } else if (m == HOJAS) { a.color = por(v(.80f, .76f, .66f), .70f + .30f * esc(.25f, .7f, ruido(v(p.x * 3, p.y * 3, p.z * 190)))); a.aspero = .9f; }
     return a;
 }
@@ -907,6 +926,7 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[1], "parteluz")) { mapa = parteluz; ancho = .5f; alto = .1f; lejos = 400; SUELO = 0; TINTE = v(.135f, .190f, .165f); }
     else if (!strcmp(argv[1], "placa")) { mapa = placa; ancho = 2.f; alto = .05f; lejos = 60; SUELO = 0; }
     else if (!strcmp(argv[1], "tabla")) { mapa = tabla; ancho = 6.5f; cy = .19f; alto = .1f; lejos = 60; SUELO = 0; }
+    else if (!strcmp(argv[1], "tablilla")) { mapa = tablilla; ancho = 1.5f; alto = .1f; lejos = 60; SUELO = 0; }
     else if (!strcmp(argv[1], "libreta")) { mapa = libreta; ancho = 1.7f; alto = .1f; lejos = 60; SUELO = 0; TINTE = v(.022f, .052f, .150f); }
     else if (!strcmp(argv[1], "espiral")) { mapa = espiral; ancho = 4.f; alto = .1f; lejos = 400; SUELO = 0; }
     else if (!strcmp(argv[1], "dado")) { mapa = dado_parado; ancho = 1.9f; alto = .9f; lejos = 40; SUELO = 0; }

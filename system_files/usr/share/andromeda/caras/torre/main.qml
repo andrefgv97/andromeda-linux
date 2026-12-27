@@ -39,6 +39,7 @@ Window {
     property string pagina: ""                   // "nueva" o "quien", en el monitor grande
     property var entregada: null
     property var hojeada: null                   // la libreta de tropiezos, abierta
+    property var boleta: null                    // la de los exámenes
 
     readonly property var cabinas: vista.cabinas.map((c) => Object.assign({}, c, { tono: Qt.color(tonos[c.color] || tonos.violeta) }))
     readonly property var grande: cabinas.find((c) => c.nombre === a.grande) || cabinas[0] || null
@@ -117,6 +118,7 @@ Window {
             }
         }
         abriendo = quedan;
+        refrescarBoleta();                                       // se va llenando mientras la ves
         if (mando && !cabinas.some((c) => c.nombre === mando && c.estado && c.estado.control === "persona") && !tomando.running) {
             mando = "";
         }
@@ -241,6 +243,21 @@ Window {
         suenaRiel.play();
         hacer("libreta", {}, (d) => hojeada = d);
     }
+    function verBoleta() {
+        suenaRiel.play();
+        hacer("boleta", {}, (d) => boleta = d);
+    }
+    function refrescarBoleta() {
+        if (boleta) {                            // sin «hacer», que al terminar vuelve a mirar, y así sin fin
+            servicio.pedir(".Torre", "Hacer", "(ss)", [new DBus.string("boleta"), new DBus.string("{}")], (r) => {
+                if (boleta && r.listo) {
+                    boleta = r.listo;
+                }
+            });
+        }
+    }
+    // Si el examen se muere de golpe, nadie avisa: por eso se vuelve a preguntar.
+    Timer { interval: 5000; repeat: true; running: raiz.boleta !== null && raiz.boleta.va !== null && !raiz.boleta.va.fallo; onTriggered: raiz.refrescarBoleta() }
     function revisar(tira) {
         suenaRiel.play();
         hacer("entrega", { numero: tira.numero }, (d) => entregada = d);
@@ -609,7 +626,7 @@ Window {
             Text {
                 anchors { left: cinta.right; leftMargin: 16; right: teclas.left; rightMargin: 14; verticalCenter: cinta.verticalCenter }
                 visible: raiz.grande !== null
-                text: !raiz.grande ? "" : raiz.grande.agente ? Estilo.t("Atiende %1", "%1 in charge").arg(raiz.conocidos[raiz.grande.agente] || raiz.grande.agente) : raiz.grande.piloto ? Estilo.t("La atiende Claude Code", "Claude Code in charge") : Estilo.t("Nadie la atiende", "Nobody in charge")
+                text: !raiz.grande ? "" : raiz.grande.agente ? Estilo.t("Atiende %1", "%1 in charge").arg(raiz.conocidos[raiz.grande.agente] || raiz.grande.agente) : raiz.grande.piloto ? Estilo.t("La atiende %1", "%1 in charge").arg(raiz.vista.pilotos.find((p) => p.id === raiz.grande.piloto)?.nombre ?? raiz.grande.piloto) : Estilo.t("Nadie la atiende", "Nobody in charge")
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
@@ -799,6 +816,17 @@ Window {
             Accessible.onPressAction: raiz.hojear()
         }
 
+        // ── Los exámenes, a su lado ──
+        Tablilla {
+            x: cuarto.iz + 170
+            y: cuarto.repisa - 16 - height
+            luz: laLuz
+            quieto: raiz.quieto
+            marcas: raiz.vista.examen ? raiz.vista.examen.marcas : []
+            va: raiz.vista.examen ? raiz.vista.examen.va : false
+            onTocada: raiz.verBoleta()
+        }
+
         // ── Sudo, de turno ──
         Item {
             id: sudo
@@ -926,11 +954,25 @@ Window {
             onVaciada: raiz.hacer("vaciar", {}, () => raiz.hojeada = { notas: [], texto: "" })
             onCerrada: raiz.hojeada = null
         }
+
+        Boleta {
+            id: laBoleta
+            anchors.fill: parent
+            luz: laLuz
+            quieto: raiz.quieto
+            datos: raiz.boleta
+            pilotos: raiz.vista.pilotos
+            focus: abierta
+            onGolpe: suenaSello.play()
+            onPedida: (cual) => raiz.hacer("examinar", { cual: cual }, (d) => raiz.boleta = d)
+            onParada: raiz.hacer("parar-examen", {}, (d) => raiz.boleta = d)
+            onCerrada: raiz.boleta = null
+        }
     }
 
     Shortcut {
         sequences: ["Escape"]
         enabled: !raiz.mando
-        onActivated: raiz.hojeada ? raiz.hojeada = null : raiz.entregada ? raiz.entregada = null : raiz.pagina ? raiz.pagina = "" : raiz.alCubo()
+        onActivated: raiz.boleta ? laBoleta.atras() : raiz.hojeada ? raiz.hojeada = null : raiz.entregada ? raiz.entregada = null : raiz.pagina ? raiz.pagina = "" : raiz.alCubo()
     }
 }

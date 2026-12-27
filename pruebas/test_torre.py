@@ -1,5 +1,5 @@
-"""La torre de Cabinas: las tiras de los encargos, el agente que las atiende por MCP, el piloto que se
-despierta solo y el servicio que lo cuenta todo."""
+"""La torre de Cabinas: las tiras de los encargos, el agente que las atiende por MCP y el servicio que lo
+cuenta todo. El piloto que se despierta solo va en test_pilotos.py."""
 
 import io
 import json
@@ -17,30 +17,6 @@ from escritorio import Escritorio, dbus, espera
 
 from andromeda import cabina_mcp, cabinas, cubo, encargos, tomas
 
-# Un Claude Code de mentira: se conecta con lo que le den, lee su encargo, cuenta y entrega.
-CLAUDE = '''#!/usr/bin/env python3
-import json, os, subprocess, sys
-de = sys.argv
-assert "--strict-mcp-config" in de and de[de.index("--tools") + 1] == "" and de[de.index("--allowedTools") + 1] == "mcp__cabina", de
-assert not os.listdir("."), "la carpeta no está vacía"
-assert os.environ["CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT"] == os.environ["CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS"] == "0", "se cansaría de esperarte"
-if os.environ.get("SE_CAE"): sys.exit(3)
-suyo = json.loads(de[de.index("--mcp-config") + 1])["mcpServers"]["cabina"]
-p = subprocess.Popen([suyo["command"], *suyo["args"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-n = 0
-def di(metodo, **parametros):
-    global n; n += 1
-    p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": n, "method": metodo, "params": parametros}) + "\\n"); p.stdin.flush()
-    return json.loads(p.stdout.readline())["result"]
-di("initialize", clientInfo={"name": "claude-code"})
-usa = lambda nombre, **datos: di("tools/call", name=nombre, arguments=datos)["content"][0]["text"]
-pide = usa("encargo")
-usa("avance", frase="Ya leí lo que quieres")
-if not os.environ.get("NO_ENTREGA"): usa("entregar", resumen="Hice esto: " + pide)
-print("Listo, quedó.")
-p.stdin.close()
-'''
-
 
 class ConCabina(unittest.TestCase):
     def setUp(self):
@@ -48,7 +24,7 @@ class ConCabina(unittest.TestCase):
         self.casa = Path(os.path.realpath(casa.__enter__()))
         self.addCleanup(casa.__exit__)
         self.ordenes, self.avisos = [], []
-        for modulo, nombre, falsa in ((cabinas, "sistema", lambda *o: self.ordenes.append(" ".join(o)) or mock.Mock(stdout="", stderr="")),
+        for modulo, nombre, falsa in ((cabinas, "sistema", lambda *o: self.ordenes.append(" ".join(o)) or mock.Mock(returncode=0, stdout="", stderr="")),
                                       (encargos.comun, "avisar", lambda *a, **k: self.avisos.append(a[0]))):
             parche = mock.patch.object(modulo, nombre, side_effect=falsa)
             parche.start()
@@ -200,66 +176,6 @@ class Agente(ConCabina):
         self.assertEqual([mal for _, mal in self.conversar(("avance", {"frase": "x"}), ("entregar", {"resumen": "x"}))], [True, True])
 
 
-class Piloto(ConCabina):
-    def setUp(self):
-        super().setUp()
-        self.programas = self.casa / ".local/bin"
-        self.programas.mkdir(parents=True)
-        for nombre, guion in (("claude", CLAUDE), ("andromeda", f'#!/bin/sh\nshift\nexec {sys.executable} -B {RAIZ}/usr/bin/andromeda-cabina "$@"\n')):
-            (self.programas / nombre).write_text(guion)
-            (self.programas / nombre).chmod(0o755)
-        for parche in (mock.patch.dict(os.environ, {"PATH": f"{self.programas}:{os.environ['PATH']}"}), mock.patch.object(cabinas, "encender", return_value={})):
-            parche.start()
-            self.addCleanup(parche.stop)
-
-    def test_de_fabrica_nadie(self):
-        self.assertEqual(encargos.piloto_de(cabinas.leer("verso")), "")
-        encargos.nuevo("Rimas")
-        encargos.mandar(1, "verso")
-        self.assertFalse([o for o in self.ordenes if "piloto" in o])
-        with self.assertRaises(cabinas.Fallo):
-            encargos.poner_piloto("verso", "rm -rf")
-
-    def test_hace_el_encargo(self):
-        encargos.poner_piloto("verso", "claude")
-        encargos.nuevo("Rimas para «nebulosa»")
-        encargos.mandar(1, "verso")
-        self.assertIn("restart --no-block andromeda-piloto@verso.service", self.ordenes)
-        self.assertEqual(encargos.volar("verso"), 0)
-        tira = encargos.lista()[0]
-        self.assertEqual((tira["estado"], tira["avance"], tira["fallo"]), ("llego", "Ya leí lo que quieres", ""))
-        self.assertIn("Hice esto: Encargo 01: Rimas para «nebulosa»", tira["entrega"])
-
-    def test_si_no_lo_entrega_vale_lo_que_dijo(self):
-        encargos.poner_piloto("verso", "claude")
-        encargos.nuevo("Rimas")
-        encargos.mandar(1, "verso")
-        with mock.patch.dict(os.environ, {"NO_ENTREGA": "1"}):
-            encargos.volar("verso")
-        self.assertEqual((encargos.lista()[0]["entrega"], encargos.lista()[0]["fallo"]), ("Listo, quedó.", ""))
-
-    def test_si_se_cae_lo_dice(self):
-        encargos.poner_piloto("verso", "claude")
-        encargos.nuevo("Rimas")
-        encargos.mandar(1, "verso")
-        with mock.patch.dict(os.environ, {"SE_CAE": "1"}):
-            self.assertEqual(encargos.volar("verso"), 3)
-        self.assertIn("código 3", encargos.lista()[0]["fallo"])
-        encargos.repetir(1)
-        with mock.patch.dict(os.environ, {"SERVICE_RESULT": "signal"}):
-            encargos.se_cayo("verso")
-        self.assertIn("se cayó", encargos.lista()[0]["fallo"])
-
-    def test_si_ya_no_esta_instalado(self):
-        encargos.poner_piloto("verso", "claude")
-        encargos.nuevo("Rimas")
-        encargos.mandar(1, "verso")
-        (self.programas / "claude").unlink()
-        with mock.patch.object(encargos, "_buscar", return_value=""):
-            encargos.volar("verso")
-        self.assertIn("ya no está instalado", encargos.lista()[0]["fallo"])
-
-
 class Torre(Escritorio):
     PROGRAMA = "usr/bin/andromeda-cubo"
     CARPETA = "andromeda-cubo"
@@ -281,13 +197,14 @@ class Torre(Escritorio):
     def test_mirar_y_encargar(self):
         vista = json.loads(self.torre.Mirar())
         self.assertEqual([(c["titulo"], c["estado"], c["piloto"]) for c in vista["cabinas"]], [("Verso", None, "")])
-        self.assertEqual((vista["tiras"], [p["id"] for p in vista["pilotos"]]), ([], ["claude"]))
+        self.assertEqual((vista["tiras"], [p["id"] for p in vista["pilotos"]]), ([], ["claude", "codex"]))
         self.assertEqual(self.hacer("encargar", texto="Rimas")["listo"]["numero"], 1)
         self.assertEqual(self.hacer("mandar", numero=1, cabina="verso")["listo"]["estado"], "vuela")
         self.assertEqual(self.hacer("mandar", numero=9, cabina="verso")["error"], "no-existe")
         self.assertEqual(self.hacer("formatear")["error"], "otro")
         self.assertEqual(json.loads(self.torre.Mirar())["tiras"][0]["cabina"], "verso")
-        self.assertIn("andromeda cabina mcp verso", self.hacer("conectar", cabina="verso")["listo"]["claude"])
+        ordenes = self.hacer("conectar", cabina="verso")["listo"]
+        self.assertEqual([ordenes[q] for q in ("claude", "codex")], [f"{q} mcp add cabina-verso -- andromeda cabina mcp verso" for q in ("claude", "codex")])
 
 
 @unittest.skipUnless((RAIZ / "usr/share/andromeda/caras/torre").is_dir(), "esta imagen salió sin caras")

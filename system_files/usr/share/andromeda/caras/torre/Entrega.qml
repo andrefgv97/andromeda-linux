@@ -122,6 +122,8 @@ Item {
                         }
                         Text { visible: entrega.datos !== null && entrega.datos.cuantos > 40; text: entrega.datos ? Estilo.t("Y %1 más.", "And %1 more.").arg(entrega.datos.cuantos - 40) : ""; color: entrega.tinta; font { family: "B612"; pixelSize: 13 } }
                     }
+                    // Lo que le tomó: «14 pasos · 3:20 · 45 mil tokens».
+                    Text { width: parent.width; visible: text !== ""; text: entrega.datos ? entrega.datos.cuenta || "" : ""; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: Qt.alpha(entrega.tinta, 0.75); font { family: "B612"; pixelSize: 13 } }
                 }
             }
 

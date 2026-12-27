@@ -644,7 +644,7 @@ class Servicio(dbus.service.Object):
     def poner_aviso(self):
         """El aviso, si hace falta: no en la torre, donde ya se ve, ni mientras grabas. Si no era el momento, se intenta otra vez al rato."""
         pide = self.mano.pide
-        if not pide or self.control == "persona":
+        if not pide or self.control == "persona" or self.conf.get("examen"):         # en un examen contesta examen.py
             self.aviso.quitar()
         elif self.avisada != pide["numero"]:
             def mirar():

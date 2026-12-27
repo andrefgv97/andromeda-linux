@@ -34,7 +34,9 @@ ratón ni tus ventanas, y de tus archivos solo ve las carpetas que le compartas.
     andromeda cabina encargos                 las que esperan, las que vuelan y las que llegaron
     andromeda cabina mandar 7 NOMBRE          esa tira, a esa cabina (regresar 7, tirar 7)
     andromeda cabina entrega 7                qué hizo; y luego: quedarme 7, repetir 7 "NOTA" o no-sirve 7
-    andromeda cabina piloto NOMBRE claude     cada encargo despierta solo a Claude Code (yo: lo conectas tú)
+    andromeda cabina piloto NOMBRE claude     cada encargo despierta solo a Claude Code (o codex; yo: lo conectas tú)
+    andromeda cabina examen                   diez encargos iguales para todos: cómo les ha ido a tus agentes
+    andromeda cabina examen codex             lo hace Codex (o claude), con tu cuenta (--solo nombres,mesa: nada más esas)
     andromeda cabina borrar NOMBRE            la quita del todo
     andromeda cabina demo                     dos cabinas trabajando solas, para verlo
 
@@ -46,6 +48,7 @@ import json
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import threading
@@ -336,7 +339,8 @@ def cmd_conectar(nombre):
     conf = cabinas.existe(nombre)
     comun.titulo(t(f"Conectar un agente a «{conf['titulo']}»", f"Connect an agent to “{conf['titulo']}”"))
     print("\n  " + t("La cabina habla MCP, así que sirve con cualquier agente que use servidores MCP.", "The booth speaks MCP, so it works with any agent that uses MCP servers."))
-    print(f"\n  Claude Code:\n    {Color.cian}claude mcp add cabina-{nombre} -- andromeda cabina mcp {nombre}{Color.fin}")
+    for quien, suyo in (("Claude Code", "claude"), ("Codex", "codex")):
+        print(f"\n  {quien}:\n    {Color.cian}{suyo} mcp add cabina-{nombre} -- andromeda cabina mcp {nombre}{Color.fin}")
     print("\n  " + t("En otros, agrega esto a su configuración:", "In others, add this to their configuration:"))
     ajuste = {"mcpServers": {f"cabina-{nombre}": {"command": "andromeda", "args": ["cabina", "mcp", nombre]}}}
     print("    " + json.dumps(ajuste, indent=2).replace("\n", "\n    ") + "\n")
@@ -383,7 +387,7 @@ SINONIMOS = {"list": "lista", "new": "nueva", "open": "abrir", "view": "ver", "p
              "run": "correr", "commands": "comandos", "memory": "memoria", "answer": "contestar", "notebook": "libreta", "cross": "tachar",
              "takes": "tomas", "take": "toma", "choose": "elegir", "delete-take": "borrar-toma", "sheet": "hoja",
              "request": "encargo", "requests": "encargos", "send": "mandar", "return": "regresar", "discard": "tirar", "delivery": "entrega", "keep": "quedarme",
-             "again": "repetir", "no-good": "no-sirve", "pilot": "piloto"}
+             "again": "repetir", "no-good": "no-sirve", "pilot": "piloto", "exam": "examen"}
 
 
 # ── Los encargos, en tiras de vuelo ──────────────────────────────────────────
@@ -441,8 +445,142 @@ def cmd_piloto(nombre, argumentos):
         encargos.poner_piloto(nombre, "" if argumentos[0] in ("yo", "me", "nadie", "none") else argumentos[0])
         conf = cabinas.existe(nombre)
     suyo = encargos.piloto_de(conf)
-    print(t(f"Cada encargo despierta a {encargos.PILOTOS[suyo][0]}, con tu cuenta. Solo puede usar esta cabina.", f"Each request wakes up {encargos.PILOTOS[suyo][0]}, with your account. It can only use this booth.") if suyo else
+    print(t(f"Cada encargo despierta a {encargos.PILOTOS[suyo].nombre}, con tu cuenta. Solo puede usar esta cabina.", f"Each request wakes up {encargos.PILOTOS[suyo].nombre}, with your account. It can only use this booth.") if suyo else
           t(f"Lo conectas tú: andromeda cabina conectar {nombre}", f"You connect it yourself: andromeda cabina connect {nombre}"))
+
+
+# ── El examen ────────────────────────────────────────────────────────────────
+PALOMA, TACHE = f"{Color.verde}✓{Color.fin}", f"{Color.rojo}✗{Color.fin}"
+
+
+def cmd_examen(argumentos, banderas):
+    from andromeda import examen, pilotos
+    claves, internet, seguro, minutos, resto = [], True, "--json" in banderas, examen.LIMITE / 60, []
+    cola = list(argumentos)
+    while cola:
+        a = cola.pop(0)
+        if a in ("--solo", "--only") and cola:
+            claves += filter(None, cola.pop(0).split(","))
+        elif a in ("--minutos", "--minutes") and cola and cola[0].isdigit() and int(cola[0]):
+            minutos = int(cola.pop(0))
+        elif a in ("--sin-internet", "--no-internet"):
+            internet = False
+        elif a in ("--si", "--sí", "--yes"):
+            seguro = True
+        elif a.startswith("--"):
+            raise Fallo(f"No conozco la opción {a}.", f"Unknown option {a}.")
+        else:
+            resto.append(a)
+    orden = SINONIMOS.get(resto[0], resto[0]) if resto else ""
+    if orden == "borrar":
+        cual = resto[1] if len(resto) > 1 else ""
+        if not cual.isdigit() and cual not in ("todo", "all"):
+            raise Fallo("Dime cuál: andromeda cabina examen borrar 3 (o «todo»)", "Tell me which: andromeda cabina exam delete 3 (or “all”)")
+        cuantos = examen.borrar(int(cual) if cual.isdigit() else None)
+        print(json.dumps({"listo": True, "borrados": cuantos}) if "--json" in banderas else t("Borrado.", "Deleted."))
+    elif orden.isdigit():
+        suyo = next((e for e in examen.lista() if e["numero"] == int(orden)), None)
+        if not suyo:
+            raise Fallo(f"No hay un examen {orden}.", f"There is no exam {orden}.", "no-existe")
+        print(json.dumps(suyo, ensure_ascii=False)) if "--json" in banderas else ensenar_examenes([suyo])
+    elif not orden:
+        if "--json" in banderas:
+            print(json.dumps({"examenes": examen.lista(), "tareas": [{k: getattr(x, k) for k in ("clave", "titulo", "mide", "pide", "internet")} for x in examen.TAREAS], "pilotos": pilotos.lista()}, ensure_ascii=False))
+            return
+        comun.titulo(t("Examen para agentes", "Exam for agents"), t("diez encargos iguales para todos, que se califican solos", "ten requests, the same for everyone, that grade themselves"))
+        if hechos := examen.ultimos():
+            ensenar_examenes(hechos[-3:])
+        else:
+            print()
+            for x in examen.TAREAS:
+                print(f"  {Color.cian}{x.clave:<9}{Color.fin} {x.titulo:<30} {Color.tenue}{x.mide}{Color.fin}")
+        print(f"\n  {Color.tenue}" + t("Hacerlo: ", "Take it: ") + " · ".join(f"andromeda cabina {t('examen', 'exam')} {p['id']}" + ("" if p["hay"] else t(" (no está instalado)", " (not installed)")) for p in pilotos.lista()) + Color.fin)
+        if len(hechos := examen.lista()) > 1:
+            print(f"  {Color.tenue}" + t("Los demás: ", "The others: ") + ", ".join(f"{e['numero']} ({pilotos.PILOTOS[e['piloto']].nombre if e['piloto'] in pilotos.PILOTOS else e['piloto']}, {comun.fecha(e['cuando'], False)})" for e in hechos[-6:]) + Color.fin)
+        print()
+    else:
+        tomar_examen(orden, examen.escoger(claves, internet), minutos * 60, seguro, banderas)
+
+
+def tomar_examen(cual, tareas, limite, seguro, banderas):
+    from andromeda import examen, pilotos
+    nombre = pilotos.PILOTOS[cual].nombre if cual in pilotos.PILOTOS else cual
+    if not seguro and cual in pilotos.PILOTOS and pilotos.buscar(cual) and not comun.preguntar(
+            f"Son {comun.cuantos(len(tareas), 'encargo', 'encargos')} y los hace {nombre} con tu cuenta: gasta lo que gaste ahí. No toca tus archivos. ¿Empiezo?",
+            f"That is {comun.cuantos(len(tareas), 'request', 'requests')}, done by {nombre} with your account: it spends whatever it spends there. It does not touch your files. Shall I start?"):
+        return
+    def paralo(*_):                                                      # desde la torre: que alcance a recoger lo suyo
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        sys.exit(143)
+    signal.signal(signal.SIGTERM, paralo)
+    vivo, ancho = sys.stdout.isatty() and "--json" not in banderas, max(len(x.titulo) for x in tareas)
+    borra = "\r\033[K" if vivo else ""
+
+    def avisa(que, *datos):
+        if "--json" in banderas:
+            return
+        if que == "empieza" and vivo:
+            print(f"  {Color.tenue}…{Color.fin}  {datos[1].titulo:<{ancho}}", end="", flush=True)
+        elif que == "va" and vivo:
+            print(f"{borra}  {Color.tenue}…{Color.fin}  {avisa.tarea.titulo:<{ancho}}  {Color.tenue}{(datos[0]['avance'] or t('despertando', 'waking up'))[:60]}{Color.fin}", end="", flush=True)
+        elif que == "quedo":
+            tarea, x = datos
+            print(f"{borra}  {PALOMA if x['bien'] else TACHE}  {tarea.titulo:<{ancho}}  {encargos.cifras(x['pasos'], x['tropezones'], x['segundos'])}" + (f"  {Color.amarillo}{x['motivo']}{Color.fin}" if x["motivo"] else ""), flush=True)
+        if que == "empieza":
+            avisa.tarea = datos[1]
+    if "--json" not in banderas:
+        comun.titulo(t("Examen para agentes", "Exam for agents"), nombre)
+        print()
+    try:
+        suyo = examen.hacer(cual, tareas, limite, avisa)
+    except KeyboardInterrupt:
+        print(borra + t("  Interrumpido: no se guardó.", "  Interrupted: nothing was saved."))
+        raise
+    except Fallo:
+        print(borra, end="")
+        raise
+    s = examen.suma(suyo)
+    comun.avisar(t(f"{nombre} terminó su examen", f"{nombre} finished its exam"), t(f"{s['bien']} de {s['de']}", f"{s['bien']} of {s['de']}"), "andromeda-torre", t("Cabinas", "Booths"))
+    if "--json" in banderas:
+        print(json.dumps(suyo, ensure_ascii=False))
+        return
+    print(f"\n  {Color.negrita}{t(str(s['bien']) + ' de ' + str(s['de']), str(s['bien']) + ' of ' + str(s['de']))}{Color.fin}  {encargos.cifras(s['pasos'], s['tropezones'], s['segundos'], s['tokens'])}")
+    print(f"  {Color.tenue}{t('Verlo junto a los demás: andromeda cabina examen', 'See it next to the others: andromeda cabina exam')}{Color.fin}\n")
+
+
+def ensenar_examenes(cuales):
+    """Uno, o varios lado a lado: una columna para cada quien."""
+    from andromeda import examen, pilotos
+    titulos = {x.clave: x.titulo for x in examen.TAREAS}
+    claves = [c for c in titulos if any(x["clave"] == c for e in cuales for x in e["tareas"])]
+    sumas, ancho = [examen.suma(e) for e in cuales], max([len(titulos[c]) for c in claves] + [10])
+    columna = 25
+
+    def fila(nombre, celdas, color=""):
+        # Se mide sin los colores, que no ocupan lugar.
+        print(f"  {color}{nombre:<{ancho}}{Color.fin if color else ''}  " + "".join(c + " " * max(1, columna - len(re.sub(r"\033\[[\d;]*m", "", c))) for c in celdas).rstrip())
+    print()
+    fila("", [f"{Color.negrita}{pilotos.PILOTOS[e['piloto']].nombre if e['piloto'] in pilotos.PILOTOS else e['piloto']} {e.get('version', '')}{Color.fin}" for e in cuales])
+    if any(e.get("modelo") for e in cuales):
+        fila("", [e.get("modelo") or "–" for e in cuales], Color.tenue)
+    fila("", [f"{Color.tenue}n.º {e['numero']} · {comun.fecha(e['cuando'], False)}{Color.fin}" if comun.ES else f"{Color.tenue}No. {e['numero']} · {comun.fecha(e['cuando'], False)}{Color.fin}" for e in cuales])
+    print()
+    for c in claves:
+        suyas = [next((x for x in e["tareas"] if x["clave"] == c), None) for e in cuales]
+        fila(titulos[c], [f"{PALOMA if x['bien'] else TACHE} {comun.minutos(x['segundos'])}  {Color.tenue}{comun.cuantos(x['pasos'], t('paso', 'step'), t('pasos', 'steps'))}{Color.fin}" if x else f"{Color.tenue}–{Color.fin}" for x in suyas])
+    print()
+    fila(t("Bien", "Right"), [f"{Color.negrita}{t(str(s['bien']) + ' de ' + str(s['de']), str(s['bien']) + ' of ' + str(s['de']))}{Color.fin}" for s in sumas])
+    fila(t("Tiempo", "Time"), [comun.minutos(s["segundos"]) for s in sumas])
+    fila(t("Pasos", "Steps"), [f"{s['pasos']}" + (t(f" ({s['tropezones']} salieron mal)", f" ({s['tropezones']} went wrong)") if s["tropezones"] else "") for s in sumas])
+    if any(s["tokens"] for s in sumas):
+        fila("Tokens", [f"{s['tokens']:,}" if s["tokens"] else "–" for s in sumas])
+    if any(s["dolares"] for s in sumas):
+        fila(t("A precio de API", "At API prices"), [f"{s['dolares']:.2f} USD" if s["dolares"] else "–" for s in sumas])
+    faltas = [(pilotos.PILOTOS[e["piloto"]].nombre if e["piloto"] in pilotos.PILOTOS else e["piloto"], titulos.get(x["clave"], x["clave"]), x["motivo"]) for e in cuales for x in e["tareas"] if not x["bien"]]
+    if faltas:
+        print()
+        for quien, que, por in faltas:
+            print(f"  {TACHE} {que}{f' ({quien})' if len(cuales) > 1 else ''}: {por}")
 
 
 def main():
@@ -566,13 +704,15 @@ def main():
             if "--json" in banderas:
                 print(json.dumps(tira, ensure_ascii=False))
             elif orden == "entrega":
-                print(f"\n  {Color.negrita}{tira['numero']:02d}{Color.fin}  {tira['texto']}\n\n  {tira['fallo'] or tira['entrega'] or t('No dejó nada escrito.', 'It left nothing in writing.')}\n")
+                print(f"\n  {Color.negrita}{tira['numero']:02d}{Color.fin}  {tira['texto']}\n\n  {tira['fallo'] or tira['entrega'] or t('No dejó nada escrito.', 'It left nothing in writing.')}\n" + (f"  {Color.tenue}{tira['cuenta']}{Color.fin}\n" if tira["cuenta"] else ""))
                 for c in tira["cambios"]:
                     print(f"    {c['que']:<9} {c['carpeta']}/{c['ruta']}")
             else:
                 print(f"  {Color.negrita}{tira['numero']:02d}{Color.fin}  {encargos.titulo(tira, 60)}  {como_va_la_tira(tira) if orden in ('encargo', 'mandar', 'regresar', 'repetir') else t('Listo.', 'Done.')}")
         elif orden == "piloto":
             cmd_piloto(cual(), argumentos[1:])
+        elif orden == "examen":
+            cmd_examen(argumentos, banderas)
         elif orden == "volar":                    # lo llama andromeda-piloto@.service
             encargos.se_cayo(cual()) if argumentos[1:] == ["--fin"] else sys.exit(encargos.volar(cual()))
         elif orden == "mcp":
