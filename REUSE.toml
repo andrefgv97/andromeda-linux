@@ -44,6 +44,8 @@ path = [
     "assets/fotos/*.webp",
     "assets/temas/vistas/*.jpg",
     "system_files/usr/share/plasma/look-and-feel/org.andromeda.*.desktop/contents/previews/*",
+    # La portada de la canción matrioska.
+    "assets/matrioska/pagina/cover.jpg",
 ]
 SPDX-FileCopyrightText = "2026 Andromeda Phantom"
 SPDX-License-Identifier = "CC-BY-NC-4.0"
@@ -80,3 +82,9 @@ path = "build_files/mac/kait2en/modules/**"
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 André Eikmeyer y quienes aparecen en AUTHORS (KaiT2en)"
 SPDX-License-Identifier = "GPL-2.0-only"
+
+# La canción de muestra de la matrioska la toca un programa de la repo (assets/matrioska/cancion/cancion.py): lleva su licencia.
+[[annotations]]
+path = ["assets/matrioska/pagina/muestra/**", "assets/matrioska/cancion/LEEME.txt"]
+SPDX-FileCopyrightText = "2026 Andromeda Linux"
+SPDX-License-Identifier = "GPL-2.0-or-later"
