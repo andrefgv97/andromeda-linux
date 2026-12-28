@@ -53,7 +53,7 @@ ATENTO = 45                      # segundos que se espera una orden de la termin
 CALMA = 300                      # segundos sin moverse para decir que un agente ya no está trabajando
 SE_ASIENTA = 0.6                 # lo más que se espera, en segundos, a que una app atienda una tecla antes de escribirle más
 RARAS = 200                      # cada cuántas letras que no son de un teclado de EE. UU. se le da un respiro. Por cada una que no esté en el de la
-                                 # cabina, KWin le manda a una app de GTK el mapa de teclas dos veces; con muchas en fila, pierde el final
+                                 # cabina, KWin le manda a una app de GTK 4 el mapa de teclas dos veces; con muchas en fila, pierde el final
 BOTONES = {"izquierdo": ei.IZQUIERDO, "derecho": ei.DERECHO, "medio": ei.MEDIO,
            "left": ei.IZQUIERDO, "right": ei.DERECHO, "middle": ei.MEDIO}
 
@@ -539,9 +539,9 @@ class Servicio(dbus.service.Object):
         soltar()
 
     def asentar(self):
-        """Antes de las letras que siguen a una tecla o a un clic. En las apps de Qt las letras entran en cuanto llegan, pero las
-        teclas y los clics hacen fila: con la ventana ocupada, lo que iba después de un Intro quedaba antes del salto de línea.
-        Se espera a que nadie tenga nada que hacer: entonces ya los atendieron."""
+        """Antes de las letras que siguen a una tecla o a un clic. En las apps de Qt y de GTK 3, como Firefox, las letras entran
+        en cuanto llegan, pero las teclas y los clics hacen fila: con la ventana ocupada, lo que iba después de un Intro quedaba
+        antes del salto de línea. Se espera a que nadie tenga nada que hacer: entonces ya los atendieron."""
         if not self.fila:
             return
         self.fila, limite, antes = False, time.monotonic() + SE_ASIENTA, None
