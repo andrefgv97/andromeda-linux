@@ -35,7 +35,9 @@ def ajustes(distribuciones, variantes="", opciones="", modelo="pc104"):
             "SwitchMode=Global\nUse=true\n")
 
 
-DE_LA_CABINA = ajustes("us")
+# El de EE. UU., con los acentos, la ñ y los signos del español en AltGr. Las teclas son las mismas, y así, lo que un agente
+# escribe en una app de GTK no obliga a KWin a cambiar el mapa de teclas en cada letra con acento.
+DE_LA_CABINA = ajustes("us", "altgr-intl")
 # Sin teclas pegajosas. «Latch=false» suelta también las que se hayan quedado fijas.
 SUELTAS = "[Keyboard]\nStickyKeys=false\nStickyKeysLatch=false\n"
 

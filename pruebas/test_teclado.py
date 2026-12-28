@@ -151,7 +151,7 @@ class LoQueUsaLaPersona(unittest.TestCase):
         self.assertEqual(teclado.de_la_persona(), teclado.ajustes("es", "", "caps:escape"))
 
     def test_si_no_ha_escogido_vale_el_del_sistema(self):
-        self.assertEqual(teclado.de_la_persona(), teclado.DE_LA_CABINA, "nadie ha dicho nada")
+        self.assertEqual(teclado.de_la_persona(), teclado.ajustes("us"), "nadie ha dicho nada")
         os.environ["XKB_DEFAULT_LAYOUT"], os.environ["XKB_DEFAULT_VARIANT"] = "es", "cat"
         self.assertEqual(teclado.de_la_persona(), teclado.ajustes("es", "cat"))
         (self.config / "kxkbrc").write_text("[Layout]\nVariantList=nodeadkeys\nLayoutList=\n")
@@ -169,7 +169,7 @@ class LoQueUsaLaPersona(unittest.TestCase):
     def test_no_le_deja_nada_a_la_suerte(self):
         """Lo que la cabina no diga, su KWin lo toma de la sesión de la persona: al agente se le colarían sus opciones."""
         dice = teclado._leer(self.guardar(teclado.DE_LA_CABINA), "Layout")
-        self.assertEqual({k: dice[k] for k in ("LayoutList", "VariantList", "ResetOldOptions", "Options")}, {"LayoutList": "us", "VariantList": "", "ResetOldOptions": "true", "Options": ""})
+        self.assertEqual({k: dice[k] for k in ("LayoutList", "VariantList", "ResetOldOptions", "Options")}, {"LayoutList": "us", "VariantList": "altgr-intl", "ResetOldOptions": "true", "Options": ""})
 
     def guardar(self, texto):
         (self.config / "algo").write_text(texto)

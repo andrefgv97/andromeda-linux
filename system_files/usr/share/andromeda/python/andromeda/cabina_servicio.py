@@ -52,6 +52,8 @@ DNS = "169.254.1.1"              # el servidor de nombres que pasta ofrece dentr
 ATENTO = 45                      # segundos que se espera una orden de la terminal antes de contestar que sigue
 CALMA = 300                      # segundos sin moverse para decir que un agente ya no está trabajando
 SE_ASIENTA = 0.6                 # lo más que se espera, en segundos, a que una app atienda una tecla antes de escribirle más
+RARAS = 200                      # cada cuántas letras que no son de un teclado de EE. UU. se le da un respiro. Por cada una que no esté en el de la
+                                 # cabina, KWin le manda a una app de GTK el mapa de teclas dos veces; con muchas en fila, pierde el final
 BOTONES = {"izquierdo": ei.IZQUIERDO, "derecho": ei.DERECHO, "medio": ei.MEDIO,
            "left": ei.IZQUIERDO, "right": ei.DERECHO, "middle": ei.MEDIO}
 
@@ -276,7 +278,8 @@ class Servicio(dbus.service.Object):
                   "XDG_RUNTIME_DIR": corre, "WAYLAND_DISPLAY": "wayland-0", "XDG_SESSION_TYPE": "wayland", "XDG_CURRENT_DESKTOP": "KDE",
                   "XDG_SESSION_DESKTOP": "KDE", "KDE_FULL_SESSION": "true", "KDE_SESSION_VERSION": "6", "QT_QPA_PLATFORM": "wayland", "GDK_BACKEND": "wayland",
                   "SDL_VIDEODRIVER": "wayland", "MOZ_ENABLE_WAYLAND": "1", "ELECTRON_OZONE_PLATFORM_HINT": "wayland", "QT_QUICK_CONTROLS_STYLE": "org.kde.desktop",
-                  # GTK 4 deja los acentos en manos del método de entrada, y aquí no hay: con «´» y «a» salía «a».
+                  # GTK 4 deja los acentos en manos del método de entrada, y aquí no hay: con «´» y «a» salía «a». Con el suyo,
+                  # además, lo que escribe un agente llega como teclas, y no se adelanta a las que hacen fila.
                   "GTK_IM_MODULE": "simple",
                   "XDG_DATA_DIRS": f"{cabinas.CASA_DENTRO}/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share", "XDG_CONFIG_DIRS": "/etc/xdg", "TERM": "xterm-256color", "KIO_DISABLE_CACHE_CLEANER": "1"}
         propio.update({k: v for k, v in os.environ.items() if k == "LANG" or k.startswith("LC_") or k in ("TZ", "LIBGL_ALWAYS_SOFTWARE")})
@@ -505,11 +508,14 @@ class Servicio(dbus.service.Object):
         return {"listo": True, "x": round(self.x), "y": round(self.y)}
 
     def escribir(self, texto):
-        trozo = ""
+        trozo, raras = "", 0
 
         def soltar():
-            nonlocal trozo
+            nonlocal trozo, raras
             if trozo:
+                raras += sum(letra > "~" for letra in trozo)
+                if raras > RARAS:
+                    self.fila, raras = True, 0
                 self.asentar()
                 with self.tecleando():
                     self.manos.texto(trozo)
