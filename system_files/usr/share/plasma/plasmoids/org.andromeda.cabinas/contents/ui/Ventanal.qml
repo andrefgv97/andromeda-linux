@@ -334,7 +334,8 @@ Item {
         }
     }
 
-    // Las teclas pasan por su número físico: así valen los atajos y cualquier distribución.
+    // Las teclas pasan por su número físico: así valen los atajos. Qué letra es cada una lo decide la cabina, que
+    // mientras tienes el control usa tu distribución (teclado.py).
     // Ctrl + Alt + Esc devuelve el control.
     signal soltar()
     Keys.enabled: grande && mando

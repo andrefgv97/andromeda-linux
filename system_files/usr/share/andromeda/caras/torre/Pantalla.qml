@@ -219,7 +219,8 @@ Item {
     }
     Timer { interval: pantalla.grande ? 1000 : 4000; repeat: true; triggeredOnStart: true; running: pantalla.abierta && pantalla.visible && !pantalla.enVivo; onTriggered: pantalla.pideFoto() }
 
-    // Las teclas pasan por su número físico: así valen los atajos y cualquier distribución.
+    // Las teclas pasan por su número físico: así valen los atajos. Qué letra es cada una lo decide la cabina, que
+    // mientras tienes el control usa tu distribución (teclado.py).
     // Ctrl + Alt + Esc devuelve el control.
     Keys.enabled: grande && mando
     Keys.onPressed: (ev) => {

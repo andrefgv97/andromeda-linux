@@ -7,12 +7,14 @@ y el interior: un espacio aislado con bubblewrap donde corren las apps y la term
 Atiende dos vías: un enchufe de Unix con órdenes en JSON (el comando y los agentes, por
 MCP) y un objeto de D-Bus en la sesión de la persona (la ventana de Cabinas, cuando ella
 toma el control). Mientras la persona tiene el control o hay pausa, el agente espera; y con
-ella al mando tampoco ve la pantalla. Lo que el agente le pide a la persona va en manos.py.
+ella al mando tampoco ve la pantalla. Lo que el agente le pide a la persona va en manos.py,
+y con qué teclado escribe cada quien, en teclado.py.
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
 """
 
+import contextlib
 import glob
 import json
 import math
@@ -33,7 +35,7 @@ import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 
-from . import cabinas, comun, cursores, desvelo, ei, encargos, manos, ocupado, tomas, trabajos, wayland
+from . import cabinas, comun, cursores, desvelo, ei, encargos, manos, ocupado, teclado, tomas, trabajos, wayland
 from .comun import t
 
 BUS_PRIVADO = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
@@ -94,6 +96,9 @@ class Servicio(dbus.service.Object):
         self.esperas = {}                    # número de petición al interior → cola de respuesta
         self.numero = 0
         self.turno = threading.Lock()
+        self.mando = threading.Lock()        # el control lo piden la ventana y la terminal: uno a la vez
+        self.tecleo = threading.RLock()      # quien lo tiene aprieta teclas, o cambia de teclado
+        self.teclado = teclado.Teclado(f"unix:path={self.dir / 'bus-kwin'}", self.dir / "config")
         self.pulsado = set()                 # botones y teclas que la persona tiene apretados
         self.fila = False                    # el agente mandó teclas o clics que la app quizá no ha atendido
         self.ordenes = queue.Queue()
@@ -171,7 +176,7 @@ class Servicio(dbus.service.Object):
             "[Windows]\nPlacement=Maximizing\nFocusPolicy=ClickToFocus\n[Plugins]\nblurEnabled=false\noverviewEnabled=false\n"
             "windowviewEnabled=false\nscreenedgeEnabled=false\nzoomEnabled=false\nshakecursorEnabled=false\n"
             "[ElectricBorders]\nTop=None\nTopLeft=None\n[Effect-overview]\nBorderActivate=9\n[Wayland]\nInputMethod=\n", encoding="utf-8")
-        (config / "kxkbrc").write_text("[Layout]\nLayoutList=us\nUse=true\n", encoding="utf-8")
+        self.teclado.estrenar()
         (config / "kdeglobals").write_text("[KDE]\nAnimationDurationFactor=0\nLookAndFeelPackage=org.andromeda.cosmico.desktop\n", encoding="utf-8")
         ambiente = {k: v for k, v in os.environ.items()
                     if k not in ("WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY", "XAUTHORITY", "NOTIFY_SOCKET", "QT_QPA_PLATFORM")}
@@ -271,6 +276,8 @@ class Servicio(dbus.service.Object):
                   "XDG_RUNTIME_DIR": corre, "WAYLAND_DISPLAY": "wayland-0", "XDG_SESSION_TYPE": "wayland", "XDG_CURRENT_DESKTOP": "KDE",
                   "XDG_SESSION_DESKTOP": "KDE", "KDE_FULL_SESSION": "true", "KDE_SESSION_VERSION": "6", "QT_QPA_PLATFORM": "wayland", "GDK_BACKEND": "wayland",
                   "SDL_VIDEODRIVER": "wayland", "MOZ_ENABLE_WAYLAND": "1", "ELECTRON_OZONE_PLATFORM_HINT": "wayland", "QT_QUICK_CONTROLS_STYLE": "org.kde.desktop",
+                  # GTK 4 deja los acentos en manos del método de entrada, y aquí no hay: con «´» y «a» salía «a».
+                  "GTK_IM_MODULE": "simple",
                   "XDG_DATA_DIRS": f"{cabinas.CASA_DENTRO}/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share", "XDG_CONFIG_DIRS": "/etc/xdg", "TERM": "xterm-256color", "KIO_DISABLE_CACHE_CLEANER": "1"}
         propio.update({k: v for k, v in os.environ.items() if k == "LANG" or k.startswith("LC_") or k in ("TZ", "LIBGL_ALWAYS_SOFTWARE")})
         for clave, valor in propio.items():
@@ -401,15 +408,26 @@ class Servicio(dbus.service.Object):
             self.asomar()
             time.sleep(0.011)
 
+    @contextlib.contextmanager
+    def tecleando(self):
+        """El turno del agente en el teclado. Con la distribución de la persona, su «ctrl+a» podría ser otra cosa: hasta que no
+        esté puesta la de la cabina, no toca una tecla."""
+        with self.tecleo:
+            self.permiso()
+            if self.teclado.prestado and not self.devolver_teclado():
+                raise Interrumpida(t("El teclado de la cabina no contesta. Inténtalo otra vez.", "The booth's keyboard is not answering. Try again."))
+            yield
+
     def con_teclas(self, texto, accion):
         codigos = ei.combinacion(texto) if texto else []
-        for c in codigos:
-            self.manos.tecla(c, True)
-        try:
-            accion()
-        finally:
-            for c in reversed(codigos):
-                self.manos.tecla(c, False)
+        with self.tecleando():
+            for c in codigos:
+                self.manos.tecla(c, True)
+            try:
+                accion()
+            finally:
+                for c in reversed(codigos):
+                    self.manos.tecla(c, False)
 
     def ejecutar(self, p):
         que = p.get("hacer")
@@ -459,12 +477,12 @@ class Servicio(dbus.service.Object):
         elif que == "tecla":
             codigos = ei.combinacion(str(p.get("tecla", "")))
             for _ in range(max(1, min(50, int(p.get("veces") or 1)))):
-                self.permiso()
-                for c in codigos:
-                    self.manos.tecla(c, True)
-                    time.sleep(0.008)
-                for c in reversed(codigos):
-                    self.manos.tecla(c, False)
+                with self.tecleando():
+                    for c in codigos:
+                        self.manos.tecla(c, True)
+                        time.sleep(0.008)
+                    for c in reversed(codigos):
+                        self.manos.tecla(c, False)
                 time.sleep(0.02)
         elif que == "abrir":
             return self.abrir(p.get("programa", ""), p.get("argumentos") or [])
@@ -493,7 +511,8 @@ class Servicio(dbus.service.Object):
             nonlocal trozo
             if trozo:
                 self.asentar()
-                self.manos.texto(trozo)
+                with self.tecleando():
+                    self.manos.texto(trozo)
                 trozo = ""
                 time.sleep(0.012)
         largo = 1 if len(texto) < 160 else 12        # lo corto, letra por letra; lo largo, a trozos
@@ -502,8 +521,9 @@ class Servicio(dbus.service.Object):
             if letra in "\n\t":
                 soltar()
                 codigo = ei.TECLAS["return" if letra == "\n" else "tab"]
-                self.manos.tecla(codigo, True)
-                self.manos.tecla(codigo, False)
+                with self.tecleando():
+                    self.manos.tecla(codigo, True)
+                    self.manos.tecla(codigo, False)
                 self.fila = True
                 time.sleep(0.012)
             elif letra >= " ":
@@ -513,9 +533,9 @@ class Servicio(dbus.service.Object):
         soltar()
 
     def asentar(self):
-        """Antes de las letras que siguen a una tecla o a un clic. En las apps de Qt y de GTK las letras entran en cuanto llegan,
-        pero las teclas y los clics hacen fila: con la ventana ocupada, lo que iba después de un Intro quedaba antes del salto
-        de línea. Se espera a que nadie tenga nada que hacer: entonces ya los atendieron."""
+        """Antes de las letras que siguen a una tecla o a un clic. En las apps de Qt las letras entran en cuanto llegan, pero las
+        teclas y los clics hacen fila: con la ventana ocupada, lo que iba después de un Intro quedaba antes del salto de línea.
+        Se espera a que nadie tenga nada que hacer: entonces ya los atendieron."""
         if not self.fila:
             return
         self.fila, limite, antes = False, time.monotonic() + SE_ASIENTA, None
@@ -892,18 +912,48 @@ class Servicio(dbus.service.Object):
             cabinas.sistema("freeze" if quieto else "thaw", encargos.unidad_piloto(self.nombre))
 
     def poner_control(self, quien):
-        if quien != self.control:
-            self.soltar_todo()
-            self.control = quien
-            if quien == "persona" and self.pausa:
-                self.poner_pausa("")         # congelada no respondería
-            if quien == "persona":
-                self.mano.toman_el_control()
-            else:
-                self.mano.devuelven_el_control()
-            self.cuidar_piloto()
-            self.cambio_la_mano()
-        return {"listo": True, "control": self.control}
+        with self.mando:
+            if quien != self.control:
+                if quien == "persona":
+                    self.control = quien     # desde aquí el agente ya no empieza nada
+                    self.prestar_teclado()
+                    if self.pausa:
+                        self.poner_pausa("")             # congelada no respondería
+                    self.mano.toman_el_control()
+                else:
+                    with self.tecleo:        # una tecla tuya a media mudanza se quedaría apretada
+                        self.soltar_todo()
+                        self.devolver_teclado()
+                        self.control = quien
+                    self.mano.devuelven_el_control()
+                self.cuidar_piloto()
+                self.cambio_la_mano()
+            return {"listo": True, "control": self.control}
+
+    def prestar_teclado(self, de_nuevo=False):
+        """Contigo al mando, la cabina escribe como tu escritorio. «de_nuevo»: a media sesión cambiaste de distribución."""
+        try:
+            suyo = teclado.de_la_persona()
+            with self.tecleo:                # si el agente tenía algo apretado, que lo suelte antes
+                self.teclado.poner(self.manos, suyo, teclado.puesta(), teclado.pegajosas())
+                if not de_nuevo:
+                    teclado.trabar(self.manos, teclado.luces(suyo))
+        except Exception as e:               # noqa: BLE001 — con otras letras, pero el control es tuyo
+            print("sin prestar el teclado:", repr(e), flush=True)
+
+    def devolver_teclado(self):
+        """El de la cabina, y sin Bloq Mayús ni Bloq Num. Dice si quedó."""
+        try:
+            with self.tecleo:
+                teclado.trabar(self.manos, {teclado.MAYUS: False, teclado.NUM: False})
+                self.teclado.poner(self.manos)
+        except Exception as e:               # noqa: BLE001 — se intenta otra vez antes de que el agente escriba (ver tecleando)
+            print("sin devolver el teclado:", repr(e), flush=True)
+        return not self.teclado.prestado
+
+    def cambio_tu_teclado(self, *_):
+        if self.control == "persona":
+            self.prestar_teclado(de_nuevo=True)
 
     # ── El fader: cuánto del equipo le toca ──────────────────────────────────
     def poner_fuerza(self, valor):
@@ -1105,9 +1155,10 @@ class Servicio(dbus.service.Object):
     @dbus.service.method(INTERFAZ, in_signature="ib", out_signature="")
     def Boton(self, numero, abajo):
         codigo = {1: ei.IZQUIERDO, 2: ei.DERECHO, 4: ei.MEDIO}.get(int(numero))    # números de Qt
-        if self.control == "persona" and codigo:
-            self.manos.boton(codigo, bool(abajo))
-            (self.pulsado.add if abajo else self.pulsado.discard)(("boton", codigo))
+        with self.tecleo:
+            if self.control == "persona" and codigo:
+                self.manos.boton(codigo, bool(abajo))
+                (self.pulsado.add if abajo else self.pulsado.discard)(("boton", codigo))
 
     @dbus.service.method(INTERFAZ, in_signature="dd", out_signature="")
     def Rueda(self, horizontal, vertical):
@@ -1116,9 +1167,10 @@ class Servicio(dbus.service.Object):
 
     @dbus.service.method(INTERFAZ, in_signature="ib", out_signature="")
     def Tecla(self, codigo, abajo):
-        if self.control == "persona" and 0 < codigo < 256:
-            self.manos.tecla(int(codigo), bool(abajo))
-            (self.pulsado.add if abajo else self.pulsado.discard)(("tecla", int(codigo)))
+        with self.tecleo:
+            if self.control == "persona" and 0 < codigo < 256:
+                self.manos.tecla(int(codigo), bool(abajo))
+                (self.pulsado.add if abajo else self.pulsado.discard)(("tecla", int(codigo)))
 
     @dbus.service.method(INTERFAZ, in_signature="s", out_signature="")
     def Texto(self, texto):
@@ -1173,6 +1225,8 @@ class Servicio(dbus.service.Object):
             self._nombre_bus = dbus.service.BusName(f"{self.INTERFAZ}.c_{self.nombre.replace('-', '_')}", bus)
             dbus.service.Object.__init__(self, bus, "/org/andromedalinux/Cabina")
             self.aviso = manos.Aviso(bus, self.conf["titulo"], self.toco_el_aviso)
+            for senal in ("layoutChanged", "layoutListChanged"):     # si cambias de distribución con el control en la mano, la cabina te sigue
+                bus.add_signal_receiver(self.cambio_tu_teclado, senal, "org.kde.KeyboardLayouts", path="/Layouts")
             threading.Thread(target=self.obrero, daemon=True).start()
             threading.Thread(target=self.puerta_de_ordenes, args=(self.abrir_enchufe(),), daemon=True).start()
             threading.Thread(target=self.repartidor, daemon=True).start()
