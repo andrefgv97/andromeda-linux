@@ -1074,6 +1074,10 @@ class Servicio(dbus.service.Object):
         return quieto < CALMA or quieto < 6 * CALMA and not self.mano.pide and bool(encargos.en(self.nombre) and encargos.agente(self.nombre))
 
     def soltar_todo(self):
+        if ("tecla", ei.TECLAS["alt"]) in self.pulsado:              # en muchas apps, un Alt que se aprieta y se suelta solo se va al menú
+            for abajo in (True, False):
+                with contextlib.suppress(ei.SinManos):
+                    self.manos.tecla(ei.TECLAS["ctrl"], abajo)
         for clase, codigo in list(self.pulsado):
             try:
                 (self.manos.boton if clase == "boton" else self.manos.tecla)(codigo, False)
@@ -1177,6 +1181,16 @@ class Servicio(dbus.service.Object):
             if self.control == "persona" and 0 < codigo < 256:
                 self.manos.tecla(int(codigo), bool(abajo))
                 (self.pulsado.add if abajo else self.pulsado.discard)(("tecla", int(codigo)))
+
+    @dbus.service.method(INTERFAZ, in_signature="b", out_signature="")
+    def Atento(self, aqui):
+        """Con el control en la mano, te fuiste a otra ventana (Alt + Tab) o regresaste. Al irte, lo que tuvieras apretado se
+        suelta: tu ventana ya no se entera de cuándo lo sueltas tú. Al volver, el teclado se pone como lo traigas."""
+        with self.tecleo:
+            if self.control == "persona" and aqui:
+                self.prestar_teclado()
+            elif self.control == "persona":
+                self.soltar_todo()
 
     @dbus.service.method(INTERFAZ, in_signature="s", out_signature="")
     def Texto(self, texto):

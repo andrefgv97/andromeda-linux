@@ -368,6 +368,23 @@ class AlTomarElControl(ConServicio):
         suelta.join(10)
         self.assertEqual((self.m.apretadas, self.s.pulsado), ([], set()))
 
+    def test_al_irse_a_otra_ventana_nada_se_queda_apretado(self):
+        """Con Alt + Tab, su ventana se entera del Alt que baja, pero no del que sube."""
+        self.s.Atento(False)
+        self.s.Atento(True)
+        self.assertEqual((self.m.diario, self.kwin.veces), ([], 0), "sin el control, no importa")
+        self.s.poner_control("persona")
+        self.s.Boton(dbus.Int32(1), True)
+        self.s.Tecla(dbus.Int32(56), True)
+        self.m.diario.clear()
+        self.s.Atento(False)
+        self.assertEqual((self.m.apretadas, self.s.pulsado), ([], set()))
+        self.assertEqual(self.m.diario[:2], [(29, True), (29, False)], "con un toque de Ctrl, para que ese Alt no abra el menú de la app")
+        self.persona.pedir("setLayout", dbus.UInt32(1))
+        with mock.patch.object(teclado, "luces", lambda _: {teclado.MAYUS: True, teclado.NUM: None}):
+            self.s.Atento(True)
+        self.assertEqual((self.kwin.tiene, self.m.trabadas), (("latam,us", 1), 2), "al volver, como lo traiga")
+
     def test_sin_escritorio_el_control_es_tuyo_igual(self):
         self.kwin.proceso.kill()
         self.kwin.proceso.wait()

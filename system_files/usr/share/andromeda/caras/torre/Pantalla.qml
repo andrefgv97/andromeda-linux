@@ -223,6 +223,11 @@ Item {
     // mientras tienes el control usa tu distribución (teclado.py).
     // Ctrl + Alt + Esc devuelve el control.
     Keys.enabled: grande && mando
+    onActiveFocusChanged: {
+        if (grande && mando) {
+            llamar("Atento", [new DBus.bool(activeFocus)], "(b)");       // al irte con Alt + Tab, el Alt se quedaría apretado allá
+        }
+    }
     Keys.onPressed: (ev) => {
         if (ev.key === Qt.Key_Escape && (ev.modifiers & Qt.ControlModifier) && (ev.modifiers & Qt.AltModifier)) {
             soltar();
