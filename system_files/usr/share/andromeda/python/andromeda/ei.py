@@ -15,12 +15,12 @@ import threading
 import time
 
 PUNTERO, ABSOLUTO, TECLADO, TACTIL, RUEDA, BOTONES, TEXTO = (1 << n for n in range(7))
-CONECTADO, DESCONECTADO, ASIENTO, _SIN_ASIENTO, APARATO, SIN_APARATO, EN_PAUSA, LISTO = range(1, 9)
+CONECTADO, DESCONECTADO, ASIENTO, _SIN_ASIENTO, APARATO, SIN_APARATO, EN_PAUSA, LISTO, MODIFICADORES = range(1, 10)
 
 IZQUIERDO, DERECHO, MEDIO = 0x110, 0x111, 0x112
 
 # Nombres de teclas → código de Linux (el de la posición en un teclado de EE. UU., que es
-# la distribución con la que arranca cada cabina; el texto va por otra vía y no depende de ella).
+# el de la cabina mientras trabaja un agente, ver teclado.py; el texto va por otra vía y no depende de él).
 TECLAS = {
     "esc": 1, "escape": 1, "1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 7, "7": 8, "8": 9, "9": 10, "0": 11,
     "-": 12, "minus": 12, "=": 13, "equal": 13, "+": 13, "plus": 13, "backspace": 14, "retroceso": 14, "tab": 15,
@@ -54,7 +54,8 @@ def _cargar():
             ("ei_device_pointer_motion_absolute", None, [p, d, d]), ("ei_device_button_button", None, [p, u32, b]),
             ("ei_device_scroll_discrete", None, [p, ctypes.c_int32, ctypes.c_int32]),
             ("ei_device_scroll_delta", None, [p, d, d]),
-            ("ei_device_keyboard_key", None, [p, u32, b]), ("ei_device_text_utf8", None, [p, ctypes.c_char_p])):
+            ("ei_device_keyboard_key", None, [p, u32, b]), ("ei_device_text_utf8", None, [p, ctypes.c_char_p]),
+            ("ei_event_keyboard_get_xkb_mods_locked", u32, [p])):
         funcion = getattr(lib, nombre)
         funcion.restype, funcion.argtypes = devuelve, recibe
     return lib
@@ -69,6 +70,8 @@ class Manos:
         self._aparatos = {}                  # capacidad → aparato en uso
         self._secuencia = 0
         self._viva = True
+        self.teclados = 0                    # cuántos ha dado KWin: al cambiar de distribución, quita uno y da otro
+        self.trabadas = 0                    # Bloq Mayús, Bloq Num… en el teclado de la cabina
         self._ei = self._lib.ei_new_sender(None)
         self._lib.ei_configure_name(self._ei, nombre.encode())
         if self._lib.ei_setup_backend_fd(self._ei, fd) != 0:
@@ -103,9 +106,12 @@ class Manos:
                         if lib.ei_device_has_capability(aparato, capacidad) and (
                                 capacidad not in self._aparatos or lib.ei_device_has_capability(aparato, ABSOLUTO)):
                             self._aparatos[capacidad] = aparato
+                    self.teclados += lib.ei_device_has_capability(aparato, TECLADO)
                 elif tipo in (EN_PAUSA, SIN_APARATO):
                     aparato = lib.ei_event_get_device(evento)
                     self._aparatos = {c: a for c, a in self._aparatos.items() if a != aparato}
+                elif tipo == MODIFICADORES:
+                    self.trabadas = lib.ei_event_keyboard_get_xkb_mods_locked(evento)
                 lib.ei_event_unref(evento)
 
     @property
@@ -116,12 +122,25 @@ class Manos:
     def escribe_texto(self):
         return TEXTO in self._aparatos
 
-    def _con(self, capacidad):
+    def _hasta(self, condicion, segundos):
+        """Atiende al compositor hasta que se cumpla. Dice si se cumplió."""
+        limite = time.monotonic() + segundos
         self.atender()
-        aparato = self._aparatos.get(capacidad)
-        if not self._viva or aparato is None:
+        while self._viva and not condicion() and time.monotonic() < limite:
+            select.select([self._lib.ei_get_fd(self._ei)], [], [], 0.02)
+            self.atender()
+        return self._viva and bool(condicion())
+
+    def esperar_teclado(self, antes, segundos=2.0):
+        """Después de cambiar la distribución: ¿ya llegó el teclado nuevo? «antes» es cuántos iban."""
+        with self._candado:
+            return self._hasta(lambda: self.teclados > antes and TECLADO in self._aparatos, segundos)
+
+    def _con(self, capacidad):
+        # Entre que KWin quita un teclado y da el otro pasan unas milésimas.
+        if not self._hasta(lambda: capacidad in self._aparatos, 0.5):
             raise SinManos("la cabina dejó de aceptar el ratón o el teclado")
-        return aparato
+        return self._aparatos[capacidad]
 
     def _cuadro(self, aparato):
         self._lib.ei_device_frame(aparato, self._lib.ei_now(self._ei))

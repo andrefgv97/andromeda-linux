@@ -1144,6 +1144,31 @@ sleep 3
 kill "${ocupan[@]}"
 wait "${ocupan[@]}" 2>/dev/null
 dato letras "$(como timeout 30 andromeda-cabina correr verso 'paste -sd "|" ~/letras.txt' 2>&1)"
+# Con el control en la mano, la cabina escribe con el teclado de la persona: teclas de verdad, de la torre a la app.
+# Al soltarlo, el agente vuelve al suyo: en el de la persona, su «mayús+;» sería una Ñ.
+de_quien() { como andromeda-cabina lista --json 2>/dev/null | jq -r '.cabinas[] | select(.nombre == "verso") | .estado.control'; }
+# shellcheck disable=SC2329  # la llama espera
+la_tiene() { [[ "$(de_quien)" == "$1" ]]; }
+como kwriteconfig6 --notify --file kxkbrc --group Layout --key LayoutList latam
+di pulsa num_lock
+a_verso '{"hacer": "tecla", "tecla": "ctrl+end"}'
+sleep 2
+luz="$(cat /sys/class/leds/*::numlock/brightness 2>/dev/null | paste -sd,)"
+di clic 1094 965                          # «Tomar el control»
+espera 15 la_tiene persona
+al_mando="$(de_quien)"
+di pulsa semicolon alt_r+q bracket_left a shift+bracket_left u equal shift+equal shift+minus kp_1 kp_2 kp_3 shift+semicolon
+foto 8u6-torre-teclado 9
+di pulsa ctrl+s ctrl+alt+esc
+espera 15 la_tiene agente
+a_verso '{"hacer": "tecla", "tecla": "shift+;"}'
+a_verso '{"hacer": "escribir", "texto": "ñandú"}'
+a_verso '{"hacer": "tecla", "tecla": "ctrl+s"}'
+sleep 3
+dato teclado "$(como timeout 30 andromeda-cabina correr verso 'tail -n 1 ~/letras.txt' 2>&1) · ${al_mando} $(de_quien) · luz=${luz}"
+dato teclado_dice "de fábrica=$(como systemctl --user show-environment | sed -n 's/^XKB_DEFAULT_LAYOUT=//p') · $(como journalctl --user --no-pager -o cat -u 'andromeda-cabina@verso.service' 2>/dev/null | grep teclado | tail -n 3 | tr '\n' ' ')"
+di pulsa num_lock
+como kwriteconfig6 --notify --file kxkbrc --group Layout --key LayoutList --delete ""
 como andromeda-cubo salir >/dev/null 2>&1
 pkill -u "${quien}" -f '^/usr/libexec/andromeda-cara'
 for cual in verso portada; do

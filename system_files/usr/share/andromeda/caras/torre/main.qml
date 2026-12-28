@@ -55,8 +55,8 @@ Window {
     readonly property var esperan: vista.tiras.filter((e) => e.estado === "espera")
     readonly property var llegaron: vista.tiras.filter((e) => e.estado === "llego").sort((x, y) => y.llego - x.llego)
     readonly property var destino: cabinas.filter((c) => !tiraDe[c.nombre] && !c.examen).sort((x, y) => (y === grande) - (x === grande))[0] || null      // la grande, si está libre
-    readonly property bool hayAbiertas: cabinas.some((c) => c.estado && c.estado.lista)
-    readonly property bool alto: hayAbiertas && cabinas.every((c) => !c.estado || !c.estado.lista || c.estado.pausa === "persona" || c.estado.control === "persona")
+    readonly property bool alto: cabinas.some((c) => c.estado && c.estado.pausa === "persona")
+        && cabinas.every((c) => !c.estado || !c.estado.lista || c.estado.pausa === "persona" || c.estado.control === "persona")
 
     visible: true
     visibility: Window.FullScreen

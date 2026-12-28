@@ -348,6 +348,22 @@ class LasLetras(ConServicio):
         self.s.quehacer = nunca
         self.assertLess(self.escribe("a\nb")[1], 0.25, "sin cómo medir, se espera un rato fijo")
 
+    def test_a_un_texto_de_puras_letras_raras_se_le_da_un_respiro(self):
+        """KWin le manda a la app el mapa de teclas dos veces por cada una: con quinientas en fila, se perdía el final."""
+        respiros, asentar = [], self.s.asentar
+
+        def cuenta():
+            respiros.append(self.s.fila)
+            asentar()
+        self.s.asentar = cuenta
+        texto = "Ελλάδα " * 200
+        self.assertEqual(self.escribe(texto)[0], texto)
+        self.assertEqual(sum(respiros), len(texto.replace(" ", "")) // (cabina_servicio.RARAS + 1))
+        respiros.clear()
+        self.quedo.clear()
+        self.escribe("¿Cuántas canciones más, señor? " * 10)
+        self.assertEqual(sum(respiros), 0, "al español no le hace falta")
+
     def test_una_app_que_no_para_no_lo_atora(self):
         self.s.quehacer = lambda: int(time.monotonic() * 1e6)
         self.assertLess(self.escribe("a\nb")[1], 1.5 * cabina_servicio.SE_ASIENTA)

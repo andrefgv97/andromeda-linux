@@ -334,10 +334,16 @@ Item {
         }
     }
 
-    // Las teclas pasan por su número físico: así valen los atajos y cualquier distribución.
+    // Las teclas pasan por su número físico: así valen los atajos. Qué letra es cada una lo decide la cabina, que
+    // mientras tienes el control usa tu distribución (teclado.py).
     // Ctrl + Alt + Esc devuelve el control.
     signal soltar()
     Keys.enabled: grande && mando
+    onActiveFocusChanged: {
+        if (grande && mando) {
+            llamar("Atento", [new DBus.bool(activeFocus)], "(b)");       // al irte con Alt + Tab, el Alt se quedaría apretado allá
+        }
+    }
     Keys.onPressed: (ev) => {
         if (ev.key === Qt.Key_Escape && (ev.modifiers & Qt.ControlModifier) && (ev.modifiers & Qt.AltModifier)) {
             soltar();

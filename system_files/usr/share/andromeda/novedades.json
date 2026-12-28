@@ -1,4 +1,5 @@
 [
+ {"id": "teclado", "es": "Al tomar el control de una cabina escribes con tu teclado: la ñ, la @ y los acentos salen como en tu escritorio", "en": "Take control of a booth and you type with your own keyboard: ñ, @ and accents come out just like on your desktop"},
  {"id": "examen", "es": "Codex también puede ser piloto de una cabina, y un examen de diez encargos te dice cuál de tus agentes trabaja mejor aquí", "en": "Codex can pilot a booth too, and an exam with ten requests tells you which of your agents works best on this computer"},
  {"id": "mano", "es": "Tus agentes levantan la mano: preguntan en un cartón pegado al vidrio o en un aviso, y ahí mismo les contestas", "en": "Your agents raise their hand: they ask on a cardboard sign on the glass or in a notification, and you answer right there"},
  {"id": "teletipo", "es": "Tus agentes ya tienen terminal: ves sus órdenes salir en papel continuo, e instalan lo que les falte sin tocar tu sistema", "en": "Your agents now have a terminal: watch their commands print on fanfold paper, and they install what they lack in their booth"},
