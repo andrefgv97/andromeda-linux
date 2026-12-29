@@ -1,20 +1,20 @@
-# Una medición de una sola vez: cuánta memoria usa Andromeda en reposo y quién la usa.
+# Una medición de una sola vez: en qué se va el tiempo al arrancar, al entrar y al abrir cada ventana.
 # Corre solo en esta rama temporal, no publica nada y no va a main.
-name: Medir memoria
+name: Medir tiempos
 
 on:
   push:
     branches:
-      - temporal/medir-memoria
+      - temporal/medir-tiempos
 
 permissions: {}
 
 concurrency:
-  group: medir-memoria
+  group: medir-tiempos
   cancel-in-progress: true
 
 env:
-  ANDROMEDA: ghcr.io/andrefgv97/andromeda@sha256:443c096bd2061c18b32df787b16a734b9d13386428198a8689eabbaeedea87d9 # 45.20261228
+  ANDROMEDA: ghcr.io/andrefgv97/andromeda@sha256:8a791ff9f586583c4081b9396875700635930824da958c6b9eef4ba63f9a90b9 # 45.20261229
   BAZZITE: ghcr.io/ublue-os/bazzite@sha256:be42c89009e806158c96b377d6d21169c10e8a18fcda2df491ce805ecafc4418 # la base de esa
   KINOITE: quay.io/fedora-ostree-desktops/kinoite:45
 
@@ -29,13 +29,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - nombre: fondos
+          - nombre: arranque
             imagen: ANDROMEDA
-            casos: encendido fondos
-          - nombre: fondos-grafica
+            casos: arranque-1 arranque-2 arranque-3
+          - nombre: ventanas
             imagen: ANDROMEDA
-            casos: encendido fondos
-            grafica: si
+            casos: ventanas
+          - nombre: arranque-bazzite
+            imagen: BAZZITE
+            casos: arranque-1 arranque-2
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -58,7 +60,7 @@ jobs:
           # La máquina virtual tiene 32 GB, como la Beelink; no los usa todos.
           sudo sysctl -q vm.overcommit_memory=1
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf btrfs-progs gcc python3-pil
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf btrfs-progs gcc python3-pil python3-numpy
           if [[ "${{ matrix.grafica }}" == si ]]; then
             sudo apt-get install -y -q --no-install-recommends qemu-system-gui qemu-system-modules-opengl xvfb xauth imagemagick libgl1-mesa-dri libegl1 libgles2
           fi
@@ -70,7 +72,7 @@ jobs:
           CON_GRAFICA: ${{ matrix.grafica }}
         run: |
           set -euo pipefail
-          orden=(python3 -u medir/memoria.py "${IMAGEN}" "${BASE}/t" ${{ matrix.casos }})
+          orden=(python3 -u medir/tiempos.py "${IMAGEN}" "${BASE}/t" ${{ matrix.casos }})
           if [[ -n "${CON_GRAFICA}" ]]; then
             sudo CON_GRAFICA=1 xvfb-run -a -s "-screen 0 4096x2304x24 +extension GLX" "${orden[@]}"
           else

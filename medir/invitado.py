@@ -749,7 +749,8 @@ def principal():
     corre("systemctl", "poweroff")
 
 
-if sys.argv[1:] == ["antes"]:
-    antes()
-else:
-    principal()
+if __name__ == "__main__":
+    if sys.argv[1:] == ["antes"]:
+        antes()
+    else:
+        principal()

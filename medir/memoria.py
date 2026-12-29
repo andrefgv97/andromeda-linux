@@ -27,6 +27,7 @@ SIN_ESPERAR = "int fsync(int a){return 0;} int fdatasync(int a){return 0;} int s
 # Como la Beelink SER9 MAX: 8 núcleos, 16 hilos y 32 GB.
 BEELINK = {"hilos": 16, "ram": 32768, "pantalla": (1920, 1080)}
 MIDE = ["mide@120", "mide@300"]
+EXTRA = []                                                   # más argumentos para QEMU
 UNA_GRAFICA = ["cardwired.service"]                          # solo sirve con dos gráficas
 A_PEDIDO = ["input-remapper.service", "ds-inhibit.service"]  # solo sirven con lo suyo puesto
 CASOS = {
@@ -177,6 +178,7 @@ class Maquina:
                  "-netdev", "user,id=red", "-device", "virtio-net-pci,netdev=red", "-rtc", "base=utc",
                  "-serial", f"file:{self.serie}", "-qmp", f"unix:{enchufe},server=on,wait=off",
                  "-smbios", f"type=11,value=io.systemd.credential.binary:medir.caso={credencial}"]
+        orden += [x.replace("{carpeta}", str(carpeta)) for x in EXTRA]
         self.registro = (carpeta / "qemu.log").open("wb")
         self.proceso = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=self.registro, stderr=subprocess.STDOUT, env={**os.environ, "TMPDIR": str(carpeta)})
         for _ in range(200):
