@@ -288,6 +288,11 @@ def antes():
     if "sin-cubo" in cambios:
         archivo = casa / ".config/kwinrc"
         corre("kwriteconfig6", "--file", archivo, "--group", "Plugins", "--key", "andromeda_cuboEnabled", "false", env={"HOME": "/root", "PATH": "/usr/bin"})
+    if "teclado" in cambios:
+        corre("kwriteconfig6", "--file", casa / ".config/kwinrc", "--group", "Wayland", "--key", "InputMethod", "", env={"HOME": "/root", "PATH": "/usr/bin"})
+    if "recortes" in cambios:
+        prepara_prototipos()
+        montados((*HOJAS, "org.andromeda.cosmos"), True)
     for unidad in caso().get("sin", []):
         destino = Path("/etc/systemd/system", unidad)
         if not destino.is_symlink():
@@ -416,7 +421,7 @@ def servicios():
 
 # ── Abrir y cerrar lo nuestro: qué se queda ──────────────────────────────────
 def suya(nombre="plasmashell"):
-    pid = pid_de(nombre, pwd.getpwnam(QUIEN).pw_uid)
+    pid = pid_de(nombre, None if nombre == "kwin_wayland" else pwd.getpwnam(QUIEN).pw_uid)
     try:
         s = campos(Path(f"/proc/{pid}/smaps_rollup").read_text())
         return s.get("Pss_Anon", 0) + s.get("Pss_Shmem", 0)
@@ -470,6 +475,8 @@ def abrir():
     abre_y_cierra("ambiente encendido", lambda: en_sesion("andromeda", "ambiente", "on"), lambda: en_sesion("andromeda", "ambiente", "off"), 20, (20, 60))
     abre_y_cierra("música encendida", lambda: en_sesion("andromeda", "musica", "on"), lambda: en_sesion("andromeda", "musica", "off"), 20, (20, 60))
     di("corriendo", sistema=corriendo(False), persona=corriendo(True))
+    time.sleep(90)
+    foto("al final")
 
 
 # ── Cada tema ────────────────────────────────────────────────────────────────
@@ -628,9 +635,11 @@ def kvantum():
         if cual:
             kv.write_text(f"[General]\ntheme={cual}\n")
         corre("chown", "-R", f"{QUIEN}:{QUIEN}", casa)
-        como("systemd-run", "--user", "--quiet", "--collect", "--unit=prueba-estilo", "/usr/bin/kdialog", "-style", estilo, "--msgbox", "hola")
+        r = como("systemd-run", "--user", "--quiet", "--collect", "--unit=prueba-estilo", "/usr/bin/kdialog", "-style", estilo, "--msgbox", "hola")
         time.sleep(6)
         pid = pid_de("kdialog", pwd.getpwnam(QUIEN).pw_uid)
+        if not pid:
+            di("tropiezo", paso=f"kvantum {etiqueta}", dice=(r.stdout + r.stderr)[-300:] + " | " + corre("journalctl", "-b", "--no-pager", "-o", "cat", "-n", "15", "_SYSTEMD_USER_UNIT=prueba-estilo.service").stdout[-700:])
         try:
             s = campos(Path(f"/proc/{pid}/smaps_rollup").read_text())
         except OSError:
@@ -668,7 +677,17 @@ def asentar():
     time.sleep(20)
 
 
-PASOS = {"plasma": experimento_plasma, "servicios": servicios, "abrir": abrir, "temas": temas, "prototipos": prototipos, "kvantum": kvantum}
+def beelink():
+    """El medidor que se le da a la persona, corrido aquí para ver que sirve."""
+    r = corre("/usr/bin/python3", "-I", AQUI / "memoria-beelink.py", cwd=AQUI, espera=120)
+    di("beelink", codigo=r.returncode, dice=r.stdout, queja=r.stderr[-1500:])
+
+
+def quejas():
+    di("quejas", etiqueta=caso()["nombre"], dice=corre("journalctl", "-b", "--no-pager", "-o", "cat", "_COMM=plasmashell", "--grep=andromeda|Loader|Cannot|TypeError|ReferenceError").stdout[-6000:])
+
+
+PASOS = {"beelink": beelink, "quejas": quejas, "plasma": experimento_plasma, "servicios": servicios, "abrir": abrir, "temas": temas, "prototipos": prototipos, "kvantum": kvantum}
 
 
 def principal():

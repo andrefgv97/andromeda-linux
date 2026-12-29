@@ -29,29 +29,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - nombre: quitar
-            imagen: ANDROMEDA
-            casos: servicios contrasena
-          - nombre: quitar-grafica
-            imagen: ANDROMEDA
-            casos: servicios
-            grafica: si
-          - nombre: abrir
+          - nombre: abrir-grafica
             imagen: ANDROMEDA
             casos: abrir
-          - nombre: ideas
-            imagen: ANDROMEDA
-            casos: prototipos
-          - nombre: ideas-grafica
-            imagen: ANDROMEDA
-            casos: prototipos
             grafica: si
-          - nombre: temas
+          - nombre: abrir-asi-grafica
             imagen: ANDROMEDA
-            casos: temas
-          - nombre: temas-grafica
+            casos: abrir-asi
+            grafica: si
+          - nombre: abrir-asi
             imagen: ANDROMEDA
-            casos: temas-vivos
+            casos: abrir-asi
+          - nombre: asi
+            imagen: ANDROMEDA
+            casos: asi-a asi-b estilo
+          - nombre: asi-grafica
+            imagen: ANDROMEDA
+            casos: asi-a asi-b 4k 4k-asi
             grafica: si
     steps:
       - name: Checkout
@@ -89,7 +83,7 @@ jobs:
           set -euo pipefail
           orden=(python3 -u medir/memoria.py "${IMAGEN}" "${BASE}/t" ${{ matrix.casos }})
           if [[ -n "${CON_GRAFICA}" ]]; then
-            sudo CON_GRAFICA=1 xvfb-run -a -s "-screen 0 1920x1080x24 +extension GLX" "${orden[@]}"
+            sudo CON_GRAFICA=1 xvfb-run -a -s "-screen 0 4096x2304x24 +extension GLX" "${orden[@]}"
           else
             sudo "${orden[@]}"
           fi

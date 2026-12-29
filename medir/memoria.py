@@ -27,6 +27,8 @@ SIN_ESPERAR = "int fsync(int a){return 0;} int fdatasync(int a){return 0;} int s
 # Como la Beelink SER9 MAX: 8 núcleos, 16 hilos y 32 GB.
 BEELINK = {"hilos": 16, "ram": 32768, "pantalla": (1920, 1080)}
 MIDE = ["mide@120", "mide@300"]
+UNA_GRAFICA = ["cardwired.service"]                          # solo sirve con dos gráficas
+A_PEDIDO = ["input-remapper.service", "ds-inhibit.service"]  # solo sirven con lo suyo puesto
 CASOS = {
     "asentar": {"antes": [], "durante": ["asentar"]},
     "fabrica": {"antes": [], "durante": ["mide@120", "mide@300", "mide@600"]},
@@ -44,6 +46,12 @@ CASOS = {
     "temas-vivos": {"antes": ["sin-steam"], "durante": ["mide@240", "temas"], "mueve": True},
     "contrasena": {"antes": ["sin-steam", "contrasena"], "durante": MIDE},
     "4k": {"antes": ["sin-steam"], "durante": MIDE, "pantalla": (3840, 2160)},
+    # Así quedaría: a) lo que no se nota; b) además, lo que él tiene que aprobar.
+    "asi-a": {"antes": ["sin-steam", "recortes"], "sin": UNA_GRAFICA, "durante": ["mide@120", "mide@300", "quejas"]},
+    "asi-b": {"antes": ["sin-steam", "recortes", "teclado"], "sin": UNA_GRAFICA + A_PEDIDO, "durante": ["mide@120", "mide@300", "mide@600", "quejas"]},
+    "4k-asi": {"antes": ["sin-steam", "recortes", "teclado"], "sin": UNA_GRAFICA + A_PEDIDO, "durante": MIDE, "pantalla": (3840, 2160)},
+    "abrir-asi": {"antes": ["sin-steam", "recortes", "teclado"], "sin": UNA_GRAFICA + A_PEDIDO, "durante": ["mide@240", "abrir", "quejas"]},
+    "estilo": {"antes": ["sin-steam"], "durante": ["mide@240", "beelink", "kvantum"]},
     "chica": {"antes": ["sin-steam"], "durante": MIDE, "hilos": 4, "ram": 8192},
 }
 
@@ -138,7 +146,8 @@ def preparar(disco):
             (unidades / unidad).unlink(missing_ok=True)
             (unidades / unidad).symlink_to("/dev/null")
             etiquetar(unidades / unidad, "systemd_unit_file_t")
-        escribir(var / "lib/medir/invitado.py", (AQUI / "invitado.py").read_text(), "bin_t", 0o755)
+        for nombre in ("invitado.py", "memoria-beelink.py"):
+            escribir(var / "lib/medir" / nombre, (AQUI / nombre).read_text(), "bin_t", 0o755)
         etiquetar(var / "lib/medir", "var_lib_t")
 
 
