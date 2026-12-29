@@ -268,7 +268,7 @@ def main():
             comun.salir(f"{texto} ({e['detalle']})", f"{texto} ({e['detalle']})")
         elif "--aviso" in banderas:
             # Con el modo encendido los avisos callan, así que solo se anuncia al apagarlo;
-            # al encenderlo se ve en la luz de la barra.
+            # al encenderlo se ve en la perilla de la barra.
             if not e["activo"]:
                 comun.avisar(t("Modo Estudio apagado", "Studio Mode off"), t("Todo volvió a como estaba.", "Everything is back as it was."), "andromeda-estudio")
         elif e["activo"]:

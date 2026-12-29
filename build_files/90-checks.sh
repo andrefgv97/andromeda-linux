@@ -517,7 +517,8 @@ while read -r imagen; do
 done < <(grep -hoE '(imagen\("|images/)[a-z-]+[a-z](\.(png|webp))?"' "${ROOT}${tablero}"/contents/ui/*.qml | sed -E 's/^(imagen\("|images\/)//; s/"$//; /\./!s/$/.png/' | grep -vE -- '-\.png$' | sort -u
     printf 'foco-%s.png\ncaratula-%s.png\ncuero-%s.webp\n' {normal,eco,ia,juegos,estudio}{,,}
     printf 'barra-luz-%s.png\n' eco ia juegos estudio
-    printf 'camino-%s\n' {normal,eco,ia,estudio}.webp juegos.png)
+    printf 'camino-%s\n' {normal,eco,ia,estudio}.webp juegos.png
+    echo vista.jpg)
 [[ -s "${ROOT}${tablero}/contents/sounds/clac.oga" ]]
 [[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-modos.svg" ]]
 grep -q '^Exec=/usr/libexec/andromeda-ventana modos' "${ROOT}/usr/share/applications/andromeda-modos.desktop"

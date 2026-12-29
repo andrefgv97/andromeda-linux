@@ -11,7 +11,8 @@ textos los pone QML, porque cambian con el idioma.
 
     python3 assets/modos/generar.py [pieza…]          requiere numpy, scipy, opencv, pillow, imagequant y rsvg-convert
 
-El emblema de la guantera se dibuja con Yellowtail (Astigmatic, Apache 2.0).
+El emblema de la guantera se dibuja con Yellowtail (Astigmatic, Apache 2.0). La miniatura que enseña Despegue (vista.jpg)
+no sale de aquí: es una foto del tablero encendido.
 """
 
 import math

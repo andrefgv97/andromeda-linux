@@ -5,8 +5,9 @@
 # ya tenían el tema (1: sonando ahora, metrónomo y medidores del sistema; 2: afinador,
 # grabadora de ideas y cielo de esta noche; 3: la luz del Modo Estudio, en la barra después
 # de la bandeja; 4: el botón «Actualizar ahora», a su lado; 5: el Cubo, después del menú de
-# Andromeda; 6: el ambiente y la música, después de la bandeja). Un widget que la persona
-# quitó no vuelve con la versión siguiente.
+# Andromeda; 6: el ambiente y la música, después de la bandeja; 7: la perilla de los Modos, en
+# el lugar de la luz del Modo Estudio). Un widget que la persona quitó no vuelve con la versión
+# siguiente.
 # Y los fondos de antes de que hubiera galería (1) pasan a ser los mismos, ya en ella.
 # Se vuelve a aplicar con: andromeda tema aplicar   (que llama a este guion con --forzar)
 set -uo pipefail
