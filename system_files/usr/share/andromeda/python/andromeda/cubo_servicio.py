@@ -39,6 +39,7 @@ from gi.repository import GLib
 from . import cerrojos, comun, consola, cubo, cubos, estudio, hojas, juegos, mando, mudanza, prestado, propias, torre, ventanas
 
 PACIENCIA = 25                            # segundos sin caras ni preguntas para irse a dormir
+MIRADAS, ENTRE_MIRADAS = 54, 150          # cuántas veces se ve si el Cubo ya se abrió, y cada cuántos milésimos: ocho segundos
 CADA = 60                                 # segundos entre un apunte y otro de lo que hay abierto en un escritorio propio
 PERFILES = {"ahorro": "power-saver", "toda": "performance"}
 PAPEL = f"{cubo.NOMBRE_BUS}.Papel"
@@ -446,17 +447,28 @@ class Servicio(dbus.service.Object):
 
     @dbus.service.method(CUBOS, in_signature="s", out_signature="s", async_callbacks=("listo", "fallo"))
     def Girar(self, cara, listo, fallo):
-        """Abre el Cubo encima de todo y le dice a la cara dónde dejar su retrato. Sin quien lo dibuje: {"gira": false}."""
+        """Abre el Cubo encima de todo y le dice a la cara dónde dejar su retrato. Si no se abrió, {"gira": false}: la cara sale sola al escritorio y nadie se queda adentro."""
         self.despierto()
 
         def no(*_):
             listo(json.dumps({"gira": False, "retrato": ""}))
 
+        def se_abrio(faltan):
+            """KWin contesta que sí aunque no enseñe nada (con otro efecto encima, por ejemplo): se ve si de verdad está."""
+            def activos(cuales):
+                if cubos.EFECTO in cuales:
+                    listo(json.dumps({"gira": True, "retrato": cubos.donde_retratar(str(cara))}))
+                elif faltan:
+                    GLib.timeout_add(ENTRE_MIRADAS, lambda: se_abrio(faltan - 1) and False)
+                else:
+                    no()
+            self.sesion.call_async("org.kde.KWin", "/Effects", "org.freedesktop.DBus.Properties", "Get", "ss", ("org.kde.kwin.Effects", "activeEffects"), activos, no, timeout=3)
+
         def esta(cargado):
             if not cargado:
                 return no()
             self.sesion.call_async("org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component", "invokeShortcut", "s", (cubos.ATAJO,),
-                                   lambda *_: listo(json.dumps({"gira": True, "retrato": cubos.donde_retratar(str(cara))})), no, timeout=3)
+                                   lambda *_: se_abrio(MIRADAS), no, timeout=3)
         self.sesion.call_async("org.kde.KWin", "/Effects", "org.kde.kwin.Effects", "isEffectLoaded", "s", (cubos.EFECTO,), esta, no, timeout=3)
 
     # ── Las hojas de Papel ───────────────────────────────────────────────────

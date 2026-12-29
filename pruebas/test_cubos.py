@@ -22,8 +22,14 @@ from gi.repository import GLib
 DBusGMainLoop(set_as_default=True)
 bus = dbus.SessionBus()
 class Efectos(dbus.service.Object):
+    tarda = int(sys.argv[2])                     # cuántas veces hay que preguntar antes de que se vea; -1, nunca
     @dbus.service.method("org.kde.kwin.Effects", in_signature="s", out_signature="b")
     def isEffectLoaded(self, cual): return cual == sys.argv[1]
+    @dbus.service.method("org.freedesktop.DBus.Properties", in_signature="ss", out_signature="v")
+    def Get(self, interfaz, cual):
+        assert (interfaz, cual) == ("org.kde.kwin.Effects", "activeEffects")
+        self.tarda -= 1
+        return dbus.Array([sys.argv[1]] if self.tarda == -1 else [], signature="s")
 class Atajos(dbus.service.Object):
     @dbus.service.method("org.kde.kglobalaccel.Component", in_signature="s", out_signature="")
     def invokeShortcut(self, cual): print("atajo", cual, flush=True)
@@ -120,10 +126,10 @@ class Girar(Escritorio):
         espera(lambda: bus.name_has_owner(cubo.NOMBRE_BUS))
         self.cubos = dbus.Interface(self.llamar(cubo.NOMBRE_BUS, cubo.OBJETO)[1], cubo.NOMBRE_BUS + ".Cubos")
 
-    def kwin(self, cargado):
+    def kwin(self, cargado, tarda=0):
         salida = open(self.fingido / "kwin", "w")
         self.addCleanup(salida.close)
-        programa = subprocess.Popen([sys.executable, "-B", "-c", KWIN, cargado], stdout=salida)
+        programa = subprocess.Popen([sys.executable, "-B", "-c", KWIN, cargado, str(tarda)], stdout=salida)
         self.addCleanup(lambda: (programa.terminate(), programa.wait()))
         espera(lambda: "listo" in (self.fingido / "kwin").read_text())
 
@@ -133,6 +139,15 @@ class Girar(Escritorio):
         self.assertTrue(dice["gira"])
         self.assertTrue(dice["retrato"].endswith("/cubo/papel.jpg"))
         espera(lambda: f"atajo {cubos.ATAJO}" in (self.fingido / "kwin").read_text())
+
+    def test_se_espera_a_que_de_verdad_se_abra(self):
+        self.kwin(cubos.EFECTO, tarda=4)
+        self.assertTrue(json.loads(self.cubos.Girar("papel"))["gira"])
+
+    def test_si_no_se_abre_nadie_se_queda_adentro(self):
+        """KWin contesta que sí al atajo aunque no enseñe nada. La cara tiene que enterarse, para salir por su cuenta."""
+        self.kwin(cubos.EFECTO, tarda=-1)
+        self.assertEqual(json.loads(self.cubos.Girar("torre", timeout=20)), {"gira": False, "retrato": ""})
 
     def test_sin_el_efecto_lo_dice(self):
         self.assertEqual(json.loads(self.cubos.Girar("papel")), {"gira": False, "retrato": ""})

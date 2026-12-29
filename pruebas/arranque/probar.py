@@ -598,6 +598,7 @@ def juzgar_proteccion(datos):
                          ("regresa", "encima=1 cara=consola ventanas=1 retrato=si"), ("salir", "encima=0 cara=escritorio ventanas=0"), ("bloqueo", "encima=0 cara=escritorio ventanas=0")):
         pide(uno(f"gira_{cuando}") == f"cargado=true {debe}", f"el Cubo, {cuando}: «{uno(f'gira_{cuando}')}» y debía ser «cargado=true {debe}» · {uno('gira_quejas')}")
     pide(uno("gira_quejas") == "", f"KWin se queja del Cubo: {uno('gira_quejas')}")
+    pide(uno("salidas") == " ".join(f"{c}=si,si" for c in ("consola", "torre", "fantasma", "papel", "juegos")), f"hay una cara de la que no se puede salir (con Esc se abre el Cubo, con Alt + F4 se cierra): {uno('salidas')}")
     en_casa, en_la_suya = "cara=escritorio en= tema=cosmico actividades=", "cara=mia-1 en=Órbita lenta tema=lino actividades=2"
     # Al Lino se le eligió antes el último de los suyos (fondo_puesto): un escritorio con ese tema lo respeta.
     de_lino = fondos.del_tema("lino")[-1]["id"]

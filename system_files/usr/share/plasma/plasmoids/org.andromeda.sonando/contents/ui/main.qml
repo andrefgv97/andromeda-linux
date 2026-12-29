@@ -92,7 +92,7 @@ PlasmoidItem {
                         }
 
                         Image {
-                            id: portada
+                            id: funda
                             anchors.centerIn: parent
                             width: parent.width * 0.38
                             height: width
@@ -106,16 +106,16 @@ PlasmoidItem {
 
                         Rectangle {
                             id: mascara
-                            anchors.fill: portada
+                            anchors.fill: funda
                             radius: width / 2
                             visible: false
                             layer.enabled: true
                         }
 
                         MultiEffect {
-                            anchors.fill: portada
-                            source: portada
-                            visible: raiz.portada !== "" && portada.status === Image.Ready
+                            anchors.fill: funda
+                            source: funda
+                            visible: raiz.portada !== "" && funda.status === Image.Ready
                             maskEnabled: true
                             maskSource: mascara
                         }

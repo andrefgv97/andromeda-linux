@@ -516,9 +516,9 @@ Window {
             onDejada: (vale) => aire.dejar(vale)
         }
 
-        // El papel que va saliendo: ahí se escribe.
+        // El papel que va saliendo: ahí se escribe. (Ojo con su nombre: un id tapa a la propiedad que se llame igual, y «saliendo» es de la ventana.)
         Item {
-            id: saliendo
+            id: papelNuevo
             x: cuarto.iz + 27
             y: impresora.y + 122
             width: 408
@@ -559,18 +559,19 @@ Window {
             }
         }
         // La sombra de la impresora sobre el papel.
-        Rectangle { x: saliendo.x; y: saliendo.y; width: saliendo.width; height: 12; gradient: Gradient { GradientStop { position: 0; color: "#90000000" } GradientStop { position: 1; color: "#00000000" } } }
+        Rectangle { x: papelNuevo.x; y: papelNuevo.y; width: papelNuevo.width; height: 12; gradient: Gradient { GradientStop { position: 0; color: "#90000000" } GradientStop { position: 1; color: "#00000000" } } }
 
         // ── En medio: el monitor grande ──
         Item {
             id: monitor
-            readonly property real cabe: Math.min(cuarto.centroW, (690 - 34 - 74 - 116) * 1.6 + 76)
+            readonly property real labio: 92     // el de abajo: lo que mide en su imagen
+            readonly property real cabe: Math.min(cuarto.centroW, (690 - 34 - 74 - 38 - labio) * 1.6 + 76)
             x: cuarto.centroX + (cuarto.centroW - width) / 2
             y: cuarto.repisa + 34 + (690 - 34 - 74 - height) / 2
             width: cabe
-            height: (width - 76) / 1.6 + 38 + 78
+            height: (width - 76) / 1.6 + 38 + labio
 
-            Pieza { anchors.fill: parent; cual: "monitor"; luz: laLuz; donde: Qt.vector2d(monitor.x, monitor.y); corte: Qt.vector4d(60, 60, 60, 78); sombra: 0.62; despega: 0.12 }
+            Pieza { anchors.fill: parent; cual: "monitor-grande"; luz: laLuz; donde: Qt.vector2d(monitor.x, monitor.y); corte: Qt.vector4d(60, 60, 60, monitor.labio + 16); sombra: 0.62; despega: 0.12 }
 
             Item {
                 id: vidrio
@@ -620,11 +621,11 @@ Window {
                 }
             }
 
-            // El labio de abajo: su nombre y sus teclas.
+            // El labio de abajo: su nombre y sus teclas, en lo plano (los 20 de arriba bajan hacia la pantalla).
             Rectangle {
                 id: cinta
                 x: 50
-                anchors { bottom: parent.bottom; bottomMargin: 26 }
+                anchors.verticalCenter: teclas.verticalCenter
                 visible: raiz.grande !== null
                 width: Math.min(nombreGrande.implicitWidth + 26, 220)
                 height: 28
@@ -649,7 +650,7 @@ Window {
             }
             Row {
                 id: teclas
-                anchors { right: parent.right; rightMargin: 46; bottom: parent.bottom; bottomMargin: 11 }
+                anchors { right: parent.right; rightMargin: 46; bottom: parent.bottom; bottomMargin: (monitor.labio - 20 + 6 - height) / 2 }
                 spacing: 8
                 readonly property bool abierta: raiz.grande !== null && raiz.grande.estado !== null
                 Tecla { luz: laLuz; donde: Qt.vector2d(monitor.x + teclas.x + x, monitor.y + teclas.y); puede: raiz.grande !== null; texto: !teclas.abierta ? Estilo.t("ABRIR", "OPEN") : raiz.grande.estado.pausa ? Estilo.t("SIGUE", "RESUME") : Estilo.t("PAUSA", "PAUSE"); tono: "#ffb52e"; prendida: teclas.abierta && raiz.grande.estado.pausa !== ""; onTocada: raiz.pausar(raiz.grande) }

@@ -33,7 +33,7 @@ Por eso sus cosas salen en dos imágenes, sin luz: su color, y con «-r» su rel
 Cabinas, la cara 3: una torre de control. Lo de afuera lo dibujan sus sombras (sombras/torre); el tablero se
 alumbra con la hora que es, y por eso sus piezas también salen en color y relieve.
 
-  monitor, bahia, porta, placa    marcos para estirarlos (9 partes): los monitores, las charolas y las tiras
+  monitor, monitor-grande, bahia, porta, placa    marcos para estirarlos (9 partes): los monitores, las charolas y las tiras
   impresora, hongo…, korry…, repisa, parteluz, tabla, libreta, espiral, tablilla    las demás piezas
   martillado    el esmalte del tablero; se repite
   dado          el dado, por el tres
@@ -841,7 +841,7 @@ def grano():
 
 def torre():
     """Las piezas del tablero, al doble de su tamaño. Las que se estiran llevan sus esquinas completas."""
-    for nombre, ancho, alto, muestras in (("monitor", 800, 600, 3), ("bahia", 800, 600, 3), ("porta", 840, 92, 4), ("impresora", 880, 260, 4), ("hongo0", 400, 400, 4), ("hongo1", 400, 400, 4),
+    for nombre, ancho, alto, muestras in (("monitor", 800, 600, 3), ("monitor-grande", 800, 600, 3), ("bahia", 800, 600, 3), ("porta", 840, 92, 4), ("impresora", 880, 260, 4), ("hongo0", 400, 400, 4), ("hongo1", 400, 400, 4),
                                           ("korry0", 220, 150, 4), ("korry1", 220, 150, 4), ("repisa", 400, 112, 4), ("parteluz", 100, 400, 4), ("placa", 400, 84, 4), ("tabla", 1300, 1610, 2),
                                           ("libreta", 340, 380, 4), ("espiral", 400, 90, 4), ("tablilla", 300, 372, 4)):
         en_dos(nombre, objeto(f"relieve:{nombre}", ancho, alto, muestras), 86, TORRE)
