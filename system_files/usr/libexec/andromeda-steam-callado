@@ -2,7 +2,7 @@
 # Steam ya no se abre solo al iniciar sesión: gastaba unos 420 MB esperando a que jugaras.
 #
 # En las cuentas nuevas ya viene así. En las que existían desde antes, la primera vez que fuera a abrirse se
-# apaga aquí: sigue en la lista de «Arranque automático» de las Preferencias, donde se enciende con un clic. De
+# apaga aquí: sigue en la lista de «Inicio automático» de las Preferencias, donde se enciende con un clic. De
 # ahí en adelante manda lo que digas tú. Lo llama systemd antes de abrirlo; si termina con 1, no se abre.
 set -uo pipefail
 

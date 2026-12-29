@@ -4,7 +4,7 @@
 # No se quita nada. Cada cosa sigue instalada y despierta sola cuando alguien la usa (entre paréntesis, lo que
 # gastaba en reposo, medido en una máquina virtual el 29 de diciembre de 2026):
 #
-#  - Steam ya no se abre al iniciar sesión (420 MB). Sigue en «Arranque automático», apagado: un clic lo enciende.
+#  - Steam ya no se abre al iniciar sesión (420 MB). Sigue en «Inicio automático», apagado: un clic lo enciende.
 #  - input-remapper, para cambiar teclas y botones (50 MB): al iniciar sesión si guardaste alguna, o al abrirlo.
 #  - cardwired, que reparte los programas entre dos gráficas (41 MB): si el equipo tiene dos, o al abrirlo.
 #  - ds-inhibit, que calla el panel de un control de PlayStation mientras Steam lo usa (11 MB): con uno conectado.
