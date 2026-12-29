@@ -14,7 +14,6 @@
     <linearGradient id="ala" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD166"/><stop offset="1" stop-color="#E8930C"/></linearGradient>
     <linearGradient id="flama" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.3" stop-color="#67E8F9"/><stop offset="1" stop-color="#22D3EE" stop-opacity="0"/></linearGradient>
     <mask id="disco"><circle fill="#fff" cx="256" cy="256" r="240"/></mask>
-    <clipPath id="globo"><circle cx="190" cy="742" r="364"/></clipPath>
   </defs>
   <circle cx="256" cy="256" r="244" fill="url(#cielo)"/>
   <g mask="url(#disco)">
@@ -22,7 +21,7 @@
     <g fill="#fff"><circle cx="84" cy="150" r="3"/><circle cx="128" cy="78" r="2.400"/><circle cx="440" cy="196" r="3"/><circle cx="404" cy="86" r="2.400"/><circle cx="60" cy="236" r="2.200"/><circle cx="462" cy="280" r="2.200"/><circle cx="250" cy="34" r="2.200"/><circle cx="90" cy="318" r="2"/><circle cx="352" cy="46" r="2"/></g>
     <!-- el planeta: su aire, el mar, una costa y unas nubes -->
     <circle cx="190" cy="742" r="402" fill="url(#aire)"/><circle cx="190" cy="742" r="364" fill="url(#mar)"/>
-    <g clip-path="url(#globo)">
+    <g>
       <path d="M-20 470Q40 408 96 414T182 402Q214 414 196 436T118 470T40 512H-20Z" fill="#3E9B6E" opacity="0.850"/><path d="M58 432Q96 420 128 428T170 424" fill="none" stroke="#C9A66B" stroke-width="12" stroke-linecap="round" opacity="0.600"/>
       <g fill="#fff" opacity="0.820"><path d="M196 401C226 388 262 392 284 398S322 408 338 420C312 414 288 412 262 408S220 404 196 401Z"/><path d="M236 430C262 414 292 420 318 428S356 444 376 462C346 456 330 446 304 442S262 436 236 430Z"/><path d="M84 456C116 438 146 444 172 446S214 452 232 464C204 464 184 458 158 460S112 462 84 456Z"/><path d="M262 482C300 464 336 474 364 484S400 498 414 510H350C326 498 296 492 262 482Z"/></g>
     </g>
