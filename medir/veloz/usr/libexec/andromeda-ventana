@@ -1,0 +1,61 @@
+#!/usr/bin/bash
+# Abre una de las ventanas de Andromeda:
+#
+#   andromeda-ventana despegue|ecos|cabinas|cuarentena|estudio|modos|suena|escenario|actualizar|agujero|constelaciones [ARGUMENTO]
+#
+# Cada una es un plasmoide oculto que corre en su propia ventana, con su propio programa
+# (una copia de plasmawindowed que pone el paso 76): así el dock reconoce a cada una y
+# abrir una no cierra la otra. El argumento (una carpeta, un archivo) se deja en un archivo
+# de la sesión, que la ventana lee al abrirse o, si ya estaba abierta, al momento.
+#
+# Corre cada vez que se abre una ventana, antes que ella: por eso lo hace casi todo bash, sin
+# llamar a otros programas.
+set -uo pipefail
+
+ventana="${1:-}"
+case "${ventana}" in
+despegue | ecos | cabinas | cuarentena | estudio | modos | suena | escenario | actualizar | agujero | constelaciones) ;;
+*)
+    echo "Uso: andromeda-ventana despegue|ecos|cabinas|cuarentena|estudio|modos|suena|escenario|actualizar|agujero|constelaciones [ARGUMENTO]" >&2
+    exit 2
+    ;;
+esac
+argumento="${2:-}"
+nombre="andromeda-${ventana}"
+programa="/usr/libexec/andromeda-ventanas/${nombre}"
+
+sesion="${XDG_RUNTIME_DIR:-/run/user/${UID}}/andromeda"
+[[ -d "${sesion}" ]] || (umask 077 && mkdir -p "${sesion}")
+
+# De un solo movimiento, para que la ventana nunca lea un archivo a medias.
+anotar() {
+    local nuevo="${sesion}/.ventana-${ventana}-$$" texto="${argumento}"
+    if [[ "${texto}" == *[[:cntrl:]]* ]]; then
+        texto="$(jq -n --arg a "${texto}" '$a')"
+    else
+        texto="${texto//\\/\\\\}"
+        texto="\"${texto//\"/\\\"}\""
+    fi
+    printf '{"argumento":%s,"cuando":%s}\n' "${texto}" "${EPOCHREALTIME/,/.}" >"${nuevo}"
+    mv -f "${nuevo}" "${sesion}/ventana-${ventana}.json"
+}
+
+# ¿Ya está abierta? El núcleo solo guarda las primeras 15 letras del nombre de cada programa.
+abierta() {
+    local proceso quien orden
+    for proceso in /proc/[1-9]*; do
+        read -r quien <"${proceso}/comm" && [[ "${quien}" == "${nombre:0:15}" && -O "${proceso}" ]] || continue
+        read -r -d '' orden <"${proceso}/cmdline" && [[ "${orden}" == "${programa}" ]] && return 0
+    done 2>/dev/null
+    return 1
+}
+
+# Ya abierta: el programa es de instancia única, así que esta corrida solo le entrega a la
+# ventana el permiso de ponerse al frente y termina. El archivo le dice que la llamaron.
+if abierta; then
+    timeout 5 "${programa}" "org.andromeda.${ventana}" >/dev/null 2>&1
+    anotar
+    exit 0
+fi
+anotar
+exec "${programa}" "org.andromeda.${ventana}"

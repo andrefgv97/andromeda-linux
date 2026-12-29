@@ -195,8 +195,8 @@ def calma():
     return tranquilo >= 4
 
 
-def abre(nombre, orden, busca, dura=11.0):
-    for vez in (1, 2, 3):
+def abre(nombre, orden, busca, dura=11.0, veces=(1, 2, 3)):
+    for vez in veces:
         tranquila = calma()
         reloj()
         t0 = time.monotonic()
@@ -222,13 +222,43 @@ def ventanas():
     di("diario", texto=corre("journalctl", "-b", "-q", "--no-pager", "-o", "short-monotonic", "--no-hostname", "-n", "2500", f"_UID={pwd.getpwnam(i.QUIEN).pw_uid}").stdout[:500000])
 
 
+def ventanas_ab():
+    """Cuatro ventanas, como hoy y con lo que se propone, una y una: el lanzador sin otros programas y, en Ecos y
+    Despegue, la biblioteca del sonido hasta que algo suene."""
+    veloz, hoy = Path("/var/lib/medir/veloz"), AQUI / "hoy"
+    dicho = corre("bootc", "usr-overlay")
+    di("capa", salida=dicho.stdout[-300:], quejas=dicho.stderr[-300:])
+    archivos = [f.relative_to(veloz) for f in sorted((veloz / "usr").rglob("*")) if f.is_file()]
+    for f in archivos:
+        if Path("/", f).exists():
+            (hoy / f).parent.mkdir(parents=True, exist_ok=True)
+            (hoy / f).write_bytes(Path("/", f).read_bytes())
+
+    def pon(cual):
+        for f in archivos:
+            nuevo = (veloz if cual == "b" else hoy) / f
+            if nuevo.exists():
+                Path("/", f).write_bytes(nuevo.read_bytes())
+            else:
+                Path("/", f).unlink(missing_ok=True)
+
+    i.hasta(75)
+    for v in ("ecos", "despegue", "estudio", "suena"):
+        for vuelta in range(5):
+            for cual in ("a", "b") if vuelta % 2 == 0 else ("b", "a"):
+                pon(cual)
+                abre(f"{v}-{cual}", ("/usr/libexec/andromeda-ventana", v), f"^/usr/libexec/andromeda-ventanas/andromeda-{v}", 8.0, (vuelta + 1,))
+    pon("a")
+    di("diario", texto=corre("journalctl", "-b", "-q", "--no-pager", "-o", "short-monotonic", "--no-hostname", "-n", "2500", f"_UID={pwd.getpwnam(i.QUIEN).pw_uid}").stdout[:300000])
+
+
 def asentar():
     """La primera sesión de una cuenta: lo que se guarda una vez queda guardado."""
     i.hasta(90)
 
 
 i.asentar = asentar
-i.PASOS.update({"arranque": arranque, "ventanas": ventanas})
+i.PASOS.update({"arranque": arranque, "ventanas": ventanas, "ventanas-ab": ventanas_ab})
 if __name__ == "__main__":
     if sys.argv[1:] == ["antes"]:
         i.antes()

@@ -11,6 +11,7 @@ import gzip
 import io
 import json
 import re
+import shutil
 import socket
 import sys
 import threading
@@ -29,8 +30,38 @@ CASOS = {
     "arranque-2": {"antes": ["sin-steam"], "durante": ["arranque"]},
     "arranque-3": {"antes": ["sin-steam"], "durante": ["arranque"]},
     "ventanas": {"antes": ["sin-steam"], "durante": ["ventanas"]},
+    "ventanas-ab": {"antes": ["sin-steam"], "durante": ["ventanas-ab"]},
+    **{f"arranque-{v}{n}": {"antes": ["sin-steam"], "durante": ["arranque"], "variante": v} for v in "ab" for n in (1, 2, 3, 4)},
 }
 CHICO = (240, 135)
+
+
+VELOZ = AQUI / "veloz"
+PLASMOIDES = "usr/share/plasma/plasmoids"
+
+
+def variar(disco, cual):
+    """Pone en el disco lo que se propone para arrancar más rápido («b») o lo quita («a», como está hoy)."""
+    with memoria.abierto(disco) as raiz:
+        etc = next((raiz / "ostree/deploy/default/deploy").glob("*.0/etc"))
+        casa = raiz / "ostree/deploy/default/var/home/prueba/.local/share/plasma/plasmoids"
+        for f in sorted((VELOZ / "etc").rglob("*")):
+            destino = etc / f.relative_to(VELOZ / "etc")
+            if f.is_dir():
+                continue
+            if cual == "b":
+                memoria.escribir(destino, f.read_text(), "systemd_unit_file_t")
+                memoria.etiquetar(destino.parent, "systemd_unit_file_t")
+            else:
+                destino.unlink(missing_ok=True)
+        # Las dos tarjetas del escritorio que cargaban la biblioteca del sonido al iniciar la sesión.
+        for nombre in ("org.andromeda.ideas", "org.andromeda.metronomo"):
+            if cual == "b":
+                shutil.copytree(AQUI.parent / "system_files" / PLASMOIDES / nombre, casa / nombre, dirs_exist_ok=True)
+                shutil.copytree(VELOZ / PLASMOIDES / nombre, casa / nombre, dirs_exist_ok=True)
+            elif (casa / nombre).exists():
+                shutil.rmtree(casa / nombre)
+        print(f"   variante {cual}:", sorted(str(x.relative_to(etc)) for x in etc.glob("systemd/system/*/50-prueba.conf")), sorted(x.name for x in casa.glob("*")) if casa.exists() else [], flush=True)
 
 
 class Grabadora(threading.Thread):
@@ -220,6 +251,9 @@ def principal():
         etc = next((raiz / "ostree/deploy/default/deploy").glob("*.0/etc"))
         var = raiz / "ostree/deploy/default/var"
         memoria.escribir(var / "lib/medir/tiempos_invitado.py", (AQUI / "tiempos_invitado.py").read_text(), "bin_t", 0o755)
+        for f in sorted((VELOZ / "usr").rglob("*")):
+            if f.is_file():
+                memoria.escribir(var / "lib/medir/veloz" / f.relative_to(VELOZ), f.read_text(), "var_lib_t", f.stat().st_mode & 0o777)
         # Lo que anota el uso del procesador y cada programa que termina, desde lo más temprano que se puede.
         memoria.escribir(etc / "systemd/system/medir-muestra.service", "[Unit]\nDescription=Medir el arranque\nDefaultDependencies=no\nAfter=local-fs.target\nBefore=sysinit.target shutdown.target\nConflicts=shutdown.target\n"
                          "[Service]\nType=simple\nRuntimeDirectory=medir\nRuntimeDirectoryPreserve=yes\nExecStart=/usr/bin/python3 -S /var/lib/medir/tiempos_invitado.py muestra\n[Install]\nWantedBy=sysinit.target\n", "systemd_unit_file_t")
@@ -233,6 +267,8 @@ def principal():
         caso = {"nombre": nombre, **EQUIPO, **CASOS[nombre]}
         suelto = nombre == "asentar"
         print(f"\n######## {nombre}", flush=True)
+        if caso.get("variante"):
+            variar(disco, caso["variante"])
         maquina = Maquina(disco, carpeta, caso, suelto)
         try:
             bien = maquina.seguir(1900 if suelto else 3600)
