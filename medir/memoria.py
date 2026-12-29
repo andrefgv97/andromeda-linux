@@ -51,6 +51,8 @@ CASOS = {
     "asi-b": {"antes": ["sin-steam", "recortes", "teclado"], "sin": UNA_GRAFICA + A_PEDIDO, "durante": ["mide@120", "mide@300", "mide@600", "quejas"]},
     "4k-asi": {"antes": ["sin-steam", "recortes", "teclado"], "sin": UNA_GRAFICA + A_PEDIDO, "durante": MIDE, "pantalla": (3840, 2160)},
     "abrir-asi": {"antes": ["sin-steam", "recortes", "teclado"], "sin": UNA_GRAFICA + A_PEDIDO, "durante": ["mide@240", "abrir", "quejas"]},
+    "fondos": {"antes": ["sin-steam"], "durante": ["mide@240", "fondos"]},
+    "encendido": {"antes": ["sin-steam"], "durante": ["mide@240", "encendido"]},
     "estilo": {"antes": ["sin-steam"], "durante": ["mide@240", "beelink", "kvantum"]},
     "chica": {"antes": ["sin-steam"], "durante": MIDE, "hilos": 4, "ram": 8192},
 }

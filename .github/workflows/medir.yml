@@ -29,23 +29,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - nombre: abrir-grafica
+          - nombre: fondos
             imagen: ANDROMEDA
-            casos: abrir
-            grafica: si
-          - nombre: abrir-asi-grafica
+            casos: encendido fondos
+          - nombre: fondos-grafica
             imagen: ANDROMEDA
-            casos: abrir-asi
-            grafica: si
-          - nombre: abrir-asi
-            imagen: ANDROMEDA
-            casos: abrir-asi
-          - nombre: asi
-            imagen: ANDROMEDA
-            casos: asi-a asi-b estilo
-          - nombre: asi-grafica
-            imagen: ANDROMEDA
-            casos: asi-a asi-b 4k 4k-asi
+            casos: encendido fondos
             grafica: si
     steps:
       - name: Checkout

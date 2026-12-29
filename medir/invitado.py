@@ -687,7 +687,39 @@ def quejas():
     di("quejas", etiqueta=caso()["nombre"], dice=corre("journalctl", "-b", "--no-pager", "-o", "cat", "_COMM=plasmashell", "--grep=andromeda|Loader|Cannot|TypeError|ReferenceError").stdout[-6000:])
 
 
-PASOS = {"beelink": beelink, "quejas": quejas, "plasma": experimento_plasma, "servicios": servicios, "abrir": abrir, "temas": temas, "prototipos": prototipos, "kvantum": kvantum}
+# ── Los fondos, moviéndose de verdad, y lo que suena ─────────────────────────
+def con_escena(texto, cual):
+    """El fondo que se pide, y que se mueva aunque no haya tarjeta gráfica."""
+    grupo = "[Containments][1][Wallpaper][org.andromeda.vivos][General]"
+    lista = [[c, r] for c, r in secciones(texto) if c != grupo]
+    return armar(lista) + f"\n{grupo}\nAnimacion=true\nPausarSinAceleracion=false\nEscena={cual}\n"
+
+
+def fondos():
+    original = AJUSTES.read_text()
+    con_plasmashell("fondo: color liso", con_fondo(original, "org.kde.color"))
+    con_plasmashell("como sale en la máquina virtual (quieto)", original)
+    catalogo = json.loads("[" + re.search(r"var todos = \[(.*?)\n\];", Path("/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/ui/fondos.js").read_text(), re.S)[1].rstrip().rstrip(",") + "]")
+    for uno in catalogo:
+        con_plasmashell(f"fondo {uno['id']} ({uno['tema']})", con_escena(original, uno["id"]), descansa=45)
+        pide_foto(f"fondo-{uno['id']}")
+    con_plasmashell("fondo: color liso", con_fondo(original, "org.kde.color"))
+    con_plasmashell("como sale en la máquina virtual (quieto)", original)
+
+
+def encendido():
+    """Lo que suma cada cosa mientras está encendida, y quién lo gasta."""
+    foto("todo apagado", a_fondo=False)
+    for nombre, prende, apaga in (("ambiente", ("ambiente", "on"), ("ambiente", "off")), ("musica", ("musica", "on"), ("musica", "off")), ("estudio", ("estudio", "on"), ("estudio", "off"))):
+        en_sesion("andromeda", *prende)
+        time.sleep(30)
+        foto(f"{nombre} encendido", a_fondo=False)
+        en_sesion("andromeda", *apaga)
+        time.sleep(100)
+        foto(f"{nombre} apagado", a_fondo=False)
+
+
+PASOS = {"fondos": fondos, "encendido": encendido, "beelink": beelink, "quejas": quejas, "plasma": experimento_plasma, "servicios": servicios, "abrir": abrir, "temas": temas, "prototipos": prototipos, "kvantum": kvantum}
 
 
 def principal():
