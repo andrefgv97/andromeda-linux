@@ -1,6 +1,6 @@
 """Lo que los modos le piden prestado al sistema mientras están encendidos.
 
-Lo usan el Modo Estudio, el Modo Escenario y las caras del Cubo. Nada se cambia de forma permanente: cada cosa se
+Lo usan los modos (Eco, IA, Juegos y Estudio), el Modo Escenario y las caras del Cubo. Nada se cambia de forma permanente: cada cosa se
 le pide a quien la maneja y va atada a la conexión de este programa, así que si se cierra de
 golpe el sistema la recupera solo. Lo que no se puede atar (el buffer, las actualizaciones, el
 silencio de los avisos) lo devuelve «soltar», que systemd corre siempre al final.
@@ -27,6 +27,7 @@ from .comun import t
 
 ACTUALIZADOR = "uupd.service"            # el de Bazzite; en ARM no existe y basta la condición
 ENERGIA = "org.freedesktop.UPower.PowerProfiles"
+OBJETO_ENERGIA = "/org/freedesktop/UPower/PowerProfiles"
 AVISOS = "org.freedesktop.Notifications"
 PANTALLA = "org.freedesktop.ScreenSaver"
 SUSPENSION = "org.freedesktop.PowerManagement.Inhibit"
@@ -58,10 +59,11 @@ class Prestamos:
     MODO = ("", "")
     QUIEN = ""
     RAZON = ("", "")
-    PERFIL = "performance"               # o «power-saver», para las caras tranquilas del Cubo
+    PERFIL = "performance"               # o «power-saver», para el modo Eco y las caras tranquilas del Cubo
+    PIDE = ("energia", "avisos", "bloqueo", "suspension")
 
     def preparar(self, *mas):
-        self.puesto = dict.fromkeys(("energia", "avisos", "bloqueo", "suspension", *mas), False)
+        self.puesto = dict.fromkeys((*self.PIDE, *mas), False)
         self.esperando = set()           # lo que se pidió y todavía no contestan
         self.ficha = None                # el número del préstamo de energía
         self.sesion = dbus.SessionBus()
@@ -70,13 +72,14 @@ class Prestamos:
     def pedir_prestado(self):
         try:
             self.sistema = dbus.SystemBus()
-            self.cuidar(self.sistema, ENERGIA, self.pedir_energia)
-            self.sistema.add_signal_receiver(self.soltaron_energia, "ProfileReleased", ENERGIA)
+            if "energia" in self.PIDE:
+                self.cuidar(self.sistema, ENERGIA, self.pedir_energia)
+                self.sistema.add_signal_receiver(self.soltaron_energia, "ProfileReleased", ENERGIA)
         except dbus.DBusException:
             pass
-        self.cuidar(self.sesion, AVISOS, self.pedir_avisos)
-        self.cuidar(self.sesion, PANTALLA, self.pedir_bloqueo)
-        self.cuidar(self.sesion, SUSPENSION, self.pedir_suspension)
+        for clave, nombre, pedir in (("avisos", AVISOS, self.pedir_avisos), ("bloqueo", PANTALLA, self.pedir_bloqueo), ("suspension", SUSPENSION, self.pedir_suspension)):
+            if clave in self.PIDE:
+                self.cuidar(self.sesion, nombre, pedir)
 
     def _pedir(self, clave, bus, nombre, objeto, metodo, *argumentos, al_lograr=None):
         """Pide algo sin quedarse esperando: si un servicio tarda, el modo ya está encendido."""
@@ -98,7 +101,7 @@ class Prestamos:
             fallo(error)
 
     def pedir_energia(self):
-        self._pedir("energia", self.sistema, ENERGIA, "/org/freedesktop/UPower/PowerProfiles", "HoldProfile", self.PERFIL, t(*self.MODO), self.QUIEN,
+        self._pedir("energia", self.sistema, ENERGIA, OBJETO_ENERGIA, "HoldProfile", self.PERFIL, t(*self.MODO), self.QUIEN,
                     al_lograr=lambda ficha: setattr(self, "ficha", int(ficha)))
 
     def soltaron_energia(self, ficha):

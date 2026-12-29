@@ -10,6 +10,8 @@
 #   andromeda phantom [on|off|probar]   Modo Phantom: todo por la red Tor (ver
 #                                       andromeda-phantom)
 #   andromeda agujero [on|off|pausa|…]  Agujero Negro: se traga anuncios y estafas en todo el equipo
+#   andromeda modo [eco|ia|juegos|…]    los modos, como los de un coche: Normal, Eco, IA, Juegos y Estudio
+#   andromeda ia [on|off|cerrar|…]      cuánta memoria queda y qué modelo de IA cabe
 #   andromeda estudio [on|off|probar]   Modo Estudio: el equipo se dedica a grabar
 #   andromeda suena [instrumento]       ¿por qué no suena?: sigue el sonido y dice dónde se corta
 #   andromeda afinado [on|off|TONO]     Sistema afinado: los avisos, en la tonalidad de tu canción
@@ -320,6 +322,10 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
   andromeda phantom [on|off|probar]   Modo Phantom: todo sale por la red Tor
   andromeda agujero [on|off|pausa|…]  Agujero Negro: se traga anuncios, rastreadores y
                                       estafas en todo el equipo
+  andromeda modo [eco|ia|juegos|…]    los modos, como los de un coche: Normal, Eco, IA,
+                                      Juegos y Estudio. Al salir, todo vuelve a como estaba
+  andromeda ia [on|off|cerrar|…]      cuánta memoria queda, qué modelo de IA cabe y qué
+                                      la está ocupando
   andromeda estudio [on|off|probar]   Modo Estudio: baja latencia, sin avisos y todo
                                       el equipo para grabar
   andromeda suena [instrumento]       ¿por qué no suena?: sigue el sonido hasta las
@@ -370,6 +376,10 @@ ${B}andromeda${N} — Andromeda Linux image info, updates and channels
   andromeda phantom [on|off|test]     Phantom Mode: everything goes through Tor
   andromeda blackhole [on|off|…]      Black Hole: swallows ads, trackers and scams on
                                       the whole computer
+  andromeda mode [eco|ai|games|…]     modes, like the ones in a car: Normal, Eco, AI,
+                                      Games and Studio. Leave one and everything goes back
+  andromeda ai [on|off|close|…]       how much memory is left, which AI model fits and
+                                      what is taking it up
   andromeda studio [on|off|test]      Studio Mode: low latency, no notifications and
                                       the whole computer for recording
   andromeda sound [instrument]        why is there no sound?: follows it to the
@@ -412,6 +422,8 @@ canal | channel) cmd_channel "${1:-}" ;;
 base | back-to-base | bazzite | back-to-bazzite | volver) cmd_base "${1:-}" ;;
 phantom | fantasma) exec "${ANDROMEDA_PHANTOM:-/usr/bin/andromeda-phantom}" "$@" ;;
 agujero | agujero-negro | blackhole | black-hole | anuncios | ads) exec /usr/bin/andromeda-agujero "$@" ;;
+modo | modos | mode | modes) exec /usr/bin/andromeda-modo "$@" ;;
+ia | ai) exec /usr/bin/andromeda-modo memoria "$@" ;;
 estudio | studio) exec /usr/bin/andromeda-estudio "$@" ;;
 suena | no-suena | sound | sonido | porque-no-suena) exec /usr/bin/andromeda-suena "$@" ;;
 afinado | tuned | tono | key) exec /usr/bin/andromeda-afinado "$@" ;;
