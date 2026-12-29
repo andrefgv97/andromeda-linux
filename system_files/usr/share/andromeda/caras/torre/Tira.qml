@@ -1,6 +1,6 @@
 /*
     Una tira de vuelo: el encargo, impreso en papel, en su portatiras de plástico. El color dice en qué va:
-    ámbar si espera, el de su cabina si vuela, verde si aterrizó y rojo si no llegó.
+    ámbar si espera, el de su cabina si vuela, verde si llegó y rojo si no pudo.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -21,22 +21,22 @@ Item {
     property bool suelta: true                   // se puede agarrar
     property bool escribe: false                 // es la que está saliendo de la impresora
     readonly property bool espera: datos.estado === "espera"
-    readonly property bool aterrizo: datos.estado === "llego"
-    readonly property var pide: !espera && !aterrizo && cabina && cabina.estado && cabina.estado.mano || null       // su agente te está pidiendo algo
-    readonly property color plastico: espera ? "#f2a71b" : aterrizo ? (datos.fallo ? "#e2412c" : "#2faa6e") : cabina ? cabina.tono : "#9aa5a0"
+    readonly property bool llego: datos.estado === "llego"
+    readonly property var pide: !espera && !llego && cabina && cabina.estado && cabina.estado.mano || null       // su agente te está pidiendo algo
+    readonly property color plastico: espera ? "#f2a71b" : llego ? (datos.fallo ? "#e2412c" : "#2faa6e") : cabina ? cabina.tono : "#9aa5a0"
     readonly property color hueso: luz.tinta(Qt.rgba(0.955, 0.940, 0.880, 1), 0.85)
     readonly property color letra: "#1b2723"
     readonly property string renglon: {
         if (espera) {
             return datos.nota ? Estilo.t("Otra vuelta: ", "Another go: ") + datos.nota : "";
         }
-        if (aterrizo) {
+        if (llego) {
             return (cabina ? cabina.titulo + " · " : "") + (datos.fallo || datos.entrega || "").split("\n")[0];
         }
         if (pide) {
             return Estilo.t("Levantó la mano: ", "Raised its hand: ") + pide.pregunta;
         }
-        return datos.avance || (datos.leido ? Estilo.t("En vuelo", "In flight") : Estilo.t("Lista para despegar: su agente no la ha leído", "Ready for take-off: its agent has not read it yet"));
+        return datos.avance || (datos.leido ? Estilo.t("En vuelo", "In flight") : Estilo.t("Lista para salir: su agente no la ha leído", "Ready to go: its agent has not read it yet"));
     }
     signal tocada()
     signal mandada()

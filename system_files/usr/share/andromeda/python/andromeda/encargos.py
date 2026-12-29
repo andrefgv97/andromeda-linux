@@ -4,7 +4,7 @@ Una tira se escribe en la torre (la cara Cabinas del Cubo) o con «andromeda cab
 
     espera      en la bahía, sin cabina todavía
     vuela       en una cabina, una a la vez: el agente la lee, cuenta en qué va y la entrega (cabina_mcp.py)
-    llego       aterrizó. Falta que la revises: te la quedas, que la repita, o no te sirve
+    llego       regresó. Falta que la revises: te la quedas, que la repita, o no te sirve
 
 Quien la atiende es el agente que tú conectes a esa cabina. Andromeda no trae ninguno: si tienes uno
 instalado que sepamos llamar (pilotos.py), la cabina puede despertarlo sola con cada encargo; de fábrica,
@@ -116,12 +116,12 @@ def mandar(numero, cabina, nota=None, examen=False):
         if otra and otra is not tira:
             raise Fallo(f"«{conf['titulo']}» todavía está con el encargo {otra['numero']:02d}.", f"“{conf['titulo']}” is still on request {otra['numero']:02d}.", "ocupada")
         if tira["estado"] == "vuela" and tira["cabina"] != cabina:
-            _aterrizar_piloto(tira["cabina"])
+            _soltar_piloto(tira["cabina"])
         tira.update(cabina=cabina, estado="vuela", salio=time.time(), leido=0.0, avance="", llego=0.0, entrega="", fallo="", vueltas=tira["vueltas"] + 1, **copy.deepcopy(CUENTA))
         if nota is not None:
             tira["nota"] = str(nota).strip()[:LARGO]
     if piloto_de(conf):
-        despegar(cabina)
+        despertar(cabina)
     else:
         cabinas.sistema("start", "--no-block", cabinas.unidad(cabina))
     return tira
@@ -132,7 +132,7 @@ def regresar(numero):
     with _abiertas() as datos:
         tira = _cual(datos, numero)
         if tira["estado"] == "vuela":
-            _aterrizar_piloto(tira["cabina"])
+            _soltar_piloto(tira["cabina"])
         tira.update(cabina="", estado="espera", salio=0.0, leido=0.0, avance="", llego=0.0, entrega="", fallo="", **copy.deepcopy(CUENTA))
     return tira
 
@@ -142,7 +142,7 @@ def tirar(numero, prestado=False):
     with _abiertas() as datos:
         tira = _cual(datos, numero)
         if tira["estado"] == "vuela":
-            _aterrizar_piloto(tira["cabina"])
+            _soltar_piloto(tira["cabina"])
         datos["tiras"].remove(tira)
         if prestado and datos["siguiente"] == tira["numero"] + 1:
             datos["siguiente"] = tira["numero"]
@@ -209,7 +209,7 @@ def entregar(cabina, resumen, fallo="", numero=None):
         tira.update(estado="llego", llego=time.time(), entrega=str(resumen).strip()[:LARGO], fallo=str(fallo)[:QUEJA], tropezones=tira["tropezones"] + con_error)
     conf = cabinas.leer(cabina) or {"titulo": cabina}
     if not conf.get("examen") and not en_la_torre():             # diez avisos seguidos no le sirven a nadie: examen.py da uno al final
-        comun.avisar(t(f"{conf['titulo']} aterrizó", f"{conf['titulo']} landed") if not fallo else t(f"{conf['titulo']} no llegó", f"{conf['titulo']} did not make it"),
+        comun.avisar(t(f"{conf['titulo']} regresó", f"{conf['titulo']} is back") if not fallo else t(f"{conf['titulo']} no llegó", f"{conf['titulo']} did not make it"),
                      f"{tira['numero']:02d} · {titulo(tira)}", "andromeda-torre", t("Cabinas", "Booths"))
     return tira
 
@@ -231,7 +231,7 @@ def cifras(pasos, tropezones, segundos, tokens=0):
 
 
 def cuenta(tira):
-    """Lo mismo, de una tira que ya aterrizó; "" si la atendió alguien que no usó ninguna herramienta."""
+    """Lo mismo, de una tira que ya regresó; "" si la atendió alguien que no usó ninguna herramienta."""
     if tira["estado"] != "llego" or not tira["pasos"]:
         return ""
     return cifras(tira["pasos"], tira["tropezones"], tira["llego"] - (tira["leido"] or tira["salio"]), sum(tira["gasto"].get(k) or 0 for k in ("entrada", "salida")))
@@ -328,7 +328,7 @@ def poner_piloto(cabina, cual):
     conf["piloto"] = cual
     cabinas.guardar(conf)
     if cual and (en(cabina) or {"leido": 1})["leido"] == 0:
-        despegar(cabina)                  # ya había una tira esperándolo
+        despertar(cabina)                  # ya había una tira esperándolo
     return cual
 
 
@@ -336,11 +336,11 @@ def unidad_piloto(cabina):
     return f"andromeda-piloto@{cabina}.service"
 
 
-def despegar(cabina):
+def despertar(cabina):
     cabinas.sistema("restart", "--no-block", unidad_piloto(cabina))
 
 
-def _aterrizar_piloto(cabina):
+def _soltar_piloto(cabina):
     cabinas.sistema("thaw", unidad_piloto(cabina))        # congelado no recibe la señal
     cabinas.sistema("stop", "--no-block", unidad_piloto(cabina))
 

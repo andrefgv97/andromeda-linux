@@ -79,11 +79,20 @@ for r, (color, puestos) in enumerate(PADS):
             pads += f'<path d="{poli("lado", q)}" fill="#fff" opacity="0.38"/>'
 
 b = HUECO
-campo = f'<path d="{poli("arriba", [(-b, 0.02), (b, 0.02), (b, -b), (-b, -b)])}" fill="#2B3B34"/>'
-sol = pinta(CARAS["arriba"](0.30, 0.20))
-campo += f'<ellipse cx="{f(sol[0])}" cy="{f(sol[1])}" rx="17" ry="6.4" fill="#FFF3CF"/>'
-campo += f'<path d="{poli("arriba", [(-0.05, 0.02), (0.03, 0.02), (0.20, -b), (-0.36, -b)])}" fill="#4B4D5C"/>'
-campo += "".join(f'<path d="{poli("arriba", [(-0.02 - 0.015 * i, -0.10 - 0.16 * i), (0.0 - 0.012 * i, -0.10 - 0.16 * i), (-0.004 - 0.012 * i, -0.18 - 0.16 * i), (-0.03 - 0.016 * i, -0.18 - 0.16 * i)])}" fill="#F4E9C8"/>' for i in range(4))
+# Cabinas: el planeta por la ventana, el sol en su orilla y una nave que sale.
+def globo(r, x0=-0.10, y0=-2.05):
+    """La parte del planeta que cabe en la cara, de lado a lado."""
+    return [(x, min(b, y0 + math.sqrt(r * r - (x - x0) ** 2))) for x in (-b + 2 * b * i / 14 for i in range(15))] + [(b, -b), (-b, -b)]
+
+
+planeta = f'<path d="{poli("arriba", globo(2.20))}" fill="#2F7FE0" opacity="0.45"/><path d="{poli("arriba", globo(2.13))}" fill="#BFEFFF"/><path d="{poli("arriba", globo(2.09))}" fill="url(#mar)"/>'
+planeta += f'<path d="{poli("arriba", [(-0.60, -0.30), (-0.36, -0.16), (-0.16, -0.20), (-0.22, -0.40), (-0.44, -0.52), (-0.60, -0.48)])}" fill="#3E9B6E"/><path d="{poli("arriba", [(0.02, -0.26), (0.30, -0.22), (0.56, -0.34), (0.32, -0.34)])}{poli("arriba", [(-0.10, -0.52), (0.18, -0.46), (0.42, -0.56), (0.14, -0.58)])}" fill="#fff" opacity="0.75"/>'
+sol = pinta(CARAS["arriba"](0.30, 0.10))
+planeta += f'<ellipse cx="{f(sol[0])}" cy="{f(sol[1])}" rx="24" ry="9" fill="#FFF3CF" opacity="0.30"/><ellipse cx="{f(sol[0])}" cy="{f(sol[1])}" rx="12" ry="4.6" fill="#FFF8E2"/>'
+for x, y, r in ((-0.52, 0.50, 1.5), (-0.30, 0.34, 1.1), (-0.04, 0.54, 1.6), (0.18, 0.40, 1.1), (0.54, 0.52, 1.5), (-0.56, 0.20, 1.0)):
+    x, y = pinta(CARAS["arriba"](x, y))
+    planeta += f'<circle cx="{f(x)}" cy="{f(y)}" r="{r}" fill="#fff" opacity="0.9"/>'
+planeta += f'<path d="{poli("arriba", [(-0.46, 0.00), (-0.20, 0.15), (-0.23, 0.18)])}" fill="#67E8F9" opacity="0.9"/><path d="{poli("arriba", [(-0.24, 0.12), (-0.10, 0.17), (-0.02, 0.27), (-0.15, 0.24), (-0.29, 0.20)])}" fill="#fff"/><path d="{poli("arriba", [(-0.22, 0.14), (-0.10, 0.02), (-0.13, 0.17)])}{poli("arriba", [(-0.25, 0.19), (-0.33, 0.33), (-0.17, 0.23)])}" fill="#FFC23D"/>'
 
 # Las aristas que se ven: un tubo de luz por cada una, del color de sus dos caras.
 E = 0.972
@@ -117,7 +126,8 @@ print(f'''<?xml version="1.0" encoding="UTF-8"?>
     <linearGradient id="nogal" x1="0" y1="0" x2="1" y2="0.3"><stop offset="0" stop-color="#5E2F18"/><stop offset="0.3" stop-color="#8A4A26"/><stop offset="0.55" stop-color="#6A351B"/><stop offset="0.8" stop-color="#955330"/><stop offset="1" stop-color="#4E2512"/></linearGradient>
     <linearGradient id="esmalte" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5FD6A8"/><stop offset="0.4" stop-color="#1F8F6A"/><stop offset="0.7" stop-color="#3DBB8C"/><stop offset="1" stop-color="#176B50"/></linearGradient>
     <radialGradient id="noche" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#3A1C86"/><stop offset="1" stop-color="#080419"/></radialGradient>
-    <linearGradient id="tarde" x1="0" y1="0" x2="0.1" y2="1"><stop offset="0" stop-color="#5B4A9A"/><stop offset="0.55" stop-color="#F0936B"/><stop offset="1" stop-color="#F8C58A"/></linearGradient>
+    <linearGradient id="orbita" x1="0" y1="0" x2="0.1" y2="1"><stop offset="0" stop-color="#1A1240"/><stop offset="1" stop-color="#0C1C4C"/></linearGradient>
+    <linearGradient id="mar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3E9BE6"/><stop offset="1" stop-color="#0F3C80"/></linearGradient>
     <mask id="disco"><circle cx="256" cy="256" r="240" fill="#fff"/></mask>
   </defs>
   <circle cx="256" cy="256" r="244" fill="#05030F"/>
@@ -129,7 +139,7 @@ print(f'''<?xml version="1.0" encoding="UTF-8"?>
   <circle cx="256" cy="256" r="240" fill="none" stroke="url(#linea)" stroke-width="10"/>
   <circle cx="256" cy="256" r="234" fill="none" stroke="#FFFFFF" stroke-width="1.5" opacity="0.18"/>
   <path d="{poli("frente", [(-1, 1), (1, 1), (1, -1), (-1, -1)], 0.955)}{poli("lado", [(-1, 1), (1, 1), (1, -1), (-1, -1)], 0.955)}{poli("arriba", [(-1, 1), (1, 1), (1, -1), (-1, -1)], 0.955)}" fill="#08051A"/>
-  {marco("arriba", ("#2BA57B", "url(#esmalte)", "#7CE6BD", "url(#esmalte)", "#C8FFE8", "url(#tarde)"))}{campo}
+  {marco("arriba", ("#2BA57B", "url(#esmalte)", "#7CE6BD", "url(#esmalte)", "#C8FFE8", "url(#orbita)"))}{planeta}
   {marco("lado", ("#A3603A", "url(#nogal)", "#4A2412", "url(#nogal)", "#D98F5C", "#15121B"))}{pads}
   {marco("frente", ("url(#cristal)", "url(#cristal2)", "url(#cristal)", "url(#cristal2)", "#D6E0FF", "url(#noche)"))}{estrellas}{galaxia}
   {tubos}

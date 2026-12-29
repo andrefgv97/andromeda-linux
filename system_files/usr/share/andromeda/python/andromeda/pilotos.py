@@ -53,8 +53,8 @@ def entorno(programa, **mas):
 
 
 def _pide():
-    return t("Atiendes una cabina de la torre de control de Andromeda Linux. Lee tu encargo con la herramienta «encargo», hazlo dentro de la cabina, cuenta en qué vas con «avance» y, al terminar, usa «entregar». Si no puedes seguir sin la persona, llámala con «levantar_mano».",
-             "You are in charge of a booth in the Andromeda Linux control tower. Read your request with the “encargo” tool, do it inside the booth, say how it is going with “avance” and, when you finish, use “entregar”. If you cannot go on without the person, call them with “levantar_mano”.")
+    return t("Atiendes una cabina de Andromeda Linux. Lee tu encargo con la herramienta «encargo», hazlo dentro de la cabina, cuenta en qué vas con «avance» y, al terminar, usa «entregar». Si no puedes seguir sin la persona, llámala con «levantar_mano».",
+             "You are in charge of a booth in Andromeda Linux. Read your request with the “encargo” tool, do it inside the booth, say how it is going with “avance” and, when you finish, use “entregar”. If you cannot go on without the person, call them with “levantar_mano”.")
 
 
 def _entero(valor):

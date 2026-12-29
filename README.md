@@ -27,7 +27,7 @@ Andromeda Linux es una distribución atómica para músicos, lista también para
   <tr>
     <td width="33%"><a href="assets/fotos/papel.jpg"><img src="assets/fotos/papel.jpg" alt="Papel: una mesa, una hoja y un café"></a><br><sub><b>Papel</b>: una hoja que te cuenta las sílabas</sub></td>
     <td width="33%"><a href="assets/fotos/phantom.jpg"><img src="assets/fotos/phantom.jpg" alt="Phantom: un teatro a oscuras"></a><br><sub><b>Phantom</b>: micrófono, cámara y USB cerrados</sub></td>
-    <td width="33%"><a href="assets/fotos/cabinas.jpg"><img src="assets/fotos/cabinas.jpg" alt="Cabinas: una torre de control"></a><br><sub><b>Cabinas</b>: una torre para tus agentes</sub></td>
+    <td width="33%"><a href="assets/fotos/cabinas.jpg"><img src="assets/fotos/cabinas.jpg" alt="Cabinas: una estación espacial"></a><br><sub><b>Cabinas</b>: una estación espacial para tus agentes</sub></td>
   </tr>
   <tr>
     <td width="33%"><a href="assets/fotos/lino.jpg"><img src="assets/fotos/lino.jpg" alt="Tema Lino y cuero"></a><br><sub><b><a href="#más-temas">Lino y cuero</a></b></sub></td>
@@ -576,16 +576,16 @@ Una consola con costados de madera, dos agujas y un ritmo que puedes armar en se
 
 ### Cabinas
 
-Una torre de control para tus agentes. Afuera, a la hora que es de verdad, hay un avión por cada cabina: estacionado si está libre, en el aire si su agente trabaja, y de regreso en la pista cuando te trae algo.
+Una estación espacial para tus agentes. Por el ventanal se ve el planeta a la hora que es de verdad: amanece, se mete el sol y de noche se encienden las ciudades. En el muelle hay una nave por cada cabina: acoplada si está libre, en vuelo si su agente trabaja, y de regreso cuando te trae algo.
 
-- **Encargos:** escribe lo que necesitas y sale impreso en una tira. Arrástrala a una cabina (o toca su flecha) y despega. El agente la lee, va avisando cómo va y te la entrega; la recibes en una tabla con tres sellos: **Me lo quedo** (si trabajó en una copia, pasa a tu carpeta), **Otra vuelta** (le dices qué cambiar) y **No me sirve** (tu carpeta queda como estaba).
+- **Encargos:** escribe lo que necesitas y sale impreso en una tira. Arrástrala a una cabina (o toca su flecha) y su nave sale. El agente la lee, va avisando cómo va y te la entrega; la recibes en una tabla con tres sellos: **Me lo quedo** (si trabajó en una copia, pasa a tu carpeta), **Otra vuelta** (le dices qué cambiar) y **No me sirve** (tu carpeta queda como estaba).
 - **Quién atiende** lo decides tú: Andromeda no trae ningún agente ni enciende ninguno. Conecta el tuyo con una línea, si habla MCP, o deja de piloto a Claude Code o a Codex, si ya lo tienes instalado: despierta cuando le llega un encargo, trabaja solo dentro de su cabina y se va al terminar. Con la entrega viene la cuenta: cuántos pasos dio, cuántos le salieron mal, cuánto tardó y cuánto gastó.
 - **El monitor grande** enseña una cabina en vivo, y lo que corre en su terminal sale impreso en papel continuo. Puedes ponerla en pausa, tomar el control (Ctrl + Alt + Esc te lo devuelve) o abrir la ventana de siempre, con sus tomas y su fader.
 - **Si un agente te necesita, levanta la mano:** pega un cartón en el vidrio con su pregunta y suena la radio. Contestas arrancando una pestaña, escribiendo en la tira o tomando el control.
 - **La libreta de tropiezos**, en la repisa, junta lo que les estorbó a tus agentes (un programa que falta, una ventana que no obedece) y lo que les habría ayudado. No sale de tu equipo; si quieres contárselo a alguien, cópialo tú.
 - **El examen**, en la tabla de al lado: diez encargos iguales para todos, que se califican solos. Es para comparar a Claude Code con Codex, o al mismo antes y después de una actualización.
 - **El botón rojo** las detiene a todas de un golpe, y con otro toque siguen.
-- **Sudo** saluda desde la repisa cuando aterriza alguien. El tablero viene en verde, azul o arena.
+- **Sudo** saluda desde la repisa cuando alguien regresa. El tablero viene en verde, azul o arena.
 - **Al entrar** los avisos te esperan en el escritorio y el equipo va con todo el rendimiento.
 - Sin la ventana: `andromeda cabina encargo "Ordena mis descargas" --a verso`, `andromeda cabina encargos`, `andromeda cabina entrega 5`.
 

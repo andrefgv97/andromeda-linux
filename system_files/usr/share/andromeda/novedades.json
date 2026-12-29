@@ -1,4 +1,5 @@
 [
+ {"id": "cabinas-espacio", "es": "Cabinas ahora es una estación espacial: cada agente tiene su nave, y el planeta amanece y anochece a la hora que es", "en": "Booths is now a space station: each agent has its own ship, and the planet below has dawn and dusk at your local time"},
  {"id": "salir-de-cabinas", "es": "De Cabinas ya se puede salir: ni el dado, ni Esc, ni Alt + F4 servían. Y si una cara se atora, al cerrarla se va igual", "en": "You can leave Booths again: the die, Esc and Alt + F4 did nothing. And if a face ever gets stuck, closing it still works"},
  {"id": "teclado", "es": "Al tomar el control de una cabina escribes con tu teclado: la ñ, la @ y los acentos salen como en tu escritorio", "en": "Take control of a booth and you type with your own keyboard: ñ, @ and accents come out just like on your desktop"},
  {"id": "examen", "es": "Codex también puede ser piloto de una cabina, y un examen de diez encargos te dice cuál de tus agentes trabaja mejor aquí", "en": "Codex can pilot a booth too, and an exam with ten requests tells you which of your agents works best on this computer"},

@@ -397,7 +397,7 @@ def como_va_la_tira(e):
     if e["estado"] == "espera":
         return t("en la bahía", "in the bay")
     if e["estado"] == "llego":
-        return f"{donde}  " + (f"{Color.rojo}{e['fallo']}{Color.fin}" if e["fallo"] else f"{Color.verde}{t('aterrizó', 'landed')} {comun.hace(e['llego'])}{Color.fin}")
+        return f"{donde}  " + (f"{Color.rojo}{e['fallo']}{Color.fin}" if e["fallo"] else f"{Color.verde}{t('regresó', 'came back')} {comun.hace(e['llego'])}{Color.fin}")
     return f"{donde}  " + (e["avance"] or (t("en vuelo", "in flight") if e["leido"] else f"{Color.amarillo}{t('espera a su agente', 'waiting for its agent')}{Color.fin}"))
 
 
