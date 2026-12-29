@@ -8,6 +8,7 @@ las unidades prometen: un modo a la vez, su carpeta en la sesión y «soltar» s
 import http.server
 import json
 import os
+import re
 import signal
 import struct
 import subprocess
@@ -343,13 +344,34 @@ class Unidades(unittest.TestCase):
     def test_uno_a_la_vez(self):
         mia, estudio_, escena = (self.lee(f"user/andromeda-{x}.service") for x in ("modo", "estudio", "escenario"))
         self.assertIn("Conflicts=andromeda-estudio.service", mia)
-        self.assertRegex(mia, r"(?m)^After=.*andromeda-estudio\.service")
+        # Con que uno de los dos diga ir después del otro, systemd apaga al que está antes de encender al que llega.
         for otra in (estudio_, escena):
             self.assertIn("Conflicts=andromeda-modo.service", otra)
             self.assertRegex(otra, r"(?m)^After=.*andromeda-modo\.service")
         self.assertIn(f"BusName={modo.NOMBRE_BUS}\n", mia)
         self.assertIn(f"RuntimeDirectory={modo.CARPETA}\n", mia)
         self.assertRegex(mia, r"(?m)^After=.*plasma-kwin_wayland\.service", "al salir de la sesión, antes que la pantalla")
+
+    def test_nadie_va_despues_de_si_mismo(self):
+        # Dos unidades que dicen ir cada una después de la otra: systemd se niega a apagarlas juntas («Transaction
+        # order is cyclic»), y así la perilla no podía volver a Normal.
+        for de_quien in ("user", "system"):
+            sigue = {}
+            for unidad in (RAIZ / "usr/lib/systemd" / de_quien).glob("*.*"):
+                if unidad.is_file():
+                    for clave, cuales in re.findall(r"(?m)^(After|Before)=(.*)$", unidad.read_text()):
+                        for otra in cuales.split():
+                            quien, despues_de = (unidad.name, otra) if clave == "After" else (otra, unidad.name)
+                            sigue.setdefault(quien, set()).add(despues_de)
+            self.assertTrue(sigue)
+            for empieza in sigue:
+                pendientes, vistas = list(sigue[empieza]), set()
+                while pendientes:
+                    una = pendientes.pop()
+                    self.assertNotEqual(una, empieza, f"{empieza} va después de sí misma, pasando por {sorted(vistas)}")
+                    if una not in vistas:
+                        vistas.add(una)
+                        pendientes += sigue.get(una, ())
 
     def test_las_actualizaciones_esperan(self):
         for unidad in ("uupd", "rpm-ostreed-automatic"):

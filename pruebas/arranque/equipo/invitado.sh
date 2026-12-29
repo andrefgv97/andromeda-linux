@@ -300,7 +300,7 @@ pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-modos'
 como systemctl --user kill --signal=KILL andromeda-modo.service
 sleep 6
 en_modo golpe
-gira juegos
+gira juegos 9                            # Plasma espera cinco segundos antes de hacerle caso a quien pide no dormir
 en_modo juegos
 gira normal
 en_modo normal

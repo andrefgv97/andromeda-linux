@@ -780,10 +780,10 @@ def juzgar(datos):
 
     # Los demás modos: lo que dicen que pusieron, y lo que contesta el sistema.
     tranquilo = puesto("modo_antes")
-    for cual, perfil, avisos, despierto in (("eco", "powersave", "false", tranquilo.get("suspension")), ("ia", "throughput-performance", "false", "true"), ("juegos", "throughput-performance", "true", "true")):
+    for cual, perfil, callados, despierto in (("eco", "powersave", "false", tranquilo.get("suspension")), ("ia", "throughput-performance", "false", "true"), ("juegos", "throughput-performance", "true", "true")):
         va, gira = puesto(f"modo_{cual}"), uno(f"gira_{cual}")
         pide(va.get("modo") == cual and '"error":null' in gira, f"no se puso el modo {cual}: {gira} · {uno(f'modo_{cual}')}")
-        pide(perfil in va.get("perfil", "") and va.get("avisos") == avisos and va.get("suspension") == despierto, f"en el modo {cual}, el sistema dice: {uno(f'modo_{cual}')}")
+        pide(perfil in va.get("perfil", "") and va.get("avisos") == callados and va.get("suspension") == despierto, f"en el modo {cual}, el sistema dice: {uno(f'modo_{cual}')}")
         pide("falla" not in gira, f"en el modo {cual} algo no se pudo: {gira}")
     pide(uno("modos_servicios").split() == ["loaded"] * 4, f"algún servicio de los que se pausan ya no se llama así: {uno('modos_servicios')}")
     en_ia = puesto("modo_ia")

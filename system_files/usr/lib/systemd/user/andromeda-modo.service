@@ -3,10 +3,12 @@
 [Unit]
 Description=Modos: Eco, IA y Juegos
 Documentation=https://github.com/andrefgv97/andromeda-linux
+# Un modo a la vez: al encender uno de estos, el Estudio se apaga y devuelve antes lo suyo. El orden entre
+# los dos lo pone el Estudio: si cada uno dijera ir después del otro, systemd no podría apagarlos juntos.
 Conflicts=andromeda-estudio.service
 # Al cerrar la sesión se detiene antes que Plasma, para alcanzar a devolverle la pantalla.
 PartOf=graphical-session.target
-After=graphical-session.target plasma-kwin_wayland.service plasma-powerdevil.service andromeda-estudio.service
+After=graphical-session.target plasma-kwin_wayland.service plasma-powerdevil.service
 
 [Service]
 Type=dbus
