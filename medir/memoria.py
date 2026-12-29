@@ -37,6 +37,12 @@ CASOS = {
     "malloc": {"antes": ["sin-steam", "malloc"], "durante": MIDE},
     "transitorias": {"antes": ["sin-steam", "transitorias"], "durante": MIDE},
     "plasma": {"antes": ["sin-steam"], "durante": ["mide@300", "plasma"]},
+    "servicios": {"antes": ["sin-steam"], "durante": ["mide@300", "servicios"]},
+    "abrir": {"antes": ["sin-steam"], "durante": ["mide@240", "abrir"]},
+    "temas": {"antes": ["sin-steam"], "durante": ["mide@240", "temas"]},
+    "prototipos": {"antes": ["sin-steam"], "durante": ["mide@240", "kvantum", "prototipos"]},
+    "temas-vivos": {"antes": ["sin-steam"], "durante": ["mide@240", "temas"], "mueve": True},
+    "contrasena": {"antes": ["sin-steam", "contrasena"], "durante": MIDE},
     "4k": {"antes": ["sin-steam"], "durante": MIDE, "pantalla": (3840, 2160)},
     "chica": {"antes": ["sin-steam"], "durante": MIDE, "hilos": 4, "ram": 8192},
 }
@@ -179,6 +185,20 @@ class Maquina:
             if "return" in respuesta or "error" in respuesta:
                 return respuesta
 
+    def clic(self, x, y):
+        ancho, alto = self.caso["pantalla"]
+        lugar = [{"type": "abs", "data": {"axis": eje, "value": int(v * 32767 / (total - 1))}} for eje, v, total in (("x", x, ancho), ("y", y, alto))]
+        self.orden("input-send-event", events=lugar)
+        time.sleep(0.6)
+        for abajo in (True, False):
+            self.orden("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": abajo}}])
+            time.sleep(0.1)
+
+    def pulsa(self, teclas):
+        for tecla in teclas:
+            self.orden("send-key", keys=[{"type": "qcode", "data": x} for x in tecla.split("+")])
+            time.sleep(0.3)
+
     def retrato(self, nombre):
         archivo = self.carpeta / f"{nombre}.png"
         if os.environ.get("CON_GRAFICA"):
@@ -231,6 +251,12 @@ class Maquina:
         if dato["que"] == "foto":
             self.retrato(dato["nombre"])
             return
+        if dato["que"] == "clic":
+            self.clic(dato["x"], dato["y"])
+            return
+        if dato["que"] == "pulsa":
+            self.pulsa(dato["teclas"])
+            return
         dato["caso_nombre"] = self.caso["nombre"]
         crudo = json.dumps(dato, ensure_ascii=False)
         if len(crudo) < 1500:
@@ -280,7 +306,7 @@ def principal():
         print(f"\n######## {nombre}", flush=True)
         maquina = Maquina(disco, carpeta, caso, suelto)
         try:
-            bien = maquina.seguir(1900 if suelto else 3000)
+            bien = maquina.seguir(1900 if suelto else 5400)
         finally:
             maquina.apagar()
         print("terminó bien" if bien else "NO terminó: " + (carpeta / "qemu.log").read_text(errors="replace")[-600:], flush=True)

@@ -224,6 +224,12 @@ def sesion():
         di("reinicio")
         sys.exit(0)
     uid = pwd.getpwnam(QUIEN).pw_uid
+    if "contrasena" in caso().get("antes", []):
+        espera(120, lambda: any(p["nombre"].startswith("plasma-login-gr") or "greeter" in p["orden"] for p in procesos()))
+        time.sleep(25)
+        di("saludador", procesos=[[p["nombre"], p["uid"], p["pss"]] for p in procesos() if p["uid"] not in (0, uid) and p["pss"] > 1000])
+        pide_foto("saludador")
+        di("pulsa", teclas=[*QUIEN, "ret"])
     pid = espera(300, lambda: pid_de("plasmashell", uid))
     if pid:
         ticks = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19]) / os.sysconf("SC_CLK_TCK")
@@ -268,6 +274,9 @@ def antes():
         (AQUI / "lista").touch()
     cambios = caso().get("antes", [])
     entorno = casa / ".config/environment.d"
+    if "contrasena" in cambios:
+        for f in ("/etc/plasmalogin.conf.d/zz-medir.conf", "/etc/sddm.conf.d/zz-medir.conf"):
+            Path(f).unlink(missing_ok=True)
     if "sin-steam" in cambios:
         (casa / ".config/autostart/steam.desktop").unlink(missing_ok=True)
     if "malloc" in cambios:
@@ -372,6 +381,274 @@ def experimento_plasma():
     pide_foto("plasma-final")
 
 
+# ── Quitar los servicios uno por uno ─────────────────────────────────────────
+INTOCABLES = re.compile(r"^(dbus|systemd-|user@|user-runtime|polkit\.|plasmalogin|sddm|display-manager|medir|getty|serial-getty|NetworkManager\.|rtkit|init|session|plasma-kwin|plasma-ksmserver|"
+                        r"plasma-core|plasma-workspace|plasma-plasmashell|pipewire|wireplumber|xdg-document|xdg-permission)")
+
+
+def corriendo(de_la_persona):
+    orden = ("systemctl", *(("--user",) if de_la_persona else ()), "list-units", "--type=service,scope", "--state=running", "--no-legend", "--plain", "--no-pager")
+    return [x.split()[0] for x in (como if de_la_persona else corre)(*orden).stdout.splitlines() if x.strip()]
+
+
+def servicios():
+    di("corriendo", sistema=corriendo(False), persona=corriendo(True))
+    anterior = uso(veces=5)
+    di("suelta", unidad="(antes)", queda=anterior)
+    # El teclado en pantalla lo abre KWin, no systemd.
+    como("kwriteconfig6", "--notify", "--file", "kwinrc", "--group", "Wayland", "--key", "InputMethod", "")
+    time.sleep(6)
+    ahora = uso(veces=5)
+    di("suelta", unidad="teclado en pantalla", queda=ahora, suelta=anterior - ahora, sigue=bool(pid_de("plasma-keyboard")))
+    anterior = ahora
+    for persona in (True, False):
+        for unidad in corriendo(persona):
+            if INTOCABLES.match(unidad):
+                continue
+            r = (como if persona else corre)("systemctl", *(("--user",) if persona else ()), "stop", unidad, espera=40)
+            time.sleep(4)
+            ahora = uso(veces=5)
+            di("suelta", unidad=unidad, persona=persona, queda=ahora, suelta=anterior - ahora, codigo=r.returncode)
+            anterior = ahora
+    foto("sin-servicios")
+    pide_foto("sin-servicios")
+
+
+# ── Abrir y cerrar lo nuestro: qué se queda ──────────────────────────────────
+def suya(nombre="plasmashell"):
+    pid = pid_de(nombre, pwd.getpwnam(QUIEN).pw_uid)
+    try:
+        s = campos(Path(f"/proc/{pid}/smaps_rollup").read_text())
+        return s.get("Pss_Anon", 0) + s.get("Pss_Shmem", 0)
+    except OSError:
+        return 0
+
+
+def abre_y_cierra(etiqueta, abrir, cerrar, abierto=12, cerrados=(15, 75)):
+    antes, plasma, kwin = uso(), suya(), suya("kwin_wayland")
+    abrir()
+    time.sleep(abierto)
+    con = uso()
+    con_plasma, con_kwin = suya(), suya("kwin_wayland")
+    pide_foto("abre-" + re.sub(r"\W+", "-", etiqueta))
+    cerrar()
+    despues, t0 = [], time.monotonic()
+    for s in cerrados:
+        time.sleep(max(0, s - (time.monotonic() - t0)))
+        despues.append([s, uso(), suya(), suya("kwin_wayland")])
+    di("abre", etiqueta=etiqueta, antes=antes, abierto=con, despues=despues, plasma=[plasma, con_plasma, despues[-1][2]], kwin=[kwin, con_kwin, despues[-1][3]],
+       cuesta=con - antes, se_queda=despues[-1][1] - antes, servicios=[u for u in corriendo(True) if "andromeda" in u])
+
+
+def tecla(*teclas):
+    di("pulsa", teclas=list(teclas))
+    time.sleep(1)
+
+
+def clic(x, y):
+    di("clic", x=x, y=y)
+    time.sleep(1.5)
+
+
+def en_sesion(*orden):
+    como("systemd-run", "--user", "--quiet", "--collect", "--slice=app.slice", "--setenv=LANG=es_MX.UTF-8", *orden)
+
+
+def abrir():
+    # Un par de vueltas sin hacer nada: cuánto se mueve la cuenta sola.
+    for _ in range(2):
+        abre_y_cierra("nada", lambda: None, lambda: None, 5, (10,))
+    barra = {"menú de inicio": (14, 15), "cubo": (41, 15), "volumen": (1563, 15), "ambiente": (1620, 15), "estudio": (1671, 15), "actualizar": (1698, 15), "calendario": (1807, 15)}
+    for nombre, (x, y) in barra.items():
+        abre_y_cierra(f"barra: {nombre}", lambda x=x, y=y: clic(x, y), lambda: tecla("esc"), 8, (10, 40))
+    cubo = ("busctl", "--user", "call", "org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component", "invokeShortcut", "s", "AndromedaCubo")
+    abre_y_cierra("el Cubo", lambda: como(*cubo), lambda: tecla("esc"), 15, (15, 100))
+    abre_y_cierra("el Cubo, otra vez", lambda: como(*cubo), lambda: tecla("esc"), 15, (15, 100))
+    for v in ("estudio", "suena", "ecos", "cabinas", "cuarentena", "escenario", "agujero", "constelaciones", "despegue"):
+        abre_y_cierra(f"ventana: {v}", lambda v=v: en_sesion("/usr/libexec/andromeda-ventana", v), lambda v=v: corre("pkill", "-f", f"^/usr/libexec/andromeda-ventanas/andromeda-{v} "), 14, (12, 45))
+    abre_y_cierra("Modo Estudio", lambda: en_sesion("andromeda", "estudio", "on"), lambda: en_sesion("andromeda", "estudio", "off"), 25, (20, 45))
+    abre_y_cierra("ambiente encendido", lambda: en_sesion("andromeda", "ambiente", "on"), lambda: en_sesion("andromeda", "ambiente", "off"), 20, (20, 60))
+    abre_y_cierra("música encendida", lambda: en_sesion("andromeda", "musica", "on"), lambda: en_sesion("andromeda", "musica", "off"), 20, (20, 60))
+    di("corriendo", sistema=corriendo(False), persona=corriendo(True))
+
+
+# ── Cada tema ────────────────────────────────────────────────────────────────
+def pon_tema(cual):
+    return como("systemd-run", "--user", "--quiet", "--collect", "--wait", "--pipe", "--slice=app.slice", "--setenv=LANG=es_MX.UTF-8", "andromeda", "tema", cual, espera=120)
+
+
+def temas():
+    if caso().get("mueve"):
+        en_sesion("andromeda", "tema", "animacion", "on")
+        time.sleep(30)
+    antes = uso()
+    di("tema", cual="cosmico", cuando="de inicio", queda=antes, plasma=suya(), kwin=suya("kwin_wayland"))
+    for cual in ("mercury", "mercuryclaro", "lino", "consola", "cristal", "metal", "papel", "cosmico"):
+        pon_tema(cual)
+        time.sleep(40)
+        di("tema", cual=cual, cuando="recién cambiado", queda=uso(), plasma=suya(), kwin=suya("kwin_wayland"))
+        pide_foto(f"tema-{cual}")
+    for cual in ("cosmico", "mercury", "mercuryclaro", "lino", "consola", "cristal", "metal", "papel"):
+        pon_tema(cual)
+        time.sleep(10)
+        con_plasmashell(f"tema {cual}, de cero", None)
+
+
+# ── Las ideas para que pese menos, probadas ──────────────────────────────────
+SHARE = Path("/usr/share/plasma")
+PROTO = AQUI / "proto"
+HOJAS = {
+    "org.andromeda.cubo": ("raiz.expanded", """        Layout.preferredWidth: 420
+        Layout.preferredHeight: 330
+        Layout.minimumWidth: 380
+        Layout.minimumHeight: 300
+"""),
+    "org.andromeda.ambiente": ("raiz.expanded || !raiz.enBarra", """        readonly property int orilla: raiz.enBarra ? 6 : 28
+        Layout.preferredWidth: 520 + orilla * 2
+        Layout.preferredHeight: 400 + orilla * 2 + (raiz.enBarra ? 0 : 6)
+        Layout.minimumWidth: Layout.preferredWidth
+        Layout.minimumHeight: Layout.preferredHeight
+        Layout.maximumWidth: raiz.enBarra ? Layout.preferredWidth : Infinity
+        Layout.maximumHeight: raiz.enBarra ? Layout.preferredHeight : Infinity
+"""),
+    "org.andromeda.estudio": ("raiz.expanded || !raiz.enBarra", """        Layout.preferredWidth: raiz.enVentana ? 888 : 840
+        Layout.preferredHeight: raiz.enVentana ? 594 : 546
+        Layout.minimumWidth: raiz.enVentana ? 760 : Math.min(840, Math.round(Screen.width * 0.9))
+        Layout.minimumHeight: raiz.enVentana ? 500 : Math.min(546, Math.round(Screen.height * 0.8))
+"""),
+    "org.andromeda.actualizar": ("raiz.expanded || !raiz.enBarra", """        Layout.preferredWidth: raiz.enVentana ? 960 : 864
+        Layout.preferredHeight: raiz.enVentana ? 620 : 540
+        Layout.minimumWidth: raiz.enVentana ? 940 : Math.min(864, Math.round(Screen.width * 0.9))
+        Layout.minimumHeight: raiz.enVentana ? 620 : Math.min(540, Math.round(Screen.height * 0.8))
+"""),
+}
+
+
+def al_abrirse(texto, cuando, medidas):
+    """La ventanita de la barra se arma cuando se abre, no antes."""
+    marca = "    fullRepresentation: Item {\n"
+    assert texto.count(marca) == 1
+    texto = texto.rstrip()
+    assert texto.endswith("\n    }\n}")
+    texto = texto.replace(marca, marca + medidas + f"        Loader {{ anchors.fill: parent; active: {cuando}; sourceComponent: Item {{\n")
+    return texto[:-2] + "\n    } }\n}\n"
+
+
+def a_la_medida(texto):
+    """El cielo y el disco se abren del tamaño en que se ven."""
+    cielo = """        source: Qt.resolvedUrl("../images/cielo.jpg")\n"""
+    disco = """            source: Qt.resolvedUrl("../images/disco.png")\n"""
+    assert cielo in texto and disco in texto
+    texto = texto.replace(cielo, """        source: width > 0 && height > 0 ? Qt.resolvedUrl("../images/cielo.jpg") : ""
+        sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))\n""")
+    return texto.replace(disco, """            source: width > 0 ? Qt.resolvedUrl("../images/disco.png") : ""
+            sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(width * Screen.devicePixelRatio))\n""")
+
+
+def prepara_prototipos():
+    for nombre, (cuando, medidas) in HOJAS.items():
+        carpeta = PROTO / nombre
+        shutil.copytree(SHARE / "plasmoids" / nombre, carpeta, dirs_exist_ok=True)
+        archivo = carpeta / "contents/ui/main.qml"
+        archivo.chmod(0o644)
+        archivo.write_text(al_abrirse(archivo.read_text(), cuando, medidas))
+    carpeta = PROTO / "org.andromeda.cosmos"
+    shutil.copytree(SHARE / "wallpapers/org.andromeda.cosmos", carpeta, dirs_exist_ok=True)
+    archivo = carpeta / "contents/ui/Galaxia.qml"
+    archivo.chmod(0o644)
+    archivo.write_text(a_la_medida(archivo.read_text()))
+    corre("chcon", "-R", "--reference", SHARE / "wallpapers", PROTO)
+
+
+def montados(cuales, poner):
+    for nombre in cuales:
+        destino = next(d for d in (SHARE / "plasmoids" / nombre, SHARE / "wallpapers" / nombre) if d.is_dir())
+        r = corre("mount", "--bind", PROTO / nombre, destino) if poner else corre("umount", destino)
+        if r.returncode:
+            di("tropiezo", paso=f"montar {nombre}", dice=r.stderr[-200:])
+
+
+def con(etiqueta, texto, montar=(), entorno=(), **extra):
+    montados(montar, True)
+    if entorno:
+        como("systemctl", "--user", "set-environment", *entorno)
+    # Plasma guarda compilado lo que ya leyó, y a los archivos de la imagen no les mira la fecha:
+    # se empieza sin nada guardado y se calienta una vez, igual para todos.
+    como("systemctl", "--user", "stop", "plasma-plasmashell.service")
+    shutil.rmtree(Path(f"/var/home/{QUIEN}/.cache/plasmashell/qmlcache"), ignore_errors=True)
+    AJUSTES.write_text(texto)
+    shutil.chown(AJUSTES, QUIEN, QUIEN)
+    como("systemctl", "--user", "start", "plasma-plasmashell.service")
+    time.sleep(28)
+    desde = time.time()
+    con_plasmashell(etiqueta, texto, **extra)
+    quejas = corre("journalctl", "-b", "--no-pager", "-o", "cat", f"--since=@{int(desde)}", "--grep=andromeda.*(Error|error|not defined|Cannot|Unable|failed)").stdout
+    di("quejas", etiqueta=etiqueta, dice=quejas[-900:])
+    pide_foto("proto-" + re.sub(r"\W+", "-", etiqueta))
+    if entorno:
+        como("systemctl", "--user", "unset-environment", *(x.split("=")[0] for x in entorno))
+    como("systemctl", "--user", "stop", "plasma-plasmashell.service")
+    montados(montar, False)
+
+
+def prototipos():
+    prepara_prototipos()
+    original = AJUSTES.read_text()
+    barra, galaxia = tuple(HOJAS), ("org.andromeda.cosmos",)
+    sin_adelanto, transitorias = ("PLASMA_PRELOAD_POLICY=none",), ("QSG_TRANSIENT_IMAGES=1",)
+    con("igual", original, a_fondo=True)
+    con("Plasma no adelanta nada", original, entorno=sin_adelanto)
+    con("los cuatro de la barra, al abrirse", original, montar=barra)
+    con("galaxia a la medida", original, montar=galaxia)
+    con("sin copia de las imágenes", original, entorno=transitorias)
+    con("los tres juntos", original, montar=barra + galaxia, entorno=transitorias, a_fondo=True)
+    con("los tres y Plasma no adelanta nada", original, montar=barra + galaxia, entorno=transitorias + sin_adelanto, a_fondo=True)
+    con("fondo: color liso", con_fondo(original, "org.kde.color"))
+    con("sin los seis del escritorio", sin_widgets(original, ESCRITORIO))
+    con("sin los cuatro de la barra", sin_widgets(original, BARRA))
+    con("sin nada nuestro", con_fondo(sin_widgets(original, ESCRITORIO + BARRA), "org.kde.color"))
+    con("sin nada nuestro y Plasma no adelanta nada", con_fondo(sin_widgets(original, ESCRITORIO + BARRA), "org.kde.color"), entorno=sin_adelanto, a_fondo=True)
+    con("igual", original)
+
+
+# ── El estilo de los botones (Kvantum), que carga cada programa ──────────────
+def kvantum():
+    casa = Path(f"/var/home/{QUIEN}/.config/Kvantum")
+    kv = casa / "kvantum.kvconfig"
+    antes = kv.read_text() if kv.exists() else None
+    tema = Path("/usr/share/Kvantum/AndromedaCosmico")
+    svg, conf = (tema / "AndromedaCosmico.svg").read_text(), (tema / "AndromedaCosmico.kvconfig").read_text()
+    variantes = {"Prueba1": svg, "Prueba2": re.sub(r"<image[^>]*?/>", "", svg), "Prueba3": '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect id="nada" width="5" height="5"/></svg>'}
+    for nombre, texto in variantes.items():
+        (casa / nombre).mkdir(parents=True, exist_ok=True)
+        (casa / nombre / f"{nombre}.svg").write_text(texto)
+        (casa / nombre / f"{nombre}.kvconfig").write_text(conf)
+
+    def prueba(etiqueta, estilo, cual=None):
+        if cual:
+            kv.write_text(f"[General]\ntheme={cual}\n")
+        corre("chown", "-R", f"{QUIEN}:{QUIEN}", casa)
+        como("systemd-run", "--user", "--quiet", "--collect", "--unit=prueba-estilo", "/usr/bin/kdialog", "-style", estilo, "--msgbox", "hola")
+        time.sleep(6)
+        pid = pid_de("kdialog", pwd.getpwnam(QUIEN).pw_uid)
+        try:
+            s = campos(Path(f"/proc/{pid}/smaps_rollup").read_text())
+        except OSError:
+            s = {}
+        di("kvantum", etiqueta=etiqueta, anon=s.get("Pss_Anon"), pss=s.get("Pss"), mapas=mapas(pid, 6) if pid else [])
+        como("systemctl", "--user", "stop", "prueba-estilo")
+        time.sleep(2)
+
+    for _ in range(2):
+        prueba("breeze", "breeze")
+        prueba("como está", "kvantum", "AndromedaCosmico")
+        prueba("una copia igual", "kvantum", "Prueba1")
+        prueba("sin las imágenes", "kvantum", "Prueba2")
+        prueba("vacío", "kvantum", "Prueba3")
+    if antes is not None:
+        kv.write_text(antes)
+
+
 # ── La primera vez: dejar el equipo asentado ─────────────────────────────────
 def steam_abierto():
     return [p for p in procesos() if "steam" in p["nombre"].lower()]
@@ -391,6 +668,9 @@ def asentar():
     time.sleep(20)
 
 
+PASOS = {"plasma": experimento_plasma, "servicios": servicios, "abrir": abrir, "temas": temas, "prototipos": prototipos, "kvantum": kvantum}
+
+
 def principal():
     que = caso()
     di("caso", **que)
@@ -408,8 +688,8 @@ def principal():
                 hasta(int(paso[5:]))
                 foto(paso)
                 pide_foto(f"{que['nombre']}-{paso[5:]}")
-            elif paso == "plasma":
-                experimento_plasma()
+            elif paso in PASOS:
+                PASOS[paso]()
         except Exception as e:  # noqa: BLE001 — un tropiezo no tira la medición
             di("tropiezo", paso=paso, dice=repr(e))
     di("fin")

@@ -29,24 +29,29 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - nombre: andromeda
+          - nombre: quitar
             imagen: ANDROMEDA
-            casos: fabrica sin-steam fabrica-2 sin-steam-2
-          - nombre: plasmashell
+            casos: servicios contrasena
+          - nombre: quitar-grafica
             imagen: ANDROMEDA
-            casos: plasma
-          - nombre: ajustes
+            casos: servicios
+            grafica: si
+          - nombre: abrir
             imagen: ANDROMEDA
-            casos: sin-cubo malloc transitorias 4k chica
-          - nombre: bazzite
-            imagen: BAZZITE
-            casos: fabrica sin-steam
-          - nombre: kinoite
-            imagen: KINOITE
-            casos: sin-steam
-          - nombre: grafica
+            casos: abrir
+          - nombre: ideas
             imagen: ANDROMEDA
-            casos: sin-steam fabrica-2
+            casos: prototipos
+          - nombre: ideas-grafica
+            imagen: ANDROMEDA
+            casos: prototipos
+            grafica: si
+          - nombre: temas
+            imagen: ANDROMEDA
+            casos: temas
+          - nombre: temas-grafica
+            imagen: ANDROMEDA
+            casos: temas-vivos
             grafica: si
     steps:
       - name: Checkout
