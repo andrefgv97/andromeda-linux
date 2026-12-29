@@ -90,6 +90,9 @@ test("la escala de los vatios crece cuando hace falta y no se encoge a media lec
 test("ia: la memoria libre, sobre un tanque del tamaño del equipo", () => {
     const l = LEE(equipo({ "proc/meminfo": "MemTotal:       29360128 kB\nMemFree:         1000000 kB\nMemAvailable:   26214400 kB" }), "ia");
     igual([l.cifra, l.unidad, l.pie, l.escala], ["25.0", "GB", ["de 28.0", "of 28.0"], [0, 7, 14, 21, 28]]);
+    // Lo que la gráfica integrada soltó y el núcleo todavía guarda aparte también está libre.
+    const suelta = LEE(equipo({ "proc/meminfo": "MemTotal:       29360128 kB\nMemAvailable:   16777216 kB\nGPUActive:        102400 kB\nGPUReclaim:      9437184 kB" }), "ia");
+    assert.equal(suelta.cifra, "25.0");
 });
 
 test("juegos: la gráfica que más trabaja, sea AMD o NVIDIA; sin medidor, el procesador", () => {

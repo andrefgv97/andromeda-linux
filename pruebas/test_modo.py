@@ -23,7 +23,7 @@ from apoyo import RAIZ, CasaDePrueba, cargar
 from escritorio import Escritorio, espera
 
 import test_estudio
-from andromeda import ambiente, comun, estudio, ia, modo, ocupado, pantallas
+from andromeda import ambiente, comun, estudio, fusible, ia, modo, ocupado, pantallas
 
 programa = cargar("usr/bin/andromeda-modo")
 
@@ -112,6 +112,14 @@ class Perilla(Escritorio):
     def setUp(self):
         super().setUp()
         self.addCleanup(self.apagar)
+        # Hay sitios en los que el núcleo no deja vigilar la falta de memoria (donde se compila la imagen, por ejemplo): ahí
+        # el fusible lo dice.
+        try:
+            with open(fusible.PRESION, "r+b", buffering=0) as presion:
+                presion.write(fusible.AVISO.encode() + b"\0")
+            self.fusible = "puesto"
+        except OSError:
+            self.fusible = "falla"
         for que, valor in ((ocupado, {"grabando": lambda: False}), (ia, {"_de_ollama_encendido": lambda: "http://127.0.0.1:9"})):
             parche = mock.patch.multiple(que, **valor)
             parche.start()
@@ -153,7 +161,7 @@ class Perilla(Escritorio):
         self.assertNotIn("error", e, self.lee("errores"))
         self.assertEqual((e["modo"], modo.actual()), ("ia", "ia"))
         self.assertEqual(self.como(e), {"energia": "puesto", "imagen": "no", "pantalla": "no", "dormir": "puesto", "avisos": "no", "fondo": "puesto",
-                                        "ambiente": "puesto", "actualizar": "puesto", "servicios": "puesto"})
+                                        "ambiente": "puesto", "actualizar": "puesto", "servicios": "puesto", "fusible": self.fusible})
         self.assertEqual((self.diarios("pide"), self.diarios("perfil")), (["energia", "suspension"], ["performance"]), "ni los avisos ni la pantalla")
         self.assertEqual(self.duenos(), ["org.andromedalinux.Modo", "org.andromedalinux.Modo.IA"])
         self.assertEqual(self.activas(), set(), "todo lo prescindible, en pausa")
@@ -210,7 +218,8 @@ class Perilla(Escritorio):
 
     def test_juegos_sigue_el_ritmo_y_calla_todo(self):
         e = modo.cambiar("juegos")
-        self.assertEqual(set(self.como(e).values()), {"puesto"}, e)
+        como = self.como(e)
+        self.assertEqual((como.pop("fusible"), set(como.values())), ("no", {"puesto"}), e)
         self.assertEqual(self.diarios("pide"), ["avisos", "bloqueo", "energia", "suspension"])
         self.assertEqual((self.ritmo(), self.hercios(), self.brillo()), (2, 143.88, 8000))
         self.assertEqual(self.activas(), set(TODOS) - {"kde-baloo.service", *modo.AMBIENTE})
@@ -225,6 +234,15 @@ class Perilla(Escritorio):
         self.assertEqual(self.como(e)["imagen"], "nada")
         self.assertFalse(pantallas.ruta().exists())
         self.assertNotIn("doctor", os.listdir(self.fingido), "sin nada que cambiar no se toca la pantalla")
+
+    def test_lo_que_se_fundio_se_queda_dicho(self):
+        modo.cambiar("ia")
+        ruta = modo.ruta_estado()
+        dato = {**json.loads(ruta.read_text()), "fundido": {"cuando": 1798600000, "modelos": [{"nombre": "qwen3:30b"}]}}
+        with mock.patch.object(comun, "leer_json", lambda x, *a, **k: dato if x == ruta else None):
+            luz = next(x for x in modo.estado()["luces"] if x["clave"] == "fusible")
+        self.assertEqual(luz["como"], "fundido")
+        self.assertIn("qwen3:30b", luz["dice"])
 
     def test_si_se_muere_de_golpe_tambien_lo_devuelve(self):
         modo.cambiar("eco")
@@ -392,6 +410,13 @@ class Unidades(unittest.TestCase):
         for texto, m in (("IA", "ia"), ("AI", "ia"), (" Games ", "juegos"), ("studio", "estudio"), ("off", "normal"), ("eco", "eco")):
             self.assertEqual(modo.buscar(texto), m)
         self.assertIsNone(modo.buscar("nieve"))
+
+    def test_los_testigos_del_tablero_son_los_mismos(self):
+        ui = (RAIZ / "usr/share/plasma/plasmoids/org.andromeda.modos/contents/ui/Testigos.qml").read_text()
+        self.assertEqual(re.findall(r'"(\w+)"', re.search(r"claves: \[([^\]]*)\]", ui)[1]), list(modo.LUCES))
+        como = set(re.findall(r"(\w+): \d", re.search(r"renglon: \(\{([^}]*)\}", ui)[1]))
+        self.assertEqual(como, {"no", "puesto", "espera", "falla", "fundido", "bateria", "nada"})
+        self.assertEqual(como, set(programa.SENALES))
 
 
 # ── Las cuentas del modo IA ──────────────────────────────────────────────────

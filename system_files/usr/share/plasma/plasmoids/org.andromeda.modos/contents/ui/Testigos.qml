@@ -1,5 +1,5 @@
 /*
-    Los nueve testigos del tablero: qué le cambió al equipo cada modo. Verde, puesto; ámbar, esperando o con falla; apenas
+    Los diez testigos del tablero: qué le cambió al equipo cada modo, y el fusible. Verde, puesto; ámbar, esperando o con falla; apenas
     encendido, cuando el modo lo pide pero aquí no hay qué cambiar. Debajo se lee lo que significa el que se toca.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
@@ -18,9 +18,9 @@ FocusScope {
     property string resumen: ""
     property int viendo: -1
 
-    readonly property var claves: ["energia", "imagen", "pantalla", "dormir", "avisos", "fondo", "ambiente", "actualizar", "servicios"]
+    readonly property var claves: ["energia", "imagen", "pantalla", "dormir", "avisos", "fondo", "ambiente", "actualizar", "servicios", "fusible"]
     // En qué renglón de la hoja está cada luz: apagada, verde, ámbar o tenue.
-    readonly property var renglon: ({ no: 0, puesto: 1, espera: 2, falla: 2, bateria: 3, nada: 3 })
+    readonly property var renglon: ({ no: 0, puesto: 1, espera: 2, falla: 2, fundido: 2, bateria: 3, nada: 3 })
 
     width: 314
     height: 72
@@ -38,15 +38,15 @@ FocusScope {
             readonly property var luz: testigos.luces.find((l) => l.clave === modelData) || { como: "no", dice: "" }
             readonly property int renglon: testigos.prueba ? 1 : testigos.renglon[luz.como] || 0
 
-            x: 4 + 34 * index
-            width: 34
+            x: 2 + 31 * index
+            width: 31
             height: 36
 
             component Hoja: Item {
                 property int fila: 0
                 anchors.fill: parent
                 clip: true
-                Image { x: -34 * testigo.index; y: -36 * parent.fila; width: 306; height: 144; source: Qt.resolvedUrl("../images/testigos.png") }
+                Image { x: -31 * testigo.index; y: -36 * parent.fila; width: 310; height: 144; source: Qt.resolvedUrl("../images/testigos.png") }
             }
 
             Hoja { opacity: testigo.renglon === 0 ? 1 : 0.5 }

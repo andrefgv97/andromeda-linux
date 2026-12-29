@@ -22,3 +22,6 @@ RuntimeDirectoryMode=0700
 TimeoutStartSec=45
 TimeoutStopSec=45
 Slice=session.slice
+# El fusible (si la memoria se acaba, cae el modelo) tiene que contestar justo cuando no la hay.
+OOMScoreAdjust=100
+MemorySwapMax=0

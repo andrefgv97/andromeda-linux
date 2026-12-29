@@ -10,7 +10,8 @@ cierra de golpe:
   actualizar   las automáticas dejan de esperar
   modelos      al salir del modo IA se van de la memoria, si su motor sabe soltarlos sin cerrarse
 
-En el modo IA el procesador va al máximo solo con corriente: al desconectar la laptop se suelta y al conectarla vuelve.
+En el modo IA el procesador va al máximo solo con corriente: al desconectar la laptop se suelta y al conectarla vuelve. Y hay
+un fusible: si la memoria se acaba, se suelta el modelo y no lo que se estaba haciendo (fusible.py).
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
@@ -24,7 +25,7 @@ import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 
-from . import comun, modo, pantallas, prestado
+from . import comun, fusible, modo, pantallas, prestado
 
 CORRIENTE = "org.freedesktop.UPower"
 OBJETO_CORRIENTE = "/org/freedesktop/UPower"
@@ -42,6 +43,8 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
         self.PERFIL = modo.PERFIL[cual]
         self.PIDE = tuple(modo.PRESTAMO[luz] for luz in modo.PIDE[cual] if luz in modo.PRESTAMO)
         self.preparar()
+        self.fusible = fusible.Fusible(self.se_fundio, pronto=False) if "fusible" in modo.PIDE[cual] else None
+        self.fundido = None
         self.desde = time.time()
         self.cuida_bateria = cual in modo.SOLO_CON_CORRIENTE
         self.bateria = False
@@ -87,10 +90,14 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
             (marca / "pausados").write_text("\n".join(self.pausados))
             modo.sistema("stop", "--no-block", *self.pausados)
 
+    def se_fundio(self, fuera):
+        self.fundido = fusible.anotar(fuera)
+        self.publicar()
+
     # ── Decir cómo va ────────────────────────────────────────────────────────
     def estado(self):
         return {"modo": self.cual, "desde": self.desde, "puesto": dict(self.puesto), "esperando": sorted(self.esperando), "bateria": self.bateria,
-                "pausados": [u for u in self.pausados if u in modo.SERVICIOS], "imagen": self.imagen}
+                "pausados": [u for u in self.pausados if u in modo.SERVICIOS], "imagen": self.imagen, "fundido": self.fundido}
 
     def publicar(self):
         """Solo escribe cuando algo cambió: aquí no hay nada que contar cada segundo."""
@@ -115,6 +122,8 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
         if "imagen" in modo.PIDE[self.cual]:
             self.imagen = pantallas.pedir(self.cual)
         self.pedir_prestado()
+        if self.fusible:
+            self.puesto["fusible"] = self.fusible.poner()
         if self.sistema is not None and self.cuida_bateria:
             self.sistema.add_signal_receiver(self.cambio_la_corriente, "PropertiesChanged", PROPIEDADES, CORRIENTE, OBJETO_CORRIENTE)
         self.publicar()
