@@ -96,7 +96,17 @@ def escenario(con_fusible=False, hasta=6500, activo=45, ritmo=70, dura=100, mode
     os.chown(datos, UID, UID)
     for h in glob.glob("/dev/dma_heap/*"):
         os.chmod(h, 0o666)
-    unidad("toma", "/usr/bin/pw-record", "-P", "{ stream.capture.sink = true }", f"{datos}/toma.wav")
+    if modo := caso().get("modo"):                           # primero el modo y luego la toma, como lo haría una persona
+        dicho = como(*ENTORNO, "/var/lib/medir/bin/andromeda-modo", modo)
+        di("girar", salida=dicho.stdout[-3000:], quejas=dicho.stderr[-1500:])
+        time.sleep(6)
+    for vuelta in range(20):                                 # recién iniciada la sesión puede no haber todavía por dónde sonar
+        como("systemctl", "--user", "reset-failed", "toma.service")
+        unidad("toma", "/usr/bin/pw-record", "-P", "{ stream.capture.sink = true }", f"{datos}/toma.wav")
+        time.sleep(3)
+        if estado("toma.service").get("ActiveState") == "active":
+            break
+    di("toma", vueltas=vuelta + 1, estado=estado("toma.service"))
     unidad("estudio", ACTORES, "estudio", "900", f"{datos}/estudio.txt")
     unidad("archivos", "/usr/bin/dolphin")
     unidad("terminal", "/usr/bin/konsole")
@@ -108,16 +118,14 @@ def escenario(con_fusible=False, hasta=6500, activo=45, ritmo=70, dura=100, mode
     if con_fusible:
         unidad("fusible", "/usr/bin/python3", "-c", FUSIBLE, f"{datos}/fusible.txt", propiedades=("MemorySwapMax=0",))
         time.sleep(3)
-    if modo := caso().get("modo"):
-        dicho = como(*ENTORNO, "/var/lib/medir/bin/andromeda-modo", modo)
-        di("girar", salida=dicho.stdout[-3000:], quejas=dicho.stderr[-1500:])
-        time.sleep(12)                                       # el Estudio marca y cuida cada 5 y 10 segundos
+    time.sleep(12)                                           # los modos marcan al modelo cada 10 segundos y cuidan la toma cada 5
     corre("systemd-run", "--quiet", "--unit=vigia", "-p", "OOMScoreAdjust=-1000", "-p", "LimitMEMLOCK=infinity", ACTORES, "vigia", "/run/medir-vigia.txt")
     p = pid_de("llama-server")
     di("puesta", meminfo=i.meminfo(), modelo={"pid": p, "puntaje": Path(f"/proc/{p}/oom_score_adj").read_text().strip() if p else None, "rss": re.findall(r"VmRSS.*", Path(f"/proc/{p}/status").read_text()) if p else None},
        diario=como("journalctl", "--user", "-b", "-q", "--no-pager", "-o", "cat", "-u", "modelo", "-u", "fusible", "-u", "toma").stdout[-1500:])
     di("puntajes", lista=[x for x in puntajes() if x[3] == UID and re.search("llama|kwin|plasmashell|pipewire|wireplumber|ardour|pw-record|andromeda|python", x[0])])
-    time.sleep(4)
+    i.pide_foto(f"antes-{caso()['nombre']}")                 # la foto detiene un instante a la máquina: antes, no durante
+    time.sleep(8)
     t0 = time.monotonic()
     unidad(crece, ACTORES, "crece", str(ritmo), str(hasta), str(activo))
     return t0, dura, datos
@@ -129,6 +137,7 @@ def recoge(etiqueta, t0, datos):
        modo=como(*ENTORNO, "/var/lib/medir/bin/andromeda-modo", "estado", "--json").stdout[-3000:],
        diario=como("journalctl", "--user", "-b", "-q", "--no-pager", "-o", "short-monotonic", "-u", "andromeda-modo", "-u", "andromeda-estudio", "-u", "modelo", "-u", "ollama").stdout[-3000:],
        avisos=como("journalctl", "--user", "-b", "-q", "--no-pager", "-o", "short-monotonic", "-g", "Se acab|solt").stdout[-1500:],
+       guardado={f: lee(Path(SESION, "andromeda", f"{f}.json")) for f in ("modo", "estudio")},
        toma=(datos / "toma.wav").stat().st_size if (datos / "toma.wav").exists() else 0,
        unidades={u: estado(u + ".service") for u in ("toma", "estudio", "archivos", "terminal", "ping", "modelo", "ollama", "navegador", "muestras", "fusible", "andromeda-modo", "andromeda-estudio", "plasma-plasmashell", "plasma-kwin_wayland", "pipewire")},
        caidos=corre("journalctl", "-b", "-q", "--no-pager", "-o", "short-monotonic", "-g", "Out of memory|Killed process|oom-kill|oomd|systemd-oomd|oom_reaper|killed by").stdout[-9000:],
@@ -137,7 +146,6 @@ def recoge(etiqueta, t0, datos):
 
 def lleno():
     t0, dura, datos = escenario(con_fusible=caso().get("fusible", False), crece=caso().get("crece", "navegador"))
-    i.pide_foto(f"antes-{caso()['nombre']}")
     time.sleep(max(0, dura - (time.monotonic() - t0)))
     recoge("lleno", t0, datos)
     i.pide_foto(f"despues-{caso()['nombre']}")
