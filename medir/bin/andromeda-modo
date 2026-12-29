@@ -1,0 +1,337 @@
+#!/usr/bin/python3
+"""Los modos del equipo, como los de un coche: gira la perilla según lo que vas a hacer.
+
+  normal    el equipo como siempre
+  eco       el procesador en ahorro, la pantalla a 60 Hz y con menos brillo, y el fondo quieto: más batería, menos calor
+            y menos ruido
+  ia        toda la memoria para tus modelos: pausa lo prescindible, dice qué modelo cabe y qué apps ocupan más
+  juegos    el procesador al máximo, la pantalla al ritmo del juego y nada más trabajando: ni avisos, ni
+            actualizaciones, ni el índice de archivos
+  estudio   el Modo Estudio: el equipo se dedica a grabar
+
+Nada cambia para siempre: al salir de un modo vuelve todo lo que cambió, aunque el programa se cierre de golpe. Al
+iniciar sesión se empieza en Normal. También está en la barra de arriba, en el menú (Modos) y en Meta+Mayús+M, que lo va
+girando.
+
+    andromeda modo                     en cuál está y qué cambió
+    andromeda modo eco                 girar la perilla (normal, eco, ia, juegos o estudio)
+    andromeda modo siguiente           la posición que sigue
+
+    andromeda ia                       cuánta memoria queda, qué modelo cabe y qué la ocupa
+    andromeda ia on | off              poner y quitar el modo IA (al quitarlo, el modelo sale de la memoria)
+    andromeda ia contexto [N]          cuántos tokens de contexto se apartan al hacer la cuenta (de fábrica, 8192)
+    andromeda ia soltar                saca los modelos de la memoria sin cerrar nada
+    andromeda ia cerrar                ofrece cerrar, una por una, las apps que más ocupan
+    andromeda ia grafica               cuánta memoria puede tomar la gráfica integrada de AMD
+    andromeda ia grafica mas | N       dejarla llegar a lo que conviene en este equipo, o hasta N GB (al reiniciar)
+    andromeda ia grafica fabrica       volver a la mitad, como viene
+
+Con el modo IA o el Estudio puestos hay un fusible: si la memoria se acaba, se suelta el modelo y no lo que estabas
+haciendo.
+
+Andromeda no trae modelos ni motores: trabaja con los que instales (Ollama, llama.cpp o RamaLama).
+Opciones: --json, --aviso (responde en la pantalla; lo usa el atajo), --aunque-grabe.
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import comun, modo, ocupado  # noqa: E402
+from andromeda.comun import Color, fila, t  # noqa: E402
+
+ICONO = "andromeda-modos"
+
+
+# ── Lo que se dice ───────────────────────────────────────────────────────────
+SENALES = {"puesto": ("verde", "●"), "espera": ("amarillo", "◌"), "falla": ("amarillo", "!"), "bateria": ("tenue", "◐"), "nada": ("tenue", "◐"), "fundido": ("amarillo", "✶"), "no": ("tenue", "○")}
+
+
+def cmd_estado(e):
+    comun.titulo(t(f"Modo {e['nombre']}", f"{e['nombre']} mode"), e["para"])
+    print()
+    for luz in e["luces"]:
+        color, signo = SENALES[luz["como"]]
+        apagada = luz["como"] in ("no", "bateria", "nada")
+        print(f"  {getattr(Color, color)}{signo}{Color.fin} {Color.tenue if apagada else ''}{luz['dice']}{Color.fin if apagada else ''}")
+    otros = " · ".join(t(*modo.NOMBRES[m]).lower() for m in modo.MODOS if m != e["modo"])
+    print(f"\n  {Color.tenue}{t('Girar: andromeda modo', 'Turn: andromeda mode')} {otros}{Color.fin}\n")
+
+
+def decir_soltado(e):
+    """Lo que pasó con los modelos al salir del modo IA."""
+    for m in e.get("solto") or []:
+        cuanto = f" ({m['bytes'] / 1e9:.1f} GB)" if m.get("bytes") else ""
+        print(f"  {Color.verde}✓{Color.fin} " + t(f"{m['nombre']} salió de la memoria{cuanto}.", f"{m['nombre']} left the memory{cuanto}."))
+    for m in e.get("quedan") or []:
+        print(f"  {Color.amarillo}!{Color.fin} " + t(f"{m['nombre']} sigue en la memoria: {m['motor']} tiene que cerrarse para soltarlo.", f"{m['nombre']} is still in memory: {m['motor']} has to be closed to let go of it."))
+
+
+def cmd_ia(c):
+    from andromeda import ia
+    m = c["memoria"]
+    comun.titulo(t("Modo IA", "AI mode"), t("encendido", "on") if modo.actual() == "ia" else t("apagado: esto es lo que hay ahora", "off: this is what there is now"))
+    print()
+    fila(t("Memoria", "Memory"), t(f"{ia.en_gigas(m['libre'])} libres de {ia.en_gigas(m['total'])}", f"{ia.en_gigas(m['libre'])} free of {ia.en_gigas(m['total'])}"))
+    if c["tope"] >= 0.4e9:
+        fila(t("Cabe", "Fits"), f"{Color.negrita}{t('un modelo de hasta', 'a model of up to')} {c['tope'] / 1e9:.0f} GB{Color.fin} {Color.tenue}{t('(como un', '(like a')} {c['equivale']} {t('en 4 bits)', 'in 4 bits)')}{Color.fin}")
+    else:
+        fila(t("Cabe", "Fits"), f"{Color.amarillo}{t('nada todavía: cierra algo', 'nothing yet: close something')}{Color.fin}")
+    fila(t("Aparte", "Set aside"), t(f"{c['contexto'] // 1024} mil tokens de contexto y {ia.en_gigas(c['reserva'])} para el escritorio", f"{c['contexto'] // 1024}k tokens of context and {ia.en_gigas(c['reserva'])} for the desktop"))
+    g = c["grafica"]
+    if g:
+        fila(t("Gráfica", "Graphics"), t(f"puede tomar hasta {ia.en_gigas(g['tope'])} de esa memoria; lo que pase de ahí lo hace el procesador, más despacio", f"can take up to {ia.en_gigas(g['tope'])} of that memory; anything beyond runs on the processor, slower")
+             if g["comparte"] else t(f"{ia.en_gigas(g['libre'])} propios libres", f"{ia.en_gigas(g['libre'])} of its own free"))
+    for x in c["cargados"]:
+        cuanto = f" · {x['bytes'] / 1e9:.1f} GB" if x["bytes"] else ""
+        fila(t("En memoria", "In memory"), f"{x['nombre']} {Color.tenue}{x['motor']}{cuanto}{Color.fin}")
+    if c["modelos"]:
+        print(f"\n  {Color.negrita}{t('Tus modelos', 'Your models')}{Color.fin}")
+        for x in c["modelos"][-12:]:
+            color, signo, nota = {"si": ("verde", "✓", ""), "justo": ("amarillo", "~", t("con menos contexto", "with less context")), "no": ("tenue", "✗", t("no cabe", "does not fit"))}[x["cabe"]]
+            print(f"  {getattr(Color, color)}{signo}{Color.fin} {x['peso'] / 1e9:5.1f} GB  {x['nombre']}  {Color.tenue}{x['motor']}{' · ' + nota if nota else ''}{Color.fin}")
+    print(f"\n  {Color.tenue}{t('andromeda ia on · andromeda ia cerrar · andromeda ia soltar', 'andromeda ai on · andromeda ai close · andromeda ai unload')}{Color.fin}\n")
+
+
+def en_pantalla(texto):
+    """El letrero grande de Plasma, el mismo del volumen. Si no hay, un aviso."""
+    try:
+        hecho = subprocess.run(["busctl", "--user", "--no-pager", "--timeout=3", "call", "org.kde.plasmashell", "/org/kde/osdService", "org.kde.osdService", "showText", "ss", ICONO, texto],
+                               capture_output=True, timeout=5, check=False)
+        if hecho.returncode == 0:
+            return
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    comun.avisar(texto, icono=ICONO)
+
+
+# ── Girar ────────────────────────────────────────────────────────────────────
+def cmd_cambiar(cual, banderas):
+    de = modo.actual()
+    en_terminal = sys.stdout.isatty() and "--json" not in banderas and "--aviso" not in banderas
+    e = modo.cambiar(cual, "--aunque-grabe" in banderas)
+    if e.get("error") == "grabando" and en_terminal and comun.preguntar(f"{e['texto']} ¿Cambio de todos modos?", f"{e['texto']} Change anyway?"):
+        e = modo.cambiar(cual, True)
+    if "--json" in banderas:
+        print(json.dumps(e, ensure_ascii=False))
+        return 1 if e.get("error") else 0
+    if e.get("error"):
+        if "--aviso" in banderas:
+            comun.avisar(t(f"Sigues en {e['nombre']}", f"Still in {e['nombre']}"), e["texto"], ICONO)
+        print(f"{Color.rojo}{e['texto']}{Color.fin}" + (f"\n{e['detalle']}" if e.get("detalle") else ""), file=sys.stderr)
+        return 1
+    if "--aviso" in banderas:
+        en_pantalla(t(f"Modo {e['nombre']}", f"{e['nombre']} mode"))
+        return 0
+    if de == cual:
+        print(t(f"Ya estabas en el modo {e['nombre']}.", f"You were already in {e['nombre']} mode."))
+    else:
+        cmd_estado(e)
+    decir_soltado(e)
+    if cual == "ia":
+        from andromeda import ia
+        c = ia.cuentas(con_apps=en_terminal)
+        print(f"  {ia.dice(c)}\n")
+        if en_terminal:
+            ofrecer(c["apps"])
+    return 0
+
+
+def cmd_siguiente(banderas):
+    """El botón de modos: cada toque adelanta una posición, y se pone cuando dejas de tocarlo. Así, pasar de Normal a
+    Juegos no enciende y apaga los de en medio."""
+    ruta = comun.carpeta_sesion() / "modo-va"
+    va = comun.leer_json(ruta)
+    reciente = isinstance(va, dict) and time.time() - va.get("cuando", 0) < 1.6 and va.get("modo") in modo.MODOS
+    cual = modo.siguiente(va["modo"] if reciente else None)
+    mio = {"modo": cual, "cuando": time.time(), "de": os.getpid()}
+    comun.escribir_json(ruta, mio)
+    if "--aviso" in banderas:
+        en_pantalla(t(f"Modo {t(*modo.NOMBRES[cual])}", f"{t(*modo.NOMBRES[cual])} mode"))
+        time.sleep(1.1)
+        if comun.leer_json(ruta) != mio:                     # hubo otro toque: que lo ponga ese
+            return 0
+    ruta.unlink(missing_ok=True)
+    # Ya se dijo cuál es; ahora solo se habla si algo lo impidió.
+    e = modo.cambiar(cual)
+    if e.get("error"):
+        comun.avisar(t(f"Sigues en {e['nombre']}", f"Still in {e['nombre']}"), e["texto"], ICONO)
+        print(e["texto"], file=sys.stderr)
+        return 1
+    if "--json" in banderas:
+        print(json.dumps(e, ensure_ascii=False))
+    elif "--aviso" not in banderas:
+        cmd_estado(e)
+    return 0
+
+
+# ── La memoria ───────────────────────────────────────────────────────────────
+def ofrecer(apps):
+    """Pregunta por cada una. Aquí nada se cierra solo."""
+    from andromeda import ia
+    if not apps:
+        return
+    print(f"  {Color.negrita}{t('Lo que más memoria ocupa', 'What takes the most memory')}{Color.fin}")
+    for a in apps:
+        if comun.preguntar(f"  {a['nombre']} · {ia.en_gigas(a['bytes'])}. ¿Lo cierro?", f"  {a['nombre']} · {ia.en_gigas(a['bytes'])}. Close it?"):
+            print("    " + (t("Se lo pedí. Si tiene algo sin guardar, te va a preguntar.", "Asked. If it has unsaved work, it will ask you.") if ia.cerrar_app(a["clave"]) else t("No pude cerrarlo.", "I could not close it.")))
+    print()
+
+
+def cmd_memoria(partes, banderas):
+    from andromeda import ia
+    orden = partes.pop(0).lower() if partes else "estado"
+    en_json = "--json" in banderas
+    if orden in ("on", "encender", "off", "apagar"):
+        prender = orden in ("on", "encender")
+        if not prender and modo.actual() != "ia":
+            if en_json:
+                print(json.dumps(modo.estado(), ensure_ascii=False))
+            else:
+                print(t("El modo IA ya estaba apagado.", "AI mode was already off."))
+            return 0
+        return cmd_cambiar("ia" if prender else "normal", banderas)
+    if orden in ("estado", "status"):
+        c = ia.cuentas(con_apps="--apps" in banderas)
+        print(json.dumps(c, ensure_ascii=False)) if en_json else cmd_ia(c)
+        return 0
+    if orden in ("contexto", "context"):
+        if partes:
+            pedido = partes[0].lower().replace("k", "000") if not partes[0].isdigit() else partes[0]
+            cerca = min(ia.CONTEXTOS, key=lambda x: abs(x - int(pedido))) if pedido.isdigit() else None
+            if cerca is None or not 1000 <= int(pedido) <= 200000:
+                comun.salir(f"El contexto puede ser {', '.join(map(str, ia.CONTEXTOS))}.", f"The context can be {', '.join(map(str, ia.CONTEXTOS))}.", 2)
+            ia.guardar_contexto(cerca)
+        print(json.dumps(ia.cuentas(), ensure_ascii=False) if en_json else t(f"Aparto {ia.contexto()} tokens de contexto.", f"Setting aside {ia.contexto()} tokens of context."))
+        return 0
+    if orden in ("soltar", "unload"):
+        solto, quedan = ia.soltar()
+        if en_json:
+            print(json.dumps({"solto": solto, "quedan": quedan}, ensure_ascii=False))
+        elif solto or quedan:
+            decir_soltado({"solto": solto, "quedan": quedan})
+        else:
+            print(t("No hay ningún modelo en la memoria.", "There is no model in memory."))
+        return 0
+    if orden in ("cerrar", "close"):
+        if partes:                                           # la ventana ya preguntó
+            hecho = ia.cerrar_servidor(partes[1]) if partes[0] == "servidor" and partes[1:] and partes[1].isdigit() else ia.cerrar_app(partes[0])
+            print(json.dumps({"listo": bool(hecho)}))
+            return 0 if hecho else 1
+        apps = ia.pesadas()
+        ofrecer(apps)
+        if not apps:
+            print(t("Ninguna app abierta ocupa mucho.", "No open app takes much."))
+        elif not sys.stdin.isatty():
+            for a in apps:
+                print(f"  {ia.en_gigas(a['bytes'])}  {a['nombre']}")
+        return 0
+    if orden in ("grafica", "gráfica", "graphics", "gpu"):
+        return cmd_grafica(partes, en_json, avisa="--aviso" in banderas)
+    comun.salir(f"No conozco «{orden}». Mira: andromeda modo ayuda", f"Unknown command “{orden}”. See: andromeda mode help", 2)
+
+
+def cmd_grafica(partes, en_json, avisa=False):
+    """Hasta dónde puede tomar memoria la gráfica integrada. Se cambia para el próximo arranque y se deshace igual."""
+    from andromeda import grafica
+    e = grafica.estado()
+    if partes:
+        pedido = partes[0].lower().removesuffix("gb")
+        if pedido in ("mas", "más", "more"):
+            gigas = e.get("conviene") or None
+            if e["aplica"] and not gigas:
+                comun.salir("En este equipo la mitad es lo que conviene: con más, al sistema le faltaría memoria.", "On this computer half is best: with more, the system would run short.")
+        elif pedido in ("fabrica", "fábrica", "default", "factory"):
+            gigas = 0
+        elif pedido.isdigit():
+            gigas = int(pedido)
+        else:
+            comun.salir("Dime cuántos GB, «mas» o «fabrica».", "Tell me how many GB, “more” or “default”.", 2)
+        if e["aplica"] and not en_json and gigas <= grafica.mayor(e["total"]):
+            print(t("Preparando el próximo arranque: puede tardar un minuto.", "Getting the next boot ready: it may take a minute."))
+        e = grafica.cambiar(gigas or 0)
+        if avisa and e["pendiente"] is not None and not e.get("error"):     # lo pidió la ventana, que pudo haberse cerrado
+            comun.avisar(t("Listo: se aplica al reiniciar", "Done: it applies after a restart"),
+                         t(f"La gráfica podrá tomar hasta {e['pendiente']} GB de la memoria del equipo.", f"The graphics will be able to take up to {e['pendiente']} GB of the computer's memory.") if e["pendiente"]
+                         else t("La gráfica vuelve a tomar hasta la mitad, como viene.", "The graphics go back to taking up to half, as it comes."), "andromeda-modos")
+    if en_json:
+        print(json.dumps(e, ensure_ascii=False))
+        return 1 if e.get("error") else 0
+    if e.get("error"):
+        print(f"{Color.rojo}{e['texto']}{Color.fin}" + (f"\n{e['detalle']}" if e.get("detalle") else ""), file=sys.stderr)
+        return 1
+    if not e["aplica"]:
+        print(t("La gráfica de este equipo no es una integrada de AMD: aquí no hay nada que cambiar.", "This computer's graphics are not integrated AMD ones: there is nothing to change."))
+        return 0
+    decir_grafica(e)
+    return 0
+
+
+def decir_grafica(e):
+    from andromeda import ia
+    comun.titulo(t("La memoria de la gráfica", "The graphics' memory"), t("la toma de la del equipo, y solo cuando la usa", "it borrows the computer's, and only while using it"))
+    print()
+    fila(t("Hoy", "Today"), t(f"puede tomar hasta {ia.en_gigas(e['tope'])} de {ia.en_gigas(e['total'])}", f"can take up to {ia.en_gigas(e['tope'])} of {ia.en_gigas(e['total'])}") + ("" if e["cambiado"] else f" {Color.tenue}{t('(la mitad, como viene)', '(half, as it comes)')}{Color.fin}"))
+    if e["aparte"] >= 1 << 30:
+        fila(t("Aparte", "Set aside"), t(f"el BIOS le aparta {ia.en_gigas(e['aparte'])} que el sistema no ve. Con 512 MB basta: el resto lo toma cuando le hace falta",
+                                         f"the BIOS sets aside {ia.en_gigas(e['aparte'])} the system cannot see. 512 MB is enough: it takes the rest when it needs it"))
+    if e["pendiente"] is not None:
+        fila(t("Al reiniciar", "After a restart"), f"{Color.verde}" + (t(f"podrá tomar hasta {e['pendiente']} GB", f"it will be able to take up to {e['pendiente']} GB") if e["pendiente"] else t("vuelve a la mitad", "back to half")) + Color.fin)
+    elif not e["cambiado"] and e["conviene"]:
+        fila(t("Conviene", "Better"), t(f"{e['conviene']} GB: quedan {ia.en_gigas(e['total'] - (e['conviene'] << 30))} para todo lo demás", f"{e['conviene']} GB: {ia.en_gigas(e['total'] - (e['conviene'] << 30))} remain for everything else"))
+    print(f"\n  {Color.tenue}{t('andromeda ia grafica mas · andromeda ia grafica fabrica', 'andromeda ai graphics more · andromeda ai graphics default')}{Color.fin}\n")
+
+
+def cmd_steam():
+    """Steam a pantalla completa. Si ya hay un juego abierto solo se le pide a Steam: el otro camino lo cerraría."""
+    completa = "/usr/bin/bazzite-steam-bpm"
+    orden = [completa] if os.access(completa, os.X_OK) and not ocupado.jugando() else ["steam", "steam://open/bigpicture"]
+    try:
+        subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        comun.salir("Steam no está instalado.", "Steam is not installed.")
+    return 0
+
+
+# ── El comando ───────────────────────────────────────────────────────────────
+def main():
+    partes = sys.argv[1:]
+    banderas = {a for a in partes if a.startswith("--")}
+    partes = [a for a in partes if not a.startswith("--")]
+    orden = partes.pop(0).lower() if partes else "estado"
+    if orden == "memoria":                                   # «andromeda ia …»
+        return cmd_memoria(partes, banderas)
+    if cual := modo.buscar(orden):
+        return cmd_cambiar(cual, banderas)
+    if orden in ("siguiente", "next"):
+        return cmd_siguiente(banderas)
+    if orden in ("estado", "status"):
+        e = modo.estado()
+        print(json.dumps(e, ensure_ascii=False)) if "--json" in banderas else cmd_estado(e)
+        return 0
+    if orden == "steam":
+        return cmd_steam()
+    if orden == "servir":
+        from andromeda import modo_servicio
+        return modo_servicio.servir()
+    if orden == "soltar" and partes == ["pantalla"]:         # al iniciar sesión, si el equipo se apagó de golpe
+        from andromeda import pantallas
+        return pantallas.devolver()
+    if orden == "soltar":
+        from andromeda import modo_servicio
+        return modo_servicio.soltar()
+    if orden in ("ayuda", "help", "-h"):
+        print(__doc__.split("SPDX-")[0].strip())
+        return 0
+    comun.salir(f"No conozco «{orden}». Mira: andromeda modo ayuda", f"Unknown command “{orden}”. See: andromeda mode help", 2)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

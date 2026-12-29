@@ -85,6 +85,9 @@ def inventario():
        oomctl=corre("oomctl").stdout[:6000], puntajes=puntajes(), config=corre("bash", "-c", "grep -h 'DMABUF_HEAPS\\|CONFIG_PSI\\|LRU_GEN' /usr/lib/modules/$(uname -r)/config").stdout)
 
 
+ENTORNO = ("env", "ANDROMEDA_PYTHON=/var/lib/medir/python", "ANDROMEDA_DRM=/var/lib/medir/drm")
+
+
 def escenario(con_fusible=False, hasta=6500, activo=45, ritmo=70, dura=100, modelo=4300, crece="navegador"):
     """Una toma grabándose, un estudio que usa 900 MB, dos ventanas abiertas, un modelo en la gráfica y algo que no deja de
     crecer: el navegador, o el propio estudio cargando sus muestras."""
@@ -99,16 +102,21 @@ def escenario(con_fusible=False, hasta=6500, activo=45, ritmo=70, dura=100, mode
     unidad("terminal", "/usr/bin/konsole")
     unidad("ping", "/usr/bin/python3", "-c", PING, f"{datos}/ping.txt")
     time.sleep(8)
-    unidad("modelo", "/usr/bin/bash", "-c", f"exec -a llama-server {ACTORES} modelo {modelo} 8080 --port 8080 --alias prueba-30b")
+    unidad(caso().get("servicio") or "modelo", "/usr/bin/bash", "-c", f"exec -a llama-server {ACTORES} modelo {modelo} 8080 --port 8080 --alias prueba-30b")
     espera(40, lambda: pid_de("llama-server"))
     time.sleep(6)
     if con_fusible:
         unidad("fusible", "/usr/bin/python3", "-c", FUSIBLE, f"{datos}/fusible.txt", propiedades=("MemorySwapMax=0",))
         time.sleep(3)
+    if modo := caso().get("modo"):
+        dicho = como(*ENTORNO, "/var/lib/medir/bin/andromeda-modo", modo)
+        di("girar", salida=dicho.stdout[-3000:], quejas=dicho.stderr[-1500:])
+        time.sleep(12)                                       # el Estudio marca y cuida cada 5 y 10 segundos
     corre("systemd-run", "--quiet", "--unit=vigia", "-p", "OOMScoreAdjust=-1000", "-p", "LimitMEMLOCK=infinity", ACTORES, "vigia", "/run/medir-vigia.txt")
     p = pid_de("llama-server")
     di("puesta", meminfo=i.meminfo(), modelo={"pid": p, "puntaje": Path(f"/proc/{p}/oom_score_adj").read_text().strip() if p else None, "rss": re.findall(r"VmRSS.*", Path(f"/proc/{p}/status").read_text()) if p else None},
        diario=como("journalctl", "--user", "-b", "-q", "--no-pager", "-o", "cat", "-u", "modelo", "-u", "fusible", "-u", "toma").stdout[-1500:])
+    di("puntajes", lista=[x for x in puntajes() if x[3] == UID and re.search("llama|kwin|plasmashell|pipewire|wireplumber|ardour|pw-record|andromeda|python", x[0])])
     time.sleep(4)
     t0 = time.monotonic()
     unidad(crece, ACTORES, "crece", str(ritmo), str(hasta), str(activo))
@@ -118,8 +126,11 @@ def escenario(con_fusible=False, hasta=6500, activo=45, ritmo=70, dura=100, mode
 def recoge(etiqueta, t0, datos):
     lee = lambda f: Path(f).read_text(errors="replace") if Path(f).exists() else ""  # noqa: E731
     di("escenario", etiqueta=etiqueta, t0=t0, fin=time.monotonic(), vigia=lee("/run/medir-vigia.txt"), estudio=lee(datos / "estudio.txt"), ping=lee(datos / "ping.txt"), fusible=lee(datos / "fusible.txt"),
+       modo=como(*ENTORNO, "/var/lib/medir/bin/andromeda-modo", "estado", "--json").stdout[-3000:],
+       diario=como("journalctl", "--user", "-b", "-q", "--no-pager", "-o", "short-monotonic", "-u", "andromeda-modo", "-u", "andromeda-estudio", "-u", "modelo", "-u", "ollama").stdout[-3000:],
+       avisos=como("journalctl", "--user", "-b", "-q", "--no-pager", "-o", "short-monotonic", "-g", "Se acab|solt").stdout[-1500:],
        toma=(datos / "toma.wav").stat().st_size if (datos / "toma.wav").exists() else 0,
-       unidades={u: estado(u + ".service") for u in ("toma", "estudio", "archivos", "terminal", "ping", "modelo", "navegador", "muestras", "fusible", "plasma-plasmashell", "plasma-kwin_wayland", "pipewire")},
+       unidades={u: estado(u + ".service") for u in ("toma", "estudio", "archivos", "terminal", "ping", "modelo", "ollama", "navegador", "muestras", "fusible", "andromeda-modo", "andromeda-estudio", "plasma-plasmashell", "plasma-kwin_wayland", "pipewire")},
        caidos=corre("journalctl", "-b", "-q", "--no-pager", "-o", "short-monotonic", "-g", "Out of memory|Killed process|oom-kill|oomd|systemd-oomd|oom_reaper|killed by").stdout[-9000:],
        meminfo=i.meminfo())
 
@@ -139,7 +150,7 @@ def apretado():
     t0, dura, datos = escenario(hasta=2600, activo=30, ritmo=60, dura=75)
     time.sleep(max(0, dura - (time.monotonic() - t0)))
     abiertas = []
-    for orden, clase in (("kcalc", "kcalc"), ("systemsettings", "systemsettings"), ("kwrite", "kwrite")):
+    for orden, clase in (("systemsettings", "systemsettings"), ("kwrite", "kwrite")):
         t = time.monotonic()
         unidad(f"abre-{clase}", f"/usr/bin/{orden}")
         listo = espera(60, lambda c=clase: c in como("busctl", "--user", "--no-pager", "list", "--no-legend").stdout.lower() or pid_de(c))

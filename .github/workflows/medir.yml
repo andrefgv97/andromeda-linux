@@ -29,18 +29,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - nombre: hoy
+          - nombre: estudio
             imagen: ANDROMEDA
-            casos: hoy-1 hoy-2
-          - nombre: fusible
+            casos: estudio-1 estudio-2
+          - nombre: ia
             imagen: ANDROMEDA
-            casos: fusible-1 fusible-2
-          - nombre: swap-a
+            casos: ia-1 ia-2
+          - nombre: normal
             imagen: ANDROMEDA
-            casos: swap-10 swap-60 swap-150
-          - nombre: swap-b
+            casos: normal-1 normal-2
+          - nombre: paginas
             imagen: ANDROMEDA
-            casos: swap-150-0 swap-60-0
+            casos: de8-a de1-a de8-b de1-b de8-c de1-c
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
