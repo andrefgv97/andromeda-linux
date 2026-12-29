@@ -7,6 +7,8 @@
 */
 
 import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
 import org.andromeda.estilo
 
@@ -120,7 +122,7 @@ Item {
         activeFocusOnTab: true
         Keys.onSpacePressed: cartilla.cerrar()
         Keys.onReturnPressed: cartilla.cerrar()
-        Text { anchors.centerIn: parent; text: "✕"; color: cruz.containsMouse || cerrojo.activeFocus ? "#FFF8E8" : "#CDBFEF"; font.pixelSize: 12; font.weight: Font.Bold }
+        Escrito { anchors.centerIn: parent; text: "×"; color: cruz.containsMouse || cerrojo.activeFocus ? "#FFF8E8" : "#DDD2F7"; font.pixelSize: 20 }
         MouseArea { id: cruz; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: cartilla.cerrar() }
         Accessible.role: Accessible.Button
         Accessible.name: Estilo.t("Cerrar la guantera", "Close the glovebox")
@@ -136,18 +138,21 @@ Item {
         visible: cartilla.hoja === 0
 
         readonly property var c: cartilla.cuentas
+        readonly property bool poco: c !== null && c.tope < 0.4e9
 
         Renglon {
             width: parent.width
-            text: !parent.c ? Estilo.t("Sacando cuentas…", "Doing the math…") : parent.c.tope < 0.4e9 ? Estilo.t("Todavía no cabe un modelo", "No room for a model yet") : Estilo.t("Cabe hasta un ", "Fits up to a ") + parent.c.equivale
+            text: !parent.c ? Estilo.t("Sacando cuentas…", "Doing the math…") : !parent.poco ? Estilo.t("Cabe hasta un ", "Fits up to a ") + parent.c.equivale
+                : parent.c.contexto > 2048 ? Estilo.t("Con ese contexto, ninguno", "None with that context") : Estilo.t("Todavía no cabe un modelo", "No room for a model yet")
             font.pixelSize: 15
             font.weight: Font.Bold
         }
         Renglon {
             y: 21
-            width: 138
+            width: parent.width
             visible: parent.c !== null
-            text: !parent.c ? "" : parent.c.tope < 0.4e9 ? Estilo.t("Cierra algo y aquí se ve.", "Close something and check here.") : cartilla.pesa(parent.c.tope) + Estilo.t(" en 4 bits, con", " in 4 bits, with")
+            text: !parent.c ? "" : !parent.poco ? cartilla.pesa(parent.c.tope) + Estilo.t(" en 4 bits, con", " in 4 bits, with")
+                : parent.c.contexto > 2048 ? Estilo.t("Baja el contexto o cierra algo.", "Lower the context or close something.") : Estilo.t("Cierra algo y aquí se ve.", "Close something and check here.")
             color: cartilla.tenue
         }
         // Cuánto contexto se aparta: más contexto, modelo más chico.
@@ -185,16 +190,29 @@ Item {
                 id: fila
                 required property var modelData
                 readonly property bool puesto: modelData.puesto === true
+                readonly property string quiereDecir: puesto ? Estilo.t("está en la memoria", "is in memory") : ({ si: Estilo.t("cabe", "fits"), justo: Estilo.t("cabe con menos contexto", "fits with less context"), no: Estilo.t("no cabe", "does not fit") })[modelData.cabe]
+                HoverHandler { id: encima }
+                QQC2.ToolTip.visible: encima.hovered
+                QQC2.ToolTip.delay: 500
+                QQC2.ToolTip.text: modelData.nombre + ": " + quiereDecir
                 width: lista.width - (barrita.visible ? 7 : 0)
                 height: puesto ? 24 : 20
 
-                Text {
-                    width: 14
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: fila.puesto ? "▸" : ({ si: "✓", justo: "~", no: "✕" })[fila.modelData.cabe]
-                    color: fila.puesto ? cartilla.violeta : ({ si: "#0B6B3A", justo: "#8A5200", no: "#7A7088" })[fila.modelData.cabe]
-                    font.pixelSize: 12
-                    font.weight: Font.Bold
+                // Una marca hecha con pluma: puesto, cabe, cabe con menos contexto o no cabe.
+                Shape {
+                    y: (parent.height - 12) / 2
+                    width: 12
+                    height: 12
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        readonly property string como: fila.puesto ? "puesto" : fila.modelData.cabe
+                        strokeColor: ({ puesto: cartilla.violeta, si: "#0B6B3A", justo: "#8A5200", no: "#8B8199" })[como]
+                        fillColor: como === "puesto" ? strokeColor : "transparent"
+                        strokeWidth: como === "no" ? 1.5 : 2
+                        capStyle: ShapePath.RoundCap
+                        joinStyle: ShapePath.RoundJoin
+                        PathSvg { path: ({ puesto: "M3 2.5 L9 6 L3 9.5 Z", si: "M1.5 6.5 L4.5 9.7 L10.5 2.2", justo: "M1.5 6.8 C3.5 3.8 5 4.6 6 6 S8.7 8.2 10.5 5.2", no: "M2.6 2.6 L9.4 9.4 M9.4 2.6 L2.6 9.4" })[fila.puesto ? "puesto" : fila.modelData.cabe] }
+                    }
                 }
                 Renglon {
                     x: 15
@@ -222,7 +240,7 @@ Item {
                     }
                 }
                 Accessible.role: Accessible.ListItem
-                Accessible.name: modelData.nombre + ", " + (puesto ? Estilo.t("en la memoria", "in memory") : ({ si: Estilo.t("cabe", "fits"), justo: Estilo.t("cabe con menos contexto", "fits with less context"), no: Estilo.t("no cabe", "does not fit") })[modelData.cabe])
+                Accessible.name: modelData.nombre + ": " + quiereDecir
             }
             Rectangle {
                 id: barrita

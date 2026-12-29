@@ -25,8 +25,10 @@ FocusScope {
     readonly property var nombres: [Estilo.t("NORMAL", "NORMAL"), Estilo.t("ECO", "ECO"), Estilo.t("IA", "AI"), Estilo.t("JUEGOS", "GAMES"), Estilo.t("ESTUDIO", "STUDIO")]
     readonly property var luz: ({ normal: "#F4EDDA", eco: "#7CEBA2", ia: "#B79DFF", juegos: "#FF7A5C", estudio: "#FFB957" })
     readonly property int tope: modos.indexOf(modo)
+    // Mientras se arrastra, en cuál caería si se suelta ahora.
+    readonly property int caeria: Number.isNaN(arrastre) ? -1 : Math.max(0, Math.min(4, Math.round((arrastre + 80) / 40)))
     property real arrastre: NaN                  // mientras se arrastra, hacia dónde apunta la mano
-    readonly property real angulo: Number.isNaN(arrastre) ? -80 + 40 * tope : arrastre
+    readonly property real angulo: Number.isNaN(arrastre) ? -80 + 40 * tope : conTopes(arrastre)
 
     width: 344
     height: 200
@@ -34,6 +36,12 @@ FocusScope {
 
     function imagen(nombre) {
         return Qt.resolvedUrl("../images/" + nombre + ".png");
+    }
+
+    // Como la de verdad: se atora un poco en cada posición y entre una y otra se va sola.
+    function conTopes(grados) {
+        const d = (grados + 80) / 40, tope = Math.max(0, Math.min(4, Math.round(d))), resto = d - tope;
+        return -80 + 40 * (tope + 0.5 * Math.sign(resto) * Math.pow(Math.min(1, Math.abs(2 * resto)), 1.9));
     }
 
     function tocar() {
@@ -93,7 +101,7 @@ FocusScope {
                     width: 56
                     height: 56
                     source: perilla.imagen("foco-" + lugar.modelData)
-                    opacity: lugar.prendido ? parpadeo.nivel : toque.containsMouse || toque.pressed ? 0.35 : 0
+                    opacity: lugar.prendido ? parpadeo.nivel : perilla.caeria === lugar.index ? 0.6 : toque.containsMouse || toque.pressed ? 0.35 : 0
                     Behavior on opacity { enabled: !perilla.calma && !perilla.esperando; NumberAnimation { duration: 180 } }
                 }
 
@@ -103,7 +111,7 @@ FocusScope {
                     x: (lugar.index === 2 ? -width / 2 : lugar.index < 2 ? r * Math.sin(lugar.grados) - width : r * Math.sin(lugar.grados))
                     y: lugar.index === 2 ? -91 - height : -r * Math.cos(lugar.grados) - height / 2 - 1
                     text: perilla.nombres[lugar.index]
-                    color: lugar.prendido ? perilla.luz[lugar.modelData] : toque.containsMouse ? "#F4F0FF" : "#B7B0CC"
+                    color: lugar.prendido ? perilla.luz[lugar.modelData] : toque.containsMouse || perilla.caeria === lugar.index ? "#F4F0FF" : "#B7B0CC"
                     font.pixelSize: 12
                     font.weight: Font.Bold
                     font.letterSpacing: 0.6
@@ -189,7 +197,7 @@ FocusScope {
                         perilla.mover(m.x > width / 2 ? 1 : -1);
                         return;
                     }
-                    const cual = perilla.modos[Math.max(0, Math.min(4, Math.round((perilla.arrastre + 80) / 40)))];
+                    const cual = perilla.modos[perilla.caeria];
                     perilla.arrastre = NaN;
                     perilla.elegir(cual);
                 }

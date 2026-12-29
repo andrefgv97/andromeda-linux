@@ -28,6 +28,8 @@ PlasmoidItem {
     readonly property bool enVentana: Qt.application.name !== "plasmashell"
     readonly property bool enBarra: Plasmoid.formFactor === PlasmaCore.Types.Horizontal || Plasmoid.formFactor === PlasmaCore.Types.Vertical
     readonly property bool aLaVista: !enBarra || expanded
+    // Su ventana, si se queda atrás de otra cosa, no se mueve ni pregunta tan seguido: puede haber un juego adelante.
+    property bool atendida: true
 
     readonly property var modos: ["normal", "eco", "ia", "juegos", "estudio"]
     readonly property var nombres: ({ normal: Estilo.t("Normal", "Normal"), eco: "Eco", ia: Estilo.t("IA", "AI"), juegos: Estilo.t("Juegos", "Games"), estudio: Estilo.t("Estudio", "Studio") })
@@ -46,6 +48,8 @@ PlasmoidItem {
     property bool corriendo: false
 
     property var estado: ({ luces: [] })
+    // Las de un modo en el que ya no está, no.
+    readonly property var luces: estado.modo === puesto ? estado.luces : []
     property var lectura: null
     property var memoria: ({})                   // lo que lecturas.js necesita recordar de una vez a otra
     property string leido: ""                    // de qué modo es esa memoria
@@ -109,19 +113,26 @@ PlasmoidItem {
     // Lo que hay que decir después de girar: qué lo impidió, o qué pasó con los modelos al salir del modo IA.
     function contar(d, cual) {
         if (d.error === "grabando") {
-            aviso = { titulo: Estilo.t("Estás grabando", "You are recording"), texto: d.texto, botones: [{ texto: Estilo.t("Cambiar", "Change"), clave: "grabe:" + cual }, { texto: Estilo.t("Mejor no", "Never mind"), clave: "olvidar" }] };
+            avisar(Estilo.t("Estás grabando", "You are recording"), d.texto, [{ texto: Estilo.t("Cambiar", "Change"), clave: "grabe:" + cual }, { texto: Estilo.t("Mejor no", "Never mind"), clave: "olvidar" }]);
         } else if (d.error !== undefined) {
-            aviso = { titulo: Estilo.t("No se pudo", "It could not be done"), texto: d.texto || d.error, botones: [{ texto: Estilo.t("Entendido", "Got it"), clave: "olvidar" }] };
+            avisar(Estilo.t("No se pudo", "It could not be done"), d.texto || d.error, [{ texto: Estilo.t("Entendido", "Got it"), clave: "olvidar" }]);
         } else if ((d.quedan || []).length) {
             const m = d.quedan[0];
-            aviso = {
-                titulo: Estilo.t("Un modelo sigue ahí", "A model is still there"),
-                texto: Estilo.t(m.nombre + " no sale de la memoria hasta que " + m.motor + " se cierre.", m.nombre + " will not leave the memory until " + m.motor + " closes."),
-                botones: [{ texto: Estilo.t("Cerrarlo", "Close it"), clave: "servidor:" + m.pid }, { texto: Estilo.t("Dejarlo", "Leave it"), clave: "olvidar" }]
-            };
+            avisar(Estilo.t("Un modelo sigue ahí", "A model is still there"),
+                   Estilo.t(m.nombre + " no sale de la memoria hasta que " + m.motor + " se cierre.", m.nombre + " will not leave the memory until " + m.motor + " closes."),
+                   [{ texto: Estilo.t("Cerrarlo", "Close it"), clave: "servidor:" + m.pid }, { texto: Estilo.t("Dejarlo", "Leave it"), clave: "olvidar" }]);
         } else if ((d.solto || []).length) {
             const m = d.solto[0], cuanto = m.bytes ? (m.bytes / 1e9).toFixed(1) + " GB" : "";
-            aviso = { titulo: Estilo.t("Memoria de vuelta", "Memory is back"), texto: m.nombre + (cuanto ? Estilo.t(" salió: " + cuanto + " libres.", " left: " + cuanto + " free.") : Estilo.t(" salió de la memoria.", " left the memory.")), botones: [] };
+            avisar(Estilo.t("Memoria de vuelta", "Memory is back"), m.nombre + (cuanto ? Estilo.t(" salió: " + cuanto + " libres.", " left: " + cuanto + " free.") : Estilo.t(" salió de la memoria.", " left the memory.")), []);
+        }
+    }
+
+    // Lo que solo se cuenta se quita solo; lo que pregunta espera respuesta.
+    function avisar(titulo, texto, botones) {
+        aviso = { titulo: titulo, texto: texto, botones: botones };
+        if (botones.length) {
+            olvidarAviso.stop();
+        } else {
             olvidarAviso.restart();
         }
     }
@@ -215,9 +226,7 @@ PlasmoidItem {
         }
     }
     onPuestoChanged: {
-        if (!corriendo) {
-            leerEstado();
-        }
+        leerEstado();                            // sus luces, aunque algo todavía no conteste
         corteReciente = false;
     }
     onAbiertaChanged: {
@@ -258,10 +267,10 @@ PlasmoidItem {
     Timer { id: otraVez; interval: 260; onTriggered: raiz.medir() }
     Timer { id: olvidarAviso; interval: 6500; onTriggered: raiz.aviso = null }
     Timer { id: despues; interval: 1600; onTriggered: raiz.contarMemoria() }
-    Timer { interval: raiz.modo === "juegos" ? 1500 : 1000; repeat: true; running: raiz.aLaVista; onTriggered: raiz.medir() }
+    Timer { interval: raiz.atendida ? 1000 : 5000; repeat: true; running: raiz.aLaVista; onTriggered: raiz.medir() }
     // Las luces cambian solas pocas veces: al quitar la corriente, o cuando algo por fin contesta.
     Timer { interval: raiz.estado.luces.some((l) => l.como === "espera") ? 1500 : 12000; repeat: true; running: raiz.aLaVista && !raiz.corriendo; onTriggered: raiz.leerEstado() }
-    Timer { interval: 6000; repeat: true; running: raiz.aLaVista && raiz.abierta; onTriggered: raiz.contarMemoria() }
+    Timer { interval: raiz.atendida ? 6000 : 20000; repeat: true; running: raiz.aLaVista && raiz.abierta; onTriggered: raiz.contarMemoria() }
 
     // Los cortes del Modo Estudio: en la barra, la perilla se pone roja un momento, como su luz de antes.
     Timer {
@@ -308,7 +317,7 @@ PlasmoidItem {
         // El resplandor dice en qué modo está. En Normal no hay ninguno.
         Image {
             anchors.centerIn: parent
-            width: perillita.width * 1.72
+            width: perillita.width * 1.66
             height: width
             source: raiz.modo === "normal" ? "" : Qt.resolvedUrl("../images/barra-luz-" + raiz.modo + ".png")
             opacity: chica.containsMouse ? 1 : 0.88
@@ -316,7 +325,8 @@ PlasmoidItem {
         Item {
             id: perillita
             anchors.centerIn: parent
-            width: Math.min(parent.width, parent.height, 36)
+            // Su dibujo trae un margen para la sombra: así se ve del tamaño de sus vecinos.
+            width: 1.16 * Math.min(parent.width, parent.height, 36)
             height: width
             Image { anchors.fill: parent; source: Qt.resolvedUrl("../images/barra.png"); mipmap: true }
             Image {
@@ -350,6 +360,8 @@ PlasmoidItem {
         readonly property bool calma: Kirigami.Units.longDuration < 1 || GraphicsInfo.api === GraphicsInfo.Software || sinAceleracion
         property bool sinAceleracion: false
 
+        Binding { target: raiz; property: "atendida"; value: raiz.enBarra || hoja.Window.active }
+
         Layout.preferredWidth: raiz.enVentana ? 1008 : 960
         Layout.preferredHeight: raiz.enVentana ? 572 : 524
         // Desde la barra, el mínimo es su tamaño natural (o lo que quepa): si la primera vez tarda en
@@ -375,10 +387,10 @@ PlasmoidItem {
             scale: Math.min((hoja.width - (raiz.enVentana ? 48 : 0)) / width, (hoja.height - (raiz.enVentana ? 48 : 0)) / height)
             focus: true
             calma: hoja.calma
-            aLaVista: raiz.aLaVista
+            aLaVista: raiz.aLaVista && raiz.atendida
             modo: raiz.modo
-            esperando: raiz.pedido !== "" || raiz.corriendo
-            luces: raiz.estado.luces
+            esperando: raiz.modo !== raiz.puesto
+            luces: raiz.luces
             lectura: raiz.lectura
             cuentas: raiz.cuentas
             titulo: raiz.aviso ? raiz.aviso.titulo : Estilo.t("Modo " + raiz.nombres[raiz.modo], raiz.nombres[raiz.modo] + " mode")

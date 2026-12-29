@@ -319,7 +319,7 @@ for agente in claude codex; do
 done
 # Cada ventana tiene su programa (paso 76), y su acceso del menú dice cuál es: por ahí la
 # reconoce el dock.
-for ventana in despegue ecos cabinas cuarentena estudio suena escenario actualizar agujero constelaciones; do
+for ventana in despegue ecos cabinas cuarentena estudio modos suena escenario actualizar agujero constelaciones; do
     cmp -s "${ROOT}/usr/bin/plasmawindowed" "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}"
     [[ -x "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}" ]]
     acceso="${ROOT}/usr/share/applications/andromeda-${ventana}.desktop"
@@ -499,6 +499,43 @@ if [[ -z "${ROOT}" ]]; then
     [[ "$(HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)" andromeda-escenario estado --json | jq -c .)" == '{"activo":false}' ]]
 fi
 
+# Los Modos: su programa, su tablero con todas sus piezas, su atajo y su lugar en la barra. Vienen en Normal.
+for archivo in /usr/bin/andromeda-modo /usr/share/andromeda/python/andromeda/{modo,modo_servicio,pantallas,prestado,ia}.py; do
+    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${archivo}"
+done
+[[ -x "${ROOT}/usr/bin/andromeda-modo" ]]
+tablero=/usr/share/plasma/plasmoids/org.andromeda.modos
+[[ "$(jq -r '.KPlugin.Id' "${ROOT}${tablero}/metadata.json")" == org.andromeda.modos ]]
+for archivo in main.qml Tablero.qml Camino.qml Reloj.qml Perilla.qml Testigos.qml Guantera.qml Cartilla.qml Tecla.qml Escrito.qml lecturas.js; do
+    [[ -s "${ROOT}${tablero}/contents/ui/${archivo}" ]]
+done
+while read -r imagen; do
+    if [[ ! -s "${ROOT}${tablero}/contents/images/${imagen}" ]]; then
+        echo "::error::Al tablero de los Modos le falta la imagen ${imagen}" >&2
+        exit 1
+    fi
+done < <(grep -hoE '(imagen\("|images/)[a-z-]+[a-z](\.(png|webp))?"' "${ROOT}${tablero}"/contents/ui/*.qml | sed -E 's/^(imagen\("|images\/)//; s/"$//; /\./!s/$/.png/' | grep -vE -- '-\.png$' | sort -u
+    printf 'foco-%s.png\ncaratula-%s.png\ncuero-%s.webp\n' {normal,eco,ia,juegos,estudio}{,,}
+    printf 'barra-luz-%s.png\n' eco ia juegos estudio
+    printf 'camino-%s\n' {normal,eco,ia,estudio}.webp juegos.png)
+[[ -s "${ROOT}${tablero}/contents/sounds/clac.oga" ]]
+[[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-modos.svg" ]]
+grep -q '^Exec=/usr/libexec/andromeda-ventana modos' "${ROOT}/usr/share/applications/andromeda-modos.desktop"
+grep -q '^Exec=/usr/bin/andromeda-modo siguiente --aviso' "${ROOT}/usr/share/kglobalaccel/org.andromeda.modos.desktop"
+grep -q 'addWidget("org.andromeda.modos")' "${ROOT}${lnf}/contents/layouts/org.kde.plasma.desktop-layout.js"
+estado="$(systemctl --root="${ROOT:-/}" --global is-enabled andromeda-modo.service 2>/dev/null || true)"
+if [[ "${estado}" =~ ^(enabled|enabled-runtime|linked)$ ]]; then
+    echo "andromeda-modo.service quedó encendido: siempre se empieza en Normal" >&2
+    exit 1
+fi
+for unidad in uupd rpm-ostreed-automatic; do
+    grep -qx 'ConditionPathExistsGlob=!/run/user/\*/andromeda-modo/activo' "${ROOT}/usr/lib/systemd/system/${unidad}.service.d/20-andromeda-estudio.conf"
+done
+if [[ -z "${ROOT}" ]]; then
+    command -v kscreen-doctor pw-play >/dev/null
+    [[ "$(HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)" andromeda-modo estado --json | jq -r .modo)" == normal ]]
+fi
+
 # Modo Estudio: su programa, su rack, sus permisos de tiempo real y los programas de audio.
 [[ -x "${ROOT}/usr/bin/andromeda-estudio" ]]
 for archivo in /usr/bin/andromeda-estudio /usr/share/andromeda/python/andromeda/estudio{,_servicio,_prueba}.py; do
@@ -520,7 +557,6 @@ done < <(grep -hoE '(imagen\("|images/)[a-z-]+' "${ROOT}${rack}"/contents/ui/*.q
 [[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-estudio.svg" ]]
 grep -q '^Exec=/usr/libexec/andromeda-ventana estudio' "${ROOT}/usr/share/applications/andromeda-estudio.desktop"
 grep -q '^Exec=/usr/bin/andromeda-estudio alternar --aviso' "${ROOT}/usr/share/kglobalaccel/org.andromeda.estudio.desktop"
-grep -q 'addWidget("org.andromeda.estudio")' "${ROOT}${lnf}/contents/layouts/org.kde.plasma.desktop-layout.js"
 for plano in "${fondo}" "${lluvia}"; do
     [[ -s "${ROOT}${plano}/contents/ui/Estudio.qml" ]]
     grep -q '<entry name="PausarEnEstudio" type="Bool">' "${ROOT}${plano}/contents/config/main.xml"

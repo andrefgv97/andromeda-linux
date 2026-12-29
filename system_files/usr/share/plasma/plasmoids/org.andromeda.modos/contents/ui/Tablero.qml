@@ -153,14 +153,16 @@ FocusScope {
         prueba: tablero.prueba
         calma: tablero.calma
         resumen: {
-            const cuantas = tablero.luces.filter((l) => l.como === "puesto").length;
+            const si = tablero.luces.filter((l) => l.como === "puesto").length;
+            const no = tablero.luces.filter((l) => l.como === "falla").length;
             if (tablero.esperando) {
                 return Estilo.t("Cambiando…", "Switching…");
             }
             if (tablero.modo === "normal") {
                 return Estilo.t("Nada cambió: el equipo está como lo dejaste", "Nothing changed: the computer is as you left it");
             }
-            return cuantas === 1 ? Estilo.t("Cambió una cosa. Al salir, vuelve", "One thing changed. It comes back when you leave") : cuantas > 1 ? Estilo.t("Cambiaron " + cuantas + " cosas. Al salir, todo vuelve", cuantas + " things changed. All of it comes back when you leave") : "";
+            const cambio = si === 1 ? Estilo.t("Cambió una cosa", "One thing changed") : Estilo.t("Cambiaron " + si + " cosas", si + " things changed");
+            return no ? cambio + (no === 1 ? Estilo.t(" y una no se pudo", " and one could not") : Estilo.t(" y " + no + " no se pudieron", " and " + no + " could not")) : si ? cambio + (si === 1 ? Estilo.t(". Al salir, vuelve", ". It comes back when you leave") : Estilo.t(". Al salir, todo vuelve", ". They all come back when you leave")) : "";
         }
     }
 

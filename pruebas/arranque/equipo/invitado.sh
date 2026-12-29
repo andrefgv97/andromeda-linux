@@ -13,7 +13,8 @@
 #
 #   ANDROMEDA dato CLAVE VALOR      lo que encontró (probar.py decide si está bien)
 #   ANDROMEDA foto NOMBRE           pide un retrato de la pantalla
-#   ANDROMEDA luz                   pide un clic en la luz del Modo Estudio, en la barra
+#   ANDROMEDA perilla               pide un clic en la perilla de los Modos, en la barra
+#   ANDROMEDA modo NOMBRE           pide un clic en el nombre de un modo, en su tablero, que tiene que estar abierto
 #   ANDROMEDA tecla NOMBRE          pide un clic en una tecla del rack, que tiene que estar abierto
 #   ANDROMEDA caracol               pide un clic en el caracol del ambiente, en la barra
 #   ANDROMEDA clic X Y              pide un clic ahí
@@ -226,14 +227,19 @@ dato revision "$(como andromeda-estudio revisar --json 2>&1)"
 dato antes "$(puesto)"
 foto 1-escritorio
 
-# ── Un clic en la luz de la barra ────────────────────────────────────────────
-di luz
+# ── La perilla de la barra: abre el tablero, y ahí se gira a Estudio ─────────
+di perilla
+sleep 9
+di modo estudio
 if espera 40 encendido; then dato clic si; else dato clic no; fi
 sleep 5
 dato encendido "$(modo)"
 dato con_modo "$(puesto)"
 foto 2-encendido
 encendido || como andromeda-estudio on >/dev/null 2>&1
+# Su rack, en su ventana: se queda abierto para lo que sigue.
+en_sesion /usr/libexec/andromeda-ventana estudio
+sleep 12
 
 # La prueba de sonido, con los permisos de una cuenta normal (cyclictest incluido).
 como andromeda-estudio probar --json --segundos 6 >/run/prueba-de-sonido.json 2>&1 &
@@ -264,8 +270,44 @@ tuned-adm profile balanced-bazzite >/dev/null 2>&1
 dato perfil_quejas "$(grep -hE ' (ERROR|WARNING) ' /var/log/tuned/tuned.log 2>/dev/null | cut -d' ' -f3- | sort | uniq -c | sort -rn | head -n 4 | tr '\n' ' ')"
 dato perfil_versiones "$(versiones)"
 
+# ── Los Modos ────────────────────────────────────────────────────────────────
+# Cada uno dice qué puso, y aparte se le pregunta al sistema. Al final todo tiene que estar como antes.
+servicios=(app-org.kde.kdeconnect.daemon@autostart.service kunifiedpush-distributor.service kde-baloo.service andromeda-ambiente.path)
+en_modo() { # en_modo CLAVE
+    local activos vivos libre programa
+    activos="$(como systemctl --user is-active "${servicios[@]}" 2>/dev/null | paste -sd,)"
+    vivos="$(for programa in kdeconnectd kunifiedpush-distributor baloo_file; do pgrep -u "${quien}" -c -f "(^|/)${programa}( |$)"; done | paste -sd,)"
+    libre="$(awk '/^MemAvailable/ { print int($2 / 1024) }' /proc/meminfo)"
+    dato "modo_$1" "$(puesto) modo=$(como andromeda-modo estado --json 2>/dev/null | jq -r .modo) servicios=${activos} vivos=${vivos} libre=${libre}"
+}
+gira() { # gira MODO [SEGUNDOS]
+    local desde
+    desde="$(date +%s%3N)"
+    dato "gira_$1" "$(como andromeda-modo "$1" --json 2>&1 | jq -c '{modo, error, texto, detalle, luces: ([.luces[] | select(.como != "no") | {(.clave): .como}] | add)}' 2>/dev/null) ms=$(($(date +%s%3N) - desde))"
+    sleep "${2:-4}"
+}
+dato modos_servicios "$(como systemctl --user show -P LoadState "${servicios[@]}" 2>&1 | paste -sd' ')"
+en_modo antes
+gira eco
+en_modo eco
+gira ia 15                               # con tiempo para que algo quisiera revivir lo que se pausó
+en_modo ia
+dato ia_cuentas "$(como andromeda-modo memoria estado --json --apps 2>&1 | jq -c '{memoria, reserva, tope, equivale, grafica, apps: [.apps[]?.nombre]}' 2>/dev/null)"
+en_sesion /usr/libexec/andromeda-ventana modos
+sleep 14
+foto 2b-modo-ia
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-modos'
+como systemctl --user kill --signal=KILL andromeda-modo.service
+sleep 6
+en_modo golpe
+gira juegos
+en_modo juegos
+gira normal
+en_modo normal
+dato modos_quejas "$(como journalctl --user -b -q --no-pager -o cat -u andromeda-modo.service 2>/dev/null | grep -iE 'traceback|error|fail' | grep -v "result 'signal'" | sort | uniq -c | sort -rn | head -n 4 | tr '\n' ' ')"
+
 # ── Los programas del estudio ────────────────────────────────────────────────
-# Con un clic en las teclas del rack, que sigue abierto desde el primer clic.
+# Con un clic en las teclas del rack, que sigue abierto.
 como andromeda-estudio on >/dev/null 2>&1
 sleep 2
 di tecla guitarix
@@ -284,13 +326,14 @@ for vuelta in 1 2 3; do dato "instrumento_${vuelta}" "$(suena instrumento --arre
 dato guitarix_cables "$(como pw-link -l 2>/dev/null | grep -A3 '^gx_head_\(amp:in_0\|fx:out_\)' | grep -o 'alsa_[a-z]*' | sort | uniq -c | tr -s ' \n' ' ')"
 pkill -u "${quien}" -x guitarix
 sleep 2
-di luz                                   # al abrir Guitarix el rack se guardó
+en_sesion /usr/libexec/andromeda-ventana estudio      # al frente otra vez
 sleep 6
 di tecla ardour
 sleep 40
 dato ardour "$(pgrep -u "${quien}" -f ardour | wc -l)"
 foto 5-ardour
 pkill -u "${quien}" -f ardour
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-estudio'
 sleep 3
 
 # ── ¿Por qué no suena?, con un programa tocando ──────────────────────────────

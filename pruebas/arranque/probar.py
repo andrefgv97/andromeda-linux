@@ -6,7 +6,7 @@
 Lo que no se puede probar al compilar porque hace falta un equipo encendido. Le pasa lo mismo que
 a un equipo de verdad: se instala la versión PUBLICADA, la persona se actualiza con «andromeda
 actualizar», se reinicia en la nueva y al final vuelve atrás. En la nueva se revisa que el arranque
-traiga la baja latencia, que el audio vaya en tiempo real, que un clic en la luz de la barra
+traiga la baja latencia, que el audio vaya en tiempo real, que la perilla de la barra
 encienda el modo, que Plasma calle los avisos y no suspenda, que todo vuelva si el servicio se
 muere de golpe, que Guitarix y Ardour abran, que «¿Por qué no suena?» encuentre y arregle lo que
 se corta, que el Modo Escenario ponga la letra y los visuales y calle todo lo demás, que el dock
@@ -57,6 +57,9 @@ sys.path.insert(0, str(REPO / "system_files/usr/share/andromeda/python"))
 from andromeda import fondos  # noqa: E402
 
 IMAGENES = REPO / "system_files/usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images"
+MODOS = REPO / "system_files/usr/share/plasma/plasmoids/org.andromeda.modos/contents/images"
+# Dónde queda cada nombre desde el centro de la perilla, en su tablero de 960 × 524 (ver Perilla.qml).
+NOMBRES_MODOS = {"normal": (-131, -12), "eco": (-80, -73), "ia": (0, -100), "juegos": (85, -73), "estudio": (131, -12)}
 CARACOL = REPO / "system_files/usr/share/plasma/plasmoids/org.andromeda.ambiente/contents/images/barra-caracol-no.webp"
 ARRANQUE = REPO / "system_files/usr/share/plymouth/themes/andromeda"
 JOYA = (748, 78)                                 # la joya, dentro del rack (840 × 546; ver Rack.qml)
@@ -364,22 +367,31 @@ class Maquina:
 
 def buscar(foto, imagen, lados, arriba, abajo):
     """El centro de un dibujo en la mitad derecha de la pantalla, entre dos alturas: por su forma, no por su lugar."""
-    franja = np.asarray(Image.open(foto).convert("RGB"), np.float32)[arriba:abajo] / 255
+    franja = np.asarray(Image.open(foto).convert("RGB"), np.float64)[arriba:abajo] / 255
+    izquierda = franja.shape[1] // 2
+    franja = franja[:, izquierda:]
+    alto, ancho = medida = franja.shape[:2]
+
+    def cruza(zona, pieza):
+        """Lo que da poner la pieza en cada lugar de la zona. Con Fourier, todos los lugares salen de una sola cuenta."""
+        return np.fft.irfft2(np.fft.rfft2(zona, medida) * np.conj(np.fft.rfft2(pieza, medida)), medida)[:alto - lado + 1, :ancho - lado + 1]
+
     mejor = (-1.0, 0, 0, 0)
-    for lado in lados:
-        dibujo = np.asarray(Image.open(IMAGENES / imagen).convert("RGBA").resize((lado, lado), Image.LANCZOS), np.float32) / 255
-        dentro = dibujo[..., 3] > 0.95
-        modelo = dibujo[..., :3][dentro]
-        modelo = (modelo - modelo.mean()) / modelo.std()
-        for y in range(franja.shape[0] - lado + 1):
-            for x in range(franja.shape[1] // 2, franja.shape[1] - lado + 1):
-                zona = franja[y:y + lado, x:x + lado][dentro]
-                desvio = zona.std()
-                if desvio > 0.05:
-                    parecido = float(((zona - zona.mean()) / desvio * modelo).mean())
-                    if parecido > mejor[0]:
-                        mejor = (parecido, x + lado // 2, arriba + y + lado // 2, lado)
-    print(f"   {imagen}: {mejor}", flush=True)
+    for lado in (n for n in lados if n <= alto):
+        dibujo = np.asarray(Image.open(IMAGENES / imagen).convert("RGBA").resize((lado, lado), Image.LANCZOS), np.float64) / 255
+        dentro = (dibujo[..., 3] > 0.95).astype(float)
+        cuantos = dentro.sum() * 3
+        modelo = dibujo[..., :3] * dentro[..., None]
+        modelo -= modelo.sum() / cuantos * dentro[..., None]
+        modelo /= np.sqrt((modelo ** 2).sum() / cuantos)
+        media = cruza(franja.sum(-1), dentro) / cuantos
+        desvio = np.sqrt(np.maximum(cruza((franja ** 2).sum(-1), dentro) / cuantos - media ** 2, 0))
+        junto = sum(cruza(franja[..., c], modelo[..., c]) for c in range(3)) / cuantos
+        parecido = np.where(desvio > 0.05, junto / np.maximum(desvio, 0.05), -1)
+        y, x = np.unravel_index(int(parecido.argmax()), parecido.shape)
+        if parecido[y, x] > mejor[0]:
+            mejor = (round(float(parecido[y, x]), 4), izquierda + int(x) + lado // 2, arriba + int(y) + lado // 2, lado)
+    print(f"   {Path(imagen).name}: {mejor}", flush=True)
     return mejor if mejor[0] > 0.6 else None
 
 
@@ -754,7 +766,7 @@ def juzgar(datos):
         return dict(re.findall(r"(\w+)=(\S*)", uno(clave)))
 
     apagado = {"cuadro": "0", "avisos": "false", "marca": "no"}
-    pide(uno("clic") == "si", "un clic en la luz de la barra no encendió el modo")
+    pide(uno("clic") == "si", "con la perilla de la barra no se encendió el Modo Estudio")
     modo = como_json("encendido")
     for clave, valor in (modo.get("puesto") or {"todo": False}).items():
         pide(valor, f"encendido, no quedó puesto: {clave}")
@@ -765,6 +777,22 @@ def juzgar(datos):
     for nombre, luego in (("al morir de golpe", golpe), ("al apagarlo", apagarlo)):
         pide({k: luego.get(k) for k in apagado} == apagado and luego.get("perfil") == antes.get("perfil"),
              f"{nombre} no volvió todo: antes «{uno('antes')}», después «{luego}»")
+
+    # Los demás modos: lo que dicen que pusieron, y lo que contesta el sistema.
+    tranquilo = puesto("modo_antes")
+    for cual, perfil, avisos, despierto in (("eco", "powersave", "false", tranquilo.get("suspension")), ("ia", "throughput-performance", "false", "true"), ("juegos", "throughput-performance", "true", "true")):
+        va, gira = puesto(f"modo_{cual}"), uno(f"gira_{cual}")
+        pide(va.get("modo") == cual and '"error":null' in gira, f"no se puso el modo {cual}: {gira} · {uno(f'modo_{cual}')}")
+        pide(perfil in va.get("perfil", "") and va.get("avisos") == avisos and va.get("suspension") == despierto, f"en el modo {cual}, el sistema dice: {uno(f'modo_{cual}')}")
+        pide("falla" not in gira, f"en el modo {cual} algo no se pudo: {gira}")
+    pide(uno("modos_servicios").split() == ["loaded"] * 4, f"algún servicio de los que se pausan ya no se llama así: {uno('modos_servicios')}")
+    en_ia = puesto("modo_ia")
+    pide(set(en_ia.get("servicios", "").split(",")) == {"inactive"} and set(en_ia.get("vivos", "").split(",")) == {"0"}, f"en el modo IA revivió algo de lo que se pausa: {uno('modo_ia')}")
+    for nombre, clave in (("al morirse de golpe", "modo_golpe"), ("al volver a Normal", "modo_normal")):
+        cambio = {k: (tranquilo.get(k), v) for k, v in puesto(clave).items() if k != "libre" and tranquilo.get(k) != v}
+        pide(puesto(clave).get("modo") == "normal" and not cambio, f"{nombre}, un modo no lo devolvió todo (antes, después): {cambio} · {uno(clave)}")
+    pide(not uno("modos_quejas"), f"el servicio de los modos se quejó: {uno('modos_quejas')}")
+    notas.append(f"memoria libre: {tranquilo.get('libre')} MB en Normal, {puesto('modo_ia').get('libre')} MB en el modo IA · {uno('ia_cuentas')}")
 
     pide((como_json("perfil_versiones") or ["", "?"])[1] == "", f"cambiar el modo de energía dejó una versión en espera: {uno('perfil_versiones')}")
     notas.append(f"cambiar el modo de energía tardó {uno('perfil_ms')} ms; tuned se queja de: {uno('perfil_quejas') or 'nada'}")
@@ -858,7 +886,7 @@ def main():
         firma.firmar(inventada)
         intrusa = nueva.inventar("intrusa", "99.20261231", 1, "Una que nadie firmó")
 
-    datos, luz, fin = {}, None, False
+    datos, fin = {}, False
     arranque = PantallaDeArranque()
     maquina = Maquina(disco, carpeta)
     if not vieja:
@@ -877,7 +905,7 @@ def main():
             corte = nuevo.rfind("\n") + 1
             leido = leido_antes + corte
             for renglon in nuevo[:corte].splitlines():
-                m = re.search(r"ANDROMEDA (dato|foto|luz|caracol|tecla|clic|memoria|pulsa|publica|intrusa|fin|fase|reinicio) ?(.*)", renglon.rstrip())
+                m = re.search(r"ANDROMEDA (dato|foto|perilla|modo|caracol|tecla|clic|memoria|pulsa|publica|intrusa|fin|fase|reinicio) ?(.*)", renglon.rstrip())
                 if not m:
                     continue
                 que, resto = m.groups()
@@ -886,16 +914,19 @@ def main():
                     datos.setdefault(clave, []).append(valor.strip())
                     print(f"   {clave}: {valor.strip()[:400]}", flush=True)
                 elif que == "foto":
-                    foto = maquina.foto(resto)
-                    if resto.startswith("1-"):
-                        luz = buscar(foto, "joya-apagada.png", range(22, 36, 2), 0, 44)
-                elif que == "luz" and luz:
-                    maquina.clic(luz[1], luz[2])
+                    maquina.foto(resto)
+                elif que == "perilla":
+                    if donde := buscar(maquina.foto("barra", callada=True), MODOS / "barra.png", range(22, 32), 0, 44):
+                        maquina.clic(donde[1], donde[2])
+                elif que == "modo":
+                    if donde := buscar(maquina.foto("tablero"), MODOS / "perilla-tapa.png", [120], 44, 900):
+                        va = NOMBRES_MODOS[resto.strip()]
+                        maquina.clic(donde[1] + va[0], donde[2] + va[1])
                 elif que == "caracol":
                     if donde := buscar(maquina.foto("barra", callada=True), CARACOL, range(17, 27), 0, 40):
                         maquina.clic(donde[1], donde[2])
                 elif que == "tecla":
-                    joya = buscar(maquina.foto("rack"), "joya-encendida.png", [52], 60, 170)
+                    joya = buscar(maquina.foto("rack"), "joya-encendida.png", [52], 60, 900)
                     if joya:
                         maquina.clic(joya[1] - JOYA[0] + TECLAS[resto][0], joya[2] - JOYA[1] + TECLAS[resto][1])
                 elif que == "clic":
