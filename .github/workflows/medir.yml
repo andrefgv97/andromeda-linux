@@ -1,16 +1,16 @@
-# Una medición de una sola vez: en qué se va el tiempo al arrancar, al entrar y al abrir cada ventana.
+# Una medición de una sola vez: quién cae cuando se acaba la memoria con un modelo de IA cargado.
 # Corre solo en esta rama temporal, no publica nada y no va a main.
-name: Medir tiempos
+name: Medir fusible
 
 on:
   push:
     branches:
-      - temporal/medir-tiempos
+      - temporal/medir-fusible
 
 permissions: {}
 
 concurrency:
-  group: medir-tiempos
+  group: medir-fusible
   cancel-in-progress: true
 
 env:
@@ -29,15 +29,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - nombre: arranque
+          - nombre: hoy
             imagen: ANDROMEDA
-            casos: arranque-1 arranque-2 arranque-3
-          - nombre: ventanas
+            casos: hoy-1 hoy-2
+          - nombre: fusible
             imagen: ANDROMEDA
-            casos: ventanas
-          - nombre: arranque-bazzite
-            imagen: BAZZITE
-            casos: arranque-1 arranque-2
+            casos: fusible-1 fusible-2
+          - nombre: swap-a
+            imagen: ANDROMEDA
+            casos: swap-10 swap-60 swap-150
+          - nombre: swap-b
+            imagen: ANDROMEDA
+            casos: swap-150-0 swap-60-0
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -72,7 +75,7 @@ jobs:
           CON_GRAFICA: ${{ matrix.grafica }}
         run: |
           set -euo pipefail
-          orden=(python3 -u medir/tiempos.py "${IMAGEN}" "${BASE}/t" ${{ matrix.casos }})
+          orden=(python3 -u medir/fusible.py "${IMAGEN}" "${BASE}/t" ${{ matrix.casos }})
           if [[ -n "${CON_GRAFICA}" ]]; then
             sudo CON_GRAFICA=1 xvfb-run -a -s "-screen 0 4096x2304x24 +extension GLX" "${orden[@]}"
           else
