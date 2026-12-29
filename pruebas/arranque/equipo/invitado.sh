@@ -227,6 +227,45 @@ dato revision "$(como andromeda-estudio revisar --json 2>&1)"
 dato antes "$(puesto)"
 foto 1-escritorio
 
+# ── Cuánta memoria gasta sin hacer nada ──────────────────────────────────────
+# Lo ocupado, cuando el inicio de sesión ya se acomodó: tres lecturas seguidas parecidas y el procesador
+# tranquilo. Y quién gasta más, para saber a quién preguntarle si un día sube.
+ocupada() { awk '/^MemTotal/ { t = $2 } /^MemAvailable/ { print int((t - $2) / 1024) }' /proc/meminfo; }
+quien_gasta() {
+    local p
+    for p in /proc/[0-9]*; do
+        printf '%s %s\n' "$(awk '/^Pss:/ { print $2 }' "${p}/smaps_rollup" 2>/dev/null)" "$(tr ' ' _ 2>/dev/null <"${p}/comm")"
+    done | awk 'NF == 2 { s[$2] += $1 } END { for (c in s) printf "%d %s\n", s[c] / 1024, c }' | sort -rn | head -n 12 | paste -sd, | sed 's/,/, /g'
+}
+parecidas=0
+anterior=0
+for _ in $(seq 18); do
+    sleep 10
+    ahora="$(ocupada)"
+    if ((ahora - anterior < 8 && anterior - ahora < 8)) && awk '{ exit !($1 < 0.7) }' /proc/loadavg; then
+        ((++parecidas >= 3)) && break
+    else
+        parecidas=0
+    fi
+    anterior="${ahora}"
+done
+dato reposo "${ahora} MB, a los $(cut -d. -f1 /proc/uptime) s de encendido: $(quien_gasta)"
+# Steam no se abre solo, tampoco en una cuenta que venía de antes.
+dato steam "corre=$(pgrep -u "${quien}" -c -f 'ubuntu12_32/steam|bazzite-steam') $(grep -m 2 -E '^(Hidden|X-Andromeda-Callado)=' "/var/home/${quien}/.config/autostart/steam.desktop" | paste -sd' ')"
+# Lo que solo le sirve a algunos equipos no está corriendo, y despierta cuando alguien lo usa.
+corren() { systemctl is-active input-remapper.service cardwired.service ds-inhibit.service | paste -sd,; }
+dato a_pedido_antes "$(corren)"
+dato a_pedido_steam "$(como cardwire list --json 2>&1 | tail -c 90) · $(corren)"                 # lo que pregunta Steam al abrirse
+dato a_pedido_teclas "$(como timeout 20 input-remapper-control --command hello 2>&1 | grep -c 'Daemon answered') $(corren) $(test -d /run/input-remapper && echo carpeta)"
+dato a_pedido_graficas "$(como systemd-run --user --quiet --collect --wait --pipe /usr/libexec/andromeda-despierta cardwired.service cardwire list --json 2>/dev/null | jq length 2>/dev/null) $(corren)"
+systemctl stop input-remapper.service cardwired.service
+python3 -B "${casa}/mando.py" 12 >/run/mando 2>&1 &
+sleep 8
+dato mando_con "$(corren) · $(paste -sd' ' /run/mando)"
+wait $!
+sleep 3
+dato mando_luego "$(corren)"
+
 # ── La perilla de la barra: abre el tablero, y ahí se gira a Estudio ─────────
 di perilla
 sleep 9

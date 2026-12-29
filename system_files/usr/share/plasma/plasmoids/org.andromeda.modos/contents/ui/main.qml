@@ -355,7 +355,9 @@ PlasmoidItem {
         Accessible.onPressAction: raiz.expanded = !raiz.expanded
     }
 
-    fullRepresentation: Item {
+    fullRepresentation: enBarra ? globo.nada : lamina
+    Globo { id: globo; widget: raiz; hoja: raiz.lamina }
+    readonly property Component lamina: Item {
         id: hoja
         readonly property bool calma: Kirigami.Units.longDuration < 1 || GraphicsInfo.api === GraphicsInfo.Software || sinAceleracion
         property bool sinAceleracion: false

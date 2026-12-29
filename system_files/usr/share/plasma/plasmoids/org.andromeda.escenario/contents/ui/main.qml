@@ -77,6 +77,12 @@ PlasmoidItem {
         ir(Math.min(numero, Math.max(0, canciones.length - 1)));
     }
 
+    // Con la ventana ya abierta, lo que se haya cambiado desde la terminal también cuenta.
+    function releer() {
+        listo = false;
+        ordenes.leer(["/usr/bin/andromeda-escenario", "repertorio", "--json"], cargar);
+    }
+
     function ordenar(titulos) {
         // Un renglón vacío, para que un repertorio sin canciones siga siendo un repertorio.
         ordenes.leer(["/usr/bin/andromeda-escenario", "repertorio", "--json"].concat(titulos.length ? titulos : [" "]), cargar);
@@ -438,7 +444,7 @@ PlasmoidItem {
     }
 
     Ordenes { id: ordenes }
-    Component.onCompleted: ordenes.leer(["/usr/bin/andromeda-escenario", "repertorio", "--json"], cargar)
+    Component.onCompleted: releer()
 
     fullRepresentation: Escenario {
         id: hoja
@@ -449,7 +455,12 @@ PlasmoidItem {
         onVentanaQtChanged: raiz.ventana = ventanaQt
         Component.onCompleted: raiz.calma = calma
         // andromeda escenario on: directo a escena, en cuanto se sepa qué se toca.
-        onArgumento: (que) => { if (que === "escena") { espera.restart(); } }
+        onArgumento: (que) => {
+            if (que === "escena") {
+                raiz.releer();
+                espera.restart();
+            }
+        }
         Timer { id: espera; interval: 700; repeat: true; onTriggered: if (raiz.listo) { stop(); raiz.salir(); } }
 
         Camerino {

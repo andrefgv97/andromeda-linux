@@ -1,0 +1,11 @@
+// Con una sola gráfica, el servicio de Cardwire no corre (ver build_files/82-memoria.sh). Al abrir su
+// ventana, quien está frente al equipo puede encenderlo sin contraseña: encenderlo y nada más. De
+// fábrica, Bazzite lo tiene corriendo siempre.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") == "cardwired.service" &&
+        action.lookup("verb") == "start" &&
+        subject.active && subject.local) {
+        return polkit.Result.YES;
+    }
+});

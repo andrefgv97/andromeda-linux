@@ -1,0 +1,9 @@
+#!/usr/bin/bash
+# ¿Hace falta cardwired, el que reparte los programas entre las gráficas del equipo? Con dos o más, sí. Con una,
+# solo si alguien abrió su ventana (ver andromeda-despierta). Lo llama systemd antes de arrancarlo.
+# Cuenta las tarjetas de video que hay en el equipo, tengan ya listo su controlador o no.
+set -uo pipefail
+
+raiz="${ANDROMEDA_EQUIPO:-}"
+[[ "$(cat "${raiz}"/sys/bus/pci/devices/*/class 2>/dev/null | grep -c '^0x03')" -ge 2 ]] ||
+    compgen -G "${raiz}/run/user/*/andromeda/pide-cardwired" >/dev/null
