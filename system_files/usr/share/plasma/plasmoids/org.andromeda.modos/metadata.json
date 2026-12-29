@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Andromeda Linux"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Turn the knob to what you are about to do: Normal, Eco, AI, Games or Studio",
+        "Description[es]": "Gira la perilla a lo que vas a hacer: Normal, Eco, IA, Juegos o Estudio",
+        "Icon": "andromeda-modos",
+        "Id": "org.andromeda.modos",
+        "License": "GPL-2.0-or-later",
+        "Name": "Modes",
+        "Name[es]": "Modos",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

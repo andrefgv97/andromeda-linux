@@ -138,6 +138,8 @@ def dice(luz, cual, como="puesto", pausados=(), imagen=None):
         "actualizar": (("Las actualizaciones esperan a que termines", "Updates wait until you finish"), ("Las actualizaciones llegan cuando les toca", "Updates come when they should")),
         "servicios": (("", ""), ("Todos los servicios, andando", "Every service, running")),
     }[luz]
+    if luz == "fondo" and cual == "estudio":                 # ahí los widgets siguen: el metrónomo y el afinador hacen falta
+        encendida = ("El fondo, quieto", "The wallpaper, still")
     if como == "falla":
         return t("No se pudo: ", "Could not do it: ") + t(*encendida)[:1].lower() + t(*encendida)[1:]
     return t(*(apagada if como == "no" else encendida))

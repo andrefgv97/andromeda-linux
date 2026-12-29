@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Íconos de Agujero Negro, Ecos, Cabinas, Cuarentena, el Modo Estudio, ¿Por qué no suena?, el Sistema afinado,
-el Modo Escenario, Actualizar ahora, Constelaciones y el ambiente.
+el Modo Escenario, Actualizar ahora, Constelaciones, el ambiente y los Modos.
 
 Como el emblema y los demás: solo degradados, elipses y trazos (sin filtros ni clipPath),
 para que el renderizador SVG de Qt los dibuje igual que un navegador.
@@ -325,6 +325,34 @@ def ambiente():
           libre=lambda x, y: math.hypot(x - 250, y - 236) > 190 and not (120 < x < 352 and y > 380), semilla=83)
 
 
+def modos():
+    """La perilla de un coche con sus cinco lugares, cada uno con su luz."""
+    cx, cy, R = 256, 284, 118
+    luces = (("#F4EDDA", "normal"), ("#7CEBA2", "eco"), ("#B79DFF", "ia"), ("#FF6D4D", "juegos"), ("#FFB957", "estudio"))
+    focos = defs = ""
+    for i, (color, quien) in enumerate(luces):
+        g = math.radians(-80 + 40 * i)
+        x, y = cx + 166 * math.sin(g), cy - 166 * math.cos(g)
+        defs += f'<radialGradient id="{quien}"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.3" stop-color="{color}"/><stop offset="0.42" stop-color="{color}" stop-opacity="0.5"/><stop offset="1" stop-color="{color}" stop-opacity="0"/></radialGradient>'
+        focos += f'<circle cx="{n(x)}" cy="{n(y)}" r="50" fill="url(#{quien})"/><circle cx="{n(x)}" cy="{n(y)}" r="17" fill="{color}"/><circle cx="{n(x - 4)}" cy="{n(y - 5)}" r="6" fill="#FFFFFF" opacity="0.8"/>'
+    dientes = ""
+    for i in range(36):
+        g = math.radians(10 * i)
+        # La luz viene de arriba a la izquierda: de ese lado los dientes brillan.
+        claro = 0.5 + 0.5 * math.cos(g + math.radians(28))
+        dientes += f'<path d="M{n(cx + 98 * math.sin(g))} {n(cy - 98 * math.cos(g))} L{n(cx + (R - 5) * math.sin(g))} {n(cy - (R - 5) * math.cos(g))}" stroke="#EDE8FF" stroke-width="9" stroke-linecap="round" opacity="{n(0.18 + 0.66 * claro)}"/>'
+    icono("andromeda-modos", f"""<ellipse cx="{cx}" cy="{cy + 112}" rx="124" ry="26" fill="#04030C" opacity="0.65"/>{focos}
+  <circle cx="{cx}" cy="{cy}" r="{R}" fill="#1A1533"/>{dientes}<circle cx="{cx}" cy="{cy}" r="{R}" fill="none" stroke="#04030C" stroke-width="3" opacity="0.7"/>
+  <circle cx="{cx}" cy="{cy}" r="93" fill="url(#metalv)"/><circle cx="{cx}" cy="{cy}" r="85" fill="url(#cara)"/>
+  <path d="M{cx} {cy} L{cx - 62} {cy - 57} A84 84 0 0 1 {cx - 18} {cy - 82} Z" fill="#FFFFFF" opacity="0.42"/><path d="M{cx} {cy} L{cx + 62} {cy + 57} A84 84 0 0 1 {cx + 18} {cy + 82} Z" fill="#FFFFFF" opacity="0.32"/>
+  <path d="M{cx} {cy} L{cx + 66} {cy - 52} A84 84 0 0 1 {cx + 82} {cy - 20} Z" fill="#1B1440" opacity="0.20"/><path d="M{cx} {cy} L{cx - 66} {cy + 52} A84 84 0 0 1 {cx - 82} {cy + 20} Z" fill="#1B1440" opacity="0.24"/>
+  <circle cx="{cx}" cy="{cy}" r="84" fill="none" stroke="#FFFFFF" stroke-width="2" opacity="0.5"/>
+  <rect x="{cx - 14}" y="{cy - 78}" width="28" height="66" rx="14" fill="#130E26"/><rect x="{cx - 9}" y="{cy - 73}" width="18" height="56" rx="9" fill="url(#raya)"/>""",
+          defs + """<linearGradient id="cara" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D6D2E6"/><stop offset="0.5" stop-color="#9791B4"/><stop offset="1" stop-color="#6F688F"/></linearGradient>
+    <linearGradient id="raya" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8A63"/><stop offset="1" stop-color="#E0341F"/></linearGradient>""",
+          libre=lambda x, y: math.hypot(x - cx, y - cy) > 205, semilla=29)
+
+
 if __name__ == "__main__":
     ecos()
     cabinas()
@@ -337,3 +365,4 @@ if __name__ == "__main__":
     agujero()
     constelaciones()
     ambiente()
+    modos()
