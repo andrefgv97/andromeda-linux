@@ -3,7 +3,7 @@
 /*
     Los vuelos de Cabinas: por dónde va cada nave y a qué hora. Todo en metros y segundos, con la estación en el
     origen y el piso del muelle a la altura cero: x a la derecha, y hacia arriba, z hacia el fondo (lo mismo que
-    sombras/orbita.frag y sombras/naves.frag).
+    sombras/orbita.frag y sombras/nave.frag).
 
     Una cabina es una nave en su lugar del muelle. Cuando le toca un encargo se suelta y flota encima, con los
     motores tibios: ahí espera a que su agente lo lea. Entonces sale y da vueltas frente al planeta mientras

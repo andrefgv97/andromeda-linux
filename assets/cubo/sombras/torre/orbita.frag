@@ -3,7 +3,7 @@
 /*
     Lo que se ve por el ventanal de Cabinas y casi no cambia: el planeta a la hora que es, la luna, la galaxia que le
     da nombre a todo esto, las alas solares de la estación y su muelle. Se dibuja una vez y se guarda; la rueda
-    (rueda.frag) y las naves (naves.frag) van encima. Cómo se dibuja: oficio.glsl.
+    (rueda.frag) y las naves (lugar.frag y nave.frag) van encima. Cómo se dibuja: oficio.glsl.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -84,7 +84,8 @@ vec3 cielo(vec2 px)
     // La nebulosa: nubes sobre nubes. La alumbran dos luces, como a las de verano al atardecer: rosa por arriba y
     // cian por abajo.
     vec2 rosa = normalize(vec2(-0.45, -0.89)), cian = normalize(vec2(0.72, 0.69));
-    float centro = medida.x * 0.005, banda = 1.0 - abs(p.y - 1.30 + 0.060 * (p.x - 9.0) + 0.42 * sin(p.x * 0.8 + 0.6)) / 1.15 - 0.62 * smoothstep(centro + 5.0, centro + 6.4, p.x);      // detrás de la rueda, más tranquila
+    float banda = 1.0 - abs(p.y - 1.30 + 0.060 * (p.x - 9.0) + 0.42 * sin(p.x * 0.8 + 0.6)) / 1.15;
+    banda -= 0.62 * (smoothstep(14.6, 16.0, p.x) - smoothstep(18.6, 20.4, p.x));        // detrás de la rueda, más tranquila
     for (int k = 0; k < 3; ++k) {
         float fk = float(k);
         vec2 q = p * (0.72 + 0.30 * fk) * vec2(0.90, 1.20) + fk * 7.7 + 0.16 * vec2(ruido(p * 1.3 + fk), ruido(p * 1.3 + 9.0 + fk));
@@ -565,11 +566,12 @@ void main()
 
     // A cuántos pixeles queda de la orilla del planeta: negativo, adentro.
     float D = 1.0 / sin(ORILLA), b = dot(d, n) * D, m = sqrt(max(D * D - b * b, 0.0)), afuera = (m - 1.0) * lejos / sqrt(D * D - 1.0);
-    vec3 c = max(cielo(px), estrellas(px));
+    vec2 p0 = px + vec2(960.0 - medida.x * 0.5, 0.0);          // el cielo se acomoda desde el centro: en cualquier pantalla queda igual
+    vec3 c = max(cielo(p0), estrellas(p0));
     c = galaxia(c, px);
     for (int i = 0; i < 7; ++i) {
         vec2 z = i == 0 ? vec2(560, 34) : i == 1 ? vec2(706, 88) : i == 2 ? vec2(1032, 26) : i == 3 ? vec2(1392, 116) : i == 4 ? vec2(268, 40) : i == 5 ? vec2(1510, 196) : vec2(1886, 212);
-        c = max(c, (i == 1 || i == 5 ? C(255, 206, 236) : i == 3 || i == 0 ? C(190, 236, 255) : C(255, 255, 255)) * destello(px - z, i == 0 || i == 3 ? 13.0 : 9.0));
+        c = max(c, (i == 1 || i == 5 ? C(255, 206, 236) : i == 3 || i == 0 ? C(190, 236, 255) : C(255, 255, 255)) * destello(p0 - z, i == 0 || i == 3 ? 13.0 : 9.0));
     }
     vec3 u = normalize(d * b - n * D);
     float junto = pow(max(dot(normalize(d - n * dot(d, n)), normalize(haciaSol - n * dot(haciaSol, n))), 0.0), 3.0);

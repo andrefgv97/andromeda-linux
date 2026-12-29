@@ -670,7 +670,7 @@ Window {
             height: 46
             readonly property var tira: raiz.grande ? raiz.tiraDe[raiz.grande.nombre] || null : null
 
-            Rectangle { anchors { fill: parent; margins: 3 } radius: 6; color: "#30000000"; border { width: 1; color: "#38000000" } visible: riel.tira === null || aire.datos && riel.tira && aire.datos.numero === riel.tira.numero }
+            Rectangle { anchors { fill: parent; margins: 3 } radius: 6; color: "#30000000"; border { width: 1; color: "#38000000" } visible: raiz.grande !== null && riel.tira === null || aire.datos && riel.tira && aire.datos.numero === riel.tira.numero }
             Text { anchors.centerIn: parent; visible: riel.tira === null; text: raiz.grande === null ? "" : raiz.esperan.length ? Estilo.t("Arrastra aquí una tira", "Drag a strip here") : Estilo.t("Sin encargo", "No request"); color: laLuz.tinta(Qt.rgba(0.97, 0.98, 0.94, 1)); opacity: 0.9; font { family: "B612"; pixelSize: 14 } }
             Loader {
                 id: puesta
