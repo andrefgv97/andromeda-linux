@@ -354,16 +354,18 @@ class Unidades(unittest.TestCase):
 
     def test_nadie_va_despues_de_si_mismo(self):
         # Dos unidades que dicen ir cada una después de la otra: systemd se niega a apagarlas juntas («Transaction
-        # order is cyclic»), y así la perilla no podía volver a Normal.
+        # order is cyclic»), y así la perilla no podía volver a Normal. Solo las nuestras: entre las de un sistema
+        # completo hay vueltas que nunca se encuentran (las del arranque temprano y las de después).
         for de_quien in ("user", "system"):
             sigue = {}
-            for unidad in (RAIZ / "usr/lib/systemd" / de_quien).glob("*.*"):
+            for unidad in (RAIZ / "usr/lib/systemd" / de_quien).glob("andromeda-*.*"):
                 if unidad.is_file():
                     for clave, cuales in re.findall(r"(?m)^(After|Before)=(.*)$", unidad.read_text()):
-                        for otra in cuales.split():
+                        for otra in filter(lambda u: u.startswith("andromeda-"), cuales.split()):
                             quien, despues_de = (unidad.name, otra) if clave == "After" else (otra, unidad.name)
                             sigue.setdefault(quien, set()).add(despues_de)
-            self.assertTrue(sigue)
+            if de_quien == "user":
+                self.assertIn("andromeda-modo.service", sigue["andromeda-estudio.service"])
             for empieza in sigue:
                 pendientes, vistas = list(sigue[empieza]), set()
                 while pendientes:
