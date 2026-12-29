@@ -14,8 +14,6 @@ import json
 import subprocess
 import time
 
-import dbus
-
 from . import comun
 
 BRILLO = "org.kde.ScreenBrightness"
@@ -67,10 +65,11 @@ class Brillo:
     """Las pantallas que dejan mover su brillo. En las de Plasma el tope es 10 000."""
 
     def __init__(self):
-        self.bus = dbus.SessionBus()
+        import dbus                                          # solo cuando hace falta: sin brillo que mover no se carga
+        self.dbus, self.bus = dbus, dbus.SessionBus()
 
     def _lee(self, objeto, interfaz, cual):
-        return dbus.Interface(self.bus.get_object(BRILLO, objeto, introspect=False), PROPIEDADES).Get(interfaz, cual, timeout=5)
+        return self.dbus.Interface(self.bus.get_object(BRILLO, objeto, introspect=False), PROPIEDADES).Get(interfaz, cual, timeout=5)
 
     def lista(self):
         salida = []
@@ -79,15 +78,15 @@ class Brillo:
                 objeto = f"{OBJETO_BRILLO}/{nombre}"
                 salida.append({"objeto": str(objeto), "etiqueta": str(self._lee(objeto, f"{BRILLO}.Display", "Label")),
                                "valor": int(self._lee(objeto, f"{BRILLO}.Display", "Brightness")), "tope": int(self._lee(objeto, f"{BRILLO}.Display", "MaxBrightness"))})
-        except dbus.DBusException:
+        except self.dbus.DBusException:
             pass                                             # sin Plasma, o sin pantallas que lo permitan
         return salida
 
     def pon(self, objeto, valor):
         try:
-            dbus.Interface(self.bus.get_object(BRILLO, objeto, introspect=False), f"{BRILLO}.Display").SetBrightness(dbus.Int32(valor), dbus.UInt32(CALLADO), timeout=10)
+            self.dbus.Interface(self.bus.get_object(BRILLO, objeto, introspect=False), f"{BRILLO}.Display").SetBrightness(self.dbus.Int32(valor), self.dbus.UInt32(CALLADO), timeout=10)
             return True
-        except dbus.DBusException:
+        except self.dbus.DBusException:
             return False
 
 
