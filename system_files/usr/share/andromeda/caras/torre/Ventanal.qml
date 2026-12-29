@@ -1,6 +1,6 @@
 /*
     El ventanal de Cabinas: el planeta y la estación a la hora que es y, encima, una nave por cabina. Lo de
-    afuera cambia tan despacio que se dibuja una vez y se guarda; las naves, solo mientras alguna se mueve.
+    afuera cambia tan despacio que se dibuja una vez y se guarda; cada nave dibuja solo el pedacito que ocupa.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -18,16 +18,16 @@ Item {
     property bool quieto: false                  // sin animaciones
     property bool activa: true
     property real fino: 1                        // pixeles de la pantalla por unidad
-    property real nitidez: 1
-    property bool sinPrisa: false                // esta computadora dibuja despacio
+    property bool sinPrisa: false                // esta computadora dibuja despacio: la rueda no gira, y las naves van con menos detalle
     readonly property real lejos: 1251
     readonly property real horizonte: Math.round(height * 0.39)
     readonly property real torre: 34
     readonly property vector4d muelle: Qt.vector4d(Vuelo.PRIMERA, Vuelo.SEPARA, Vuelo.FONDO, Vuelo.ORILLA)
     readonly property bool vuelan: naves.some((nave) => nave.paso !== "puerta" && nave.paso !== "listo")
     property var naves: []
-    property var lugares: []                     // dónde quedó cada una en el vidrio, para su letrero
+    property var lugares: []                     // cómo va cada una y dónde quedó en el vidrio
     property real reloj: 0
+    property real vuelta: 0.4                    // cuánto lleva girado la rueda, en radianes
     signal llego(string nombre)
     signal salio(string nombre)
     signal tocado(string nombre)
@@ -53,22 +53,34 @@ Item {
     }
     onCabinasChanged: repartir()
 
-    function matriz(p, c, fase) {
+    function matriz(p, c, fase, i) {
         const t = c.tono;
         // Por columnas: así la recibe la sombra.
         return Qt.matrix4x4(p.x, p.cabeceo, t.r, p.patas,
                             p.y, p.alabeo, t.g, fase,
-                            p.z, p.motor, t.b, 0,
+                            p.z, p.motor, t.b, i,
                             p.rumbo, 1, c.falla ? 1 : 0, 0);
+    }
+    function enVidrio(x, y, z) {
+        return Qt.point(width / 2 + lejos * x / z, horizonte + lejos * (torre - y) / z);
+    }
+    // El pedacito de vidrio que ocupa una nave, con todo y sus flamas.
+    function marco(p) {
+        const c = enVidrio(p.x, p.y, p.z), r = 17.5 * lejos / p.z + 12, largo = p.motor > 0.02 ? 16 + 34 * p.motor : 0;
+        const f = enVidrio(p.x - Math.sin(p.rumbo) * Math.cos(p.cabeceo) * largo, p.y - Math.sin(p.cabeceo) * largo, Math.max(60, p.z - Math.cos(p.rumbo) * Math.cos(p.cabeceo) * largo));
+        const x = Math.floor(Math.min(c.x, f.x) - r), y = Math.floor(Math.min(c.y, f.y) - r);
+        return Qt.rect(x, y, Math.ceil(Math.max(c.x, f.x) + r) - x, Math.ceil(Math.max(c.y, f.y) + r) - y);
     }
 
     function mover(dt) {
         reloj += dt;
-        const donde = [], nada = Qt.matrix4x4(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        if (!sinPrisa) {
+            vuelta = (vuelta + dt * 0.031) % (2 * Math.PI);      // una vuelta en tres minutos y medio
+        }
+        const donde = [];
         for (let i = 0; i < Vuelo.PUERTAS; ++i) {
             const nave = naves[i], c = cabinas[i];
             if (!nave || !c) {
-                cielo["a" + i] = nada;
                 continue;
             }
             if (nave.recien && dt > 0) {
@@ -82,15 +94,14 @@ Item {
                     salio(c.nombre);
                 }
             }
-            const p = Vuelo.pose(nave);
+            const p = Vuelo.pose(nave), v = enVidrio(p.x, p.y, p.z);
             if (nave.paso === "baja" && nave.t > Vuelo.baja(i).dura - 0.6 && !nave.toco) {
                 nave.toco = true;
                 llego(c.nombre);
             } else if (nave.paso !== "baja") {
                 nave.toco = false;
             }
-            cielo["a" + i] = matriz(p, c, c.quieta || quieto ? 0.6 : reloj * 0.72 + i * 0.37);
-            donde.push({ i: i, x: width / 2 + lejos * p.x / p.z, y: horizonte + lejos * (torre - p.y) / p.z, chico: Math.min(1, 34 * lejos / p.z / 60), aire: nave.paso === "aire" || nave.paso === "sube" || nave.paso === "baja" || nave.paso === "listo" });
+            donde.push({ i: i, x: v.x, y: v.y, z: p.z, a: matriz(p, c, c.quieta || quieto ? 0.6 : reloj * 0.72 + i * 0.37, i), marco: marco(p), chico: Math.min(1, 34 * lejos / p.z / 60), aire: nave.paso !== "puerta" && nave.paso !== "regresa" && nave.paso !== "ida" });
         }
         lugares = donde;
     }
@@ -99,7 +110,7 @@ Item {
         // Con naves en movimiento, treinta veces por segundo; quietas, solo parpadean sus luces.
         interval: ventanal.vuelan ? 33 : ventanal.sinPrisa ? 1000 : 200
         repeat: true
-        running: ventanal.activa && ventanal.visible && ventanal.cabinas.length > 0 && !ventanal.quieto
+        running: ventanal.activa && ventanal.visible && !ventanal.quieto && (ventanal.cabinas.length > 0 || !ventanal.sinPrisa)
         property real antes: 0
         onRunningChanged: antes = 0
         onTriggered: {
@@ -119,7 +130,7 @@ Item {
         readonly property real sol: ventanal.luz.sol
         readonly property real rumbo: ventanal.luz.rumbo
         readonly property real giro: ventanal.luz.hora * Math.PI / 12        // una vuelta al día
-        readonly property real grano: 1 / (ventanal.fino * ventanal.nitidez)
+        readonly property real grano: 1 / ventanal.fino
         readonly property vector4d muelle: ventanal.muelle
 
         anchors.fill: parent
@@ -128,13 +139,12 @@ Item {
     }
     ShaderEffectSource {
         id: campo
-        width: 1
-        height: 1
+        anchors.fill: parent
         sourceItem: afuera
         live: false
         smooth: true
         sourceRect: Qt.rect(0, 0, afuera.width, afuera.height)
-        textureSize: Qt.size(Math.max(1, Math.ceil(afuera.width * ventanal.fino * ventanal.nitidez)), Math.max(1, Math.ceil(afuera.height * ventanal.fino * ventanal.nitidez)))
+        textureSize: Qt.size(Math.max(1, Math.ceil(afuera.width * ventanal.fino)), Math.max(1, Math.ceil(afuera.height * ventanal.fino)))
         onTextureSizeChanged: scheduleUpdate()
     }
     readonly property real ahora: luz.hora
@@ -142,43 +152,95 @@ Item {
     onWidthChanged: campo.scheduleUpdate()
     onHeightChanged: campo.scheduleUpdate()
 
-    // ── Las naves ──
+    // ── Las naves: su lugar en el piso y, encima, ellas; la de más cerca tapa a la de atrás ──
+    Repeater {
+        model: Vuelo.PUERTAS
+
+        ShaderEffect {
+            required property int index
+            readonly property var nave: ventanal.lugares[index] || null
+            readonly property real lejos: ventanal.lejos
+            readonly property vector2d medida: Qt.vector2d(ventanal.width, ventanal.height)
+            readonly property real horizonte: ventanal.horizonte
+            readonly property real torre: ventanal.torre
+            readonly property real sol: ventanal.luz.sol
+            readonly property real rumbo: ventanal.luz.rumbo
+            readonly property real grano: 1 / ventanal.fino
+            readonly property vector4d donde: Qt.vector4d(x, y, width, height)
+            readonly property vector4d lugar: Qt.vector4d(Vuelo.puerta(index), Vuelo.FONDO, Vuelo.ORILLA, 0)
+            readonly property matrix4x4 a: nave ? nave.a : Qt.matrix4x4()
+
+            x: Math.round(ventanal.width / 2 + ventanal.lejos * Vuelo.puerta(index) / Vuelo.FONDO) - 150
+            y: Math.floor(ventanal.horizonte + ventanal.lejos * ventanal.torre / Vuelo.ORILLA)
+            width: 300
+            height: Math.max(1, ventanal.height - y)
+            visible: nave !== null
+            fragmentShader: "sombras/lugar.frag.qsb"
+        }
+    }
+    Repeater {
+        model: Vuelo.PUERTAS
+
+        ShaderEffect {
+            required property int index
+            readonly property var nave: ventanal.lugares[index] || null
+            readonly property real lejos: ventanal.lejos
+            readonly property vector2d medida: Qt.vector2d(ventanal.width, ventanal.height)
+            readonly property real horizonte: ventanal.horizonte
+            readonly property real torre: ventanal.torre
+            readonly property real sol: ventanal.luz.sol
+            readonly property real rumbo: ventanal.luz.rumbo
+            readonly property real grano: 1 / ventanal.fino
+            readonly property real rayos: ventanal.sinPrisa ? 1 : 4         // con cuatro por punto, las líneas de adentro salen lisas
+            readonly property vector4d donde: Qt.vector4d(x, y, width, height)
+            readonly property matrix4x4 a: nave ? nave.a : Qt.matrix4x4()
+
+            x: nave ? nave.marco.x : 0
+            y: nave ? nave.marco.y : 0
+            z: nave ? 1 / nave.z : 0
+            width: nave ? nave.marco.width : 0
+            height: nave ? nave.marco.height : 0
+            visible: nave !== null
+            fragmentShader: "sombras/nave.frag.qsb"
+        }
+    }
+
+    // ── La rueda, que gira ──
     ShaderEffect {
-        id: cielo
         readonly property real lejos: ventanal.lejos
         readonly property vector2d medida: Qt.vector2d(ventanal.width, ventanal.height)
         readonly property real horizonte: ventanal.horizonte
         readonly property real torre: ventanal.torre
         readonly property real sol: ventanal.luz.sol
         readonly property real rumbo: ventanal.luz.rumbo
-        readonly property real grano: 1 / (ventanal.fino * ventanal.nitidez)
-        readonly property vector4d muelle: ventanal.muelle
-        property matrix4x4 a0
-        property matrix4x4 a1
-        property matrix4x4 a2
-        property matrix4x4 a3
-        property matrix4x4 a4
-        property matrix4x4 a5
-        readonly property var campo: campo
+        readonly property real grano: 1 / ventanal.fino
+        readonly property real vuelta: ventanal.vuelta
+        readonly property vector4d donde: Qt.vector4d(x, y, width, height)
 
-        anchors.fill: parent
-        fragmentShader: "sombras/naves.frag.qsb"
-        layer.enabled: ventanal.nitidez < 1
+        x: Math.round(ventanal.width / 2 + ventanal.lejos * 585 / 1040) - 220
+        y: ventanal.horizonte - 222
+        width: 440
+        height: 350
+        visible: x < ventanal.width
+        fragmentShader: "sombras/rueda.frag.qsb"
+        layer.enabled: ventanal.sinPrisa            // si no gira, se dibuja una vez y se guarda
         layer.smooth: true
-        layer.textureSize: Qt.size(Math.ceil(width * ventanal.fino * ventanal.nitidez), Math.ceil(height * ventanal.fino * ventanal.nitidez))
+        layer.textureSize: Qt.size(Math.ceil(width * ventanal.fino), Math.ceil(height * ventanal.fino))
     }
 
     // ── El nombre de cada una, mientras anda fuera de su lugar ──
     Repeater {
-        model: ventanal.lugares
+        model: ventanal.lugares.length
 
         Item {
             id: letrero
-            required property var modelData
+            required property int index
+            readonly property var modelData: ventanal.lugares[index] || ({ i: -1, x: 0, y: 0, chico: 1, aire: false })
             readonly property var cabina: ventanal.cabinas[modelData.i] || null
             readonly property real sube: 16 + 20 * modelData.chico
             readonly property bool debajo: modelData.y - sube - rotulo.height < 6       // arriba ya no cabe: lo taparía
 
+            z: 1
             visible: modelData.aire && cabina !== null && modelData.x > -20 && modelData.x < ventanal.width + 20
             x: Math.max(6, Math.min(ventanal.width - rotulo.width - 6, modelData.x - rotulo.width / 2))
             y: debajo ? modelData.y + sube : modelData.y - sube - rotulo.height

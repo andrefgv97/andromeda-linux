@@ -392,7 +392,6 @@ Window {
             height: cuarto.repisa
             luz: laLuz
             fino: cuarto.fino
-            nitidez: cuarto.nitidez
             sinPrisa: cuarto.nitidez < 1
             quieto: raiz.quieto
             activa: raiz.active || raiz.visible && raiz.visibility !== Window.Minimized
