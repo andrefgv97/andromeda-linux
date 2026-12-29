@@ -1,0 +1,90 @@
+# Una medición de una sola vez: cuánta memoria usa Andromeda en reposo y quién la usa.
+# Corre solo en esta rama temporal, no publica nada y no va a main.
+name: Medir memoria
+
+on:
+  push:
+    branches:
+      - temporal/medir-memoria
+
+permissions: {}
+
+concurrency:
+  group: medir-memoria
+  cancel-in-progress: true
+
+env:
+  ANDROMEDA: ghcr.io/andrefgv97/andromeda@sha256:443c096bd2061c18b32df787b16a734b9d13386428198a8689eabbaeedea87d9 # 45.20261228
+  BAZZITE: ghcr.io/ublue-os/bazzite@sha256:be42c89009e806158c96b377d6d21169c10e8a18fcda2df491ce805ecafc4418 # la base de esa
+  KINOITE: quay.io/fedora-ostree-desktops/kinoite:45
+
+jobs:
+  medir:
+    name: ${{ matrix.nombre }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nombre: andromeda
+            imagen: ANDROMEDA
+            casos: fabrica sin-steam fabrica-2 sin-steam-2
+          - nombre: plasmashell
+            imagen: ANDROMEDA
+            casos: plasma
+          - nombre: ajustes
+            imagen: ANDROMEDA
+            casos: sin-cubo malloc transitorias 4k chica
+          - nombre: bazzite
+            imagen: BAZZITE
+            casos: fabrica sin-steam
+          - nombre: kinoite
+            imagen: KINOITE
+            casos: sin-steam
+          - nombre: grafica
+            imagen: ANDROMEDA
+            casos: sin-steam fabrica-2
+            grafica: si
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Prepare
+        id: sitio
+        run: |
+          set -euo pipefail
+          [[ -e /dev/kvm ]] && sudo chmod 666 /dev/kvm
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache /usr/share/swift
+          libres() { df --output=avail -BG "$1" 2>/dev/null | tail -n 1 | tr -dc '0-9'; }
+          base="${RUNNER_TEMP}/m"
+          if (($(libres /mnt || echo 0) > $(libres "${RUNNER_TEMP}"))); then base=/mnt/m; fi
+          sudo mkdir -p "${base}"
+          sudo chown "$(id -u):$(id -g)" "${base}"
+          echo "base=${base}" >>"${GITHUB_OUTPUT}"
+          df -h "${base}"
+          nproc
+          free -m
+          # La máquina virtual tiene 32 GB, como la Beelink; no los usa todos.
+          sudo sysctl -q vm.overcommit_memory=1
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 ovmf btrfs-progs gcc python3-pil
+          if [[ "${{ matrix.grafica }}" == si ]]; then
+            sudo apt-get install -y -q --no-install-recommends qemu-system-gui qemu-system-modules-opengl xvfb xauth imagemagick libgl1-mesa-dri libegl1 libgles2
+          fi
+
+      - name: Measure
+        env:
+          BASE: ${{ steps.sitio.outputs.base }}
+          IMAGEN: ${{ env[matrix.imagen] }}
+          CON_GRAFICA: ${{ matrix.grafica }}
+        run: |
+          set -euo pipefail
+          orden=(python3 -u medir/memoria.py "${IMAGEN}" "${BASE}/t" ${{ matrix.casos }})
+          if [[ -n "${CON_GRAFICA}" ]]; then
+            sudo CON_GRAFICA=1 xvfb-run -a -s "-screen 0 1920x1080x24 +extension GLX" "${orden[@]}"
+          else
+            sudo "${orden[@]}"
+          fi
