@@ -1234,6 +1234,35 @@ dato gira_bloqueo "$(gira)"
 loginctl unlock-session "${sesion}"
 sleep 4
 
+# ── De todas se sale: con Esc se abre el Cubo, y con Alt + F4 se cierran solas ──
+# Nadie las ayuda con pkill antes de contar: así se nos pasó una de la que no había cómo salir.
+# shellcheck disable=SC2329  # las llama espera
+{
+    en_cara() { [[ "$(como andromeda-cubo --json 2>/dev/null | jq -r '.cara')" == "$1" ]]; }
+    sin_ventanas() { ! pgrep -u "${quien}" -f '^/usr/libexec/andromeda-cara' >/dev/null; }
+}
+salidas=()
+for cual in consola torre fantasma papel juegos; do
+    en_sesion /usr/libexec/andromeda-cara "${cual}"
+    espera 40 en_cara "${cual}"
+    sleep 9
+    di pulsa esc
+    abre=no
+    espera 20 se_puso && abre=si
+    sleep 9
+    di pulsa esc
+    espera 20 se_quito
+    sleep 4
+    di pulsa alt+f4
+    cierra=no
+    espera 7 sin_ventanas && cierra=si
+    salidas+=("${cual}=${abre},${cierra}")
+    pkill -KILL -u "${quien}" -f '^/usr/libexec/andromeda-cara'
+    espera 20 en_cara escritorio
+    sleep 2
+done
+dato salidas "${salidas[*]}"
+
 # ── La repisa: un cubo más con un escritorio propio. Lo que se deje abierto ahí, ahí se queda ──
 suyas() { # las ventanas del escritorio donde estás, y dónde está cada una
     como env PYTHONPATH=/usr/share/andromeda/python python3 -B -c '

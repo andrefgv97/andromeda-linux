@@ -112,7 +112,7 @@ Item {
 
     // ── El campo ──
     ShaderEffect {
-        id: suelo
+        id: terreno
         readonly property real lejos: ventanal.lejos
         readonly property vector2d medida: Qt.vector2d(ventanal.width, ventanal.height)
         readonly property real horizonte: ventanal.horizonte
@@ -130,11 +130,11 @@ Item {
         id: campo
         width: 1
         height: 1
-        sourceItem: suelo
+        sourceItem: terreno
         live: false
         smooth: true
-        sourceRect: Qt.rect(0, 0, suelo.width, suelo.height)
-        textureSize: Qt.size(Math.max(1, Math.ceil(suelo.width * ventanal.fino * ventanal.nitidez)), Math.max(1, Math.ceil(suelo.height * ventanal.fino * ventanal.nitidez)))
+        sourceRect: Qt.rect(0, 0, terreno.width, terreno.height)
+        textureSize: Qt.size(Math.max(1, Math.ceil(terreno.width * ventanal.fino * ventanal.nitidez)), Math.max(1, Math.ceil(terreno.height * ventanal.fino * ventanal.nitidez)))
         onTextureSizeChanged: scheduleUpdate()
     }
     property real solPintado: -99

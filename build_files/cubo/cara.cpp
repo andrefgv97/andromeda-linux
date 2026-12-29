@@ -120,6 +120,37 @@ private:
 
 namespace
 {
+/* Que ninguna cara deje a nadie encerrado. Al cerrarla (con Alt + F4, al apagar o al cerrar sesión) primero
+   guarda y devuelve lo prestado, y para eso se toma hasta seis segundos. Si después de ocho sigue ahí, algo
+   se le atoró: se va de todos modos, y el servicio del Cubo devuelve lo que quede. */
+class Salida : public QObject
+{
+public:
+    explicit Salida(QQuickWindow *ventana)
+        : QObject(ventana)
+    {
+        ventana->installEventFilter(this);
+        m_yaEstuvo.setSingleShot(true);
+        m_yaEstuvo.setInterval(8000);
+        connect(&m_yaEstuvo, &QTimer::timeout, this, [] {
+            std::fprintf(stderr, "%s no se cerró cuando se le pidió: se cierra a la fuerza.\n", qUtf8Printable(QGuiApplication::applicationName()));
+            // No quit(): ese le vuelve a preguntar a la ventana, y otra vez diría que no.
+            QCoreApplication::exit(1);
+        });
+    }
+
+    bool eventFilter(QObject *, QEvent *evento) override
+    {
+        if (evento->type() == QEvent::Close && !m_yaEstuvo.isActive()) {
+            m_yaEstuvo.start();
+        }
+        return false;
+    }
+
+private:
+    QTimer m_yaEstuvo;
+};
+
 /* La puerta por la que entra quien la vuelve a abrir. */
 class Puerta : public QDBusVirtualObject
 {
@@ -199,6 +230,7 @@ int main(int argc, char **argv)
     if (!ventana) {
         return 1;
     }
+    new Salida(ventana);
     Puerta puerta(ventana, &app);
     sesion.registerVirtualObject(OBJETO, &puerta);
     llamar(ventana, argumento);

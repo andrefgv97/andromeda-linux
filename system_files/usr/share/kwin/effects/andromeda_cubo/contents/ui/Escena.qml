@@ -47,7 +47,13 @@ Item {
     focus: true
 
     // ── Abrirse ──────────────────────────────────────────────────────────────
+    Component.onDestruction: {
+        if (efecto) {
+            efecto.escenas--;
+        }
+    }
     Component.onCompleted: {
+        efecto.escenas++;
         if (!principal) {
             return;
         }

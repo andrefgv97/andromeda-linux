@@ -32,6 +32,7 @@ KWinComponents.SceneEffect {
     property int asomo: -1                       // o un lugar vacío que hay que enseñar, para estrenarlo
     property var pantalla: null                  // donde se ve; en las demás solo queda el cielo
     property bool puesto: false
+    property int escenas: 0                      // las que se alcanzaron a dibujar, una por pantalla
     property bool bloqueada: false               // la pantalla
     property bool sabeGirar: false               // ya lo giró una vez: no hace falta explicarle
     property real nitidez: 1                     // con cuánto detalle alcanzó a dibujarse la última vez
@@ -99,6 +100,8 @@ KWinComponents.SceneEffect {
             visible = true;
         }
     }
+    // KWin no lo enseña si hay otro efecto a pantalla completa, y no avisa. Si se quedara «puesto», ya nunca abriría.
+    Timer { interval: 8000; running: efecto.visible && efecto.escenas === 0; onTriggered: efecto.cerrar() }
     function cerrar() {
         puesto = false;
         visible = false;

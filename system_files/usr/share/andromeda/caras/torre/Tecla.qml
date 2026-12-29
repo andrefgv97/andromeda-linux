@@ -24,7 +24,6 @@ Item {
     width: 92
     height: 58
     activeFocusOnTab: puede
-    opacity: puede ? 1 : 0.55
 
     Pieza { anchors.fill: parent; cual: tecla.abajo ? "korry1" : "korry0"; luz: tecla.luz; donde: tecla.donde; corte: Qt.vector4d(14, 14, 14, 14); escala: 0.84; sombra: 0.28; visible: !tecla.abajo || true }
 
@@ -42,6 +41,7 @@ Item {
         text: tecla.texto
         wrapMode: Text.WordWrap
         lineHeight: 0.95
+        opacity: tecla.puede ? 1 : 0.45          // apagadas, sus letras; la tecla no se vuelve transparente
         color: tecla.prendida ? Qt.lighter(tecla.tono, 1.25) : tecla.encima ? "#ffffff" : Qt.rgba(0.80, 0.86, 0.83, 0.86)
         font { family: "B612"; pixelSize: 12; bold: true }
     }

@@ -332,7 +332,7 @@ PlasmoidItem {
         }
 
         Loader {
-            id: fiesta
+            id: laFiesta
             anchors.fill: parent
             active: raiz.fiesta
             sourceComponent: Fiesta { quieto: raiz.calma }
@@ -381,7 +381,7 @@ PlasmoidItem {
             Sudo {
                 id: sudo
                 x: 34
-                y: parent.height - height - 92 - (fiesta.item ? 16 * fiesta.item.golpe : 0)
+                y: parent.height - height - 92 - (laFiesta.item ? 16 * laFiesta.item.golpe : 0)
                 width: ventana.width < 1040 ? 224 : 262
                 height: width * 320 / 260
                 pose: raiz.fiesta && !raiz.contando ? "dj" : raiz.poses[Math.max(0, Math.min(4, raiz.paso))]

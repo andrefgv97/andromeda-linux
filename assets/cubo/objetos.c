@@ -474,10 +474,13 @@ static D pija(D o, V p, float x, float y, float z, float g) {
     return une(o, fmaxf(fmaxf(lar(v(q.x, q.y, q.z + .060f)) - .098f, -q.z), -fmaxf(cruz, .014f - q.z)), ACERO);
 }
 
-/* El monitor: caja de lámina con pintura arrugada, que baja inclinada hacia la pantalla, y su empaque. */
+/* El monitor: caja de lámina con pintura arrugada, que baja inclinada hacia la pantalla, y su empaque. Abajo lleva
+   un labio más ancho; el del monitor grande, lo bastante para que sus teclas queden en lo plano. */
+static float LABIO = .62f;
 static D monitor(V p) {
     D o = {1e9f, NADA};
-    float x = p.x, y = p.y, z = p.z, fuera = caja2(x, y, 2.f, 1.5f, .17f), dentro = caja2(x, y - .12f, 1.62f, 1.00f, .06f);
+    float x = p.x, y = p.y, z = p.z, techo = 1.12f, piso = LABIO - 1.5f;
+    float fuera = caja2(x, y, 2.f, 1.5f, .17f), dentro = caja2(x, y - (techo + piso) / 2, 1.62f, (techo - piso) / 2, .06f);
     float alto = .32f - .19f * esc(.20f, .02f, dentro);
     o = une(o, smax(smax(fuera, -dentro, .02f), z - alto, .06f) * .75f, ARRUGADO);
     o = une(o, hip(fabsf(dentro) - .004f, z - .125f) - .030f, HULE_NEGRO);
@@ -916,7 +919,7 @@ int main(int argc, char **argv) {
         unsigned c = 0x808080; sscanf(argv[1] + 8, "%x", &c);
         TINTE = v(powf((c >> 16 & 255) / 255.f, 2.2f), powf((c >> 8 & 255) / 255.f, 2.2f), powf((c & 255) / 255.f, 2.2f));
     }
-    else if (!strcmp(argv[1], "monitor")) { mapa = monitor; ancho = 4.f; alto = .2f; lejos = 60; SUELO = 0; }
+    else if (!strncmp(argv[1], "monitor", 7)) { mapa = monitor; if (argv[1][7]) LABIO = .92f; ancho = 4.f; alto = .2f; lejos = 60; SUELO = 0; }
     else if (!strcmp(argv[1], "bahia")) { mapa = bahia; ancho = 4.f; alto = .1f; lejos = 60; SUELO = 0; }
     else if (!strcmp(argv[1], "porta")) { mapa = porta; ancho = 4.2f; alto = .1f; lejos = 60; SUELO = 0; }
     else if (!strcmp(argv[1], "impresora")) { mapa = impresora; ancho = 4.4f; alto = .2f; lejos = 60; SUELO = 0; }
