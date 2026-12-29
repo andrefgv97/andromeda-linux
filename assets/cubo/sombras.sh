@@ -7,6 +7,8 @@
 #
 #     sombras.sh [CARPETA]     por omisión, system_files/usr/share
 #
+# Lo que comparten varias va en un .glsl junto a ellas (torre/oficio.glsl): entra con #include y no se compila solo.
+#
 # Necesita qsb, el compilador de shaders de Qt 6 (paquete qt6-qtshadertools-devel en Fedora, o el
 # que trae PySide6: pyside6-qsb). QSB=/ruta/a/qsb para usar otro.
 set -euo pipefail
