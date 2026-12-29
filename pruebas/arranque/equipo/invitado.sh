@@ -443,7 +443,9 @@ dato escenario_salir "$(escenario estado | jq -c .activo)"
 sleep 3
 dato escenario_luego "$(fuera)"
 # Lo mismo, con los visuales en la pantalla; y se cierra de golpe.
-pantalla="$(como kscreen-doctor --json 2>/dev/null | jq -r '[.outputs[] | select(.enabled)][0].name')"
+# (Desde la sesión: la pantalla de KWin puede llamarse wayland-1, y «como» siempre busca wayland-0.)
+pantalla="$(en_sesion --pipe --wait kscreen-doctor --json 2>/dev/null | jq -r '[.outputs[] | select(.enabled)][0].name')"
+dato escenario_pantalla "${pantalla}"
 como andromeda-escenario ajustes "{\"pantallas\":{\"${pantalla}\":\"telon\"}}" >/dev/null
 en_sesion /usr/libexec/andromeda-ventana escenario escena
 espera 40 en_escena true

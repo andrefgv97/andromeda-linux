@@ -735,13 +735,13 @@ def juzgar_memoria(datos):
 
 
 def juzgar_escena(carpeta):
-    """Con los visuales en la pantalla no se puede ver lo mismo que con la letra."""
+    """La letra va sobre negro y los visuales llenan la pantalla: si casi todo sigue igual, es que siguió la letra."""
     try:
         letra, visuales = (np.asarray(Image.open(carpeta / f"{foto}.png").convert("RGB")).astype(int) for foto in ("6c-escenario-atril", "6d-escenario-telon"))
     except OSError as e:
         return [f"faltan las fotos del Modo Escenario: {e}"], [], []
     cambio = 100 * (np.abs(letra - visuales).max(2) > 14).mean()
-    return ([f"los visuales se ven igual que la letra: solo cambia el {cambio:.1f} % de la pantalla"] if cambio < 5 else []), [], []
+    return ([f"donde iban los visuales salió la letra: solo cambia el {cambio:.1f} % de la pantalla"] if cambio < 50 else []), [], []
 
 
 def juzgar_temas(datos):
