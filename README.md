@@ -500,6 +500,16 @@ andromeda ia                # cuánta memoria queda, qué modelo cabe y qué la 
 andromeda ia soltar         # saca los modelos de la memoria sin cerrar nada
 ```
 
+## La memoria, libre
+
+Recién encendido y sin hacer nada, Andromeda ocupa unos 600 MB menos que antes, con las mismas funciones y el mismo aspecto:
+
+- **Steam se abre cuando vas a jugar**, no al iniciar sesión: él solo ocupaba unos 420 MB esperando. Si lo quieres como antes, enciéndelo en *Preferencias del sistema › Inicio automático*.
+- **Las ventanitas de la barra se arman al usarlas.** Empiezan cuando acercas el puntero a su botón, para que al hacer clic ya estén, y un rato después de cerrarlas se van con todo y sus imágenes.
+- **Lo que solo le sirve a algunos equipos espera a que haga falta.** Cardwire, que reparte los programas entre dos gráficas, corre si tienes dos o si abres su ventana. Input Remapper, que cambia lo que hacen tus teclas y botones, si guardaste algún cambio o al abrirlo. Y el que calla el panel táctil de un control de PlayStation mientras juegas en Steam, al conectar uno.
+
+La memoria en reposo se mide en cada cambio que se propone: si engorda, no pasa (`pruebas/arranque/`).
+
 ## Modo Estudio
 
 Un botón y el equipo se dedica a grabar. Se enciende girando a *Estudio* la perilla de los [Modos](#modos), con `Meta+Mayús+E`, desde el menú de apps o con `andromeda estudio on`. Viene apagado y, al apagarlo, todo vuelve a como estaba.
@@ -741,7 +751,7 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | `Containerfile` | Receta de la imagen: parte de Bazzite, corre los pasos de `build_files/` y publica el resultado en capas chicas (`partir.py`) |
 | `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `42` saludo de la terminal, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `76` ventanas propias, `77` Despegue, `78` pantalla de arranque, `79` listas de Agujero Negro, `80` programas del estudio, `81` controladores para Mac con chip T2, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso. `partir.py` reparte lo construido en capas y comprueba que juntas sean lo mismo; `relevar.py`, al publicar, saca las capas de Bazzite que la nuestra reemplaza; `injertar.py` añade el tema al arranque; `listas.py` baja y compacta las listas de Agujero Negro (quedan en `listas/`, que no se sube). `forro/` y `mac/` tienen lo que se compila aparte: el forro de Archivos y los controladores para Mac (`mac/traer.sh` los actualiza) |
 | `mac/` | El guion que se corre en macOS, antes de instalar, para apartar el firmware del Wi-Fi |
-| `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo y las frases del arranque. `maquina.sh` prueba la Cuarentena completa, con los paquetes de juguete que hace `fabrica.py` (nunca con programas malos de verdad). `arranque/` instala en una máquina virtual la versión publicada, la actualiza a la nueva (firmada con una llave de mentira: lo que nadie firmó no entra), revisa el escritorio, los Modos y «Actualizar ahora», y vuelve atrás (`arrancar.sh`). Las dos corren en los pull requests. `pilotos.sh` revisa, con los programas de verdad de Claude Code y Codex y un modelo de mentira (`modelo.py`, sin cuenta ni gasto), que una cabina los sepa despertar y que adentro no toquen nada tuyo |
+| `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo y las frases del arranque. `maquina.sh` prueba la Cuarentena completa, con los paquetes de juguete que hace `fabrica.py` (nunca con programas malos de verdad). `arranque/` instala en una máquina virtual la versión publicada, la actualiza a la nueva (firmada con una llave de mentira: lo que nadie firmó no entra), mide cuánta memoria gasta sin hacer nada, revisa el escritorio, los Modos y «Actualizar ahora», y vuelve atrás (`arrancar.sh`). Las dos corren en los pull requests. `pilotos.sh` revisa, con los programas de verdad de Claude Code y Codex y un modelo de mentira (`modelo.py`, sin cuenta ni gasto), que una cabina los sepa despertar y que adentro no toquen nada tuyo |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |

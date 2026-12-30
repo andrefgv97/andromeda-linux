@@ -537,6 +537,38 @@ if [[ -z "${ROOT}" ]]; then
     [[ "$(HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)" andromeda-modo estado --json | jq -r .modo)" == normal ]]
 fi
 
+# La memoria (paso 82): los globos de la barra, Steam callado, y lo que solo le sirve a algunos equipos, a pedido.
+globos="${ROOT}/usr/lib64/qt6/qml/org/andromeda/estilo"
+[[ -s "${globos}/Globo.qml" ]]
+grep -qx 'Globo 1.0 Globo.qml' "${globos}/qmldir"
+for programa in steam-callado dos-graficas despierta; do
+    [[ -x "${ROOT}/usr/libexec/andromeda-${programa}" ]]
+    bash -n "${ROOT}/usr/libexec/andromeda-${programa}"
+done
+if [[ -f "${ROOT}/etc/skel/.config/autostart/steam.desktop" ]]; then
+    grep -qx 'Hidden=true' "${ROOT}/etc/skel/.config/autostart/steam.desktop"
+fi
+al_conectar=("${ROOT}/usr/lib/udev/rules.d/72-andromeda-al-conectar.rules")
+for servicio in input-remapper ds-inhibit; do
+    if unit_file_exists system "${servicio}.service" &&
+        [[ "$(systemctl --root="${ROOT:-/}" is-enabled "${servicio}.service" 2>/dev/null)" == enabled ]]; then
+        echo "::error::${servicio} arranca con todos los equipos: el paso 82 lo dejaba para cuando hiciera falta" >&2
+        exit 1
+    fi
+done
+if unit_file_exists system input-remapper.service; then
+    al_conectar+=("${ROOT}/usr/lib/udev/rules.d/99-input-remapper.rules")
+    if [[ -z "${ROOT}" ]] && command -v xmllint >/dev/null; then
+        xmllint --noout --nonet --nowarning /usr/share/dbus-1/system.d/inputremapper.Control.conf
+    fi
+fi
+if unit_file_exists system cardwired.service; then
+    grep -qx 'ExecCondition=/usr/libexec/andromeda-dos-graficas' "${ROOT}/usr/lib/systemd/system/cardwired.service.d/10-andromeda.conf"
+fi
+if [[ -z "${ROOT}" ]]; then
+    udevadm verify --no-style --resolve-names=never "${al_conectar[@]}"
+fi
+
 # Modo Estudio: su programa, su rack, sus permisos de tiempo real y los programas de audio.
 [[ -x "${ROOT}/usr/bin/andromeda-estudio" ]]
 for archivo in /usr/bin/andromeda-estudio /usr/share/andromeda/python/andromeda/estudio{,_servicio,_prueba}.py; do

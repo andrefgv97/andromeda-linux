@@ -68,6 +68,7 @@ ANCHO, ALTO = 1920, 1080
 # Las tarjetas del escritorio que siempre se ven igual: sin agujas que se muevan ni ideas que vayan llegando.
 TARJETAS = {"Sonando ahora": (30, 55, 440, 250), "Afinador": (30, 260, 440, 560), "Metrónomo": (1475, 55, 1890, 330), "Cielo de esta noche": (1475, 565, 1890, 850)}
 LIMITE = 68 * 60
+REPOSO = 1750                                    # MB ocupados sin hacer nada, en esta máquina de 8 GB y sin gráfica
 # Trae el mismo bootc que la imagen; la que se instala viene del registro.
 INSTALADOR = "quay.io/fedora/fedora-bootc:45"
 REGISTRO = "127.0.0.1:5000"                      # el que levanta arrancar.sh
@@ -703,6 +704,46 @@ def juzgar_tarjetas(carpeta):
     return [f"la tarjeta «{nombre}» no quedó como estaba después de cambiar de tema: {cuanto:.0f} % distinta" for nombre, cuanto in cambio.items() if cuanto > 5], [], []
 
 
+def juzgar_memoria(datos):
+    """Cuánta memoria gasta sin hacer nada, y que lo que en este equipo no hace falta espere a que alguien lo use."""
+    def uno(clave):
+        return datos.get(clave, [""])[-1]
+
+    fallos = []
+    medido = re.match(r"(\d+) MB", uno("reposo"))
+    if not medido:
+        fallos.append(f"no se pudo medir la memoria en reposo: «{uno('reposo')}»")
+    elif int(medido[1]) > REPOSO:
+        texto = f"sin hacer nada gasta {medido[1]} MB y el tope es de {REPOSO}: algo engordó. Lo que más gasta: {uno('reposo').partition(': ')[2]}"
+        # En un pull request no pasa. En las compilaciones de todos los días solo avisa: lo que engordó viene de Bazzite, y
+        # detener por eso las actualizaciones de seguridad sería peor.
+        if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
+            fallos.append(texto)
+        else:
+            print(f"::warning title=La memoria en reposo subió::{texto}")
+    for clave, quiere, texto in (
+            ("steam", r"corre=0 Hidden=true X-Andromeda-Callado=true", "Steam se abrió solo al iniciar sesión"),
+            ("a_pedido_antes", r"inactive,inactive,inactive", "corre algo que en este equipo no hace falta"),
+            ("a_pedido_steam", r".* · inactive,inactive,inactive", "al abrirse, Steam despierta algo"),
+            ("a_pedido_teclas", r"1 active,inactive,inactive carpeta", "input-remapper no despertó al llamarlo"),
+            ("a_pedido_graficas", r"\d+ active,active,inactive", "Cardwire no despertó al abrir su ventana"),
+            ("mando_con", r"inactive,inactive,active · .*informe 9.*", "con un control de PlayStation conectado, ds-inhibit no arrancó"),
+            ("mando_luego", r"inactive,inactive,inactive", "al quitar el control, ds-inhibit se quedó corriendo")):
+        if not re.fullmatch(quiere, uno(clave)):
+            fallos.append(f"{texto}: «{uno(clave)}»")
+    return fallos, [], [f"la memoria en reposo (tope {REPOSO} MB): {uno('reposo')}"]
+
+
+def juzgar_escena(carpeta):
+    """Con los visuales en la pantalla no se puede ver lo mismo que con la letra."""
+    try:
+        letra, visuales = (np.asarray(Image.open(carpeta / f"{foto}.png").convert("RGB")).astype(int) for foto in ("6c-escenario-atril", "6d-escenario-telon"))
+    except OSError as e:
+        return [f"faltan las fotos del Modo Escenario: {e}"], [], []
+    cambio = 100 * (np.abs(letra - visuales).max(2) > 14).mean()
+    return ([f"los visuales se ven igual que la letra: solo cambia el {cambio:.1f} % de la pantalla"] if cambio < 5 else []), [], []
+
+
 def juzgar_temas(datos):
     """Cambiar de tema y volver: que cambie todo, y que al regresar quede como estaba."""
     fallos = []
@@ -961,7 +1002,7 @@ def main():
         maquina.apagar()
         disco.unlink(missing_ok=True)
 
-    fallos, avisos, notas = (sum(partes, []) for partes in zip(juzgar_cambio(datos, vieja, nueva), juzgar_firma(datos, firma), juzgar_boton(datos, inventada, nueva), juzgar_proteccion(datos), juzgar_temas(datos), juzgar_ambiente(datos), juzgar_tarjetas(carpeta), juzgar_mac(datos), juzgar(datos), strict=True))
+    fallos, avisos, notas = (sum(partes, []) for partes in zip(juzgar_cambio(datos, vieja, nueva), juzgar_firma(datos, firma), juzgar_boton(datos, inventada, nueva), juzgar_proteccion(datos), juzgar_temas(datos), juzgar_ambiente(datos), juzgar_memoria(datos), juzgar_escena(carpeta), juzgar_tarjetas(carpeta), juzgar_mac(datos), juzgar(datos), strict=True))
     if not fin:
         fallos.insert(0, "la máquina no terminó sus pruebas")
         print("── Final del puerto serie", flush=True)

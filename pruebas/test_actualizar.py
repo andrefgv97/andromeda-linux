@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import textwrap
 import threading
 import unittest
 from pathlib import Path
@@ -178,7 +179,8 @@ class Piezas(unittest.TestCase):
         self.assertEqual(actualizar.lista_novedades(json.dumps(lista)), lista)
         self.assertEqual(len({n["id"] for n in lista}), len(lista))
         for n in lista:
-            self.assertLess(max(len(n["es"]), len(n["en"])), 130, n["id"])     # caben en el papel
+            for texto in (n["es"], n["en"]):         # en el papel caben tres renglones de 41 letras (Correo.qml)
+                self.assertLessEqual(len(textwrap.wrap(texto, 41, break_on_hyphens=False)), 3, f"sale cortada: {texto}")
         self.assertEqual(actualizar.lista_novedades("roto{"), [])
         self.assertEqual(actualizar.lista_novedades('[{"id": 3}, "x"]'), [])
 

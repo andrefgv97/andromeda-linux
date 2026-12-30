@@ -1,0 +1,13 @@
+#!/usr/bin/bash
+# andromeda-despierta UNIDAD PROGRAMA…: abre un programa cuyo servicio no corre de fábrica, y antes lo despierta.
+#
+# Deja anotado en la sesión que fue la persona quien lo pidió, que es cuando arranca (ver andromeda-dos-graficas).
+# No pide la contraseña: lo permite /usr/share/polkit-1/rules.d/60-andromeda-cardwire.rules.
+set -uo pipefail
+
+unidad="$1"
+shift
+sesion="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/andromeda"
+(umask 077 && mkdir -p "${sesion}" && : >"${sesion}/pide-${unidad%.service}")
+timeout 15 systemctl --no-ask-password --quiet start "${unidad}"
+exec "$@"

@@ -21,6 +21,10 @@ Item {
     readonly property real diametro: height * 0.78
     // El disco ocupa el 82 % de su imagen; el resto es el brillo de alrededor.
     readonly property real ladoDisco: diametro / 0.82
+    // El cielo (3840 × 2160) y el disco (2048) se abren del tamaño en que se van a ver: en una pantalla de
+    // 1080 puntos ocupan la cuarta parte de la memoria y salen iguales.
+    readonly property real delCielo: Math.min(1, Math.max(width / 3840, height / 2160) * Screen.devicePixelRatio)
+    readonly property int delDisco: Math.min(2048, Math.ceil(ladoDisco * Screen.devicePixelRatio))
 
     Rectangle {
         anchors.fill: parent
@@ -29,7 +33,9 @@ Item {
 
     Image {
         anchors.fill: parent
-        source: Qt.resolvedUrl("../images/cielo.jpg")
+        source: fondo.delCielo > 0 ? Qt.resolvedUrl("../images/cielo.jpg") : ""
+        sourceSize: Qt.size(Math.ceil(3840 * fondo.delCielo), Math.ceil(2160 * fondo.delCielo))
+        retainWhileLoading: true
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         smooth: true
@@ -76,7 +82,9 @@ Item {
 
         Image {
             anchors.fill: parent
-            source: Qt.resolvedUrl("../images/disco.png")
+            source: fondo.delDisco > 0 ? Qt.resolvedUrl("../images/disco.png") : ""
+            sourceSize: Qt.size(fondo.delDisco, fondo.delDisco)
+            retainWhileLoading: true
             rotation: fondo.angulo
             smooth: true
             mipmap: true
