@@ -50,7 +50,7 @@ PlasmoidItem {
 
     Reposo { id: reposo }
 
-    // 33⅓ vueltas por minuto, como un disco de verdad; en pausa, y en los modos Eco, IA y Juegos, se queda donde iba.
+    // 33⅓ vueltas por minuto, como un disco de verdad; en pausa o con andromeda-modo activo se queda donde iba.
     NumberAnimation on giro {
         from: 0
         to: 360

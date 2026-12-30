@@ -1,4 +1,4 @@
-"""El servicio de los modos Eco, IA y Juegos («andromeda-modo servir», andromeda-modo.service).
+"""El servicio de los modos Eco, IA, Juegos, Creación 3D y Equilibrio.
 
 Mientras corre, sostiene lo que el modo le pide prestado al equipo (ver prestado.py y la tabla de modo.py) y, al terminar,
 «andromeda-modo soltar» devuelve lo que no se suelta solo. systemd lo corre siempre al final, también si este programa se
@@ -8,16 +8,18 @@ cierra de golpe:
   servicios    los que se pausaron vuelven a andar
   ambiente     vuelve si estaba encendido
   actualizar   las automáticas dejan de esperar
-  modelos      al salir del modo IA se van de la memoria, si su motor sabe soltarlos sin cerrarse
+  modelos      al pasar de IA a Equilibrio siguen cargados para trabajar con ellos
+  pesos        Equilibrio devuelve las prioridades de cada aplicación
 
-En el modo IA el procesador va al máximo solo con corriente: al desconectar la laptop se suelta y al conectarla vuelve. Y hay
-un fusible: si la memoria se acaba, se suelta el modelo y no lo que se estaba haciendo (fusible.py).
+IA y Creación 3D piden rendimiento solo con corriente. En IA hay un fusible que suelta el modelo si falta memoria.
+En Creación 3D y Equilibrio solo se avisa para que la persona pueda guardar su trabajo.
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
 """
 
 import signal
+import threading
 import time
 
 import dbus
@@ -32,6 +34,16 @@ OBJETO_CORRIENTE = "/org/freedesktop/UPower"
 PROPIEDADES = "org.freedesktop.DBus.Properties"
 
 
+def vigilar_memoria(fin):
+    """Un aviso lento no debe bloquear el bucle que atiende la corriente y la salida."""
+    from . import creacion
+    while not fin.wait(7):
+        try:
+            creacion.vigilar_memoria()
+        except (OSError, ValueError):
+            continue
+
+
 class Servicio(prestado.Prestamos, dbus.service.Object):
     QUIEN = "andromeda-modo"
 
@@ -40,7 +52,7 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
         nombre = modo.NOMBRES[cual]
         self.MODO = (f"Modo {nombre[0]}", f"{nombre[1]} mode")
         self.RAZON = modo.RAZON[cual]
-        self.PERFIL = modo.PERFIL[cual]
+        self.PERFIL = modo.PERFIL.get(cual)                # Equilibrio pide rendimiento solo cuando lo necesita.
         self.PIDE = tuple(modo.PRESTAMO[luz] for luz in modo.PIDE[cual] if luz in modo.PRESTAMO)
         self.preparar()
         self.fusible = fusible.Fusible(self.se_fundio, pronto=False) if "fusible" in modo.PIDE[cual] else None
@@ -51,6 +63,10 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
         self.pausados = []
         self.imagen = None
         self.bucle = GLib.MainLoop()
+        self.control = None
+        if cual == "equilibrio":
+            from . import equilibrio
+            self.control = equilibrio.Control()
 
     # ── La energía ───────────────────────────────────────────────────────────
     def con_bateria(self):
@@ -58,6 +74,9 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
             corriente = dbus.Interface(self.sistema.get_object(CORRIENTE, OBJETO_CORRIENTE, introspect=False), PROPIEDADES)
             return bool(corriente.Get(CORRIENTE, "OnBattery", timeout=5))
         except dbus.DBusException:
+            if self.cual in modo.CREACION:
+                from . import radeon
+                return radeon.bateria()
             return False
 
     def pedir_energia(self):
@@ -72,11 +91,14 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
             return
         self.bateria = bool(cambios["OnBattery"])
         if self.bateria and self.ficha is not None:
-            energia = dbus.Interface(self.sistema.get_object(prestado.ENERGIA, prestado.OBJETO_ENERGIA, introspect=False), prestado.ENERGIA)
-            energia.ReleaseProfile(dbus.UInt32(self.ficha), reply_handler=lambda: None, error_handler=lambda _: None)
-            self.ficha, self.puesto["energia"] = None, False
-        elif not self.bateria and self.ficha is None:
+            self.devolver_energia()
+        elif not self.bateria and self.ficha is None and "energia" not in self.esperando:
             self.pedir_energia()
+
+    def devolver_energia(self):
+        energia = dbus.Interface(self.sistema.get_object(prestado.ENERGIA, prestado.OBJETO_ENERGIA, introspect=False), prestado.ENERGIA)
+        energia.ReleaseProfile(dbus.UInt32(self.ficha), reply_handler=lambda: None, error_handler=lambda _: None)
+        self.ficha, self.puesto["energia"] = None, False
 
     # ── Lo que se pausa ──────────────────────────────────────────────────────
     def pausar(self, marca):
@@ -94,6 +116,15 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
         self.fundido = fusible.anotar(fuera)
         self.publicar()
 
+    def equilibrar(self):
+        try:
+            self.control.paso()
+        except Exception:
+            # Si falla el controlador hay que devolver los pesos y el perfil, aunque GLib descarte el temporizador.
+            self.bucle.quit()
+            raise
+        return True
+
     # ── Decir cómo va ────────────────────────────────────────────────────────
     def estado(self):
         return {"modo": self.cual, "desde": self.desde, "puesto": dict(self.puesto), "esperando": sorted(self.esperando), "bateria": self.bateria,
@@ -101,6 +132,8 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
 
     def publicar(self):
         """Solo escribe cuando algo cambió: aquí no hay nada que contar cada segundo."""
+        if self.bateria and self.ficha is not None:          # se desconectó la corriente mientras respondía HoldProfile
+            self.devolver_energia()
         nuevo = self.estado()
         if nuevo != self.dicho:
             try:
@@ -137,11 +170,26 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
         apellido = dbus.service.BusName(f"{modo.NOMBRE_BUS}.{modo.APELLIDO[self.cual]}", self.sesion, do_not_queue=True)
         nombre = dbus.service.BusName(modo.NOMBRE_BUS, self.sesion, do_not_queue=True)
         dbus.service.Object.__init__(self, nombre, modo.OBJETO)
+        fin = threading.Event()
         try:
+            if self.cual in modo.CREACION:
+                threading.Thread(target=vigilar_memoria, args=(fin,), daemon=True).start()
+            elif self.control is not None:
+                GLib.timeout_add_seconds(3, self.equilibrar)
             self.bucle.run()
         finally:
+            fin.set()
             modo.ruta_estado().unlink(missing_ok=True)
+            if self.control is not None:
+                self.control.cerrar()
             del apellido
+
+
+def pedido():
+    try:
+        return modo.ruta_pedido().read_text().strip()
+    except OSError:
+        return ""
 
 
 def soltar():
@@ -158,10 +206,14 @@ def soltar():
     if (marca / "activo").exists():
         prestado.retomar_actualizaciones(marca)
     try:
-        era_ia = (marca / "modo").read_text().strip() == "ia"
+        anterior = (marca / "modo").read_text().strip()
     except OSError:
-        era_ia = False
-    if era_ia:
+        return
+    if anterior == "equilibrio":
+        from . import equilibrio, pesos
+        pesos.restaurar()                                # también después de un cierre forzoso
+        equilibrio.registro().unlink(missing_ok=True)
+    if anterior == "ia" and pedido() != "equilibrio":
         from . import ia
         solto, quedan = ia.soltar()
         comun.escribir_json(modo.ruta_solto(), {"cuando": time.time(), "solto": solto, "quedan": quedan})
@@ -169,10 +221,7 @@ def soltar():
 
 def servir():
     DBusGMainLoop(set_as_default=True)
-    try:
-        cual = modo.ruta_pedido().read_text().strip()
-    except OSError:
-        cual = ""
+    cual = pedido()
     if cual not in modo.DEL_SERVICIO:
         return 2                                         # nadie giró la perilla: no se inventa un modo
     Servicio(cual).servir()

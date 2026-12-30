@@ -1,0 +1,67 @@
+#!/usr/bin/python3
+"""Equilibrio • SPDX-License-Identifier: GPL-2.0-or-later"""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import comun, creacion, equilibrio, modo  # noqa: E402
+from andromeda.comun import t  # noqa: E402
+
+
+def main(args):
+    if args[:2] in (["ejecutar", "--"], ["run", "--"]):
+        if not args[2:] or modo.actual() != "equilibrio":
+            raise ValueError(t("Activa Equilibrio y especifica el programa", "Enable Balance and supply a command"))
+        orden = creacion.grupo(args[2:], "equilibrio")
+        if orden == args[2:]:
+            raise ValueError(t("No hay sesión de systemd disponible", "No systemd session available"))
+        os.execvp(orden[0], orden)
+    en_json = "--json" in args
+    args = [a.lower() for a in args if a != "--json"]
+    orden = args[0] if args else "estado"
+    if orden in ("-h", "--help", "help", "ayuda"):
+        print(t("andromeda equilibrio [estado | elegir TAREAS | activar [TAREAS] | off] [--json]\n"
+                "andromeda equilibrio activar ia 3d musica juegos\nandromeda equilibrio ejecutar -- PROGRAMA [ARG…]",
+                "andromeda balance [status | select TASKS | on [TASKS] | off] [--json]\n"
+                "andromeda balance on ai 3d music games\nandromeda balance run -- PROGRAM [ARG…]"))
+        return 0
+    if orden in ("elegir", "select"):
+        equilibrio.elegir(args[1:])
+    elif orden in ("activar", "on", "off"):
+        if orden == "off" and len(args) > 1:
+            raise ValueError(t("Usa off solo", "Use off on its own"))
+        tareas = equilibrio.validar(args[1:]) if len(args) > 1 else None
+        if orden != "off" or modo.actual() == "equilibrio":
+            anteriores = equilibrio.seleccion()
+            if tareas:
+                equilibrio.elegir(tareas)
+            resultado = modo.cambiar("normal" if orden == "off" else "equilibrio")
+            if resultado.get("error"):
+                if tareas:
+                    equilibrio.elegir(anteriores)
+                raise ValueError(resultado["texto"])
+    elif orden not in ("estado", "status") or len(args) > 1:
+        raise ValueError(t("Consulta andromeda equilibrio ayuda", "See andromeda balance help"))
+    d = equilibrio.estado()
+    if en_json:
+        print(json.dumps(d, ensure_ascii=False))
+    else:
+        comun.titulo(t("Equilibrio", "Balance"), d["perfil"])
+        print(" ", d["motivo"])
+        comun.fila(t("Tareas", "Tasks"), " · ".join(t(*equilibrio.NOMBRES[k]) for k in d["tareas"]))
+        comun.fila(t("RAM disponible", "Available RAM"), f"{d['disponible'] / 2**30:.1f} GiB")
+        for etiqueta, clave in (("CPU", "cpu"), ("GPU", "gpu")):
+            if d.get(clave) is not None:
+                comun.fila(etiqueta, f"{d[clave]} %")
+        comun.fila(t("Grupos ajustados", "Groups adjusted"), d["ajustadas"])
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (ValueError, OSError) as error:
+        print(error, file=sys.stderr)
+        sys.exit(2)

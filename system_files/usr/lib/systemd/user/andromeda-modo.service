@@ -1,7 +1,7 @@
-# Los modos Eco, IA y Juegos (ver «andromeda modo ayuda»): mientras corre, sostiene lo que el modo le pide
+# Los modos de la perilla (ver «andromeda modo ayuda»): mientras corre, sostiene lo que el modo le pide
 # prestado al equipo. Cuál es, lo deja dicho quien gira la perilla. Normal es que esto no esté corriendo.
 [Unit]
-Description=Modos: Eco, IA y Juegos
+Description=Modos: Eco, IA, Juegos, Creación 3D y Equilibrio
 Documentation=https://github.com/andrefgv97/andromeda-linux
 # Un modo a la vez: al encender uno de estos, el Estudio se apaga y devuelve antes lo suyo. El orden entre
 # los dos lo pone el Estudio: si cada uno dijera ir después del otro, systemd no podría apagarlos juntos.
@@ -14,7 +14,7 @@ After=graphical-session.target plasma-kwin_wayland.service plasma-powerdevil.ser
 Type=dbus
 BusName=org.andromedalinux.Modo
 ExecStart=/usr/bin/andromeda-modo servir
-# Devuelve la pantalla, los servicios, el ambiente y las actualizaciones, y al salir del modo IA saca los
+# Devuelve la pantalla, los servicios, el ambiente, las prioridades y las actualizaciones, y al salir del modo IA saca los
 # modelos de la memoria. También si el programa se cerró de golpe.
 ExecStopPost=/usr/bin/andromeda-modo soltar
 RuntimeDirectory=andromeda-modo

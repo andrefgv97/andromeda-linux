@@ -15,15 +15,40 @@ jobs:
   preparar:
     if: github.repository == 'andrefgv97/andromeda-linux' && github.event.repository.private == false
     runs-on: ubuntu-26.04-arm
-    timeout-minutes: 5
+    timeout-minutes: 135
     permissions:
       contents: write
+      actions: read
+      packages: read
     outputs:
       id: ${{ steps.borrador.outputs.id }}
+      amd64: ${{ steps.sistema.outputs.amd64 }}
+      arm64: ${{ steps.sistema.outputs.arm64 }}
+      version: ${{ steps.sistema.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Exigir que la compilación de main y sus pruebas hayan concluido con éxito
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: iso/publicar/estable-1.0.sh esperar
+      - name: Instalar skopeo si hace falta
+        run: |
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q skopeo
+          fi
+      - name: Fijar las dos imágenes de esa revisión antes de crear el borrador
+        id: sistema
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export REGISTRY_AUTH_FILE="$RUNNER_TEMP/lectura.json"
+          trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
+          skopeo login --authfile "$REGISTRY_AUTH_FILE" ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
+          iso/publicar/estable-1.0.sh fijar
       - name: Reservar v1.0 sin sustituir publicaciones ni borradores existentes
         id: borrador
         env:
@@ -49,6 +74,9 @@ jobs:
     env:
       PROBAR: "true"
       BORRADOR: ${{ needs.preparar.outputs.id }}
+      DIGEST_AMD64: ${{ needs.preparar.outputs.amd64 }}
+      DIGEST_ARM64: ${{ needs.preparar.outputs.arm64 }}
+      VERSION_SISTEMA: ${{ needs.preparar.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -208,6 +236,9 @@ jobs:
       packages: write
     env:
       BORRADOR: ${{ needs.preparar.outputs.id }}
+      DIGEST_AMD64: ${{ needs.preparar.outputs.amd64 }}
+      DIGEST_ARM64: ${{ needs.preparar.outputs.arm64 }}
+      VERSION_SISTEMA: ${{ needs.preparar.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

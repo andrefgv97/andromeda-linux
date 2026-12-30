@@ -28,6 +28,7 @@ FocusScope {
     signal pulsado(string clave)
     signal cerrarGuantera()
     property alias cartilla: guantera.cartilla
+    property alias consola: panel
 
     property bool prueba: false                  // la prueba de luces de cada vez que se abre
 
@@ -73,8 +74,8 @@ FocusScope {
     Image { anchors.fill: parent; source: tablero.imagen("tablero"); mipmap: true }
 
     // La luz de afuera, en el lomo del cuero: cambia con el paisaje.
-    Image { y: 148; width: 960; height: 64; source: Qt.resolvedUrl("../images/cuero-" + antes.modo + ".webp"); visible: cambiaPaisaje.running; opacity: 1 - ahora.opacity }
-    Image { y: 148; width: 960; height: 64; source: Qt.resolvedUrl("../images/cuero-" + ahora.modo + ".webp"); opacity: ahora.opacity }
+    Image { y: 148; width: 960; height: 64; source: Qt.resolvedUrl("../images/cuero-" + antes.cuero + ".webp"); visible: cambiaPaisaje.running; opacity: 1 - ahora.opacity }
+    Image { y: 148; width: 960; height: 64; source: Qt.resolvedUrl("../images/cuero-" + ahora.cuero + ".webp"); opacity: ahora.opacity }
 
     // ── Sudo, de copiloto ──
     Item {
@@ -129,7 +130,7 @@ FocusScope {
         id: reloj
         x: 36
         y: 256
-        modo: tablero.modo
+        modo: ahora.digital ? "ia" : tablero.modo
         lectura: tablero.lectura
         calma: tablero.calma
     }
@@ -171,8 +172,19 @@ FocusScope {
         }
     }
 
+    Consola {
+        id: panel
+        x: 669
+        y: 235
+        visible: perfil !== ""
+        esperando: tablero.esperando
+        onElegir: (cual) => tablero.elegir(cual)
+        onPulsado: (clave) => tablero.pulsado(clave)
+    }
+
     Guantera {
         id: guantera
+        visible: !panel.visible
         x: 664
         y: 230
         titulo: tablero.titulo

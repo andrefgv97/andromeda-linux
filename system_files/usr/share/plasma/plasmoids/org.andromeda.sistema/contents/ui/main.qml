@@ -1,7 +1,7 @@
 /*
     Medidores del sistema de Andromeda: procesador, memoria y temperatura en agujas
     de consola de grabación. Sin sensor de temperatura (en una máquina virtual, por
-    ejemplo), el tercer medidor muestra el disco. En los modos Eco, IA y Juegos descansan.
+    ejemplo), el tercer medidor muestra el disco. Descansan mientras andromeda-modo está activo.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later

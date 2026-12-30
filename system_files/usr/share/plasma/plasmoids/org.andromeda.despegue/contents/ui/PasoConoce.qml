@@ -25,8 +25,8 @@ Item {
             tipo: "imagen",
             imagen: "file:///usr/share/plasma/plasmoids/org.andromeda.modos/contents/images/vista.jpg",
             titulo: Estilo.t("Modos", "Modes"),
-            texto: Estilo.t("La perilla de la barra, como en un coche: Eco, IA, Juegos o Estudio, para grabar.",
-                            "The knob on the top bar, like in a car: Eco, AI, Games or Studio, for recording.")
+            texto: Estilo.t("Elige Eco, IA, Juegos, Estudio, Creación 3D o Equilibrio desde la barra.",
+                            "Choose Eco, AI, Games, Studio, 3D Creation or Balance from the top bar.")
         },
         {
             tipo: "widgets",

@@ -165,3 +165,55 @@ function leer(modo, salida, antes) {
     l.memoria = memoria;
     return l;
 }
+
+// El perfil de render comparte posición con Edición. Los cinco primeros focos y las marcas de
+// sus topes están grabados en el tablero. Los dos nuevos se quedan por encima de los testigos.
+const POSICIONES = ["normal", "eco", "ia", "juegos", "estudio", "creacion", "equilibrio"];
+const GRADOS = [-80, -40, 0, 40, 80, 112, 144];
+
+function modos() {
+    return POSICIONES;
+}
+
+function posicion(modo) {
+    return modo === "render" ? "creacion" : modo;
+}
+
+function gradosDe(indice) {
+    return GRADOS[indice];
+}
+
+// Posición continua de la mano. Los tramos finales son de 32 grados.
+function giro(grados) {
+    const ultimo = GRADOS.length - 1;
+    const g = entre(grados, GRADOS[0], GRADOS[ultimo]);
+    const i = Math.max(1, GRADOS.findIndex((limite) => g <= limite));
+    const paso = GRADOS[i] - GRADOS[i - 1], d = (g - GRADOS[i - 1]) / paso;
+    const cerca = d >= 0.5 ? i : i - 1;
+    const resto = d >= 0.5 ? d - 1 : d;
+    return { tope: cerca, angulo: GRADOS[cerca] + paso * 0.5 * Math.sign(resto) * Math.pow(Math.abs(2 * resto), 1.9) };
+}
+
+function tareasConCambio(tareas, clave) {
+    const orden = ["ia", "3d", "musica", "juegos"];
+    const nuevas = orden.filter((t) => tareas.includes(t) !== (t === clave));
+    return nuevas.length && orden.includes(clave) ? nuevas : null;
+}
+
+// La CLI entrega bytes. La GTT comparte memoria del sistema y nunca se suma a la RAM.
+function medida(cantidad, total) {
+    if (!Number.isSafeInteger(total) || total <= 0 || !Number.isSafeInteger(cantidad) || cantidad < 0 || cantidad > total) {
+        return null;
+    }
+    return { cantidad: cantidad / 1073741824, total: total / 1073741824, fraccion: cantidad / total };
+}
+
+function disponible(datos) {
+    const ram = medida(datos.disponible, datos.total);
+    if (!ram) {
+        return null;
+    }
+    const tope = Math.ceil(ram.total / 4) * 4;
+    return { valor: ram.cantidad / tope, cifra: ram.cantidad.toFixed(1), unidad: "GiB",
+        rotulo: ["RAM DISPONIBLE", "AVAILABLE RAM"], pie: ["de " + ram.total.toFixed(1), "of " + ram.total.toFixed(1)], escala: cuartos(tope) };
+}

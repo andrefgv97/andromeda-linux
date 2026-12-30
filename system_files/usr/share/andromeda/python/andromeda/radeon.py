@@ -29,6 +29,7 @@ OBJETO = "/org/freedesktop/UPower/PowerProfiles"
 BENCH = "/usr/libexec/andromeda-fp32"
 MOTIVOS = {
     "ausente": ("No se detectó una Radeon 780M con amdgpu", "No Radeon 780M detected with amdgpu"),
+    "equilibrio": ("El modo Equilibrio gestiona la energía", "Balance mode manages power"),
     "apagado": ("Perfil automático desactivado", "Automatic profile off"),
     "espera": ("En espera de carga gráfica sostenida", "Waiting for sustained GPU load"),
     "activo": ("Perfil de rendimiento activo", "Performance profile active"),
@@ -146,6 +147,8 @@ def grabando():
 def impedimento(d, caliente=False):
     if protegido():
         return "audio"
+    if modo.actual() == "equilibrio":
+        return "equilibrio"
     if modo.actual() == "eco":
         return "eco"
     if bateria():
@@ -181,7 +184,8 @@ class Demanda:
 
 class Perfil:
     """Préstamo por D-Bus. La conexión privada se cierra incluso si se mata el proceso."""
-    def __init__(self):
+    def __init__(self, motivo="Radeon 780M", app="andromeda-radeon"):
+        self.motivo, self.app = motivo, app
         self.bus = None
         self.ficha = None
         self.manual = False
@@ -211,7 +215,7 @@ class Perfil:
             if perfil == "power-saver":
                 return "eco"
             servicio = dbus.Interface(obj, ENERGIA)
-            self.ficha = servicio.HoldProfile("performance", "Radeon 780M", "andromeda-radeon", timeout=3)
+            self.ficha = servicio.HoldProfile("performance", self.motivo, self.app, timeout=3)
             if str(props.Get(ENERGIA, "ActiveProfile", timeout=2)) == "performance":
                 return "activo"
         except (ImportError, OSError, RuntimeError):

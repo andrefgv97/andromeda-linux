@@ -33,16 +33,17 @@ Item {
 
     readonly property bool sabe: aceleracion.status === Loader.Error || aceleracion.status === Loader.Ready && (aceleracion.item.contesto !== false)
     readonly property bool sinTarjeta: aceleracion.status === Loader.Ready && aceleracion.item.sinAceleracion
-    readonly property bool anima: animacion && !(pausarSinAceleracion && sinTarjeta)
+    readonly property bool trabajo: estudio.status === Loader.Ready && estudio.item.trabajo
+    readonly property bool anima: animacion && !trabajo && !(pausarSinAceleracion && sinTarjeta)
     readonly property bool quieto: !anima
         || pausarTapado && vigia.status === Loader.Ready && vigia.item.tapado
         || pausarConBateria && bateria.status === Loader.Ready && bateria.item.baja
         || pausarEnEstudio && estudio.status === Loader.Ready && estudio.item.encendido
     // Con batería se mueve un poco menos fino.
     readonly property bool ahorra: bateria.status === Loader.Ready && bateria.item.desconectada
-    readonly property bool sigue: siguePuntero && !enGaleria && !(pausarSinAceleracion && sinTarjeta)
+    readonly property bool sigue: siguePuntero && !trabajo && !enGaleria && !(pausarSinAceleracion && sinTarjeta)
     // Una escena de luz solo se arma si hay con qué dibujarla.
-    readonly property bool conFoto: este.luz && (!sabe || pausarSinAceleracion && sinTarjeta)
+    readonly property bool conFoto: este.luz && (trabajo || !sabe || pausarSinAceleracion && sinTarjeta)
 
     property real reloj: 20
     property real px: 0
@@ -88,7 +89,7 @@ Item {
         source: "escenas/" + motor.este.escena + ".qml"
         opacity: status === Loader.Ready ? 1 : 0
         Behavior on opacity {
-            enabled: motor.este.luz
+            enabled: motor.este.luz && !motor.trabajo
             NumberAnimation { duration: 900; easing.type: Easing.InOutQuad }
         }
 
@@ -195,7 +196,7 @@ Item {
     }
     Loader {
         id: estudio
-        active: motor.pausarEnEstudio && !motor.enGaleria
+        active: !motor.enGaleria
         source: Qt.resolvedUrl("../../../org.andromeda.cosmos/contents/ui/Estudio.qml")
     }
 

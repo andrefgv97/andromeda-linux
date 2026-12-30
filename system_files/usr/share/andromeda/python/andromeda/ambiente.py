@@ -111,7 +111,8 @@ def cambiar(datos, cambios):
 OYEN = ("andromeda-semefue", "andromeda-prueba", "andromeda-pulso", "andromeda-afinado")
 #        lo que se aguanta antes de callarse, lo que tarda en irse y lo que espera, ya en silencio, para volver
 MODOS = {
-    "microfono": (0.0, 0.25, 4.0), "estudio": (0.0, 0.6, 3.0), "escenario": (0.0, 0.6, 3.0), "ia": (0.0, 0.6, 3.0), "juegos": (0.0, 0.6, 3.0), "otro": (0.8, 1.5, 8.0),
+    "microfono": (0.0, 0.25, 4.0), "estudio": (0.0, 0.6, 3.0), "escenario": (0.0, 0.6, 3.0),
+    "ia": (0.0, 0.6, 3.0), "juegos": (0.0, 0.6, 3.0), "equilibrio": (0.0, 0.6, 3.0), "otro": (0.8, 1.5, 8.0),
     "bloqueo": (0.0, 1.5, 0.5), "bateria": (0.0, 3.0, 5.0), "mudo": (0.3, 0.1, 0.0), "salida": (0.3, 0.1, 0.5),
 }
 
@@ -189,6 +190,7 @@ def explica(callado):
         "escenario": t("En silencio: estás en el escenario", "Silent: you are on stage"),
         "ia": t("En pausa mientras dura el modo IA", "Paused while AI mode lasts"),
         "juegos": t("En pausa mientras dura el modo Juegos", "Paused while Games mode lasts"),
+        "equilibrio": t("En pausa mientras dura el modo Equilibrio", "Paused while Balance mode is on"),
         "bloqueo": t("En silencio con la pantalla bloqueada", "Silent while the screen is locked"),
         "bateria": t("Descansa para cuidar la batería", "Resting to save the battery"),
         "mudo": t("El equipo está en silencio", "The computer is muted"),

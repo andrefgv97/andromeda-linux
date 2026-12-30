@@ -242,7 +242,7 @@ def advertencia():
 
 ADVERTENCIAS = {
     "tocando": ("Estás en Modo Estudio o en escena: bajar una versión puede cortar el audio.", "You are in Studio Mode or on stage: downloading may cause audio dropouts."),
-    "modo": ("En los modos IA y Juegos las actualizaciones esperan: bajar una ahora le quita disco y memoria a lo que haces.", "In AI and Games modes updates wait: downloading one now takes disk and memory from what you are doing."),
+    "modo": ("En los modos IA, Juegos, Render y Equilibrio las actualizaciones esperan para dejarte más disco y memoria.", "In AI, Games, Render and Balance modes, updates wait to leave more disk space and memory for your work."),
     "bateria": ("Queda poca batería: conéctalo a la corriente.", "The battery is low: plug it in."),
     "phantom": ("Con el Modo Phantom todo baja por Tor: tardará más.", "With Phantom Mode everything goes through Tor: it will take longer."),
 }

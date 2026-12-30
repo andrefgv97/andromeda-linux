@@ -1,0 +1,48 @@
+#!/usr/bin/python3
+"""Creación 3D • SPDX-License-Identifier: GPL-2.0-or-later"""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import comun, creacion, modo  # noqa: E402
+from andromeda.comun import t  # noqa: E402
+
+
+def main(args):
+    if args[:2] == ["render", "--"]:
+        return creacion.render(args[2:])
+    en_json = "--json" in args
+    args = [a for a in args if a != "--json"]
+    if args[:1] in (["abrir"], ["open"]) and len(args) == 2:
+        creacion.abrir(args[1].lower())
+        return 0
+    if args in ([], ["estado"], ["status"]):
+        d = creacion.estado()
+    elif len(args) == 1 and args[0] in ("on", "edit", "edicion", "edición", "render", "off"):
+        if args[0] != "off" or modo.actual() in ("creacion", "render"):
+            d = modo.cambiar({"off": "normal", "render": "render"}.get(args[0], "creacion"))
+            if d.get("error"):
+                raise ValueError(d["texto"])
+        d = creacion.estado()
+    else:
+        print("andromeda 3d [estado|edicion|render|off] [--json]\n"
+              "andromeda 3d abrir godot|blender\nandromeda 3d render -- PROGRAM [ARG…]")
+        return 0 if args[0] in ("help", "ayuda", "--help", "-h") else 2
+    if en_json:
+        print(json.dumps(d, ensure_ascii=False))
+    else:
+        comun.titulo(t("Creación 3D", "3D creation"), t(*modo.NOMBRES[d["modo"]]))
+        for nombre in creacion.PROGRAMAS:
+            comun.fila(nombre.title(), t("Disponible", "Available") if d[nombre] else "—")
+        comun.fila(t("RAM disponible", "Available RAM"), f"{d['disponible'] / 2**30:.1f} GiB")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        sys.exit(1)

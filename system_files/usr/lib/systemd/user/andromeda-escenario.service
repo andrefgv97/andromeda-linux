@@ -3,7 +3,7 @@
 [Unit]
 Description=Modo Escenario
 Documentation=https://github.com/andrefgv97/andromeda-linux
-# En vivo no hay más modo que este: Eco, IA o Juegos se apagan antes de empezar.
+# En vivo no hay más modo que este: los demás se apagan antes de empezar.
 Conflicts=andromeda-modo.service
 After=andromeda-modo.service pipewire.service wireplumber.service
 

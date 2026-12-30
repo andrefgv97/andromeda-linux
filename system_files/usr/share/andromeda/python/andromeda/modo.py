@@ -1,8 +1,8 @@
-"""Los modos del equipo, como los de un coche: Normal, Eco, IA, Juegos y Estudio.
+"""Los modos del equipo y los perfiles de Creación 3D.
 
 La perilla está siempre en una sola posición y solo la mueve la persona. Normal es el equipo como viene: no hay nada
-encendido. Eco, IA y Juegos los sostiene andromeda-modo.service (modo_servicio.py, y pantallas.py para la pantalla); Estudio
-es el Modo Estudio de siempre, con su propio servicio. Al entrar en uno, el otro devuelve antes todo lo que tenía prestado.
+encendido. Estudio tiene su propio servicio. Los demás los sostiene andromeda-modo.service (modo_servicio.py).
+Al entrar en uno, el otro devuelve antes todo lo que tenía prestado.
 
 Al iniciar sesión siempre se empieza en Normal.
 
@@ -18,26 +18,43 @@ from .comun import t
 
 UNIDAD = "andromeda-modo.service"
 NOMBRE_BUS = "org.andromedalinux.Modo"               # mientras tenga dueño hay un modo puesto, y su apellido dice cuál
-APELLIDO = {"eco": "Eco", "ia": "IA", "juegos": "Juegos"}
+APELLIDO = {"eco": "Eco", "ia": "IA", "juegos": "Juegos", "creacion": "Creacion", "render": "Render", "equilibrio": "Equilibrio"}
 OBJETO = "/org/andromedalinux/Modo"
 CARPETA = "andromeda-modo"                           # en la sesión, mientras está puesto
 
-MODOS = ("normal", "eco", "ia", "juegos", "estudio")
-DEL_SERVICIO = ("eco", "ia", "juegos")
-NOMBRES = {"normal": ("Normal", "Normal"), "eco": ("Eco", "Eco"), "ia": ("IA", "AI"), "juegos": ("Juegos", "Games"), "estudio": ("Estudio", "Studio")}
-OTROS_NOMBRES = {"ai": "ia", "games": "juegos", "game": "juegos", "juego": "juegos", "studio": "estudio", "off": "normal", "apagar": "normal", "ahorro": "eco"}
+CREACION = ("creacion", "render")
+VUELTA = ("normal", "eco", "ia", "juegos", "estudio", "creacion", "equilibrio")
+MODOS = (*VUELTA, "render")                         # Render se elige dentro de Creación 3D.
+DEL_SERVICIO = tuple(APELLIDO)
+NOMBRES = {
+    "normal": ("Normal", "Normal"), "eco": ("Eco", "Eco"), "ia": ("IA", "AI"), "juegos": ("Juegos", "Games"),
+    "estudio": ("Estudio", "Studio"), "creacion": ("Edición 3D", "3D Editing"), "render": ("Render", "Render"),
+    "equilibrio": ("Equilibrio", "Balance"),
+}
+OTROS_NOMBRES = {
+    "ai": "ia", "games": "juegos", "game": "juegos", "juego": "juegos", "studio": "estudio",
+    "off": "normal", "apagar": "normal", "ahorro": "eco", "balance": "equilibrio", "balanced": "equilibrio",
+    "3d": "creacion", "creación": "creacion", "creation": "creacion", "edición": "creacion", "edicion": "creacion",
+    "edit": "creacion", "editing": "creacion", "renderizado": "render", "rendering": "render",
+}
 PARA = {
     "normal": ("El equipo, como siempre", "The computer, as always"),
     "eco": ("Gasta lo menos posible", "Uses as little power as it can"),
     "ia": ("Toda la memoria para tus modelos", "All the memory for your models"),
     "juegos": ("Todo para el juego, sin interrupciones", "Everything for the game, no interruptions"),
     "estudio": ("El equipo se dedica a grabar", "The computer is all about recording"),
+    "creacion": ("Rendimiento para editar en 3D cuando conectas el equipo", "Performance for 3D editing on AC power"),
+    "render": ("El equipo sigue despierto hasta que salgas del modo", "The computer stays awake until you leave this mode"),
+    "equilibrio": ("Reparte los recursos entre tus tareas", "Shares resources across your tasks"),
 }
 # Lo que se lee en el ícono de la batería y en la configuración de energía mientras dura.
 RAZON = {
     "eco": ("Modo Eco", "Eco mode"),
     "ia": ("Modo IA: para que un trabajo largo no se quede a medias", "AI mode: so a long job is not cut short"),
     "juegos": ("Modo Juegos: para que nada te saque de la partida", "Games mode: so nothing takes you out of the game"),
+    "creacion": ("Edición 3D", "3D editing"),
+    "render": ("Render 3D en curso", "3D render in progress"),
+    "equilibrio": ("Modo Equilibrio", "Balance mode"),
 }
 
 # Lo que cada modo le pide prestado al equipo. En el tablero, cada cosa es una luz.
@@ -48,11 +65,14 @@ PIDE = {
     "ia": ("energia", "dormir", "fondo", "ambiente", "actualizar", "servicios", "fusible"),
     "juegos": ("energia", "imagen", "pantalla", "dormir", "avisos", "fondo", "ambiente", "actualizar", "servicios"),
     "estudio": ("energia", "pantalla", "dormir", "avisos", "fondo", "ambiente", "actualizar", "fusible"),
+    "creacion": ("energia", "fondo", "servicios"),
+    "render": ("energia", "dormir", "fondo", "actualizar", "servicios"),
+    "equilibrio": ("dormir", "fondo", "ambiente", "actualizar", "servicios"),
 }
 # Cómo le dice prestado.py a cada una.
 PRESTAMO = {"energia": "energia", "avisos": "avisos", "pantalla": "bloqueo", "dormir": "suspension", "fusible": "fusible"}
-PERFIL = {"eco": "power-saver", "ia": "performance", "juegos": "performance"}
-SOLO_CON_CORRIENTE = ("ia",)                         # con batería, un trabajo largo prefiere que alcance; una partida, no
+PERFIL = {"eco": "power-saver", "ia": "performance", "juegos": "performance", "creacion": "performance", "render": "performance"}
+SOLO_CON_CORRIENTE = ("ia", *CREACION)
 
 # Lo que se puede apagar un rato sin que se note, y vuelve al salir. Solo servicios de la sesión.
 SERVICIOS = {
@@ -61,7 +81,7 @@ SERVICIOS = {
     "kunifiedpush-distributor.service": ("los avisos por internet", "push notifications"),
 }
 INDICE = ("kde-baloo.service",)                      # lo único que trabaja por su cuenta y se nota a media partida
-PAUSA = {"eco": INDICE, "ia": tuple(SERVICIOS), "juegos": INDICE}
+PAUSA = {"eco": INDICE, "ia": tuple(SERVICIOS), "juegos": INDICE, "creacion": INDICE, "render": INDICE, "equilibrio": INDICE}
 AMBIENTE = ("andromeda-ambiente.path", "andromeda-ambiente.service")
 
 
@@ -129,6 +149,8 @@ def dice(luz, cual, como="puesto", pausados=(), imagen=None, fundido=None):
     if luz == "fusible":
         return _fusible(como, fundido or {})
     if luz == "energia":
+        if cual == "equilibrio":
+            return t("El rendimiento se adapta al trabajo", "Performance adapts to the workload")
         if como == "bateria":
             return t("Con batería, el procesador se queda como estaba", "On battery, the processor stays as it was")
         if como == "no":
@@ -216,6 +238,9 @@ def impedimento(cual, aunque_grabe=False):
 
 def cambiar(cual, aunque_grabe=False):
     """Pone la perilla en esa posición. Contesta el estado, con «error» y «texto» si no se pudo."""
+    cual = buscar(cual)
+    if not cual:
+        return {**estado(), "error": "modo", "texto": t("No conozco ese modo.", "Unknown mode.")}
     de = actual()
     if cual == de:
         return estado()
@@ -242,7 +267,7 @@ def cambiar(cual, aunque_grabe=False):
     salida = estado()
     if hecho.returncode != 0 or salida["modo"] != cual:
         salida.update(error="arranque", texto=t(f"No se pudo poner el modo {t(*NOMBRES[cual])}.", f"Could not switch to {t(*NOMBRES[cual])} mode."), detalle=hecho.stderr.strip()[-200:])
-    if de == "ia" and cual != "ia":
+    if de == "ia" and cual != "equilibrio":
         solto = comun.leer_json(ruta_solto())
         if isinstance(solto, dict) and solto.get("cuando", 0) >= antes - 1:
             salida.update(solto=solto.get("solto") or [], quedan=solto.get("quedan") or [])
@@ -252,4 +277,6 @@ def cambiar(cual, aunque_grabe=False):
 def siguiente(de=None):
     """La posición que sigue, como el botón de modos de un coche: después de la última, la primera."""
     de = de or actual()
-    return MODOS[(MODOS.index(de) + 1) % len(MODOS)]
+    if de == "render":
+        de = "creacion"
+    return VUELTA[(VUELTA.index(de) + 1) % len(VUELTA)]

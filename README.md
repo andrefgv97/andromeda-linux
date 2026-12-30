@@ -430,7 +430,7 @@ andromeda tema animacion auto     # quieto sin tarjeta gráfica; «on» lo mueve
 - **El planetario** arranca con cada planeta donde está hoy en el cielo, y de ahí gira: un año de Mercurio dura 34 segundos.
 - **Siguen la hora:** de día entra luz de ventana y de noche se prenden la vela, la lámpara o las luces del pueblo. La sombra de las hojas camina por la tela con el sol.
 - **Sudo anda por ahí:** nada un rato en la alberca, es el DJ del tocadiscos, se asoma a la ventana del lino, está grabado en el puente del reloj y sostiene la partitura para que no se vuele.
-- **Descansan solos** cuando una ventana maximizada o un juego los tapa, con la batería baja y en los modos Eco, IA, Juegos y Estudio. Si la tarjeta gráfica no alcanza el ritmo, bajan la nitidez hasta que alcanza; con batería se mueven más despacio.
+- **Descansan solos** cuando una ventana maximizada o un juego los tapa, con la batería baja y en los modos Eco, IA, Juegos, Estudio, Creación 3D y Equilibrio. Si la tarjeta gráfica no alcanza el ritmo, bajan la nitidez hasta que alcanza; con batería se mueven más despacio.
 - **Sin tarjeta gráfica** (en máquinas virtuales, como Andromeda Capsule), los que son de pura luz se ven como una foto, porque dibujarlos con el procesador haría lento el escritorio. Con `andromeda tema animacion on` se mueven de todos modos.
 
 Son escenas de QML con shaders, en el complemento `org.andromeda.vivos`; todo sale de `assets/fondos/`, sin fotos ni modelos de nadie más. El tocadiscos, el escritorio, la grabadora, el reloj y el planetario se modelan con código en `assets/fondos/modelos/` y Blender los fotografía por piezas (`fotos.sh`); lo que gira se corta y se mueve en el shader, con la luz del lugar. Los movimientos de Sudo se escriben con los mismos huesos de su modelo 3D y se filman cuadro por cuadro.
@@ -461,7 +461,7 @@ andromeda ambiente de lino    # la lluvia, tengas el tema que tengas; «de tema�
 andromeda ambiente            # cómo está todo
 ```
 
-- **Se callan solos** en cuanto suena otra cosa (una canción, un video, una llamada), y regresan ocho segundos después de que vuelve el silencio. También cuando una app usa el micrófono, para que nunca se cuelen en una grabación, y en los modos Estudio, Juegos e IA, en el Escenario, con la sesión bloqueada o sin sonido. Si quieres oír la lluvia mientras escuchas algo más, *Seguir aunque suene* perdona a esa app y regresan al momento.
+- **Se callan solos** en cuanto suena otra cosa (una canción, un video, una llamada), y regresan ocho segundos después de que vuelve el silencio. También cuando una app usa el micrófono, para que nunca se cuelen en una grabación, y en los modos Estudio, Juegos, IA y Equilibrio, en el Escenario, con la sesión bloqueada o sin sonido. Si quieres oír la lluvia mientras escuchas algo más, *Seguir aunque suene* perdona a esa app y regresan al momento.
 - **Nunca se repite igual.** La música no es una grabación: son partituras de dos partes que se responden (el vals, de tres), y el sistema decide en cada vuelta qué voces entran, qué frase canta la melodía y cuánto respira antes de seguir. Y toca como una persona: el dedo que va a la nota de junto levanta la anterior, y el piano eléctrico cambia de pedal con cada acorde. El ambiente da la vuelta sin costura, a ratos brinca a otro lugar de sí mismo, y los truenos, los pájaros o los relevadores caen cuando quieren.
 - **Afinada con tus avisos:** cada pieza está en la tonalidad de los sonidos de su tema, así que un correo que llega cae en la armonía.
 - **Sigue la hora:** los pájaros cantan de día y los grillos, de noche.
@@ -480,23 +480,30 @@ Como en un coche: le dices al equipo qué vas a hacer y se acomoda. La perilla v
 | **IA** | Correr modelos en tu equipo | Le deja la memoria a tus modelos: fondo y widgets quietos, y en pausa el ambiente, KDE Connect, los avisos por internet y el índice de archivos. El procesador va al máximo (con corriente) y el equipo no se suspende a media respuesta |
 | **Juegos** | Que nada te saque de la partida | Procesador al máximo (con corriente), la pantalla al ritmo del juego (VRR, si la tuya puede), y ni avisos, ni actualizaciones, ni nada trabajando atrás. Trae un botón para abrir Steam, si lo tienes |
 | **Estudio** | Grabar | El [Modo Estudio](#modo-estudio), con su rack |
+| **Creación 3D** | Trabajar en Godot o Blender | Edición conserva la resolución, los avisos y las copias de seguridad. Render también pide mantener el equipo despierto y aplaza las actualizaciones automáticas |
+| **Equilibrio** | Combinar IA, 3D, Música y Juegos | Marca las tareas en el tablero. Cada tres segundos revisa la carga y ajusta las prioridades relativas de CPU de las aplicaciones compatibles. Durante una toma da preferencia al audio |
 
 - **Todo es prestado.** Al salir de un modo vuelve lo que cambió, también si el programa se cierra de golpe o si el equipo se apaga con *Eco* puesto. Lo que hayas movido tú mientras tanto (el brillo, por ejemplo) se queda como lo dejaste.
 - **Solo los cambias tú.** Ninguno se pone solo: ni por la batería, ni por la hora, ni al abrir un juego.
 - **El audio va primero.** Si algo está grabando, avisa antes de cambiar de modo. En el Modo Escenario no se mueve nada.
 - **La guantera** se abre en el modo IA: cuánta memoria queda, qué tamaño de modelo cabe con el contexto que elijas, cuáles de los que ya tienes entran (y cuáles, solo con menos contexto) y qué apps ocupan más, con un botón para cerrarlas de una en una. Nunca cierra nada sin preguntar.
 - **Si la memoria se acaba,** en el modo IA y en el Estudio salta un [fusible](#si-se-acaba-cae-el-modelo): se va el modelo y no lo que estabas haciendo.
-- **Al salir del modo IA** el modelo sale de la memoria. A Ollama y a un `llama-server` que reparte varios modelos se les pide; uno que solo sirve un modelo (así trabaja RamaLama) habría que cerrarlo, así que te lo dice y decides tú.
+- **Al pasar de IA a Equilibrio** puedes seguir trabajando con el modelo cargado. Al salir de IA hacia otros modos se intenta liberar su memoria. A Ollama y a un `llama-server` que reparte varios modelos se les pide; uno que solo sirve un modelo (así trabaja RamaLama) habría que cerrarlo, así que te lo dice y decides tú.
 - **Andromeda no trae modelos ni motores de IA.** Trabaja con los que instales: Ollama, llama.cpp o RamaLama.
 - **También sin abrir el tablero:** la rueda del ratón sobre la perilla de la barra la va girando, el botón de en medio vuelve a Normal, y `Meta+Mayús+M` pasa al siguiente.
 
 ```bash
 andromeda modo              # en cuál está y qué cambió
-andromeda modo eco          # normal, eco, ia, juegos o estudio
+andromeda modo eco          # normal, eco, ia, juegos, estudio, creacion, render o equilibrio
+andromeda 3d abrir blender   # también godot
+andromeda equilibrio activar ia 3d musica
+andromeda equilibrio estado # decisión, motivo y grupos con ajuste comprobado
 andromeda ia                # cuánta memoria queda, qué modelo cabe y qué la ocupa
 andromeda ia soltar         # saca los modelos de la memoria sin cerrar nada
 andromeda ia grafica        # cuánta memoria puede tomar una gráfica integrada de AMD
 ```
+
+En la [guía de la versión 1.0](docs/Andromeda-1.0.md) encontrarás cómo seguir un render y comprobar qué aplicaciones pudo ajustar Equilibrio.
 
 ## La memoria, libre
 

@@ -151,6 +151,11 @@ Flickable {
                 Layout.fillWidth: true
                 text: root.es ? "En los modos Eco, IA, Juegos y Estudio" : "In Eco, AI, Games and Studio modes"
             }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: root.es ? "Creación 3D y Equilibrio siempre pausan el fondo." : "3D Creation and Balance always pause the wallpaper."
+            }
             QQC2.CheckBox {
                 id: aceleracion
                 Layout.fillWidth: true

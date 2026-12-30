@@ -7,21 +7,29 @@ export GH_REPO=$GITHUB_REPOSITORY
 etiqueta=v1.0
 descarga="https://github.com/$GH_REPO/releases/download/$etiqueta"
 api="repos/$GH_REPO/releases"
-origen=0a3beb36df23d236bb9c7936700498decf27c3ac
+origen=2f71341771b0b2e0b2e3d5c99e6dfd6e18e28f0d
+compilacion=52833850594
 arquitecturas=(x86_64 aarch64)
 
-imagen() {
+repositorio() {
     case "$1" in
-        x86_64) variante=andromeda; digest=sha256:5ffa31b64681796217f9ce7e2185972febdc7b292f695631b4d629bb43ab2bca ;;
-        aarch64) variante=andromeda-arm; digest=sha256:4ae849fb5262903618e7aa6c87150ead6ed97c54f6ab702e8eb3b882f206cd1e ;;
+        x86_64) variante=andromeda; arch=amd64 ;;
+        aarch64) variante=andromeda-arm; arch=arm64 ;;
         *) exit 1 ;;
     esac
     repo="ghcr.io/andrefgv97/$variante"
+}
+imagen() {
+    repositorio "$1"
+    if [[ $arch == amd64 ]]; then digest=$DIGEST_AMD64; else digest=$DIGEST_ARM64; fi
+    [[ $digest =~ ^sha256:[a-f0-9]{64}$ && $VERSION_SISTEMA =~ ^45[.][0-9]{8}$ ]]
     ref="$repo@$digest"
 }
 verificar() {
     skopeo inspect --retry-times 3 --no-tags "docker://$ref" |
-        jq -e --arg d "$digest" --arg c "$origen" '.Digest==$d and .Labels["org.opencontainers.image.revision"]==$c and .Labels["org.opencontainers.image.version"]=="45.20261230"' >/dev/null
+        jq -e --arg d "$digest" --arg c "$origen" --arg v "$VERSION_SISTEMA" --arg a "$arch" '
+            .Digest==$d and .Architecture==$a and .Os=="linux" and
+            .Labels["org.opencontainers.image.revision"]==$c and .Labels["org.opencontainers.image.version"]==$v' >/dev/null
     system_files/usr/libexec/andromeda-firma verificar "$ref"
 }
 borrador() {
@@ -41,6 +49,45 @@ subir() {
 }
 
 case "$1" in
+    esperar)
+        url="repos/$GH_REPO/actions/runs/$compilacion"
+        hasta=$((SECONDS + 125 * 60))
+        while true; do
+            run="$(gh api "$url")"
+            jq -e --arg c "$origen" --arg r "$GH_REPO" '
+                .repository.full_name==$r and .repository.private==false and
+                .event=="push" and .path==".github/workflows/build.yml" and
+                .head_branch=="main" and .head_sha==$c' <<<"$run" >/dev/null
+            if [[ $(jq -r .status <<<"$run") == completed ]]; then
+                jq -e '.conclusion=="success"' <<<"$run" >/dev/null
+                break
+            fi
+            ((SECONDS < hasta)) || exit 1
+            echo "Esperando la compilación $compilacion de $origen"
+            sleep 45
+        done
+        gh api "$url/jobs?per_page=100" | jq -e '
+            [.jobs[] | select(.name=="andromeda" or .name=="andromeda-arm")
+                | select(.conclusion=="success" and any(.steps[];
+                    .name=="Publish to the testing channel" and .conclusion=="success")) | .name]
+            | sort == ["andromeda","andromeda-arm"]' >/dev/null
+        ;;
+    fijar)
+        # Solo se lee la etiqueta mutable aquí. La ISO y la promoción usan los digests verificados.
+        version=""
+        for arq in "${arquitecturas[@]}"; do
+            repositorio "$arq"
+            consulta="$(skopeo --override-arch "$arch" inspect --retry-times 3 --no-tags "docker://$repo:testing")"
+            jq -e --arg c "$origen" --arg a "$arch" '
+                .Architecture==$a and .Os=="linux" and .Labels["org.opencontainers.image.revision"]==$c
+                and (.Digest|test("^sha256:[0-9a-f]{64}$"))' <<<"$consulta" >/dev/null
+            dato="$(jq -r '.Labels["org.opencontainers.image.version"]' <<<"$consulta")"
+            [[ $dato =~ ^45[.][0-9]{8}$ && ( -z $version || $version == "$dato" ) ]]
+            version=$dato
+            echo "$arch=$(jq -r .Digest <<<"$consulta")" >>"$GITHUB_OUTPUT"
+        done
+        echo "version=$version" >>"$GITHUB_OUTPUT"
+        ;;
     iniciar)
         gh api "repos/$GH_REPO" | jq -e '.visibility=="public" and .private==false' >/dev/null
         previas="$(gh api --paginate "$api?per_page=100" --jq '.[]|select(.tag_name=="v1.0")|.id')"
@@ -56,7 +103,7 @@ case "$1" in
         verificar
         export ISO_IMAGE="$ref" ISO_TARGET="$repo:stable"
         iso/build-iso.sh "$variante" stable
-        archivo="$ISO_OUTPUT_DIR/$variante-stable-45.20261230-$(uname -m).iso"
+        archivo="$ISO_OUTPUT_DIR/$variante-stable-$VERSION_SISTEMA-$(uname -m).iso"
         [[ -s $archivo ]]
         jq -e --arg d "$digest" --arg r "$ISO_TARGET" --arg arq "$(uname -m)" \
             '.digest==$d and ."digest-en-iso"==$d and ."se-actualiza-desde"==$r and .canal=="stable" and .arquitectura==$arq' "$archivo.json" >/dev/null
@@ -113,7 +160,7 @@ PY
     promover)
         # Verificar las dos firmas de las dos imágenes antes de cambiar los canales.
         for arq in "${arquitecturas[@]}"; do imagen "$arq"; verificar; done
-        for canal in stable-45.20261230 stable; do
+        for canal in "stable-$VERSION_SISTEMA" stable; do
             for arq in "${arquitecturas[@]}"; do
                 imagen "$arq"
                 skopeo copy --retry-times 3 --preserve-digests "docker://$ref" "docker://$repo:$canal"

@@ -1,6 +1,6 @@
 /*
-    La perilla de los modos: cinco posiciones, cada una con su foco. Se gira arrastrando, con la rueda del ratón, con las
-    flechas o con los números del 1 al 5; también se puede tocar el nombre de un modo. La luz de la perilla no se mueve:
+    La perilla de los modos: siete posiciones, cada una con su foco. Se gira arrastrando, con la rueda del ratón, con las
+    flechas o con los números del 1 al 7; también se puede tocar el nombre de un modo. La luz de la perilla no se mueve:
     solo giran los dientes y la marca.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
@@ -9,6 +9,7 @@
 
 import QtQuick
 import org.andromeda.estilo
+import "lecturas.js" as Lecturas
 
 FocusScope {
     id: perilla
@@ -21,14 +22,14 @@ FocusScope {
 
     signal elegir(string modo)
 
-    readonly property var modos: ["normal", "eco", "ia", "juegos", "estudio"]
-    readonly property var nombres: [Estilo.t("NORMAL", "NORMAL"), Estilo.t("ECO", "ECO"), Estilo.t("IA", "AI"), Estilo.t("JUEGOS", "GAMES"), Estilo.t("ESTUDIO", "STUDIO")]
-    readonly property var luz: ({ normal: "#F4EDDA", eco: "#7CEBA2", ia: "#B79DFF", juegos: "#FF7A5C", estudio: "#FFB957" })
+    readonly property var modos: Lecturas.modos()
+    readonly property var nombres: [Estilo.t("NORMAL", "NORMAL"), Estilo.t("ECO", "ECO"), Estilo.t("IA", "AI"), Estilo.t("JUEGOS", "GAMES"), Estilo.t("ESTUDIO", "STUDIO"), "3D", Estilo.t("EQUILIBRIO", "BALANCE")]
+    readonly property var luz: ({ normal: "#F4EDDA", eco: "#7CEBA2", ia: "#B79DFF", juegos: "#FF7A5C", estudio: "#FFB957", creacion: "#61F4FB", equilibrio: "#FF9FCC" })
     readonly property int tope: modos.indexOf(modo)
     // Mientras se arrastra, en cuál caería si se suelta ahora.
-    readonly property int caeria: Number.isNaN(arrastre) ? -1 : Math.max(0, Math.min(4, Math.round((arrastre + 80) / 40)))
+    readonly property int caeria: Number.isNaN(arrastre) ? -1 : Lecturas.giro(arrastre).tope
     property real arrastre: NaN                  // mientras se arrastra, hacia dónde apunta la mano
-    readonly property real angulo: Number.isNaN(arrastre) ? -80 + 40 * tope : conTopes(arrastre)
+    readonly property real angulo: Number.isNaN(arrastre) ? Lecturas.gradosDe(tope) : Lecturas.giro(arrastre).angulo
 
     width: 344
     height: 200
@@ -36,12 +37,6 @@ FocusScope {
 
     function imagen(nombre) {
         return Qt.resolvedUrl("../images/" + nombre + ".png");
-    }
-
-    // Como la de verdad: se atora un poco en cada posición y entre una y otra se va sola.
-    function conTopes(grados) {
-        const d = (grados + 80) / 40, tope = Math.max(0, Math.min(4, Math.round(d))), resto = d - tope;
-        return -80 + 40 * (tope + 0.5 * Math.sign(resto) * Math.pow(Math.min(1, Math.abs(2 * resto)), 1.9));
     }
 
     function tocar() {
@@ -66,7 +61,7 @@ FocusScope {
             conTeclas = true;
             mover(paso);
             k.accepted = true;
-        } else if (k.key >= Qt.Key_1 && k.key <= Qt.Key_5) {
+        } else if (k.key >= Qt.Key_1 && k.key <= Qt.Key_7) {
             conTeclas = true;
             elegir(modos[k.key - Qt.Key_1]);
             k.accepted = true;
@@ -75,7 +70,7 @@ FocusScope {
 
     Accessible.role: Accessible.Dial
     Accessible.name: Estilo.t("Modo del equipo: ", "Computer mode: ") + nombres[tope].toLowerCase()
-    Accessible.description: Estilo.t("Flechas para girar, o los números del 1 al 5", "Arrows to turn, or the numbers 1 to 5")
+    Accessible.description: Estilo.t("Flechas para girar, o los números del 1 al 7", "Arrows to turn, or the numbers 1 to 7")
     Accessible.focusable: true
     Accessible.onIncreaseAction: mover(1)
     Accessible.onDecreaseAction: mover(-1)
@@ -87,20 +82,45 @@ FocusScope {
         y: 126
 
         Repeater {
+            model: [105, 119, 124, 129, 134, 139]
+            Rectangle {
+                required property real modelData
+                width: 1.2; height: 3; radius: 0.6
+                x: 76 * Math.sin(rotation * Math.PI / 180) - width / 2
+                y: -76 * Math.cos(rotation * Math.PI / 180) - height / 2
+                color: "#5CD9D2C2"
+                rotation: modelData
+            }
+        }
+
+        Repeater {
             model: perilla.modos
             Item {
                 id: lugar
                 required property int index
                 required property string modelData
-                readonly property real grados: (-80 + 40 * index) * Math.PI / 180
+                readonly property real grados: Lecturas.gradosDe(index) * Math.PI / 180
                 readonly property bool prendido: perilla.modo === modelData
 
+                // El tablero original lleva los cinco primeros focos estampados.
+                Rectangle {
+                    visible: lugar.index >= 5
+                    x: 76 * Math.sin(lugar.grados) - 6
+                    y: -76 * Math.cos(lugar.grados) - 6
+                    width: 12; height: 12; radius: 6
+                    color: "#241E35"; border.color: "#968CA8"
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 7; height: 7; radius: 4
+                        color: lugar.prendido ? perilla.luz[lugar.modelData] : "#544F69"
+                    }
+                }
                 Image {
                     x: 76 * Math.sin(lugar.grados) - 28
                     y: -76 * Math.cos(lugar.grados) - 28
                     width: 56
                     height: 56
-                    source: perilla.imagen("foco-" + lugar.modelData)
+                    source: lugar.index >= 5 ? Qt.resolvedUrl("../images/foco-" + lugar.modelData + ".svg") : perilla.imagen("foco-" + lugar.modelData)
                     opacity: lugar.prendido ? parpadeo.nivel : perilla.caeria === lugar.index ? 0.6 : toque.containsMouse || toque.pressed ? 0.35 : 0
                     Behavior on opacity { enabled: !perilla.calma && !perilla.esperando; NumberAnimation { duration: 180 } }
                 }
@@ -108,8 +128,8 @@ FocusScope {
                 Escrito {
                     id: nombre
                     readonly property real r: 94
-                    x: (lugar.index === 2 ? -width / 2 : lugar.index < 2 ? r * Math.sin(lugar.grados) - width : r * Math.sin(lugar.grados))
-                    y: lugar.index === 2 ? -91 - height : -r * Math.cos(lugar.grados) - height / 2 - 1
+                    x: lugar.index === 6 ? 61 : (lugar.index === 2 ? -width / 2 : lugar.index < 2 ? r * Math.sin(lugar.grados) - width : r * Math.sin(lugar.grados))
+                    y: lugar.index === 6 ? 61 - height / 2 : lugar.index === 2 ? -91 - height : -r * Math.cos(lugar.grados) - height / 2 - 1
                     text: perilla.nombres[lugar.index]
                     color: lugar.prendido ? perilla.luz[lugar.modelData] : toque.containsMouse || perilla.caeria === lugar.index ? "#F4F0FF" : "#B7B0CC"
                     font.pixelSize: 12
@@ -122,9 +142,9 @@ FocusScope {
                     id: toque
                     // Del foco al nombre, con lugar para el dedo.
                     x: Math.min(nombre.x, 76 * Math.sin(lugar.grados) - 12) - 6
-                    y: Math.min(nombre.y, -76 * Math.cos(lugar.grados) - 12) - 6
+                    y: lugar.index === 6 ? 48 : Math.min(nombre.y, -76 * Math.cos(lugar.grados) - 12) - 6
                     width: Math.max(nombre.x + nombre.width, 76 * Math.sin(lugar.grados) + 12) + 6 - x
-                    height: Math.max(nombre.y + nombre.height, -76 * Math.cos(lugar.grados) + 12) + 6 - y
+                    height: lugar.index === 6 ? 27 : lugar.index === 5 ? 48 - y : Math.max(nombre.y + nombre.height, -76 * Math.cos(lugar.grados) + 12) + 6 - y
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
@@ -179,7 +199,7 @@ FocusScope {
                 function hacia(m) {
                     const g = Math.atan2(m.x - 60, 60 - m.y) * 180 / Math.PI;
                     // Por abajo no hay posiciones: se queda en la última de ese lado.
-                    return Math.max(-86, Math.min(86, g));
+                    return Math.max(-86, Math.min(150, g));
                 }
 
                 onPressed: (m) => {

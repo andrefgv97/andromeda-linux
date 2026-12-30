@@ -6,8 +6,8 @@
             }
         ],
         "Category": "System Information",
-        "Description": "Turn the knob to what you are about to do: Normal, Eco, AI, Games or Studio",
-        "Description[es]": "Gira la perilla a lo que vas a hacer: Normal, Eco, IA, Juegos o Estudio",
+        "Description": "Turn the knob to choose Normal, Eco, AI, Games, Studio, 3D creation or Balance",
+        "Description[es]": "Gira la perilla para elegir Normal, Eco, IA, Juegos, Estudio, Creación 3D o Equilibrio",
         "Icon": "andromeda-modos",
         "Id": "org.andromeda.modos",
         "License": "GPL-2.0-or-later",

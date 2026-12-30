@@ -3,7 +3,7 @@
 [Unit]
 Description=Modo Estudio
 Documentation=https://github.com/andrefgv97/andromeda-linux
-# Un modo a la vez: al encenderlo, Eco, IA o Juegos se apagan y devuelven antes lo suyo.
+# Un modo a la vez: al encenderlo, los demás se apagan y devuelven antes lo suyo.
 Conflicts=andromeda-modo.service
 After=andromeda-modo.service pipewire.service wireplumber.service
 Wants=pipewire.service
