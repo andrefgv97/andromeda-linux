@@ -5,7 +5,7 @@ juego, el sonido y el silencio, los que te ayudan y donde nadie te ve.
 
     1 Escritorio    el de siempre               6 Juegos
     2 Estudio       la consola                  5 Papel
-    3 Cabinas       la torre de control         4 Phantom
+    3 Cabinas       la estación espacial        4 Phantom
 
 Al entrar a una cara, andromeda-cubo.service le pide prestado al sistema lo que esa cara necesita
 (silencio, internet, energía) y lo devuelve al salir. Lo que se pide se puede cambiar por cara.

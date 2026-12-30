@@ -1,5 +1,5 @@
 /*
-    Una tecla del tablero, de las que llevan los aviones: negra, y con las letras que se encienden.
+    Una tecla del tablero, de las de una cabina de mando: negra, y con las letras que se encienden.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later

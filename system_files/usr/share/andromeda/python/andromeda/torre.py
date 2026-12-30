@@ -1,4 +1,6 @@
-"""La torre de control: lo que se ve desde la cara Cabinas del Cubo, y lo que se puede hacer desde ahí.
+"""La sala de control: lo que se ve desde la cara Cabinas del Cubo, y lo que se puede hacer desde ahí.
+
+Se llama «torre» porque empezó como la torre de un aeropuerto; hoy es una estación espacial.
 
 Lo usa andromeda-cubo.service (cubo_servicio.py). La imagen en vivo, el cursor y «Tomar el control»
 van directo de cada cabina a la ventana, sin pasar por aquí.

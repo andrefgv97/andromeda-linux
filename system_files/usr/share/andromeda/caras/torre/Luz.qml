@@ -1,5 +1,5 @@
 /*
-    La hora que es allá afuera, y la luz que por eso entra al cuarto. La usan el campo, los aviones, el
+    La hora que es allá afuera, y la luz que por eso entra al cuarto. La usan el planeta, las naves, el
     tablero y cada una de sus piezas.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux

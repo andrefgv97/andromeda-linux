@@ -3,7 +3,7 @@
     por dentro del vidrio, como los músicos que se comunican así con quien los graba. Las respuestas son tiritas
     para arrancar; si hace falta escribir, hay una tira de papel. De lejos, solo se ve la mano.
 
-    La usan la ventana de Cabinas y la torre de control del Cubo, encima de la pantalla de la cabina.
+    La usan la ventana de Cabinas y la cara Cabinas del Cubo, encima de la pantalla de la cabina.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later

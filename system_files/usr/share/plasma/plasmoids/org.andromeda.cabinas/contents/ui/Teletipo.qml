@@ -3,7 +3,7 @@
     con la orden arriba y lo que va contestando abajo. Con ventanas abiertas se asoma apenas; con el
     escritorio vacío, sale largo.
 
-    La usan la ventana de Cabinas y la torre de control del Cubo.
+    La usan la ventana de Cabinas y la cara Cabinas del Cubo.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later

@@ -30,14 +30,14 @@ Por eso sus cosas salen en dos imágenes, sin luz: su color, y con «-r» su rel
   grano         pelusa, nubes y fibra: lo que usan el telón, el muro y el tablado; se repite
   cierra, abre, cordon, foco, polvo, asoma    sus sonidos
 
-Cabinas, la cara 3: una torre de control. Lo de afuera lo dibujan sus sombras (sombras/torre); el tablero se
+Cabinas, la cara 3: una estación espacial. Lo de afuera lo dibujan sus sombras (sombras/torre); el tablero se
 alumbra con la hora que es, y por eso sus piezas también salen en color y relieve.
 
   monitor, monitor-grande, bahia, porta, placa    marcos para estirarlos (9 partes): los monitores, las charolas y las tiras
   impresora, hongo…, korry…, repisa, parteluz, tabla, libreta, espiral, tablilla    las demás piezas
   martillado    el esmalte del tablero; se repite
   dado          el dado, por el tres
-  imprime, riel, tecla, alto, radio, falla, rueda, sello    sus sonidos
+  imprime, riel, tecla, alto, radio, falla, acopla, sello    sus sonidos
 
 Papel, la cara 5: una mesa de madera con la luz de una lámpara, una hoja y lo que hay alrededor.
 
@@ -851,7 +851,7 @@ def torre():
 
 
 def bocinas():
-    """Los de la torre: la impresora, el portatiras contra el riel, las teclas, el botón rojo, la radio y las llantas."""
+    """Los de Cabinas: la impresora, el portatiras contra el riel, las teclas, el botón rojo, la radio y una nave que se acopla."""
     def t_(dura):
         return np.arange(int(tasa * dura)) / tasa
 
@@ -908,14 +908,11 @@ def bocinas():
     x = sum(np.sin(2 * np.pi * f * (t - en)) * np.exp(-np.maximum(t - en, 0) / 0.11) * (t >= en) * np.minimum(1, np.maximum(t - en, 0) / 0.005) for f, en in ((392.0, 0.0), (311.13, 0.17)))
     escribir("torre", "falla", cierra(banda(x, 250, 2600)), 0.22)
 
-    # Las llantas tocan la pista: dos rechinidos cortos, lejos, y los motores que frenan.
-    t = t_(2.3)
-    def rechina(en, f):
-        k = np.maximum(t - en, 0)
-        return banda(azar.standard_normal(len(t)), f * 0.7, f * 1.5) * np.exp(-k / 0.045) * (t >= en) * np.minimum(1, k / 0.004)
-    llantas = rechina(0.02, 1900) + 0.8 * rechina(0.13, 1650)
-    freno = banda(azar.standard_normal(len(t)), 90, 520) * np.minimum(1, np.maximum(t - 0.25, 0) / 0.5) * np.exp(-np.maximum(t - 0.75, 0) / 0.55)
-    escribir("torre", "rueda", cierra(0.55 * llantas / np.abs(llantas).max() + 0.75 * freno / np.abs(freno).max(), 0.3), 0.15)
+    # Una nave se posa: en el vacío no suena, pero el golpe se oye por el piso. Los ganchos, uno y otro, y el aire que se empareja.
+    t = t_(1.9)
+    ganchos = 1.6 * resonador(golpe(t, 0.02, 0.003), 58, 0.13) + 0.9 * resonador(golpe(t, 0.02, 0.002), 117, 0.09) + 0.55 * resonador(golpe(t, 0.30, 0.0015), 392, 0.018) + 0.5 * resonador(golpe(t, 0.39, 0.0015), 331, 0.020)
+    soplo = banda(azar.standard_normal(len(t)), 900, 4200) * np.minimum(1, np.maximum(t - 0.55, 0) / 0.05) * np.exp(-np.maximum(t - 0.60, 0) / 0.30)
+    escribir("torre", "acopla", cierra(ganchos / np.abs(ganchos).max() + 0.20 * soplo / np.abs(soplo).max(), 0.3), 0.20)
 
     t = t_(0.3)
     x = 1.2 * resonador(golpe(t, 0, 0.0015), 132, 0.030) + resonador(golpe(t), 520, 0.008) + 0.25 * banda(golpe(t, 0.0, 0.012), 900, 4000)

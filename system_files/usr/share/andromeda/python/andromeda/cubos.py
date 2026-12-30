@@ -44,7 +44,7 @@ TAMANOS = {"cosmico": 0.60, "cristal": 1.05, "metal": 0.86, "papel": 1.0, "lino"
 LEMAS = {
     "escritorio": ("El de siempre: tus ventanas, tus archivos y tus widgets, como los dejaste.", "The usual one: your windows, your files and your widgets, as you left them."),
     "consola": ("Una consola, tu ritmo y nada más que te distraiga.", "A console, your beat and nothing else to distract you."),
-    "torre": ("La torre de control: tú encargas y ellos trabajan, cada quien en su cabina.", "The control tower: you ask and they work, each one in its own booth."),
+    "torre": ("Una estación en órbita: tú encargas y ellos trabajan, cada quien en su cabina.", "A station in orbit: you ask and they work, each one in its own booth."),
     "fantasma": ("A oscuras. Solo se ve lo que tu luz toca, y al salir no queda nada.", "In the dark. Only what your light touches can be seen, and nothing stays behind."),
     "papel": ("Una mesa, una hoja y un café. No hay nada más.", "A desk, a sheet and a coffee. There is nothing else."),
     "juegos": ("Una pared de teles encendidas. Cada canal es un juego.", "A wall of glowing TVs. Every channel is a game."),

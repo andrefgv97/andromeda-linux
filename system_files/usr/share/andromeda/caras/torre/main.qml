@@ -1,9 +1,10 @@
 /*
-    Cabinas, la cara 3 del Cubo: la torre de control. Tú encargas y tus agentes trabajan, cada quien en su cabina.
+    Cabinas, la cara 3 del Cubo: la sala de control de una estación espacial. Tú encargas y tus agentes trabajan,
+    cada quien en su cabina. (Por dentro se llama «torre»: empezó como la torre de control de un aeropuerto.)
 
     Un encargo es una tira de vuelo: sale de la impresora, espera en la bahía y se manda a una cabina. Entonces
-    su avión rueda a la cabecera y, en cuanto el agente la lee, despega; al entregarla, aterriza y queda para
-    que la revises. Afuera es la hora que es.
+    su nave se suelta del muelle y, en cuanto el agente la lee, sale; al entregarla regresa, se acopla y queda
+    para que la revises. Allá abajo es la hora que es.
 
     Lo de las tiras y las cabinas lo lleva andromeda-cubo.service (ver torre.py y encargos.py).
 
@@ -325,7 +326,7 @@ Window {
     SoundEffect { id: suenaAlto; source: "sonidos/alto.wav" }
     SoundEffect { id: suenaRadio; source: "sonidos/radio.wav" }
     SoundEffect { id: suenaFalla; source: "sonidos/falla.wav" }
-    SoundEffect { id: suenaRueda; source: "sonidos/rueda.wav" }
+    SoundEffect { id: suenaAcopla; source: "sonidos/acopla.wav" }
     SoundEffect { id: suenaSello; source: "sonidos/sello.wav" }
 
     // ── El cuarto ────────────────────────────────────────────────────────────
@@ -363,10 +364,11 @@ Window {
             const f = new Date();
             laLuz.hora = f.getHours() + f.getMinutes() / 60 + f.getSeconds() / 3600;
         }
-        Timer { interval: 20000; repeat: true; running: true; triggeredOnStart: true; onTriggered: cuarto.queHora() }
+        // Cada cinco segundos el planeta gira menos de un pixel: así no se le notan los pasos.
+        Timer { interval: cuarto.nitidez < 1 ? 60000 : 5000; repeat: true; running: raiz.visible; triggeredOnStart: true; onTriggered: cuarto.queHora() }
 
-        // Sin tarjeta gráfica, el campo se dibuja con menos detalle antes que ir a tirones, y las luces de
-        // los aviones estacionados parpadean cada segundo. Los primeros cuadros no cuentan: ahí carga todo.
+        // Sin tarjeta gráfica, lo de afuera se dibuja con menos detalle antes que ir a tirones, y las luces de
+        // las naves acopladas parpadean cada segundo. Los primeros cuadros no cuentan: ahí carga todo.
         Connections {
             target: raiz
             property real empezo: 0
@@ -390,7 +392,6 @@ Window {
             height: cuarto.repisa
             luz: laLuz
             fino: cuarto.fino
-            nitidez: cuarto.nitidez
             sinPrisa: cuarto.nitidez < 1
             quieto: raiz.quieto
             activa: raiz.active || raiz.visible && raiz.visibility !== Window.Minimized
@@ -400,8 +401,8 @@ Window {
                          falla: raiz.llegaron.some((x) => x.cabina === c.nombre && x.fallo) };
             })
             onTocado: (nombre) => raiz.verGrande(nombre)
-            onAterrizo: {
-                suenaRueda.play();
+            onLlego: {
+                suenaAcopla.play();
                 sudo.saludar();
             }
         }
@@ -499,14 +500,14 @@ Window {
         }
 
         Bahia {
-            id: aterrizadas
+            id: llegadas
             x: cuarto.iz
             y: porAsignar.y + porAsignar.height + 28
             width: 462
             height: cuarto.height - y - 22
             luz: laLuz
-            titulo: Estilo.t("ATERRIZADAS", "LANDED")
-            vacia: Estilo.t("Lo que terminen llega aquí, para que lo revises.", "What they finish lands here, for you to review.")
+            titulo: Estilo.t("LLEGADAS", "ARRIVALS")
+            vacia: Estilo.t("Lo que terminen llega aquí, para que lo revises.", "What they finish arrives here, for you to review.")
             tiras: raiz.llegaron
             cabinaDe: (n) => raiz.cabinas.find((c) => c.nombre === n) || null
             enMano: aire.datos ? aire.datos.numero : -1
@@ -669,7 +670,7 @@ Window {
             height: 46
             readonly property var tira: raiz.grande ? raiz.tiraDe[raiz.grande.nombre] || null : null
 
-            Rectangle { anchors { fill: parent; margins: 3 } radius: 6; color: "#30000000"; border { width: 1; color: "#38000000" } visible: riel.tira === null || aire.datos && riel.tira && aire.datos.numero === riel.tira.numero }
+            Rectangle { anchors { fill: parent; margins: 3 } radius: 6; color: "#30000000"; border { width: 1; color: "#38000000" } visible: raiz.grande !== null && riel.tira === null || aire.datos && riel.tira && aire.datos.numero === riel.tira.numero }
             Text { anchors.centerIn: parent; visible: riel.tira === null; text: raiz.grande === null ? "" : raiz.esperan.length ? Estilo.t("Arrastra aquí una tira", "Drag a strip here") : Estilo.t("Sin encargo", "No request"); color: laLuz.tinta(Qt.rgba(0.97, 0.98, 0.94, 1)); opacity: 0.9; font { family: "B612"; pixelSize: 14 } }
             Loader {
                 id: puesta

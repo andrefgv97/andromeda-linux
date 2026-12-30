@@ -47,7 +47,7 @@ class Tiras(ConCabina):
         encargos.avance("verso", "Busco  las que\nterminan en -osa")
         self.assertEqual(encargos.en("verso")["avance"], "Busco las que terminan en -osa")
         encargos.entregar("verso", "Quedaron doce.")
-        self.assertEqual((encargos.lista()[0]["estado"], encargos.en("verso"), self.avisos), ("llego", None, ["Verso aterrizó"]))
+        self.assertEqual((encargos.lista()[0]["estado"], encargos.en("verso"), self.avisos), ("llego", None, ["Verso regresó"]))
         encargos.quedarme(1)
         self.assertEqual((encargos.lista(), encargos.siguiente()), ([], 2))
         self.assertEqual(encargos.nuevo("Otra")["numero"], 2, "los números no se repiten")

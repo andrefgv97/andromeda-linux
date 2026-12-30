@@ -39,11 +39,13 @@ vec3 dibujo(int cual, vec2 p, vec3 luz)
         vec3 c = fila == 3 ? vec3(0.37, 0.95, 0.60) : fila == 2 ? vec3(0.21, 0.83, 0.96) : fila == 1 ? vec3(1.0, 0.76, 0.24) : vec3(0.66, 0.48, 1.0);
         return mix(vec3(0.055, 0.050, 0.065), (puestas >> (fila * 4 + int(g.x)) & 1) == 1 ? c : vec3(0.17, 0.16, 0.20), smoothstep(0.47, 0.38, max(f.x, f.y)));
     }
-    if (cual == 2) {                                            // Cabinas: el campo al atardecer
-        vec3 cielo = mix(vec3(1.0, 0.62, 0.40), vec3(0.36, 0.28, 0.66), smoothstep(0.0, 1.0, p.y));
-        cielo = mix(cielo, vec3(1.0, 0.95, 0.80), smoothstep(0.24, 0.17, length(p - vec2(0.38, 0.22))));
-        float pista = smoothstep(0.03, 0.0, abs(p.x + 0.1 * p.y) - 0.05 - 0.42 * -p.y);
-        return p.y > 0.0 ? cielo : mix(vec3(0.15, 0.22, 0.19), vec3(0.34, 0.35, 0.44), pista);
+    if (cual == 2) {                                            // Cabinas: el planeta por la ventana y la rueda de la estación
+        float r = length(p - vec2(-0.20, -2.15)) - 1.86;
+        vec2 q = (p - vec2(0.22, 0.34)) * mat2(0.94, -0.34, 0.34, 0.94);
+        q.y *= 1.12;
+        float aro = length(q), g = abs(fract(atan(q.y, q.x) / 1.0472 + 0.5) - 0.5) * 1.0472 * aro;
+        vec3 c = r < 0.0 ? mix(vec3(0.05, 0.20, 0.44), vec3(0.62, 0.88, 1.0), exp(r * 6.0)) : vec3(0.030, 0.028, 0.095) + vec3(0.30, 0.62, 1.0) * exp(-r * 7.0) * 0.85;
+        return mix(c, mix(vec3(0.72, 0.93, 0.84), vec3(1.0, 0.83, 0.50), step(abs(aro - 0.48), 0.045)), max(smoothstep(0.14, 0.10, abs(aro - 0.48)), step(aro, 0.48) * smoothstep(0.065, 0.040, min(g, aro - 0.10))));
     }
     if (cual == 3) {                                            // Phantom: dos ojos en lo oscuro
         float d = min(length((p - vec2(-0.30, 0.02)) * vec2(1.25, 0.85)), length((p - vec2(0.30, 0.02)) * vec2(1.25, 0.85)));
