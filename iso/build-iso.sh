@@ -84,7 +84,13 @@ fedora="${ISO_FEDORA:-$(sed -E 's/^[a-z]+-//; s/\..*$//' <<<"${version}")}"
     falla "no pude leer la versión de Fedora de la imagen (etiqueta de versión: '${version}'); indícala con ISO_FEDORA=45"
 [[ -n "${version}" ]] || version="${fedora}"
 
-repo="${origen%:*}"
+if [[ "${origen}" == *@* ]]; then
+    repo="${origen%@*}"
+    [[ "${origen#*@}" == "${digest}" && "${digest}" =~ ^sha256:[a-f0-9]{64}$ ]] ||
+        falla "el digest fijado no coincide con el de la imagen"
+else
+    repo="${origen%:*}"
+fi
 nombre_iso="${variante}-${canal}-${version}-${arq}.iso"
 etiqueta_volumen="Andromeda-${fedora}-${arq}"
 

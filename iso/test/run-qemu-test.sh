@@ -387,6 +387,10 @@ if [[ " ${fases} " == *" primer-arranque "* && ${#fallos[@]} -eq 0 ]]; then
             fallos+=("el sistema instalado se identifica como «${id_sistema}» y debería ser «${espera_id}»")
         [[ ${imagen} == "${espera_imagen}" && ${transporte} == registry ]] ||
             fallos+=("el sistema instalado sigue «${transporte}:${imagen}» y debería seguir «registry:${espera_imagen}»")
+        if [[ ${PRUEBA_FIRMA:-0} == 1 ]]; then
+            jq -e '.status.booted.image.image.signature == "containerPolicy"' <<<"${json}" >/dev/null ||
+                fallos+=("el sistema instalado no exige la política de firmas de contenedores")
+        fi
         if [[ -n ${espera_digest} && ${digest} != "${espera_digest}" ]]; then
             fallos+=("el sistema instalado tiene el digest ${digest} y la ISO lleva ${espera_digest}")
         fi
