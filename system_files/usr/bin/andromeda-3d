@@ -6,8 +6,62 @@ import sys
 
 sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
 sys.dont_write_bytecode = True
-from andromeda import comun, creacion, modo  # noqa: E402
+from andromeda import comun, creacion, creadores, descarga_3d, modo, traspaso  # noqa: E402
 from andromeda.comun import t  # noqa: E402
+
+
+def ayuda():
+    print("""andromeda 3d [estado|edicion|render|off|panel] [--json]
+andromeda 3d abrir prisma|engine|godot|blender [--proyecto]
+andromeda 3d instalar prisma|engine
+andromeda 3d vincular prisma|engine [EJECUTABLE]
+andromeda 3d desvincular prisma|engine
+andromeda 3d proyecto [RUTA]
+andromeda 3d enviar [ARCHIVO.blend|ARCHIVO.glb] [PROYECTO]
+andromeda 3d complemento prisma on|off
+andromeda 3d complemento engine
+andromeda 3d render -- PROGRAM [ARG…]""")
+    print(t("Instalación opcional de Prisma sobre Blender 5.3.1 y compatibilidad de Engine sobre Godot 4.8.",
+            "Optional installation of Prisma on Blender 5.3.1 and Engine compatibility on Godot 4.8."))
+
+
+def accion(args):
+    op, *v = args
+    op = {"install": "instalar", "link": "vincular", "unlink": "desvincular", "project": "proyecto",
+          "send": "enviar", "addon": "complemento", "open": "abrir"}.get(op, op)
+    cancelado = {"mensaje": t("Selección cancelada", "Selection cancelled")}
+    if op == "abrir" and len(v) in (1, 2) and v[1:] in ([], ["--proyecto"], ["--project"]):
+        creacion.abrir(v[0].lower(), proyecto=len(v) == 2)
+        return {"mensaje": t("Se solicitó la apertura del editor.", "Editor launch requested.")}
+    if op == "instalar" and len(v) == 1:
+        descarga_3d.instalar(v[0])
+        if v[0] == "engine":
+            return {"mensaje": t("Godot 4.8 instalado para proyectos compatibles con Engine.",
+                                 "Godot 4.8 installed for Engine-compatible projects.")}
+        return {"mensaje": t("Prisma se instaló con Blender 5.3.1 en tu carpeta personal.",
+                             "Prisma installed with Blender 5.3.1 in your home folder.")}
+    if op == "vincular" and len(v) in (1, 2) and v[0] in creadores.PROPIAS:
+        ruta = v[1] if len(v) == 2 else creadores.elegir(op, v[0])
+        if not ruta:
+            return cancelado
+        creadores.vincular(v[0], ruta)
+        return {"mensaje": t("Ejecutable vinculado", "Executable linked")}
+    if op == "desvincular" and len(v) == 1:
+        creadores.vincular(v[0], None)
+        return {"mensaje": t("Vínculo eliminado. El archivo se conserva.", "Link removed. The file was kept.")}
+    if op == "proyecto" and len(v) <= 1:
+        ruta = v[0] if v else creadores.elegir(op)
+        return traspaso.configurar(ruta) if ruta else cancelado
+    if op == "enviar" and len(v) <= 2:
+        ruta = v[0] if v else creadores.elegir(op)
+        return traspaso.enviar(ruta, v[1] if len(v) == 2 else None) if ruta else cancelado
+    if op == "complemento" and v == ["engine"]:
+        return creadores.complemento_engine()
+    if op == "complemento" and v in (["prisma", "on"], ["prisma", "off"]):
+        d = traspaso.instalar() if v[1] == "on" else traspaso.desactivar()
+        return {**d, "mensaje": t("El cambio se aplicará al volver a abrir el editor.",
+                                 "Changes apply when you reopen the editor.")}
+    raise ValueError(t("Consulta andromeda 3d ayuda", "See andromeda 3d help"))
 
 
 def main(args):
@@ -15,9 +69,8 @@ def main(args):
         return creacion.render(args[2:])
     en_json = "--json" in args
     args = [a for a in args if a != "--json"]
-    if args[:1] in (["abrir"], ["open"]) and len(args) == 2:
-        creacion.abrir(args[1].lower())
-        return 0
+    if args == ["panel"]:
+        os.execl("/usr/libexec/andromeda-ventana", "andromeda-ventana", "creadores")
     if args in ([], ["estado"], ["status"]):
         d = creacion.estado()
     elif len(args) == 1 and args[0] in ("on", "edit", "edicion", "edición", "render", "off"):
@@ -26,23 +79,33 @@ def main(args):
             if d.get("error"):
                 raise ValueError(d["texto"])
         d = creacion.estado()
+    elif args[0] in ("help", "ayuda", "--help", "-h"):
+        ayuda()
+        return 0
     else:
-        print("andromeda 3d [estado|edicion|render|off] [--json]\n"
-              "andromeda 3d abrir godot|blender\nandromeda 3d render -- PROGRAM [ARG…]")
-        return 0 if args[0] in ("help", "ayuda", "--help", "-h") else 2
+        d = accion(args)
     if en_json:
         print(json.dumps(d, ensure_ascii=False))
-    else:
+    elif "modo" in d:
         comun.titulo(t("Creación 3D", "3D creation"), t(*modo.NOMBRES[d["modo"]]))
         for nombre in creacion.PROGRAMAS:
-            comun.fila(nombre.title(), t("Disponible", "Available") if d[nombre] else "—")
+            fuente = d["tipo_" + nombre]
+            comun.fila(nombre.title(), {"godot": "Godot 4.8", "plantilla": "Prisma · Blender 5.3.1"}.get(
+                fuente, t("Disponible", "Available") if d[nombre] else "—"))
         comun.fila(t("RAM disponible", "Available RAM"), f"{d['disponible'] / 2**30:.1f} GiB")
+        comun.fila(t("Proyecto", "Project"), d["proyecto"] or "—")
+        comun.fila("GameMode", str(d["partidas"]["gamemode"]))
+    elif not args[0] in ("abrir", "open"):
+        print(d.get("mensaje") or d.get("recurso") or d.get("proyecto") or "")
     return 0
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main(sys.argv[1:]))
-    except (OSError, ValueError) as error:
-        print(error, file=sys.stderr)
+    except (OSError, RuntimeError, ValueError) as error:
+        if "--json" in sys.argv[1:] and sys.argv[1:3] != ["render", "--"]:
+            print(json.dumps({"error": str(error)}, ensure_ascii=False))
+        else:
+            print(error, file=sys.stderr)
         sys.exit(1)

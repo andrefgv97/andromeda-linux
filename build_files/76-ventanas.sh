@@ -21,7 +21,7 @@ fi
 
 carpeta="${ROOT}/usr/libexec/andromeda-ventanas"
 install -d -m 0755 "${carpeta}"
-for ventana in despegue ecos cabinas cuarentena preparar radeon estudio modos suena escenario actualizar agujero constelaciones; do
+for ventana in despegue ecos cabinas cuarentena preparar creadores radeon estudio modos suena escenario actualizar agujero constelaciones; do
     install -m 0755 "${ROOT}/usr/bin/plasmawindowed" "${carpeta}/andromeda-${ventana}"
 done
 

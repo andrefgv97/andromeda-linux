@@ -437,19 +437,20 @@ Item {
 
     // ── Los programas ──
     Row {
-        x: 61; y: 493
-        spacing: 10
+        x: 60; y: 493
+        spacing: 5
 
         Repeater {
             model: [
                 { nombre: "Ardour", detalle: Estilo.t("grabar y mezclar", "record and mix"), icono: "ardour9", programa: "ardour9" },
                 { nombre: "Guitarix", detalle: Estilo.t("tu amplificador", "your amp"), icono: "gx_head", programa: "guitarix" },
-                { nombre: Estilo.t("Conexiones", "Patchbay"), detalle: Estilo.t("quién suena dónde", "what plays where"), icono: "org.rncbc.qpwgraph", programa: "org.rncbc.qpwgraph" },
+                { nombre: "Andromeda", detalle: Estilo.t("FX y música 3D", "FX and 3D audio"), icono: "andromeda-estudio", programa: "andromeda-preparar" },
+                { nombre: Estilo.t("Conexiones", "Patchbay"), detalle: Estilo.t("rutas de audio", "audio routing"), icono: "org.rncbc.qpwgraph", programa: "org.rncbc.qpwgraph" },
                 { nombre: Estilo.t("¿No suena?", "No sound?"), detalle: Estilo.t("sigue el sonido", "follow the sound"), icono: "andromeda-suena", programa: "andromeda-suena" }
             ]
             Tecla {
                 required property var modelData
-                width: 172
+                width: 140
                 fondo: rack.imagen("tecla")
                 nombre: modelData.nombre
                 detalle: modelData.detalle

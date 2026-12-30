@@ -11,25 +11,11 @@ import signal
 import subprocess
 import time
 
-from . import comun, ia, modo, radeon
+from . import comun, creadores, descarga_3d, ia, modo, radeon, traspaso
 from .comun import t
 
-PROGRAMAS = {"godot": (("godot", "godot4"), "org.godotengine.Godot"),
-             "blender": (("blender",), "org.blender.Blender")}
-
-
-def localizar(nombre):
-    if nombre not in PROGRAMAS:
-        return []
-    programas, app = PROGRAMAS[nombre]
-    for exe in programas:
-        if ruta := shutil.which(exe):
-            return [ruta]
-    flatpak = shutil.which("flatpak")
-    if flatpak and any((raiz / "flatpak/app" / app / "current/active").is_dir()
-                       for raiz in (Path("/var/lib"), Path(os.environ.get("XDG_DATA_HOME") or comun.casa() / ".local/share"))):
-        return [flatpak, "run", app]
-    return []
+PROGRAMAS = creadores.PROGRAMAS
+localizar = creadores.localizar
 
 
 def recursos():
@@ -46,7 +32,9 @@ def recursos():
 
 
 def estado():
-    return {"modo": modo.actual(), **recursos(), **{n: bool(localizar(n)) for n in PROGRAMAS}}
+    from . import partidas
+    return {"modo": modo.actual(), **recursos(), **creadores.estado(), **traspaso.estado(),
+            "partidas": partidas.estado()}
 
 
 def vigilar_memoria(datos=None):
@@ -77,11 +65,20 @@ def grupo(orden, nombre):
     return orden
 
 
-def abrir(nombre):
+def abrir(nombre, proyecto=False):
     orden = localizar(nombre)
     if not orden:
         raise ValueError(t("Aplicación no instalada o no reconocida", "Application missing or not recognized"))
-    if modo.actual() not in ("creacion", "render", "equilibrio"):
+    if proyecto:
+        d = traspaso.estado()
+        if nombre not in ("engine", "godot") or not d["valido"]:
+            raise ValueError(t("Elige un proyecto válido para el editor", "Select a valid editor project"))
+        orden.extend(["--editor", "--path", d["proyecto"]])
+    if nombre == "prisma" and Path(orden[0]) == descarga_3d.ejecutable("prisma"):
+        orden.extend(["--python", str(descarga_3d.DATOS / "prisma/panel.py")])
+    if Path(orden[0]).name != "flatpak":
+        orden.extend(traspaso.argumentos(nombre))
+    if modo.actual() not in ("creacion", "render", "equilibrio", "estudio"):
         cambio = modo.cambiar("creacion")
         if cambio.get("error"):
             raise ValueError(cambio["texto"])

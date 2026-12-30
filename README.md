@@ -480,7 +480,7 @@ Como en un coche: le dices al equipo qué vas a hacer y se acomoda. La perilla v
 | **IA** | Correr modelos en tu equipo | Le deja la memoria a tus modelos: fondo y widgets quietos, y en pausa el ambiente, KDE Connect, los avisos por internet y el índice de archivos. El procesador va al máximo (con corriente) y el equipo no se suspende a media respuesta |
 | **Juegos** | Que nada te saque de la partida | Procesador al máximo (con corriente), la pantalla al ritmo del juego (VRR, si la tuya puede), y ni avisos, ni actualizaciones, ni nada trabajando atrás. Trae un botón para abrir Steam, si lo tienes |
 | **Estudio** | Grabar | El [Modo Estudio](#modo-estudio), con su rack |
-| **Creación 3D** | Trabajar en Godot o Blender | Edición conserva la resolución, los avisos y las copias de seguridad. Render también pide mantener el equipo despierto y aplaza las actualizaciones automáticas |
+| **Creación 3D** | Trabajar en [Prisma, Engine, Godot o Blender](docs/Creadores-3D.md) | Edición conserva la resolución, los avisos y las copias de seguridad. Render también pide mantener el equipo despierto y aplaza las actualizaciones automáticas |
 | **Equilibrio** | Combinar IA, 3D, Música y Juegos | Marca las tareas en el tablero. Cada tres segundos revisa la carga y ajusta las prioridades relativas de CPU de las aplicaciones compatibles. Durante una toma da preferencia al audio |
 
 - **Todo es prestado.** Al salir de un modo vuelve lo que cambió, también si el programa se cierra de golpe o si el equipo se apaga con *Eco* puesto. Lo que hayas movido tú mientras tanto (el brillo, por ejemplo) se queda como lo dejaste.
@@ -502,6 +502,8 @@ andromeda ia                # cuánta memoria queda, qué modelo cabe y qué la 
 andromeda ia soltar         # saca los modelos de la memoria sin cerrar nada
 andromeda ia grafica        # cuánta memoria puede tomar una gráfica integrada de AMD
 ```
+
+Desde **Despegue → Tus apps → Prisma y Engine** puedes instalar Prisma sobre Blender, usar Godot 4.8 para proyectos de Engine o vincular tus editores nativos. En la [guía de creación 3D](docs/Creadores-3D.md) encontrarás cómo enviar modelos, animaciones y música al mismo proyecto.
 
 En la [guía de la versión 1.0](docs/Andromeda-1.0.md) encontrarás cómo seguir un render y comprobar qué aplicaciones pudo ajustar Equilibrio.
 

@@ -13,11 +13,12 @@ import platform
 import re
 import select
 import shutil
+import struct
 import subprocess
 import time
 from pathlib import Path
 
-from . import comun, escenario, estudio, ocupado
+from . import comun, escenario, estudio, ocupado, traspaso
 from .comun import t
 
 AUDIO = {"entrada": "source", "salida": "sink"}
@@ -155,9 +156,31 @@ def coincide(archivo, formato):
     return nativo(archivo)
 
 
+MARCA = re.compile(r"(?:^|[^a-z0-9])(?:andr[oó]meda|phantom[\W_]*fx|orquesta[\W_]*fantasma)", re.I)
+
+
+def de_andromeda(archivo, carpeta, formato):
+    """Pistas por nombre o fabricante, sin cargar el plugin ni leer rutas fuera del paquete."""
+    if any(MARCA.search(parte) for parte in archivo.relative_to(carpeta).parts):
+        return True
+    if formato == "VST3" and archivo.is_dir():
+        try:
+            dato = archivo / "Contents/Resources/moduleinfo.json"
+            if dato.is_file() and dato.resolve().is_relative_to(archivo.resolve()):
+                with dato.open("rb") as f:
+                    contenido = f.read(65537)
+                if len(contenido) <= 65536:
+                    fabricante = json.loads(contenido)["Factory Info"]["Vendor"]
+                    return isinstance(fabricante, str) and bool(MARCA.search(fabricante))
+        except (OSError, RuntimeError, KeyError, ValueError, TypeError):
+            pass
+    return False
+
+
 def inventario(formato):
     carpetas = rutas(formato)
-    resultado = {"tipo": formato, "personal": str(carpetas[0]), "rutas": [], "nativos": 0, "otros": 0, "revisar": [], "parcial": False}
+    resultado = {"tipo": formato, "personal": str(carpetas[0]), "rutas": [], "nativos": 0, "otros": 0, "revisar": [],
+                 "andromeda": [], "parcial": False}
     vistos = set()
     presupuesto = 5000
     for carpeta in carpetas:
@@ -182,6 +205,8 @@ def inventario(formato):
                             vistos.add(resuelto)
                             if coincide(archivo, formato):
                                 resultado["nativos"] += 1
+                                if de_andromeda(archivo, carpeta, formato):
+                                    resultado["andromeda"].append(archivo.name)
                             else:
                                 resultado["otros"] += 1
                                 if len(resultado["revisar"]) < 6:
@@ -213,15 +238,22 @@ def html(ruta):
         return False
 
 
-def vincular(app):
+def elegir_archivo(titulo, filtro):
     try:
-        eleccion = subprocess.run(["kdialog", "--title", APPS[app], "--getopenfilename", str(comun.casa()), "*.html *.htm"],
+        eleccion = subprocess.run(["kdialog", "--title", titulo, "--getopenfilename", str(comun.casa()), filtro],
                                   stdin=subprocess.DEVNULL, text=True, capture_output=True, timeout=300)
     except subprocess.TimeoutExpired:
         raise Fallo(t("Se agotó el tiempo de selección.", "File selection timed out.")) from None
-    if eleccion.returncode:
+    if eleccion.returncode or not eleccion.stdout.strip():
+        return None
+    return Path(eleccion.stdout.removesuffix("\n"))
+
+
+def vincular(app):
+    ruta = elegir_archivo(APPS[app], "*.html *.htm")
+    if not ruta:
         return t("Selección cancelada.", "Selection cancelled.")
-    ruta = Path(eleccion.stdout.rstrip("\n")).resolve(strict=True)
+    ruta = ruta.resolve(strict=True)
     if not html(ruta):
         raise Fallo(t("Elige el archivo HTML local.", "Choose the local HTML file."))
     with comun.json_a_solas(configuracion(), archivos) as datos:
@@ -262,9 +294,111 @@ def abrir(destino):
     return ""
 
 
+def proyecto():
+    ruta = elegir_archivo(t("Proyecto de Andromeda Engine o Godot", "Andromeda Engine or Godot project"), "project.godot")
+    if not ruta:
+        return {"aviso": t("Selección cancelada.", "Selection cancelled.")}
+    try:
+        traspaso.configurar(ruta)
+    except ValueError as error:
+        raise Fallo(str(error)) from error
+    return {"aviso": t("Proyecto elegido también para Creación 3D.", "Project selected for 3D Creation too.")}
+
+
+def final_ogg(f, serie):
+    """Buscar la página de fin del mismo flujo para no copiar una exportación truncada."""
+    tamano = f.seek(0, os.SEEK_END)
+    f.seek(max(58, tamano - (27 + 255 + 255 * 255)))
+    cola = f.read()
+    pagina = cola[cola.rfind(b"OggS\x00"):]
+    if len(pagina) < 28 or not (pagina[5] & 4) or pagina[14:18] != serie:
+        return False
+    cabecera = 27 + pagina[26]
+    return 27 < cabecera < len(pagina) and cabecera + sum(pagina[27:cabecera]) == len(pagina)
+
+
+def datos_wav(f):
+    """Godot requiere PCM clásico. Algunos DAW escriben PCM con cabecera Extensible."""
+    limite = f.seek(0, os.SEEK_END)
+    f.seek(0)
+    riff = f.read(12)
+    if len(riff) != 12 or riff[:4] != b"RIFF" or riff[8:] != b"WAVE":
+        return None
+    declarado = int.from_bytes(riff[4:8], "little") + 8
+    if declarado > limite:
+        return None
+    canales = hz = marco = 0
+    for _ in range(512):
+        bloque = f.read(8)
+        if len(bloque) != 8:
+            break
+        n = int.from_bytes(bloque[4:], "little")
+        fin = f.tell() + n
+        if fin > declarado:
+            break
+        if bloque[:4] == b"fmt ":
+            if n < 16 or marco:
+                break
+            tipo, canales, hz, _, marco, bits = struct.unpack("<HHIIHH", f.read(16))
+            if tipo == 65534:
+                raise ValueError(t("El editor no admite WAV Extensible. Exporta WAV PCM estándar de 16 bits u OGG Vorbis.",
+                                   "The editor cannot read Extensible WAV. Export standard 16-bit PCM WAV or Ogg Vorbis."))
+            if (tipo != 1 or canales not in (1, 2) or not hz or bits not in (8, 16, 24, 32)
+                    or marco * 8 != canales * bits):
+                break
+        elif bloque[:4] == b"data":
+            if marco and n and n % marco == 0:
+                return {"formato": "WAV", "canales": canales, "hz": hz}
+            break
+        f.seek(fin + n % 2)
+    return None
+
+
+def validar_pista(f, extension):
+    """Comprobar la cabecera de una copia, sin reproducir, decodificar ni convertir la pista."""
+    if extension == ".wav":
+        if dato := datos_wav(f):
+            return dato
+    elif extension == ".ogg":
+        # Página inicial Ogg de un flujo Vorbis. Opus en el mismo contenedor queda fuera.
+        inicio = f.read(58)
+        if (len(inicio) == 58 and inicio[:6] == b"OggS\x00\x02" and inicio[26:35] == b"\x01\x1e\x01vorbis"
+                and inicio[35:39] == bytes(4) and inicio[57] & 1):
+            canales, hz = inicio[39], int.from_bytes(inicio[40:44], "little")
+            if canales in (1, 2) and hz and f.read(4) == b"OggS" and final_ogg(f, inicio[14:18]):
+                return {"formato": "OGG Vorbis", "canales": canales, "hz": hz}
+    raise ValueError(t("Elige una pista WAV PCM u OGG Vorbis en mono o estéreo.",
+                       "Choose a mono or stereo PCM WAV or Ogg Vorbis track."))
+
+
+def enviar_audio(archivo=None, esperado=None):
+    destino = traspaso.estado()
+    if not destino["valido"] or (esperado is not None and esperado != destino["proyecto"]):
+        raise Fallo(t("Actualiza y revisa el proyecto de destino.", "Refresh and check the destination project."))
+    ruta = Path(archivo) if archivo is not None else elegir_archivo(t("Elegir una pista", "Choose a track"), "*.wav *.ogg *.WAV *.OGG")
+    if not ruta:
+        return {"aviso": t("Selección cancelada.", "Selection cancelled.")}
+    if traspaso.estado()["proyecto"] != destino["proyecto"]:
+        raise Fallo(t("El proyecto cambió. Actualiza y vuelve a elegir.", "Project changed. Refresh and choose again."))
+    if escenario.estado()["activo"] or estudio.ruta_prueba().exists():
+        raise Fallo(t("Termina la prueba o el concierto antes de enviar la pista.",
+                      "Finish the sound check or performance before sending the track."))
+    extension = ruta.suffix.lower()
+    if extension not in (".wav", ".ogg"):
+        raise Fallo(t("Elige un archivo WAV u OGG.", "Choose a WAV or OGG file."))
+    try:
+        copia = traspaso.publicar(ruta, "Musica", proyecto=destino["proyecto"],
+                                   validar=lambda f: validar_pista(f, extension))
+    except ValueError as error:
+        raise Fallo(str(error)) from error
+    return {**copia, "aviso": t("Pista copiada en ", "Track copied to ") + copia["recurso"]}
+
+
 def estado():
     datos = archivos()
+    destino = traspaso.estado()
     return {"entrada": dispositivos("entrada"), "salida": dispositivos("salida"), "midi": puertos(),
+            "engine": {"proyecto": destino["proyecto"], "valido": destino["valido"]},
             "maquina": platform.machine(), "complementos": [inventario(f) for f in FORMATOS],
             "apps": [{"id": k, "nombre": n, "archivo": datos.get(k, ""), "disponible": html(Path(datos.get(k, "")))}
                      for k, n in APPS.items()]}
@@ -276,6 +410,12 @@ def ejecutar(argumentos):
             return estado()
         case ["elegir" | "choose", tipo, nombre]:
             return {"aviso": seleccionar({"input": "entrada", "output": "salida"}.get(tipo, tipo), nombre)}
+        case ["proyecto" | "project"]:
+            return proyecto()
+        case ["enviar-audio" | "send-audio", archivo]:
+            return enviar_audio(archivo)
+        case ["elegir-audio", esperado]:
+            return enviar_audio(esperado=esperado)
         case ["midi", puerto]:
             return {"aviso": probar_midi(puerto)}
         case ["vincular" | "link", app] if app in APPS:

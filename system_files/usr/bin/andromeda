@@ -319,7 +319,8 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
                                       estafas en todo el equipo
   andromeda modo [eco|ia|juegos|…]    los modos, como los de un coche: Normal, Eco, IA,
                                       Juegos, Estudio, Creación 3D y Equilibrio
-  andromeda 3d [edicion|render|…]     abre Godot o Blender y sigue un render
+  andromeda 3d [edicion|render|…]     Prisma, Engine, Godot, Blender y render
+  andromeda creadores                 instala editores y conecta tu proyecto
   andromeda equilibrio [activar|…]    reparte CPU entre IA, 3D, música y juegos
   andromeda ia [on|off|cerrar|…]      cuánta memoria queda, qué modelo de IA cabe y qué
                                       la está ocupando
@@ -378,7 +379,8 @@ ${B}andromeda${N} — Andromeda Linux image info, updates and channels
                                       the whole computer
   andromeda mode [eco|ai|games|…]     modes, like the ones in a car: Normal, Eco, AI,
                                       Games, Studio, 3D Creation and Balance
-  andromeda 3d [edit|render|…]        open Godot or Blender and monitor a render
+  andromeda 3d [edit|render|…]        Prisma, Engine, Godot, Blender and render
+  andromeda creators                  install editors and connect your project
   andromeda balance [on|select|…]     balance CPU across AI, 3D, music and games
   andromeda ai [on|off|close|…]       how much memory is left, which AI model fits and
                                       what is taking it up
@@ -431,6 +433,7 @@ modo | modos | mode | modes) exec /usr/bin/andromeda-modo "$@" ;;
 ia | ai) exec /usr/bin/andromeda-modo memoria "$@" ;;
 gpu | radeon) exec /usr/bin/andromeda-gpu "$@" ;;
 3d | creacion | creation) exec /usr/bin/andromeda-3d "$@" ;;
+creadores | creators) exec /usr/bin/andromeda-3d panel ;;
 equilibrio | balance) exec /usr/bin/andromeda-equilibrio "$@" ;;
 preparar | setup) exec /usr/bin/andromeda-preparar "$@" ;;
 estudio | studio) exec /usr/bin/andromeda-estudio "$@" ;;

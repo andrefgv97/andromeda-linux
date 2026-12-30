@@ -56,7 +56,7 @@ Conecta la alimentación, deja libre la ventilación y cierra juegos, DAW y otra
 
 ## 5. Crea en 3D
 
-En **Modos**, pulsa **6** y elige **Edición** o **Render**. Los botones de Godot y Blender buscan la aplicación instalada como programa nativo o Flatpak. Ambos perfiles pausan la indexación y los fondos en movimiento, solicitan rendimiento con alimentación externa y conservan la resolución, las copias de seguridad y las notificaciones. El panel muestra la RAM disponible y, si la Radeon 780M la informa, la memoria compartida GTT. Ambas cifras se superponen.
+En **Modos**, pulsa **6** y elige **Edición** o **Render**. Abre [Prisma y Engine](Creadores-3D.md) para vincular tus editores, instalar Prisma sobre Blender o usar Godot 4.8 con el complemento de Engine. También puedes abrir Godot y Blender del sistema. El proyecto de destino se comparte con [Estudio](Estudio-Creativo.md). En Edición, [F5 y F6](Partidas.md) permiten probar el juego con ajustes temporales. Ambos perfiles pausan la indexación y los fondos en movimiento, solicitan rendimiento con alimentación externa y conservan la resolución, las copias de seguridad y las notificaciones. El panel muestra la RAM disponible y, si la Radeon 780M la informa, la memoria compartida GTT. Ambas cifras se superponen.
 
 **Render** también aplaza las actualizaciones automáticas y pide evitar la suspensión. Si lo activas a mano, vuelve a Edición al terminar. Para recibir un aviso al final y regresar automáticamente al perfil anterior, inicia un trabajo desde Normal o Edición con un comando como este.
 
@@ -68,7 +68,7 @@ Se sigue una orden en primer plano a la vez. Si ya estabas en Equilibrio, se man
 
 ## 6. Combina IA, 3D y producción musical
 
-Abre **Modos**, pulsa **7** y marca **IA**, **3D** y **Música** antes de empezar la toma. Puedes sumar **Juegos** o desmarcar tareas. Debe quedar al menos una. Se conserva la selección para la próxima vez. Si llegas desde IA, el modelo queda cargado. Al abrir Godot o Blender desde la terminal con `andromeda 3d abrir godot` o `andromeda 3d abrir blender` sigues en Equilibrio.
+Abre **Modos**, pulsa **7** y marca **IA**, **3D** y **Música** antes de empezar la toma. Puedes sumar **Juegos** o desmarcar tareas. Debe quedar al menos una. Se conserva la selección para la próxima vez. Si llegas desde IA, el modelo queda cargado. Al abrir Prisma, Engine, Godot o Blender desde Andromeda sigues en Equilibrio.
 
 ```bash
 andromeda equilibrio activar ia 3d musica

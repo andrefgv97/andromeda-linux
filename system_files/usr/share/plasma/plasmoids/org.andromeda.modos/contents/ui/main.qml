@@ -246,14 +246,16 @@ PlasmoidItem {
         } else if (que === "tarea" && posicion === "equilibrio" && informe) {
             const nuevas = Lecturas.tareasConCambio(informe.tareas, cual);
             if (nuevas) consultar(nuevas);
-        } else if (que === "3d" && posicion === "creacion" && !abriendo && ["blender", "godot"].includes(cual)) {
+        } else if (que === "3d" && posicion === "creacion" && !abriendo && ["prisma", "engine", "blender", "godot"].includes(cual)) {
             abriendo = cual;
             ordenes.pedir(["/usr/bin/andromeda", "3d", "abrir", cual], (salida, codigo) => {
                 abriendo = "";
                 if (codigo && posicion === "creacion") {
-                    avisar(cual === "godot" ? "Godot" : "Blender", Estilo.t("No se pudo abrir la aplicación.", "Could not open the application."), [{ texto: Estilo.t("Entendido", "Got it"), clave: "olvidar" }]);
+                    avisar(cual.charAt(0).toUpperCase() + cual.slice(1), Estilo.t("No se pudo abrir la aplicación.", "Could not open the application."), [{ texto: Estilo.t("Entendido", "Got it"), clave: "olvidar" }]);
                 }
             });
+        } else if (que === "creadores") {
+            ordenes.pedir(["kstart", "--application", "andromeda-creadores"]);
         } else if (que === "steam") {
             ordenes.pedir([programa, "steam"]);
             expanded = false;

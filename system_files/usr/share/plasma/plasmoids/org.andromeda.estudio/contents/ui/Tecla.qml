@@ -41,17 +41,17 @@ Item {
     }
 
     Row {
-        x: 14
+        x: 10
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: area.pressed ? 0 : -1.5
-        spacing: 10
+        spacing: 6
 
         Kirigami.Icon { width: 24; height: 24; anchors.verticalCenter: parent.verticalCenter; source: tecla.icono; fallback: "audio-x-generic" }
 
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            Text { text: tecla.nombre; color: "#FFFFFF"; font { family: Estilo.letra; pixelSize: 14; weight: Font.DemiBold } }
-            Text { text: tecla.detalle; color: "#E3DDF8"; font { family: Estilo.letra; pixelSize: 11 } }
+            Text { width: tecla.width - 49; elide: Text.ElideRight; text: tecla.nombre; color: "#FFFFFF"; font { family: Estilo.letra; pixelSize: 14; weight: Font.DemiBold } }
+            Text { width: tecla.width - 49; elide: Text.ElideRight; text: tecla.detalle; color: "#E3DDF8"; font { family: Estilo.letra; pixelSize: 11 } }
         }
     }
 

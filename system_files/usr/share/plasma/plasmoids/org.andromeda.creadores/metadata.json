@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [{"Name": "Andromeda Linux"}],
+        "Category": "Graphics",
+        "Description": "Install, link and connect your 3D editors and studio",
+        "Description[es]": "Instala, vincula y conecta los editores 3D y tu estudio",
+        "Icon": "andromeda-creadores",
+        "Id": "org.andromeda.creadores",
+        "License": "GPL-2.0-or-later",
+        "Name": "Prisma and Engine",
+        "Name[es]": "Prisma y Engine",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "NoDisplay": true,
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

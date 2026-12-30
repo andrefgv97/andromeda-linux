@@ -9,7 +9,7 @@ cierra de golpe:
   ambiente     vuelve si estaba encendido
   actualizar   las automáticas dejan de esperar
   modelos      al pasar de IA a Equilibrio siguen cargados para trabajar con ellos
-  pesos        Equilibrio devuelve las prioridades de cada aplicación
+  pesos        Equilibrio y Edición devuelven prioridades y pruebas con GameMode
 
 IA y Creación 3D piden rendimiento solo con corriente. En IA hay un fusible que suelta el modelo si falta memoria.
 En Creación 3D y Equilibrio solo se avisa para que la persona pueda guardar su trabajo.
@@ -67,6 +67,9 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
         if cual == "equilibrio":
             from . import equilibrio
             self.control = equilibrio.Control()
+        elif cual == "creacion":
+            from . import partidas
+            self.control = partidas.Control()
 
     # ── La energía ───────────────────────────────────────────────────────────
     def con_bateria(self):
@@ -118,7 +121,10 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
 
     def equilibrar(self):
         try:
-            self.control.paso()
+            if self.cual == "creacion":
+                self.control.paso(self.bateria, self.ficha is not None and not self.puesto.get("energia"))
+            else:
+                self.control.paso()
         except Exception:
             # Si falla el controlador hay que devolver los pesos y el perfil, aunque GLib descarte el temporizador.
             self.bucle.quit()
@@ -174,8 +180,8 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
         try:
             if self.cual in modo.CREACION:
                 threading.Thread(target=vigilar_memoria, args=(fin,), daemon=True).start()
-            elif self.control is not None:
-                GLib.timeout_add_seconds(3, self.equilibrar)
+            if self.control is not None:
+                GLib.timeout_add_seconds(2 if self.cual == "creacion" else 3, self.equilibrar)
             self.bucle.run()
         finally:
             fin.set()
@@ -209,6 +215,9 @@ def soltar():
         anterior = (marca / "modo").read_text().strip()
     except OSError:
         return
+    if anterior == "creacion":
+        from . import partidas
+        partidas.restaurar()
     if anterior == "equilibrio":
         from . import equilibrio, pesos
         pesos.restaurar()                                # también después de un cierre forzoso

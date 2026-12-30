@@ -143,22 +143,27 @@ Rectangle {
         visible: !panel.mezcla
         readonly property var gtt: Lecturas.medida(panel.datos.gtt_usada, panel.datos.gtt_total)
         id: taller
+        readonly property var juegos: panel.datos.partidas || ({})
         Leyenda {
-            y: 81; height: 46
-            maximumLineCount: 3
-            text: panel.perfil === "render"
-                ? Estilo.t("Pausa las actualizaciones y solicita que el equipo siga despierto.", "Pauses updates and asks the system to stay awake.")
-                : Estilo.t("Pausa efectos e indexación. Con corriente, prioriza el rendimiento.", "Pauses effects and indexing. Favors performance on AC power.")
+            y: 79; height: 37
+            maximumLineCount: 2
+            color: panel.datos.alerta ? "#FFD299" : "#D5DFEF"
+            text: panel.esperando ? Estilo.t("Cambiando…", "Switching…")
+                : panel.sinDatos ? Estilo.t("Sin datos. Vuelve a medir.", "No data. Measure again.")
+                : panel.datos.alerta ? panel.precaucion
+                : panel.perfil === "render" ? Estilo.t("Pausa las actualizaciones y evita la suspensión.", "Pauses updates and requests that the system stay awake.")
+                : taller.juegos.gamemode > 0 ? Estilo.t("Prueba de juego · GameMode", "Playtest · GameMode")
+                : taller.juegos.ajustadas > 0 ? Estilo.t("Prueba de juego · CPU ajustada", "Playtest · CPU adjusted")
+                : Estilo.t("Edición a resolución nativa. Se conservan avisos y respaldos.", "Native resolution. Notifications and backups stay on.")
         }
         Leyenda {
-            y: 132
+            y: 116
             text: taller.gtt ? Estilo.t("GTT usada", "GTT used") + "   " + taller.gtt.cantidad.toFixed(1) + " / " + taller.gtt.total.toFixed(1) + " GiB"
                              : Estilo.t("GTT sin lectura", "GTT unavailable")
             font.weight: Font.Bold
         }
         Rectangle {
-            x: 15; y: 153
-            width: 232; height: 5; radius: 2
+            x: 15; y: 137; width: 232; height: 5; radius: 2
             color: "#464D65"
             Rectangle {
                 height: parent.height
@@ -167,36 +172,30 @@ Rectangle {
                 color: panel.datos.alerta ? "#FFD299" : panel.luz
             }
         }
-        Leyenda {
-            y: 161; height: 24
-            color: panel.datos.alerta || panel.sinDatos ? "#FFD299" : "#D5DFEF"
-            text: panel.esperando ? Estilo.t("Cambiando…", "Switching…")
-                  : panel.sinDatos ? Estilo.t("Sin datos. Vuelve a medir.", "No data. Measure again.")
-                  : panel.datos.alerta ? panel.precaucion : Estilo.t("Se mantienen avisos y respaldos.", "Notifications and backups stay on.")
-        }
-        Row {
-            x: 15; y: 188
-            spacing: 6
+        Grid {
+            x: 15; y: 151
+            columns: 2; spacing: 6
             Repeater {
-                model: ["godot", "blender"]
+                model: ["prisma", "engine", "godot", "blender"]
                 Boton {
                     required property string modelData
-                    readonly property string nombre: modelData === "godot" ? "Godot" : "Blender"
+                    height: 30
+                    readonly property string nombre: modelData === "engine" && panel.datos.tipo_engine === "godot" ? "Godot 4.8"
+                        : modelData.charAt(0).toUpperCase() + modelData.slice(1)
                     readonly property bool instalado: panel.datos[modelData] === true
+                    readonly property bool propio: modelData === "prisma" || modelData === "engine"
                     text: panel.abriendo === modelData ? Estilo.t("Abriendo…", "Opening…")
-                        : instalado ? Estilo.t("Abrir ", "Open ") + nombre : nombre + "  —"
-                    ayuda: instalado ? "" : Estilo.t("Aplicación no detectada", "Application not detected")
-                    enabled: instalado && !panel.esperando && !panel.abriendo
-                    onClicked: panel.pulsado("3d:" + modelData)
+                        : instalado ? Estilo.t("Abrir ", "Open ") + nombre : nombre + (propio ? "  +" : "  —")
+                    ayuda: instalado ? "" : propio ? Estilo.t("Instalar o vincular", "Install or link") : Estilo.t("Aplicación no detectada", "Application not detected")
+                    enabled: (instalado || propio) && !panel.esperando && !panel.abriendo
+                    onClicked: panel.pulsado(instalado ? "3d:" + modelData : "creadores")
                 }
             }
         }
-        Leyenda {
-            y: 224; height: 30
-            width: panel.hayRadeon ? 150 : 232
-            font.pixelSize: 11
-            text: panel.informe && (!panel.datos.godot || !panel.datos.blender)
-                ? Estilo.t("— Sin detectar", "— Not detected") : Estilo.t("Resolución sin cambios", "Resolution unchanged")
+        Boton {
+            x: 15; y: 226; width: panel.hayRadeon ? 148 : 232; height: 26
+            text: Estilo.t("Conectar proyecto", "Connect project")
+            onClicked: panel.pulsado("creadores")
         }
         Boton {
             x: 169; y: 226

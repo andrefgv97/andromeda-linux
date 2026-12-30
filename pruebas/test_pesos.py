@@ -59,6 +59,49 @@ class Aplicaciones(unittest.TestCase):
         self.assertEqual(pesos._objetivos({"musica": 125, "3d": 120}),
                          {"app-ardour-123.scope": 125, "app-godot-43.scope": 120})
 
+    def test_andromeda_agentes_y_portatiles(self):
+        self.proceso("andromeda-prisma", "app-prisma-3.scope")
+        self.proceso("andromeda-engine", "app-engine-3.scope")
+        self.proceso("andromeda-prisma-agent", "app-a-3.scope")
+        self.proceso("andromeda-engine-agent", "app-b-4.scope")
+        self.proceso("prisma-mio", "app-andromeda-prisma-7.scope")
+        self.proceso("mi-motor", "app-andromeda-engine-12.scope")
+        self.proceso("mi-motor", "app-andromeda-engine-otro.scope")
+        self.proceso("andromeda-engine", "app-mezclada-3.scope")
+        self.proceso("andromeda-engine-agent", "app-mezclada-3.scope", padre=self.pid)
+        self.proceso("andromeda-prisma", "app-mezclada-4.scope")
+        self.proceso("llama-server", "app-mezclada-4.scope", padre=self.pid)
+        self.assertEqual(pesos._objetivos({"ia": 88, "3d": 100}),
+                         {"app-prisma-3.scope": 100, "app-engine-3.scope": 100,
+                          "app-a-3.scope": 88, "app-b-4.scope": 88,
+                          "app-andromeda-prisma-7.scope": 100, "app-andromeda-engine-12.scope": 100})
+
+    def test_guardar_nombres_y_pid_del_juego_separados_del_editor(self):
+        for nombre in ("Godot_v4.8-stable_linux.x86_64", "andromeda-engine", "mi-motor"):
+            unidad = f"app-andromeda-engine-{self.pid}.scope"
+            editor = self.proceso(nombre, unidad)
+            (editor / "cmdline").write_bytes(b"editor\0--editor\0")
+            hijo = self.proceso(nombre, unidad, padre=editor.name)
+            (hijo / "cmdline").write_bytes(b"editor\0--path\0res://\0--editor-pid\0" + editor.name.encode() + b"\0")
+            (hijo / "stat").write_text(hijo.name + " (motor ) juego) S " + "0 " * 18 + "1999 0 0")
+            self.assertEqual(pesos.partidas()[unidad], {int(hijo.name): 1999})
+            self.assertEqual(pesos._objetivos({"3d": 125, "juegos": 160})[unidad], 160)
+            self.assertEqual(pesos._objetivos({"3d": 125})[unidad], 125)
+            with mock.patch.object(pesos.Pesos, "_aplicar") as aplicar:
+                pesos.Pesos().jugar({unidad: {int(hijo.name): 1999}})
+                aplicar.assert_called_once_with({unidad: 180})
+            (hijo / "cmdline").write_bytes(b"editor\0--editor\0")
+            self.assertNotIn(unidad, pesos.partidas())
+            self.assertNotIn(unidad, pesos._objetivos({"juegos": 160}))
+
+    def test_un_hijo_sin_relacion_no_es_un_juego(self):
+        unidad = "app-andromeda-engine-123.scope"
+        editor = self.proceso("andromeda-engine", unidad)
+        (editor / "cmdline").write_bytes(b"editor\0-e\0")
+        hijo = self.proceso("otro", unidad, padre=editor.name)
+        (hijo / "cmdline").write_bytes(b"otro\0--path\0.\0--editor-pid\0" + editor.name.encode() + b"\0")
+        self.assertFalse(pesos.partidas())
+
     def test_no_mover_shells_otras_apps_o_grupos_mixtos(self):
         for unidad, proceso in enumerate(("bash", "konsole", "ollama", "otro")):
             nombre = f"app-lanzador-{unidad}.scope"

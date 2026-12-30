@@ -1,4 +1,4 @@
-"""Pesos relativos de CPU en Equilibrio. Solo para scopes privados de aplicaciones del usuario.
+"""Pesos relativos de CPU en Equilibrio y al probar juegos. Solo para scopes privados de aplicaciones del usuario.
 
 systemd --user conserva un cambio en ejecución aunque muera quien lo pidió. Antes de pedirlo
 guardamos el peso original y la invocación de la unidad para que ExecStopPost pueda deshacerlo.
@@ -18,8 +18,11 @@ SIN_PESO = (1 << 64) - 1                      # CPUWeight sin configurar, distin
 PROC = Path("/proc")
 GRUPOS = Path("/sys/fs/cgroup")
 APPS = {
-    "ia": {"ollama", "llama-server", "llama-cli", "llama-run", "llamafile", "lmstudio", "lm-studio", "LM Studio"},
-    "3d": {"blender", "godot", "godot4", "Godot", "FreeCAD", "freecad", "openscad"},
+    "ia": {"ollama", "llama-server", "llama-cli", "llama-run", "llamafile", "lmstudio", "lm-studio", "LM Studio",
+           "andromeda-prisma-agent", "andromeda-engine-agent"},
+    "3d": {"blender", "godot", "godot4", "Godot", "FreeCAD", "freecad", "openscad",
+           "andromeda-prisma", "Andromeda-Prisma", "AndromedaPrisma", "Andromeda Prisma",
+           "andromeda-engine", "Andromeda-Engine", "AndromedaEngine", "Andromeda Engine"},
     "musica": {"ardour", "ardour7", "ardour8", "ardour9", "reaper", "carla", "carla-rack", "guitarix",
                "bitwig-studio", "BitwigStudio", "qtractor", "lmms", "audacity", "musescore", "MuseScore4"},
     "juegos": {"steam", "gamescope", "lutris", "heroic", "supertuxkart", "xonotic", "0ad", "warzone2100"},
@@ -39,46 +42,113 @@ def _base():
     return f"/user.slice/user-{uid}.slice/user@{uid}.service/app.slice"
 
 
-def _clase(grupo):
-    """Un ejecutable reconocido, sin terminales, otras apps raíz ni subgrupos compartidos."""
+def _aplicacion(grupo):
+    """Clasifica un grupo privado entero y encuentra las pruebas de juego dentro de él."""
     with os.scandir(grupo) as contenido:
         if any(ruta.is_dir() for ruta in contenido):
-            return None
+            return None, {}
     pids = set((grupo / "cgroup.procs").read_text().split())
-    clases = set()
+    clases, procesos = set(), {}
+    # Un portátil que la persona vinculó expresamente puede tener un nombre propio.
+    vinculo = re.fullmatch(r"app-andromeda-(engine|prisma)-[0-9]+\.scope", grupo.name)
+    raices = set()
     for pid in pids:
         ruta = PROC / pid
         estado = dict(linea.split(":", 1) for linea in (ruta / "status").read_text().splitlines() if ":" in linea)
         if estado["Uid"].split() != [str(os.getuid())] * 4:
-            return None
+            return None, {}
         if (ruta / "cgroup").read_text().strip() != f"0::{_base()}/{grupo.name}":
-            return None
-        nombre = (ruta / "exe").readlink().name
+            return None, {}
+        exe = (ruta / "exe").readlink()
+        nombre = exe.name
         if TERMINAL.search(nombre):
-            return None
+            return None, {}
+        padre = estado["PPid"].strip()
+        procesos[pid] = (exe, padre, estado.get("NSpid", pid).split()[-1])
+        if nombre in {"bwrap", "flatpak", "xdg-dbus-proxy"}:
+            continue
+        if padre not in pids:
+            raices.add(exe)
         if nombre in CLASE:
             clases.add(CLASE[nombre])
         elif re.fullmatch(r"ardour-[0-9]+(?:\.[0-9]+){1,2}", nombre):
-            clases.add("musica")                          # el ejecutable de Ardour incluye su versión
-        elif re.fullmatch(r"Godot_v\d+(?:\.\d+){1,2}-stable(?:_mono)?_linux\.(?:x86_64|arm64)", nombre):
+            clases.add("musica")
+        elif _motor(nombre):
             clases.add("3d")
-        elif estado["PPid"].strip() not in pids and nombre not in {"bwrap", "flatpak", "xdg-dbus-proxy"}:
-            return None
-    return clases.pop() if len(clases) == 1 else None
+        elif padre not in pids:
+            if not vinculo:
+                return None, {}
+            clases.add("3d")
+    if len(clases) != 1 or len(raices) > 1:
+        return None, {}                                  # incluye mezclas agente + editor
+    clase = clases.pop()
+    juegos = {}
+    if clase == "3d" and len(procesos) > 1:
+        for pid, (exe, padre, _) in procesos.items():
+            if padre not in procesos or procesos[padre][0] != exe:
+                continue
+            if _motor(exe.name) or (vinculo and vinculo[1] == "engine" and exe in raices):
+                if _es_partida(_orden(padre), _orden(pid), procesos[padre][2]):
+                    juegos[int(pid)] = inicio(int(pid))
+    return clase, juegos
+
+
+def _motor(nombre):
+    return nombre in {"andromeda-engine", "Andromeda-Engine", "AndromedaEngine", "Andromeda Engine", "godot", "godot4", "Godot"} or bool(
+        re.fullmatch(r"Godot_v\d+(?:\.\d+){1,2}-stable(?:_mono)?_linux\.(?:x86_64|arm64)", nombre)
+        or re.fullmatch(r"(?:godot|andromeda-engine)\.linuxbsd\.editor\.(?:x86_64|arm64)(?:\.mono)?", nombre))
+
+
+def _orden(pid):
+    # Solo las opciones del motor. Ningún argumento del proyecto sale de esta función.
+    with (PROC / pid / "cmdline").open("rb") as f:
+        args = f.read(16384).split(b"\0")[1:-1]
+    return args[:next((i for i, a in enumerate(args) if a in (b"--", b"++")), len(args))]
+
+
+def _es_partida(editor, hijo, padre):
+    """F5/F6 crea otro proceso del motor. No contar el gestor, otras ediciones, scripts o exportaciones."""
+    if any(a in hijo for a in (b"--editor", b"-e", b"--project-manager", b"-p", b"--import", b"--script", b"-s",
+                               b"--write-movie", b"--check-only")) or any(a.startswith(b"--export") for a in hijo):
+        return False
+    if b"--editor-pid" in hijo:
+        i = hijo.index(b"--editor-pid") + 1
+        return i < len(hijo) and hijo[i] == padre.encode() and (b"--path" in hijo or b"--scene" in hijo)
+    return (b"--editor" in editor or b"-e" in editor) and b"--remote-debug" in hijo and b"--path" in hijo
+
+
+def inicio(pid):
+    # Campo 22 de /proc/<pid>/stat. El nombre de proceso entre paréntesis puede contener ) y espacios.
+    return int((PROC / str(pid) / "stat").read_bytes().rsplit(b")", 1)[-1].split()[19])
+
+
+def _grupos(solo_motor=False):
+    for grupo in (GRUPOS / _base().lstrip("/")).glob("app-*.scope"):
+        if solo_motor and not re.search(r"engine|godot", grupo.name, re.I):
+            continue                                    # en Edición ni siquiera inspeccionar las otras aplicaciones
+        if _app(grupo.name):
+            try:
+                clase, pruebas = _aplicacion(grupo)
+            except (OSError, KeyError, IndexError, ValueError):
+                continue                              # se cerró o no podemos identificarla con certeza
+            if clase:
+                yield grupo.name, clase, pruebas
+
+
+def partidas():
+    return {grupo: pruebas for grupo, _, pruebas in _grupos(solo_motor=True) if pruebas}
 
 
 def _objetivos(pesos):
     activos = {k: v for k, v in pesos.items() if k in APPS and type(v) is int and 1 <= v <= 10000}
     objetivos = {}
     if activos:
-        for grupo in (GRUPOS / _base().lstrip("/")).glob("app-*.scope"):
-            if _app(grupo.name):
-                try:
-                    clase = _clase(grupo)
-                except (OSError, KeyError, ValueError):
-                    continue                              # se cerró o no podemos identificarla con certeza
-                if clase in activos:
-                    objetivos[grupo.name] = activos[clase]
+        for grupo, clase, pruebas in _grupos():
+            # En Equilibrio se respeta la selección. Sin Juegos, el editor sigue siendo 3D.
+            if pruebas and "juegos" in activos:
+                clase = "juegos"
+            if clase in activos:
+                objetivos[grupo] = activos[clase]
     return objetivos
 
 
@@ -143,13 +213,20 @@ class Pesos:
 
     def aplicar(self, pesos: dict[str, int]) -> int:
         """Cuántas aplicaciones tienen ahora un peso puesto y comprobado por este modo."""
+        return self._aplicar(_objetivos(pesos))
+
+    def jugar(self, grupos):
+        """Solo en Edición y solo los grupos que aún contienen las mismas partidas."""
+        actuales = partidas() if grupos else {}
+        return self._aplicar({u: 180 for u, p in grupos.items() if p and actuales.get(u) == p})
+
+    def _aplicar(self, objetivos):
         ajustados = 0
         try:
             import dbus
         except ImportError:
             return 0
         try:
-            objetivos = _objetivos(pesos)
             ruta = comun.carpeta_sesion() / "pesos.json"
             if not objetivos and not comun.leer_json(ruta):
                 return 0
