@@ -23,10 +23,10 @@ Item {
         },
         {
             tipo: "imagen",
-            imagen: "file:///usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images/vista.jpg",
-            titulo: Estilo.t("Modo Estudio", "Studio Mode"),
-            texto: Estilo.t("La luz morada de la barra: un clic y el equipo se dedica a grabar.",
-                            "The purple light on the top bar: one click and the computer is all about recording.")
+            imagen: "file:///usr/share/plasma/plasmoids/org.andromeda.modos/contents/images/vista.jpg",
+            titulo: Estilo.t("Modos", "Modes"),
+            texto: Estilo.t("La perilla de la barra, como en un coche: Eco, IA, Juegos o Estudio, para grabar.",
+                            "The knob on the top bar, like in a car: Eco, AI, Games or Studio, for recording.")
         },
         {
             tipo: "widgets",

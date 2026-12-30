@@ -1,8 +1,8 @@
 """El servicio del ambiente y la música (andromeda-ambiente.service, org.andromedalinux.Ambiente).
 
 Manda a las bocinas lo que toca ambiente.py y vigila cuándo conviene callarse: si otro programa suena, si alguien usa
-el micrófono, en el Modo Estudio y en el escenario, con la pantalla bloqueada o con poca batería. Al volver el
-silencio regresa solo, despacio. Sigue al tema puesto: al cambiar de tema se cruza de un lugar a otro.
+el micrófono, en los modos Estudio, IA y Juegos y en el escenario, con la pantalla bloqueada o con poca batería. Al
+volver el silencio regresa solo, despacio. Sigue al tema puesto: al cambiar de tema se cruza de un lugar a otro.
 
 Lo enciende andromeda-ambiente.path mientras algo esté encendido, o D-Bus cuando la barra lo llama. En silencio suelta
 la tarjeta de sonido (así puede dormirse) y, con los dos apagados, se va.
@@ -30,7 +30,7 @@ from .comun import t
 BLOQUE = ambiente.TASA // 10               # una décima de segundo
 SUELTA = 2.0                               # segundos en silencio antes de soltar la tarjeta
 DORMIDO = 45                               # con los dos apagados y sin que nadie llame, para terminar
-AVISAN = {"org.andromedalinux.Estudio": "estudio", "org.andromedalinux.Escenario": "escenario"}
+AVISAN = {"org.andromedalinux.Estudio": "estudio", "org.andromedalinux.Escenario": "escenario", "org.andromedalinux.Modo.IA": "ia", "org.andromedalinux.Modo.Juegos": "juegos"}
 
 
 # ── A las bocinas ────────────────────────────────────────────────────────────
@@ -111,7 +111,7 @@ class Servicio(dbus.service.Object):
         self.ajustes = ambiente.ajustes()
         self.tema = temas.puesto() or temas.DE_FABRICA
         self.decision = ambiente.Decision()
-        self.avisos = set()                                  # estudio, escenario, bloqueo, bateria
+        self.avisos = set()                                  # estudio, escenario, ia, juegos, bloqueo, bateria
         self.oido = None                                     # lo que dice PipeWire
         self.bocina = Bocina(ambiente.Mezcla())
         self.vivo = grafo_vivo.GrafoVivo(self.oir)
@@ -154,8 +154,8 @@ class Servicio(dbus.service.Object):
             self.bocina.hacer("calla", 0)
 
     def decidir(self):
-        # Primero lo que pidió la persona (estudio, escenario) y después lo que se oye.
-        aviso = next((x for x in ("escenario", "estudio", "bloqueo", "bateria") if x in self.avisos), None)
+        # Primero lo que pidió la persona (escenario, estudio, ia, juegos) y después lo que se oye.
+        aviso = next((x for x in ("escenario", "estudio", "ia", "juegos", "bloqueo", "bateria") if x in self.avisos), None)
         que = self.decision.poner((aviso, "", "") if aviso else self.oido, time.monotonic())
         if que:
             self.bocina.hacer("calla" if que[0] == "calla" else "vuelve", que[1])
@@ -196,7 +196,8 @@ class Servicio(dbus.service.Object):
         si = self.algo and ocupado.con_poca_bateria(15)
         if si != ("bateria" in self.avisos):
             self.avisa("bateria", si)
-        if not self.algo and time.monotonic() - self.llamada > DORMIDO:
+        # En los modos IA y Juegos tampoco se queda ocupando memoria: el modo lo vuelve a encender al salir.
+        if (not self.algo or self.avisos & {"ia", "juegos"}) and time.monotonic() - self.llamada > DORMIDO:
             self.bucle.quit()
         return True
 

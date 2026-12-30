@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Paso 76 — A cada ventana de Andromeda, su propio programa.
 #
-# Despegue, Ecos, Cabinas, Cuarentena, los dos modos, ¿Por qué no suena?, Actualizar, Agujero Negro
+# Despegue, Ecos, Cabinas, Cuarentena, los Modos, el Modo Estudio, el Modo Escenario, ¿Por qué no suena?, Actualizar, Agujero Negro
 # y Constelaciones son plasmoides que se abren en su propia ventana con plasmawindowed. Ese programa
 # es de instancia única y siempre se presenta con el mismo nombre: abrir Cabinas cerraba Ecos, y en el dock todas salían como
 # «Plasma en ventanas», con su ícono. Aquí cada una recibe una copia con su nombre
@@ -16,7 +16,7 @@ ROOT="${ROOT:-}"
 
 carpeta="${ROOT}/usr/libexec/andromeda-ventanas"
 install -d -m 0755 "${carpeta}"
-for ventana in despegue ecos cabinas cuarentena estudio suena escenario actualizar agujero constelaciones; do
+for ventana in despegue ecos cabinas cuarentena estudio modos suena escenario actualizar agujero constelaciones; do
     install -m 0755 "${ROOT}/usr/bin/plasmawindowed" "${carpeta}/andromeda-${ventana}"
 done
 

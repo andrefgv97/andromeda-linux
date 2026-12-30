@@ -48,14 +48,16 @@ PlasmoidItem {
         onTriggered: raiz.jugador.updatePosition()
     }
 
-    // 33⅓ vueltas por minuto, como un disco de verdad; en pausa se queda donde iba.
+    Reposo { id: reposo }
+
+    // 33⅓ vueltas por minuto, como un disco de verdad; en pausa, y en los modos Eco, IA y Juegos, se queda donde iba.
     NumberAnimation on giro {
         from: 0
         to: 360
         duration: 1800
         loops: Animation.Infinite
         running: raiz.hay
-        paused: running && !raiz.sonando
+        paused: running && (!raiz.sonando || reposo.puesto)
     }
 
     fullRepresentation: Item {

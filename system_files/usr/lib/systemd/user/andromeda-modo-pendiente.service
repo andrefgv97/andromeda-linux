@@ -1,0 +1,11 @@
+# Plasma guarda en el disco los hercios y el brillo que le puso un modo. Si el equipo se apagó de golpe, aquí
+# la pantalla vuelve a como estaba, al iniciar sesión. Sin nada pendiente, no corre.
+[Unit]
+Description=Modos: devolver la pantalla a como estaba
+Documentation=https://github.com/andrefgv97/andromeda-linux
+ConditionPathExists=%S/andromeda/modo-pantalla.json
+After=graphical-session.target plasma-kwin_wayland.service plasma-powerdevil.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/andromeda-modo soltar pantalla

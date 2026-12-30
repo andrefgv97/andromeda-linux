@@ -27,7 +27,7 @@
       <default>true</default>
     </entry>
     <entry name="PausarEnEstudio" type="Bool">
-      <label>Stay still while Studio Mode is on</label>
+      <label>Stay still in Eco, AI, Games and Studio modes</label>
       <default>true</default>
     </entry>
   </group>

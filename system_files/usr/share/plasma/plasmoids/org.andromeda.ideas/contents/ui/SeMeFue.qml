@@ -111,11 +111,14 @@ Rectangle {
         }
     }
 
-    // Apagada también se asoma de vez en cuando, por si la encendió el atajo o la terminal.
+    Reposo { id: reposo }
+
+    // Apagada también se asoma de vez en cuando, por si la encendió el atajo o la terminal. En los modos Eco, IA y
+    // Juegos, solo si ya estaba encendida.
     Timer {
         interval: cinta.encendido ? 1000 : 5000
         repeat: true
-        running: cinta.visible
+        running: cinta.visible && (cinta.encendido || !reposo.puesto)
         onTriggered: lecturas.connectSource(cinta.leer)
     }
 

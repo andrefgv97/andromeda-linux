@@ -1,9 +1,11 @@
 # Modo Estudio: mientras corre, el equipo se dedica a grabar (ver «andromeda estudio ayuda»).
-# Viene apagado; lo encienden «andromeda estudio on», la barra y el atajo Meta+Mayús+E.
+# Viene apagado; lo encienden la perilla de los modos, «andromeda estudio on» y el atajo Meta+Mayús+E.
 [Unit]
 Description=Modo Estudio
 Documentation=https://github.com/andrefgv97/andromeda-linux
-After=pipewire.service wireplumber.service
+# Un modo a la vez: al encenderlo, Eco, IA o Juegos se apagan y devuelven antes lo suyo.
+Conflicts=andromeda-modo.service
+After=andromeda-modo.service pipewire.service wireplumber.service
 Wants=pipewire.service
 
 [Service]
