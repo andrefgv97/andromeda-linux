@@ -23,7 +23,7 @@ except ImportError:
     dbus = None
 
 PLASMA = '''
-import os, sys, dbus, dbus.service
+import json, os, sys, dbus, dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 DBusGMainLoop(set_as_default=True)
@@ -49,14 +49,42 @@ class Energia(dbus.service.Object):
     def HoldProfile(self, perfil, motivo, app, quien=None):
         anotar("perfil", perfil)
         return pide("energia", quien)
+    @dbus.service.method(E, in_signature="u", out_signature="")
+    def ReleaseProfile(self, ficha): anotar("devuelve", "perfil")
+R = "org.freedesktop.DBus.Properties"
 class Corriente(dbus.service.Object):
-    @dbus.service.method("org.freedesktop.DBus.Properties", in_signature="ss", out_signature="v")
+    @dbus.service.method(R, in_signature="ss", out_signature="v")
     def Get(self, interfaz, cual):
         assert cual == "OnBattery"
         return dbus.Boolean(open(os.environ["FINGIDO"] + "/bateria").read().strip() == "si")
+    @dbus.service.signal(R, signature="sa{sv}as")
+    def PropertiesChanged(self, interfaz, cambios, otros): pass
+    @dbus.service.method("andromeda.Prueba", in_signature="b")
+    def Conectar(self, si):              # la prueba conecta o desconecta la laptop
+        open(os.environ["FINGIDO"] + "/bateria", "w").write("no" if si else "si")
+        self.PropertiesChanged(U, {"OnBattery": dbus.Boolean(not si)}, dbus.Array([], signature="s"))
+B = "org.kde.ScreenBrightness"
+def brillos(): return json.load(open(os.environ["FINGIDO"] + "/brillos"))
+class Brillo(dbus.service.Object):
+    """Las pantallas del archivo «brillos»: {"display0": {"Label", "Brightness", "MaxBrightness"}}."""
+    @dbus.service.method(R, in_signature="ss", out_signature="v", path_keyword="ruta")
+    def Get(self, interfaz, cual, ruta=None):
+        if cual == "DisplaysDBusNames": return dbus.Array(list(brillos()), signature="s")
+        valor = brillos()[ruta.rsplit("/", 1)[-1]][cual]
+        return dbus.String(valor) if isinstance(valor, str) else dbus.Int32(valor)
+    @dbus.service.method(B + ".Display", in_signature="iu", out_signature="", path_keyword="ruta")
+    def SetBrightness(self, valor, banderas, ruta=None):
+        todas = brillos()
+        todas[ruta.rsplit("/", 1)[-1]]["Brightness"] = int(valor)
+        json.dump(todas, open(os.environ["FINGIDO"] + "/brillos", "w"))
+        anotar("brillo", str(int(valor)))
+    SUPPORTS_MULTIPLE_OBJECT_PATHS = True
 U = "org.freedesktop.UPower"
 vivos = [Corriente(dbus.service.BusName(U, bus), "/org/freedesktop/UPower"), Avisos(dbus.service.BusName(N, bus), "/org/freedesktop/Notifications"), Pantalla(dbus.service.BusName(S, bus), "/org/freedesktop/ScreenSaver"),
          Suspension(dbus.service.BusName(P, bus), "/org/freedesktop/PowerManagement/Inhibit"), Energia(dbus.service.BusName(E, bus), "/org/freedesktop/UPower/PowerProfiles")]
+if os.path.exists(os.environ["FINGIDO"] + "/brillos"):
+    vivos.append(Brillo(dbus.service.BusName(B, bus), "/org/kde/ScreenBrightness"))
+    for nombre in brillos(): vivos[-1].add_to_connection(bus, "/org/kde/ScreenBrightness/" + nombre)
 anotar("listo", "plasma")
 GLib.MainLoop().run()
 '''

@@ -50,6 +50,6 @@ Kirigami.FormLayout {
     QQC2.CheckBox {
         id: estudio
         enabled: animacion.checked
-        text: root.es ? "Quedarse quieto con el Modo Estudio encendido" : "Stay still while Studio Mode is on"
+        text: root.es ? "Quedarse quieto en los modos Eco, IA, Juegos y Estudio" : "Stay still in Eco, AI, Games and Studio modes"
     }
 }

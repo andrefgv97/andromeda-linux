@@ -2,7 +2,7 @@
 """El ambiente y la música de tu tema: lluvia, una chimenea, un arroyo… y una pieza lenta que nunca se repite igual.
 
 Los dos se encienden, se apagan y se regulan por separado. Se callan solos cuando suena otra cosa, cuando usas el
-micrófono, en el Modo Estudio y en el escenario; al rato de volver el silencio, regresan. Todo lo hizo Andromeda: no
+micrófono, en los modos Estudio, IA y Juegos y en el escenario; al rato de volver el silencio, regresan. Todo lo hizo Andromeda: no
 hay grabaciones de nadie.
 
     andromeda ambiente                 cómo está
@@ -25,7 +25,7 @@ import sys
 
 sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
 sys.dont_write_bytecode = True
-from andromeda import ambiente, comun, suena, temas  # noqa: E402
+from andromeda import ambiente, comun, modo, suena, temas  # noqa: E402
 from andromeda.comun import Color, fila, t  # noqa: E402
 
 
@@ -46,16 +46,22 @@ def en_papel():
     for cual in ambiente.CUALES:
         tema = datos[cual]["de"] or puesto
         datos[cual].update(tema=tema, nombre=ambiente.nombre(cual, tema), lista=ambiente.lista(cual))
-    return {**datos, "tema": puesto, "callado": None, "error": ""}
+    por = en_pausa() if any(datos[cual]["encendido"] for cual in ambiente.CUALES) else None
+    return {**datos, "tema": puesto, "callado": {"por": por, "quien": "", "clave": "", "dice": ambiente.explica((por, "", ""))} if por else None, "error": ""}
+
+
+def en_pausa():
+    """El modo que lo tiene en pausa: su servicio está detenido para no ocupar memoria, y no hay que despertarlo."""
+    return next((m for m in ("ia", "juegos") if modo.actual() == m), None)
 
 
 def mirar():
-    # Apagado no hace falta despertar a nadie para decirlo.
-    return (llamar("Estado") if ambiente.ruta_marca().exists() else None) or en_papel()
+    # Apagado o en pausa no hace falta despertar a nadie para decirlo.
+    return (llamar("Estado") if ambiente.ruta_marca().exists() and not en_pausa() else None) or en_papel()
 
 
 def pedir(cambios):
-    estado = llamar("Cambiar", json.dumps(cambios))
+    estado = None if en_pausa() else llamar("Cambiar", json.dumps(cambios))
     if estado is None:
         ambiente.guardar(ambiente.cambiar(ambiente.ajustes(), cambios))
         estado = en_papel()

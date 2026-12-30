@@ -13,7 +13,8 @@
 #
 #   ANDROMEDA dato CLAVE VALOR      lo que encontró (probar.py decide si está bien)
 #   ANDROMEDA foto NOMBRE           pide un retrato de la pantalla
-#   ANDROMEDA luz                   pide un clic en la luz del Modo Estudio, en la barra
+#   ANDROMEDA perilla               pide un clic en la perilla de los Modos, en la barra
+#   ANDROMEDA modo NOMBRE           pide un clic en el nombre de un modo, en su tablero, que tiene que estar abierto
 #   ANDROMEDA tecla NOMBRE          pide un clic en una tecla del rack, que tiene que estar abierto
 #   ANDROMEDA caracol               pide un clic en el caracol del ambiente, en la barra
 #   ANDROMEDA clic X Y              pide un clic ahí
@@ -226,14 +227,58 @@ dato revision "$(como andromeda-estudio revisar --json 2>&1)"
 dato antes "$(puesto)"
 foto 1-escritorio
 
-# ── Un clic en la luz de la barra ────────────────────────────────────────────
-di luz
+# ── Cuánta memoria gasta sin hacer nada ──────────────────────────────────────
+# Lo ocupado, cuando el inicio de sesión ya se acomodó: tres lecturas seguidas parecidas y el procesador
+# tranquilo. Y quién gasta más, para saber a quién preguntarle si un día sube.
+ocupada() { awk '/^MemTotal/ { t = $2 } /^MemAvailable/ { print int((t - $2) / 1024) }' /proc/meminfo; }
+quien_gasta() {
+    local p
+    for p in /proc/[0-9]*; do
+        printf '%s %s\n' "$(awk '/^Pss:/ { print $2 }' "${p}/smaps_rollup" 2>/dev/null)" "$(tr ' ' _ 2>/dev/null <"${p}/comm")"
+    done | awk 'NF == 2 { s[$2] += $1 } END { for (c in s) printf "%d %s\n", s[c] / 1024, c }' | sort -rn | head -n 12 | paste -sd, | sed 's/,/, /g'
+}
+parecidas=0
+anterior=0
+for _ in $(seq 18); do
+    sleep 10
+    ahora="$(ocupada)"
+    if ((ahora - anterior < 8 && anterior - ahora < 8)) && awk '{ exit !($1 < 0.7) }' /proc/loadavg; then
+        ((++parecidas >= 3)) && break
+    else
+        parecidas=0
+    fi
+    anterior="${ahora}"
+done
+dato reposo "${ahora} MB, a los $(cut -d. -f1 /proc/uptime) s de encendido: $(quien_gasta)"
+# Steam no se abre solo, tampoco en una cuenta que venía de antes.
+dato steam "corre=$(pgrep -u "${quien}" -c -f 'ubuntu12_32/steam|bazzite-steam') $(grep -m 2 -E '^(Hidden|X-Andromeda-Callado)=' "/var/home/${quien}/.config/autostart/steam.desktop" | paste -sd' ')"
+# Lo que solo le sirve a algunos equipos no está corriendo, y despierta cuando alguien lo usa.
+corren() { systemctl is-active input-remapper.service cardwired.service ds-inhibit.service | paste -sd,; }
+dato a_pedido_antes "$(corren)"
+dato a_pedido_steam "$(como cardwire list --json 2>&1 | tail -c 90) · $(corren)"                 # lo que pregunta Steam al abrirse
+dato a_pedido_teclas "$(como timeout 20 input-remapper-control --command hello 2>&1 | grep -c 'Daemon answered') $(corren) $(test -d /run/input-remapper && echo carpeta)"
+dato a_pedido_graficas "$(como systemd-run --user --quiet --collect --wait --pipe /usr/libexec/andromeda-despierta cardwired.service cardwire list --json 2>/dev/null | jq length 2>/dev/null) $(corren)"
+systemctl stop input-remapper.service cardwired.service
+python3 -B "${casa}/mando.py" 12 >/run/mando 2>&1 &
+sleep 8
+dato mando_con "$(corren) · $(paste -sd' ' /run/mando)"
+wait $!
+sleep 3
+dato mando_luego "$(corren)"
+
+# ── La perilla de la barra: abre el tablero, y ahí se gira a Estudio ─────────
+di perilla
+sleep 9
+di modo estudio
 if espera 40 encendido; then dato clic si; else dato clic no; fi
 sleep 5
 dato encendido "$(modo)"
 dato con_modo "$(puesto)"
 foto 2-encendido
 encendido || como andromeda-estudio on >/dev/null 2>&1
+# Su rack, en su ventana: se queda abierto para lo que sigue.
+en_sesion /usr/libexec/andromeda-ventana estudio
+sleep 12
 
 # La prueba de sonido, con los permisos de una cuenta normal (cyclictest incluido).
 como andromeda-estudio probar --json --segundos 6 >/run/prueba-de-sonido.json 2>&1 &
@@ -264,8 +309,50 @@ tuned-adm profile balanced-bazzite >/dev/null 2>&1
 dato perfil_quejas "$(grep -hE ' (ERROR|WARNING) ' /var/log/tuned/tuned.log 2>/dev/null | cut -d' ' -f3- | sort | uniq -c | sort -rn | head -n 4 | tr '\n' ' ')"
 dato perfil_versiones "$(versiones)"
 
+# ── Los Modos ────────────────────────────────────────────────────────────────
+# Cada uno dice qué puso, y aparte se le pregunta al sistema. Al final todo tiene que estar como antes.
+servicios=(app-org.kde.kdeconnect.daemon@autostart.service kunifiedpush-distributor.service kde-baloo.service andromeda-ambiente.path)
+en_modo() { # en_modo CLAVE
+    local activos vivos libre programa
+    activos="$(como systemctl --user is-active "${servicios[@]}" 2>/dev/null | paste -sd,)"
+    vivos="$(for programa in kdeconnectd kunifiedpush-distributor baloo_file; do pgrep -u "${quien}" -c -f "(^|/)${programa}( |$)"; done | paste -sd,)"
+    libre="$(awk '/^MemAvailable/ { print int($2 / 1024) }' /proc/meminfo)"
+    dato "modo_$1" "$(puesto) modo=$(como andromeda-modo estado --json 2>/dev/null | jq -r .modo) servicios=${activos} vivos=${vivos} libre=${libre}"
+}
+gira() { # gira MODO [SEGUNDOS]
+    local desde
+    desde="$(date +%s%3N)"
+    dato "gira_$1" "$(como andromeda-modo "$1" --json 2>&1 | jq -c '{modo, error, texto, detalle, luces: ([.luces[] | select(.como != "no") | {(.clave): .como}] | add)}' 2>/dev/null) ms=$(($(date +%s%3N) - desde))"
+    sleep "${2:-4}"
+}
+dato modos_servicios "$(como systemctl --user show -P LoadState "${servicios[@]}" 2>&1 | paste -sd' ')"
+en_modo antes
+gira eco
+en_modo eco
+gira ia 15                               # con tiempo para que algo quisiera revivir lo que se pausó
+en_modo ia
+# El fusible: el escritorio y el sonido, al final de la lista de lo que el núcleo cerraría si se acaba la memoria.
+dato puntajes "$(for programa in kwin_wayland plasmashell pipewire pipewire-pulse wireplumber andromeda-modo; do
+    echo "${programa}=$(cat "/proc/$(pgrep -u "${quien}" -o -f "(^|/)${programa}( |$)")/oom_score_adj" 2>/dev/null)"
+done | paste -sd' ')"
+# Y la memoria de la gráfica: aquí no hay una integrada de AMD, así que ni la ofrece ni la toca.
+dato grafica "$(como andromeda-modo memoria grafica 21 --json 2>&1 | jq -c '{aplica, error}' 2>/dev/null) $(grep -c ttm.pages_limit /proc/cmdline)"
+dato ia_cuentas "$(como andromeda-modo memoria estado --json --apps 2>&1 | jq -c '{memoria, reserva, tope, equivale, grafica, apps: [.apps[]?.nombre]}' 2>/dev/null)"
+en_sesion /usr/libexec/andromeda-ventana modos
+sleep 14
+foto 2b-modo-ia
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-modos'
+como systemctl --user kill --signal=KILL andromeda-modo.service
+sleep 6
+en_modo golpe
+gira juegos 9                            # Plasma espera cinco segundos antes de hacerle caso a quien pide no dormir
+en_modo juegos
+gira normal
+en_modo normal
+dato modos_quejas "$(como journalctl --user -b -q --no-pager -o cat -u andromeda-modo.service 2>/dev/null | grep -iE 'traceback|error|fail' | grep -v "result 'signal'" | sort | uniq -c | sort -rn | head -n 4 | tr '\n' ' ')"
+
 # ── Los programas del estudio ────────────────────────────────────────────────
-# Con un clic en las teclas del rack, que sigue abierto desde el primer clic.
+# Con un clic en las teclas del rack, que sigue abierto.
 como andromeda-estudio on >/dev/null 2>&1
 sleep 2
 di tecla guitarix
@@ -284,13 +371,14 @@ for vuelta in 1 2 3; do dato "instrumento_${vuelta}" "$(suena instrumento --arre
 dato guitarix_cables "$(como pw-link -l 2>/dev/null | grep -A3 '^gx_head_\(amp:in_0\|fx:out_\)' | grep -o 'alsa_[a-z]*' | sort | uniq -c | tr -s ' \n' ' ')"
 pkill -u "${quien}" -x guitarix
 sleep 2
-di luz                                   # al abrir Guitarix el rack se guardó
+en_sesion /usr/libexec/andromeda-ventana estudio      # al frente otra vez
 sleep 6
 di tecla ardour
 sleep 40
 dato ardour "$(pgrep -u "${quien}" -f ardour | wc -l)"
 foto 5-ardour
 pkill -u "${quien}" -f ardour
+pkill -u "${quien}" -f '^/usr/libexec/andromeda-ventanas/andromeda-estudio'
 sleep 3
 
 # ── ¿Por qué no suena?, con un programa tocando ──────────────────────────────
@@ -355,7 +443,9 @@ dato escenario_salir "$(escenario estado | jq -c .activo)"
 sleep 3
 dato escenario_luego "$(fuera)"
 # Lo mismo, con los visuales en la pantalla; y se cierra de golpe.
-pantalla="$(como kscreen-doctor --json 2>/dev/null | jq -r '[.outputs[] | select(.enabled)][0].name')"
+# (Desde la sesión: la pantalla de KWin puede llamarse wayland-1, y «como» siempre busca wayland-0.)
+pantalla="$(en_sesion --pipe --wait kscreen-doctor --json 2>/dev/null | jq -r '[.outputs[] | select(.enabled)][0].name')"
+dato escenario_pantalla "${pantalla}"
 como andromeda-escenario ajustes "{\"pantallas\":{\"${pantalla}\":\"telon\"}}" >/dev/null
 en_sesion /usr/libexec/andromeda-ventana escenario escena
 espera 40 en_escena true
@@ -1397,8 +1487,9 @@ echo 'kargs = ["andromeda.prueba=1"]' >/run/falta.toml
 arreglo="$(ANDROMEDA_KARGS=/run/falta.toml timeout 300 andromeda-estudio arreglar --json 2>&1)"
 dato arreglar "${arreglo} · $(rpm-ostree kargs 2>/dev/null | tr ' ' '\n' | grep -c '^andromeda.prueba=1$') · $(ANDROMEDA_KARGS=/run/falta.toml andromeda-estudio revisar --json 2>/dev/null | jq -r '.puntos[0] | .texto + " [" + .arreglo + "]"')"
 
+# («is not an Item» lo dice Plasma de los botones de la barra que abren nuestro globo, a propósito: ver Globo.qml.)
 journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.(estudio|suena|escenario|tono|actualizar|agujero|ecos|cabinas)|andromeda-(estudio|suena|escenario|afinado|actualizar|agujero|ecos|cabina|cubo|cara|consola)|caras/|(estudio|escenario)\.json|(suena|pulso|prestado).*\.py' |
-    grep -vE '^(Starting|Started|Stopping|Stopped|Deactivated) |SIGKILL|status=9/KILL|Failed with result .signal' | sort | uniq -c | head -n 20 | while read -r renglon; do dato registro "${renglon}"; done
+    grep -vE '^(Starting|Started|Stopping|Stopped|Deactivated) |SIGKILL|status=9/KILL|Failed with result .signal|fullRepresentation of .* is not an Item' | sort | uniq -c | head -n 20 | while read -r renglon; do dato registro "${renglon}"; done
 dato avc "$(journalctl -b -q --no-pager -o cat --grep='avc:.*denied' 2>/dev/null | grep -E 'comm="(andromeda|bootc|ostree|skopeo|pipewire|wireplumber|pw-|guitarix|ardour|cyclictest)|cpu_dma_latency' | head -n 3 | tr '\n' ' ')"
 # Todo lo que SELinux detuvo en este arranque, junto por programa, para revisarlo a mano.
 journalctl -b -q --no-pager -o cat --grep='avc: +denied' 2>/dev/null |

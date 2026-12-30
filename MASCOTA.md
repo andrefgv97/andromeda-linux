@@ -12,6 +12,7 @@ Estos archivos son Sudo y llevan esa licencia:
 |---|---|
 | `system_files/usr/share/plasma/plasmoids/org.andromeda.despegue/contents/images/sudo-*.png` | Sudo en sus poses de Despegue |
 | `system_files/usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images/calcomania.png` | La calcomanía de Sudo en el Modo Estudio |
+| `system_files/usr/share/plasma/plasmoids/org.andromeda.modos/contents/images/sudo.png` y `sudo-parpadea.png` | El muñeco de cabeza de resorte del tablero de los Modos |
 | `system_files/usr/share/wallpapers/AndromedaMirador/` | El fondo de pantalla «Sudo en el mirador» |
 | `system_files/usr/share/plasma/wallpapers/org.andromeda.vivos/contents/images/*/sudo.webp` | Sudo en los fondos animados: la lluvia de código, la alberca, el tocadiscos y la ventana. En la partitura (`partitura/mesa-*.webp`), la grabadora (`cinta/tablero.webp`, `cinta/focos.webp`) y el reloj (`mecanismo/arriba.webp`) sale su figura |
 | `assets/terminal/generar.py` y `system_files/usr/share/andromeda/saludo/*.ansi` | Sudo en pixeles, para la terminal |

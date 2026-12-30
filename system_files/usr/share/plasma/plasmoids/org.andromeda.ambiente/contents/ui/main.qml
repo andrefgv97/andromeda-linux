@@ -337,7 +337,9 @@ PlasmoidItem {
     }
 
     // ── La vitrina ───────────────────────────────────────────────────────────
-    fullRepresentation: Item {
+    fullRepresentation: enBarra ? globo.nada : lamina
+    Globo { id: globo; widget: raiz; hoja: raiz.lamina }
+    readonly property Component lamina: Item {
         id: vitrina
         readonly property bool calma: Kirigami.Units.longDuration < 1 || GraphicsInfo.api === GraphicsInfo.Software || raiz.sinAceleracion
         readonly property bool aLaVista: raiz.enBarra ? raiz.expanded : visible

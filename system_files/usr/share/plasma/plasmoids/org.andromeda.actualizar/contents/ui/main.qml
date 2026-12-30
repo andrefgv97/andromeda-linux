@@ -354,7 +354,9 @@ PlasmoidItem {
         Accessible.onPressAction: tocar()
     }
 
-    fullRepresentation: Item {
+    fullRepresentation: enBarra ? globo.nada : lamina
+    Globo { id: globo; widget: raiz; hoja: raiz.lamina }
+    readonly property Component lamina: Item {
         id: hoja
         // Con el tamaño natural como mínimo: si la primera vez tarda en dibujarse, KWin deja la
         // ventanita de la barra en el mínimo que declare y ya no crece.

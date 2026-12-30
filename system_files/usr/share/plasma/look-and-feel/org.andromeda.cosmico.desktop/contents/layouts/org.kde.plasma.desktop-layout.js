@@ -22,9 +22,9 @@ barra.addWidget("org.kde.plasma.panelspacer");
 barra.addWidget("org.kde.plasma.systemtray");
 // El ambiente y la música del tema: un caracol y una cajita de música. Vienen apagados.
 barra.addWidget("org.andromeda.ambiente");
-// La luz del Modo Estudio: un clic y el equipo se dedica a grabar. Va después de la bandeja
-// porque al encender aparecen íconos en ella y crece hacia la izquierda: así no se mueve.
-barra.addWidget("org.andromeda.estudio");
+// La perilla de los Modos: Normal, Eco, IA, Juegos y Estudio. Va después de la bandeja porque al
+// girarla aparecen íconos en ella y crece hacia la izquierda: así no se mueve.
+barra.addWidget("org.andromeda.modos");
 // «Actualizar ahora»: gira mientras baja una versión y brilla cuando hay una lista.
 barra.addWidget("org.andromeda.actualizar");
 

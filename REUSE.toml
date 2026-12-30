@@ -15,6 +15,8 @@ path = [
     "system_files/usr/share/plasma/plasmoids/org.andromeda.estudio/contents/images/calcomania.png",
     "system_files/usr/share/plasma/plasmoids/org.andromeda.suena/contents/images/sudo.png",
     "system_files/usr/share/plasma/plasmoids/org.andromeda.constelaciones/contents/images/sudo.png",
+    "system_files/usr/share/plasma/plasmoids/org.andromeda.modos/contents/images/sudo.png",
+    "system_files/usr/share/plasma/plasmoids/org.andromeda.modos/contents/images/sudo-parpadea.png",
     "system_files/usr/share/andromeda/caras/consola/imagenes/calcomania.webp",
     "system_files/usr/share/andromeda/caras/juegos/imagenes/trineo.webp",
     "system_files/usr/share/andromeda/caras/fantasma/imagenes/sudo*.webp",
@@ -67,6 +69,12 @@ path = [
 ]
 SPDX-FileCopyrightText = "2026 Andromeda Phantom"
 SPDX-License-Identifier = "CC-BY-NC-ND-4.0"
+
+# La letra cursiva de la placa del tablero de los Modos (assets/modos/generar.py la dibuja; no va en la imagen).
+[[annotations]]
+path = "assets/modos/Yellowtail-Regular.ttf"
+SPDX-FileCopyrightText = "2011 Brian J. Bonislawsky DBA Astigmatic (AOETI)"
+SPDX-License-Identifier = "Apache-2.0"
 
 # Los controladores para Mac con chip T2 y sus ajustes de sonido, de KaiT2en, tal cual
 # (build_files/mac/traer.sh). Los archivos que dicen su licencia en el encabezado mandan; los que

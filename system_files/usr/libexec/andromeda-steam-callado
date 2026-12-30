@@ -1,0 +1,16 @@
+#!/usr/bin/bash
+# Steam ya no se abre solo al iniciar sesión: gastaba unos 420 MB esperando a que jugaras.
+#
+# En las cuentas nuevas ya viene así. En las que existían desde antes, la primera vez que fuera a abrirse se
+# apaga aquí: sigue en la lista de «Inicio automático» de las Preferencias, donde se enciende con un clic. De
+# ahí en adelante manda lo que digas tú. Lo llama systemd antes de abrirlo; si termina con 1, no se abre.
+set -uo pipefail
+
+archivo="${XDG_CONFIG_HOME:-${HOME}/.config}/autostart/steam.desktop"
+
+# Solo el que puso Bazzite al crear la cuenta. El que hace Steam cuando se lo pides en sus ajustes es otro.
+grep -qx 'Exec=/usr/bin/bazzite-steam -silent %U' "${archivo}" 2>/dev/null || exit 0
+grep -q '^X-Andromeda-Callado=' "${archivo}" && exit 0
+
+sed -i '0,/^\[Desktop Entry\]$/s//[Desktop Entry]\nHidden=true\nX-Andromeda-Callado=true/' "${archivo}" || exit 0
+exit 1

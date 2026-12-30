@@ -10,7 +10,7 @@
 
 Andromeda Linux es una distribución atómica para músicos, lista también para jugar, construida sobre Bazzite con bootc. Este repositorio compila las imágenes y las publica en GitHub Container Registry (GHCR).
 
-**Estado: en pruebas.** Ya trae el [estudio de audio](#modo-estudio), [ocho temas completos](#más-temas) con [tres fondos animados](#fondos-vivos) y [su propio ambiente y su música](#ambiente-y-música) cada uno, [el Cubo](#el-cubo) y las herramientas para [protegerte](#privacidad-y-seguridad). Cada cambio se compila, se instala y se enciende en una máquina virtual antes de llegar a los equipos. Falta medirlo con interfaces de audio y en equipos de verdad.
+**Estado: en pruebas.** Ya trae el [estudio de audio](#modo-estudio), [modos como los de un coche](#modos), [ocho temas completos](#más-temas) con [tres fondos animados](#fondos-vivos) y [su propio ambiente y su música](#ambiente-y-música) cada uno, [el Cubo](#el-cubo) y las herramientas para [protegerte](#privacidad-y-seguridad). Cada cambio se compila, se instala y se enciende en una máquina virtual antes de llegar a los equipos. Falta medirlo con interfaces de audio y en equipos de verdad.
 
 ## Así se ve
 
@@ -213,7 +213,7 @@ En las variantes x86 la descarga automática se pospone si la laptop va con meno
 
 ### Actualizar ahora — sin esperar a la automática
 
-El botoncito de esmalte de la barra, junto a la luz del Modo Estudio, abre el correo neumático: pregunta si hay una versión nueva y dice **qué trae y cuánto baja** antes de bajarla. Con el botón grande la cápsula sale por el tubo de vidrio; el manómetro marca los megas por segundo y el botón se va encendiendo con el avance. Cuando cae en la ventanilla de tu equipo, eliges: **Reiniciar ahora** o seguir en lo tuyo, y entra en el siguiente reinicio.
+El botoncito de esmalte de la barra, junto a la perilla de los Modos, abre el correo neumático: pregunta si hay una versión nueva y dice **qué trae y cuánto baja** antes de bajarla. Con el botón grande la cápsula sale por el tubo de vidrio; el manómetro marca los megas por segundo y el botón se va encendiendo con el avance. Cuando cae en la ventanilla de tu equipo, eliges: **Reiniciar ahora** o seguir en lo tuyo, y entra en el siguiente reinicio.
 
 - **Cerrar la ventana no la detiene:** el botoncito gira mientras baja, brilla cuando hay una versión lista y, si no estabas mirando, te avisa al terminar. «Dejarla para después» sí la detiene, y lo que ya bajó no se vuelve a bajar.
 - **También pone al día las apps** de Flatpak, haya o no versión nueva.
@@ -434,7 +434,7 @@ andromeda tema animacion auto     # quieto sin tarjeta gráfica; «on» lo mueve
 - **El planetario** arranca con cada planeta donde está hoy en el cielo, y de ahí gira: un año de Mercurio dura 34 segundos.
 - **Siguen la hora:** de día entra luz de ventana y de noche se prenden la vela, la lámpara o las luces del pueblo. La sombra de las hojas camina por la tela con el sol.
 - **Sudo anda por ahí:** nada un rato en la alberca, es el DJ del tocadiscos, se asoma a la ventana del lino, está grabado en el puente del reloj y sostiene la partitura para que no se vuele.
-- **Descansan solos** cuando una ventana maximizada o un juego los tapa, con la batería baja y con el Modo Estudio encendido. Si la tarjeta gráfica no alcanza el ritmo, bajan la nitidez hasta que alcanza; con batería se mueven más despacio.
+- **Descansan solos** cuando una ventana maximizada o un juego los tapa, con la batería baja y en los modos Eco, IA, Juegos y Estudio. Si la tarjeta gráfica no alcanza el ritmo, bajan la nitidez hasta que alcanza; con batería se mueven más despacio.
 - **Sin tarjeta gráfica** (en máquinas virtuales, como Andromeda Capsule), los que son de pura luz se ven como una foto, porque dibujarlos con el procesador haría lento el escritorio. Con `andromeda tema animacion on` se mueven de todos modos.
 
 Son escenas de QML con shaders, en el complemento `org.andromeda.vivos`; todo sale de `assets/fondos/`, sin fotos ni modelos de nadie más. El tocadiscos, el escritorio, la grabadora, el reloj y el planetario se modelan con código en `assets/fondos/modelos/` y Blender los fotografía por piezas (`fotos.sh`); lo que gira se corta y se mueve en el shader, con la luz del lugar. Los movimientos de Sudo se escriben con los mismos huesos de su modelo 3D y se filman cuadro por cuadro.
@@ -465,7 +465,7 @@ andromeda ambiente de lino    # la lluvia, tengas el tema que tengas; «de tema�
 andromeda ambiente            # cómo está todo
 ```
 
-- **Se callan solos** en cuanto suena otra cosa (una canción, un video, una llamada), y regresan ocho segundos después de que vuelve el silencio. También cuando una app usa el micrófono, para que nunca se cuelen en una grabación, y en el Modo Estudio, en el Escenario, con la sesión bloqueada o sin sonido. Si quieres oír la lluvia mientras escuchas algo más, *Seguir aunque suene* perdona a esa app y regresan al momento.
+- **Se callan solos** en cuanto suena otra cosa (una canción, un video, una llamada), y regresan ocho segundos después de que vuelve el silencio. También cuando una app usa el micrófono, para que nunca se cuelen en una grabación, y en los modos Estudio, Juegos e IA, en el Escenario, con la sesión bloqueada o sin sonido. Si quieres oír la lluvia mientras escuchas algo más, *Seguir aunque suene* perdona a esa app y regresan al momento.
 - **Nunca se repite igual.** La música no es una grabación: son partituras de dos partes que se responden (el vals, de tres), y el sistema decide en cada vuelta qué voces entran, qué frase canta la melodía y cuánto respira antes de seguir. Y toca como una persona: el dedo que va a la nota de junto levanta la anterior, y el piano eléctrico cambia de pedal con cada acorde. El ambiente da la vuelta sin costura, a ratos brinca a otro lugar de sí mismo, y los truenos, los pájaros o los relevadores caen cuando quieren.
 - **Afinada con tus avisos:** cada pieza está en la tonalidad de los sonidos de su tema, así que un correo que llega cae en la armonía.
 - **Sigue la hora:** los pájaros cantan de día y los grillos, de noche.
@@ -473,9 +473,78 @@ andromeda ambiente            # cómo está todo
 
 Todo sale de cuentas en `assets/ambiente/`: la cuerda pulsada, el fieltro del piano, la gota, el canto de cada pájaro. No hay ni una muestra grabada ni prestada. `generar.py` las hace en unos minutos y `partituras.py` tiene las piezas, por si quieres tocarlas o cambiarlas. El caracol y la cajita se modelan con código y los fotografía Blender (`modelos/`).
 
+## Modos
+
+Como en un coche: le dices al equipo qué vas a hacer y se acomoda. La perilla vive en la barra; con un clic se abre su tablero, donde el parabrisas enseña por dónde vas y cada testigo encendido es algo que cambió (pásale el puntero y te dice qué).
+
+| Modo | Para | Qué hace |
+|---|---|---|
+| **Normal** | El equipo, como siempre | Nada. Aquí empieza cada sesión |
+| **Eco** | Que dure la batería y no haga ruido | Procesador en ahorro, pantalla a 60 Hz y con menos brillo, el fondo y los widgets quietos, y el índice de archivos en pausa |
+| **IA** | Correr modelos en tu equipo | Le deja la memoria a tus modelos: fondo y widgets quietos, y en pausa el ambiente, KDE Connect, los avisos por internet y el índice de archivos. El procesador va al máximo (con corriente) y el equipo no se suspende a media respuesta |
+| **Juegos** | Que nada te saque de la partida | Procesador al máximo (con corriente), la pantalla al ritmo del juego (VRR, si la tuya puede), y ni avisos, ni actualizaciones, ni nada trabajando atrás. Trae un botón para abrir Steam, si lo tienes |
+| **Estudio** | Grabar | El [Modo Estudio](#modo-estudio), con su rack |
+
+- **Todo es prestado.** Al salir de un modo vuelve lo que cambió, también si el programa se cierra de golpe o si el equipo se apaga con *Eco* puesto. Lo que hayas movido tú mientras tanto (el brillo, por ejemplo) se queda como lo dejaste.
+- **Solo los cambias tú.** Ninguno se pone solo: ni por la batería, ni por la hora, ni al abrir un juego.
+- **El audio va primero.** Si algo está grabando, avisa antes de cambiar de modo. En el Modo Escenario no se mueve nada.
+- **La guantera** se abre en el modo IA: cuánta memoria queda, qué tamaño de modelo cabe con el contexto que elijas, cuáles de los que ya tienes entran (y cuáles, solo con menos contexto) y qué apps ocupan más, con un botón para cerrarlas de una en una. Nunca cierra nada sin preguntar.
+- **Si la memoria se acaba,** en el modo IA y en el Estudio salta un [fusible](#si-se-acaba-cae-el-modelo): se va el modelo y no lo que estabas haciendo.
+- **Al salir del modo IA** el modelo sale de la memoria. A Ollama y a un `llama-server` que reparte varios modelos se les pide; uno que solo sirve un modelo (así trabaja RamaLama) habría que cerrarlo, así que te lo dice y decides tú.
+- **Andromeda no trae modelos ni motores de IA.** Trabaja con los que instales: Ollama, llama.cpp o RamaLama.
+- **También sin abrir el tablero:** la rueda del ratón sobre la perilla de la barra la va girando, el botón de en medio vuelve a Normal, y `Meta+Mayús+M` pasa al siguiente.
+
+```bash
+andromeda modo              # en cuál está y qué cambió
+andromeda modo eco          # normal, eco, ia, juegos o estudio
+andromeda ia                # cuánta memoria queda, qué modelo cabe y qué la ocupa
+andromeda ia soltar         # saca los modelos de la memoria sin cerrar nada
+andromeda ia grafica        # cuánta memoria puede tomar una gráfica integrada de AMD
+```
+
+## La memoria, libre
+
+Recién encendido y sin hacer nada, Andromeda ocupa unos 600 MB menos que antes, con las mismas funciones y el mismo aspecto:
+
+- **Steam se abre cuando vas a jugar**, no al iniciar sesión: él solo ocupaba unos 420 MB esperando. Si lo quieres como antes, enciéndelo en *Preferencias del sistema › Inicio automático*.
+- **Las ventanitas de la barra se arman al usarlas.** Empiezan cuando acercas el puntero a su botón, para que al hacer clic ya estén, y un rato después de cerrarlas se van con todo y sus imágenes.
+- **Lo que solo le sirve a algunos equipos espera a que haga falta.** Cardwire, que reparte los programas entre dos gráficas, corre si tienes dos o si abres su ventana. Input Remapper, que cambia lo que hacen tus teclas y botones, si guardaste algún cambio o al abrirlo. Y el que calla el panel táctil de un control de PlayStation mientras juegas en Steam, al conectar uno.
+
+La memoria en reposo se mide en cada cambio que se propone: si engorda, no pasa (`pruebas/arranque/`).
+
+### Si se acaba, cae el modelo
+
+Cuando ya no queda memoria, Linux cierra el programa que más ocupa. Con un modelo en una gráfica integrada se equivoca: lo que tiene ahí no se le apunta a ningún programa, así que el modelo le parece chico y cierra otra cosa. Se provocó en una máquina virtual de 8 GB con un modelo de prueba cargado, una toma grabándose, un estudio abierto y un programa que no dejaba de crecer, dos veces cada caso:
+
+| | Qué se cerró | Cuánto tiempo se detuvo todo antes |
+|---|---|---|
+| Sin nada de esto | El navegador una vez y el estudio la otra. El modelo siguió ahí | 12 y 14 segundos |
+| **Modo IA** | El modelo. Lo demás siguió | 8 segundos las dos veces |
+| **Modo Estudio** | El modelo. Lo demás siguió | 0.7 y 2.3 segundos |
+| Sin ningún modo, con Ollama como servicio | El modelo. Lo demás siguió | 15 segundos las dos veces |
+
+- **El fusible** va con el modo IA y con el Estudio. El núcleo avisa cuando los programas empiezan a detenerse por falta de memoria; si de verdad ya no queda, se le pide al motor que suelte el modelo y, si no alcanza, se cierra. Mientras haya memoria no hace nada. El tablero dice qué soltó y a qué hora.
+- **En el Estudio salta enseguida,** porque el audio va primero. En el modo IA espera a que también se llene la mitad del intercambio, que aquí es memoria comprimida y se aguanta bien.
+- **Sin ningún modo,** el Ollama que corre como servicio es lo primero que se cierra, y el escritorio y el sonido, lo último. Un `llama-server` o un RamaLama abiertos a mano no tienen esa marca: con esos, pon el modo IA o el Estudio.
+
+### Más memoria para una gráfica integrada de AMD
+
+Esas gráficas no traen memoria propia: usan la del equipo, y Linux les deja tomar hasta la mitad. Con 32 GB son unos 14, y lo que no cabe del modelo lo hace el procesador, más despacio. En la guantera del modo IA, la hoja *Gráfica* dice cuánta puede tomar hoy, cuánta conviene en tu equipo y la cambia con un botón.
+
+- **Es hasta dónde puede llegar, no algo que se aparte.** Lo que la gráfica no use sigue siendo memoria del equipo, y siempre se deja una reserva para lo demás: 6 GB, o un octavo en los equipos grandes.
+- **Entra al reiniciar,** porque el controlador lo lee una sola vez, al arrancar. Pide tu contraseña y nunca se cambia solo; *Deshacer* lo deja como venía.
+- **Solo sale donde sirve.** NVIDIA, las tarjetas sueltas, ARM y las máquinas virtuales no pasan por aquí.
+- Es el método que recomienda [la guía de AMD](https://rocm.docs.amd.com/en/develop/reference/system-optimization/rdna3-5.html) (`ttm.pages_limit`) para sus gráficas más nuevas. El núcleo lo lee igual en las anteriores, como la Radeon 780M, pero **falta probarlo en un equipo con una**.
+
+```bash
+andromeda ia grafica            # cuánta puede tomar hoy y cuánta conviene
+andromeda ia grafica mas        # la que conviene; o los GB que tú digas: andromeda ia grafica 20
+andromeda ia grafica fabrica    # como venía
+```
+
 ## Modo Estudio
 
-Un botón y el equipo se dedica a grabar. Se enciende con la luz de la barra, con `Meta+Mayús+E`, desde el menú de apps o con `andromeda estudio on`. Viene apagado y, al apagarlo, todo vuelve a como estaba.
+Un botón y el equipo se dedica a grabar. Se enciende girando a *Estudio* la perilla de los [Modos](#modos), con `Meta+Mayús+E`, desde el menú de apps o con `andromeda estudio on`. Viene apagado y, al apagarlo, todo vuelve a como estaba.
 
 | Mientras está encendido | Cómo |
 |---|---|
@@ -714,13 +783,13 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | `Containerfile` | Receta de la imagen: parte de Bazzite, corre los pasos de `build_files/` y publica el resultado en capas chicas (`partir.py`) |
 | `build_files/` | Pasos numerados: `05` paquetes, `10` archivos propios, `20` identidad, `30` firma, `40` ujust, `42` saludo de la terminal, `50` actualizaciones automáticas, `60` privacidad, `70` Modo Phantom, `75` tema, `76` ventanas propias, `77` Despegue, `78` pantalla de arranque, `79` listas de Agujero Negro, `80` programas del estudio, `81` controladores para Mac con chip T2, `90` revisiones, `92` pruebas, `95` revisión de privacidad y acceso. `partir.py` reparte lo construido en capas y comprueba que juntas sean lo mismo; `relevar.py`, al publicar, saca las capas de Bazzite que la nuestra reemplaza; `injertar.py` añade el tema al arranque; `listas.py` baja y compacta las listas de Agujero Negro (quedan en `listas/`, que no se sube). `forro/` y `mac/` tienen lo que se compila aparte: el forro de Archivos y los controladores para Mac (`mac/traer.sh` los actualiza) |
 | `mac/` | El guion que se corre en macOS, antes de instalar, para apartar el firmware del Wi-Fi |
-| `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo y las frases del arranque. `maquina.sh` prueba la Cuarentena completa, con los paquetes de juguete que hace `fabrica.py` (nunca con programas malos de verdad). `arranque/` instala en una máquina virtual la versión publicada, la actualiza a la nueva (firmada con una llave de mentira: lo que nadie firmó no entra), revisa el escritorio, el Modo Estudio y «Actualizar ahora», y vuelve atrás (`arrancar.sh`). Las dos corren en los pull requests. `pilotos.sh` revisa, con los programas de verdad de Claude Code y Codex y un modelo de mentira (`modelo.py`, sin cuenta ni gasto), que una cabina los sepa despertar y que adentro no toquen nada tuyo |
+| `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo y las frases del arranque. `maquina.sh` prueba la Cuarentena completa, con los paquetes de juguete que hace `fabrica.py` (nunca con programas malos de verdad). `arranque/` instala en una máquina virtual la versión publicada, la actualiza a la nueva (firmada con una llave de mentira: lo que nadie firmó no entra), mide cuánta memoria gasta sin hacer nada, revisa el escritorio, los Modos y «Actualizar ahora», y vuelve atrás (`arrancar.sh`). Las dos corren en los pull requests. `pilotos.sh` revisa, con los programas de verdad de Claude Code y Codex y un modelo de mentira (`modelo.py`, sin cuenta ni gasto), que una cabina los sepa despertar y que adentro no toquen nada tuyo |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
 | `keys/` | Llave pública de firma |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
 | `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`), revisión del arranque UEFI (`comprobar-uefi.sh`), pruebas en máquina virtual (`test/`) y publicación en Releases (`publicar/`: partes, manifiesto y comprobación de la descarga) |
 | `Justfile` | `just build`, `just iso`, `just lint`, `just pruebas`, `just pruebas-js`, `just logo` |
-| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/arranque/`, `assets/widgets/`, `assets/lluvia/`, `assets/fondos/`, `assets/ambiente/`, `assets/despegue/`, `assets/terminal/`, `assets/ventanas/`, `assets/estudio/`, `assets/suena/`, `assets/tono/`, `assets/escenario/`, `assets/actualizar/`, `assets/agujero/`, `assets/constelaciones/`, `assets/cubo/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de la pantalla de arranque, de los widgets, de la lluvia de código, de los fondos vivos, del ambiente y la música de cada tema (y del caracol y la cajita), de Despegue (sus luces y su sonido), de Sudo en pixeles para la terminal, de las ventanas de Ecos, Cabinas y Cuarentena, del rack del Modo Estudio, de la pedalera de ¿Por qué no suena?, de la rueda de tonalidades, del camerino y los visuales del Modo Escenario (`generar.sh` compila los shaders), del correo neumático de «Actualizar ahora», del agujero negro y su placa de meteorito (`sombras.sh` compila los shaders), del atlas de Constelaciones, del Cubo y sus caras (`girar.py` hace los marcos y la galaxia, `icono.py` su ícono, y `objetos.c` dibuja en volumen lo que llevan encima) y de la marca del instalador (`iso/marca/`) |
+| `assets/logo/`, `assets/phantom/`, `assets/tema/`, `assets/arranque/`, `assets/widgets/`, `assets/lluvia/`, `assets/fondos/`, `assets/ambiente/`, `assets/despegue/`, `assets/terminal/`, `assets/ventanas/`, `assets/estudio/`, `assets/modos/`, `assets/suena/`, `assets/tono/`, `assets/escenario/`, `assets/actualizar/`, `assets/agujero/`, `assets/constelaciones/`, `assets/cubo/`, `assets/instalador/` | Generadores del emblema, de los íconos del Modo Phantom, de las imágenes y sonidos del tema, de la pantalla de arranque, de los widgets, de la lluvia de código, de los fondos vivos, del ambiente y la música de cada tema (y del caracol y la cajita), de Despegue (sus luces y su sonido), de Sudo en pixeles para la terminal, de las ventanas de Ecos, Cabinas y Cuarentena, del rack del Modo Estudio, del tablero de los Modos, de la pedalera de ¿Por qué no suena?, de la rueda de tonalidades, del camerino y los visuales del Modo Escenario (`generar.sh` compila los shaders), del correo neumático de «Actualizar ahora», del agujero negro y su placa de meteorito (`sombras.sh` compila los shaders), del atlas de Constelaciones, del Cubo y sus caras (`girar.py` hace los marcos y la galaxia, `icono.py` su ícono, y `objetos.c` dibuja en volumen lo que llevan encima) y de la marca del instalador (`iso/marca/`) |
 | `assets/sudo3d/` | Sudo en 3D: el modelo de Tripo y los guiones que le ponen plumas, trajes y movimientos y hacen sus retratos |
 | `MASCOTA.md`, `LICENSES/`, `REUSE.toml` | Las licencias que no son Apache-2.0: la de Sudo, la mascota (CC BY-NC 4.0, con sus reglas en `MASCOTA.md`), y la GPL de los widgets; `REUSE.toml` dice qué archivos son Sudo |
 | `.github/workflows/` | `build.yml` (compilar y publicar; ARM en una máquina ARM de GitHub), `promote.yml` (testing → stable), `build-iso.yml` (generar y probar la ISO) y `publicar-iso.yml` (publicarla en Releases) |
@@ -734,7 +803,7 @@ Para compilar en un equipo con Linux y podman: `just build`, `just build androme
 - Basado en [ublue-os/image-template](https://github.com/ublue-os/image-template) de Universal Blue (Apache-2.0), con cambios para Andromeda Linux.
 - Construido sobre [Bazzite](https://github.com/ublue-os/bazzite) y [Fedora Kinoite](https://fedoraproject.org/atomic-desktops/kinoite/). Andromeda Linux no está afiliada a Universal Blue, Bazzite ni Fedora.
 - El Navegador Phantom es [Tor Browser](https://www.torproject.org/), del Proyecto Tor; la llave con la que se comprueba su firma viene de [torbrowser-launcher](https://gitlab.torproject.org/tpo/applications/torbrowser-launcher) (MIT). Andromeda Linux no está afiliada al Proyecto Tor.
-- Letras: [Syncopate](https://fonts.google.com/specimen/Syncopate) (Astigmatic, Apache 2.0), [Tomorrow](https://github.com/MonicaRizzolli/Tomorrow) (Tony de Marco y Monica Rizzolli, SIL OFL 1.1), [Permanent Marker](https://fonts.google.com/specimen/Permanent+Marker) (Font Diner, Apache 2.0), [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime) (Alan Dague-Greene, SIL OFL 1.1), [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie) (James Grieshaber, SIL OFL 1.1), [Kalam](https://fonts.google.com/specimen/Kalam) (Indian Type Foundry, SIL OFL 1.1), [Michroma](https://github.com/googlefonts/Michroma-font) (Vernon Adams, SIL OFL 1.1) y [B612](https://github.com/polarsys/b612) (Airbus e Intactile Design, SIL OFL 1.1), tomadas de google/fonts. Alegreya Sans Andromeda, la de los temas de Mercury, es [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans) (Juan Pablo del Peral, Huerta Tipográfica, SIL OFL 1.1) con otras cifras. Las de los demás temas, con su autor, en `/usr/share/licenses/andromeda-fonts/`.
+- Letras: [Syncopate](https://fonts.google.com/specimen/Syncopate) (Astigmatic, Apache 2.0), [Tomorrow](https://github.com/MonicaRizzolli/Tomorrow) (Tony de Marco y Monica Rizzolli, SIL OFL 1.1), [Permanent Marker](https://fonts.google.com/specimen/Permanent+Marker) (Font Diner, Apache 2.0), [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime) (Alan Dague-Greene, SIL OFL 1.1), [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie) (James Grieshaber, SIL OFL 1.1), [Kalam](https://fonts.google.com/specimen/Kalam) (Indian Type Foundry, SIL OFL 1.1), [Michroma](https://github.com/googlefonts/Michroma-font) (Vernon Adams, SIL OFL 1.1), [B612](https://github.com/polarsys/b612) (Airbus e Intactile Design, SIL OFL 1.1) y, solo dibujada en la placa del tablero de los Modos, [Yellowtail](https://fonts.google.com/specimen/Yellowtail) (Astigmatic, Apache 2.0), tomadas de google/fonts. Alegreya Sans Andromeda, la de los temas de Mercury, es [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans) (Juan Pablo del Peral, Huerta Tipográfica, SIL OFL 1.1) con otras cifras. Las de los demás temas, con su autor, en `/usr/share/licenses/andromeda-fonts/`.
 - Las listas de Agujero Negro son las [DNS Blocklists de HaGeZi](https://github.com/hagezi/dns-blocklists) (GPL-3.0), compactadas por `build_files/listas.py`; su licencia va en `/usr/share/licenses/hagezi-dns-blocklists/`.
 - Los controladores para Mac con chip T2 y sus ajustes de sonido son de [KaiT2en](https://kait2en.org) (André Eikmeyer y colaboradores; GPL-2.0 los del núcleo, GPL-3.0-or-later lo demás), copiados en `build_files/mac/kait2en/`. Los nombres del firmware siguen el método de [Asahi Linux](https://github.com/AsahiLinux/asahi-installer) y [t2linux](https://wiki.t2linux.org) (MIT), y la descarga de Apple, el de [macrecovery](https://github.com/acidanthera/OpenCorePkg) (BSD). Andromeda Linux no está afiliada a KaiT2en ni a Apple.
 - La ISO usa el instalador de Fedora ([Anaconda](https://github.com/rhinstaller/anaconda)) y se arma con `mkksiso`, de [lorax](https://github.com/weldr/lorax).

@@ -149,7 +149,7 @@ Flickable {
             QQC2.CheckBox {
                 id: estudio
                 Layout.fillWidth: true
-                text: root.es ? "Mientras el Modo Estudio está encendido" : "While Studio Mode is on"
+                text: root.es ? "En los modos Eco, IA, Juegos y Estudio" : "In Eco, AI, Games and Studio modes"
             }
             QQC2.CheckBox {
                 id: aceleracion

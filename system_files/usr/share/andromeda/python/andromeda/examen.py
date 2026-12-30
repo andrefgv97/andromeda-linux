@@ -259,9 +259,9 @@ def _esperar(numero, nombre, tarea, limite, al_avanzar):
             raise Fallo("Se cerró la cabina del examen, así que hasta aquí llegó.", "The exam booth was closed, so this is as far as it goes.", "cerrada")
         va = cabinas.estado(nombre) or {}
         if tira["estado"] == "llego":
-            # Todavía le falta despedirse, y ahí dice cuánto gastó.
+            # Todavía le falta despedirse, y ahí dice cuánto gastó: se lee otra vez, ya que se fue.
             if cabinas.sistema("is-active", encargos.unidad_piloto(nombre)).stdout.strip() not in ("active", "activating", "deactivating") or time.time() - tira["llego"] > 60:
-                return tira, quieta, preguntas
+                return next((e for e in encargos.lista() if e["numero"] == numero), tira), quieta, preguntas
         elif va.get("pausa") or va.get("control") == "persona":
             quieta += PASO
         elif time.monotonic() - empezo - quieta > limite:

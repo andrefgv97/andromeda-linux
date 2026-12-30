@@ -167,7 +167,9 @@ PlasmoidItem {
     }
 
     // ── Las seis, sin vuelo ──
-    fullRepresentation: Item {
+    fullRepresentation: enBarra ? globo.nada : lamina
+    Globo { id: globo; widget: raiz; hoja: raiz.lamina }
+    readonly property Component lamina: Item {
         id: lista
         property int viendo: 0
         readonly property var caras: raiz.cubos.length ? raiz.cubos[Math.min(viendo, raiz.cubos.length - 1)].caras : raiz.caras

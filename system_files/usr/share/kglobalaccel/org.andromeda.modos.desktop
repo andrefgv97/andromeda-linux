@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Modes: turn the knob
+Name[es]=Modos: girar la perilla
+Comment=Each press moves one position: Normal, Eco, AI, Games, Studio
+Comment[es]=Cada toque avanza una posición: Normal, Eco, IA, Juegos, Estudio
+Exec=/usr/bin/andromeda-modo siguiente --aviso
+Icon=andromeda-modos
+NoDisplay=true
+StartupNotify=false
+X-KDE-GlobalAccel-CommandShortcut=false
+X-KDE-Shortcuts=Meta+Shift+M

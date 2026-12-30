@@ -36,7 +36,7 @@ import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 
-from . import cerrojos, comun, consola, cubo, cubos, estudio, hojas, juegos, mando, mudanza, prestado, propias, torre, ventanas
+from . import cerrojos, comun, consola, cubo, cubos, estudio, hojas, juegos, mando, modo, mudanza, prestado, propias, torre, ventanas
 
 PACIENCIA = 25                            # segundos sin caras ni preguntas para irse a dormir
 MIRADAS, ENTRE_MIRADAS = 54, 150          # cuántas veces se ve si el Cubo ya se abrió, y cada cuántos milésimos: ocho segundos
@@ -58,7 +58,7 @@ def propia(bus):
 
 # ── El Modo Estudio, prestado ────────────────────────────────────────────────
 def marca_estudio():
-    """Está mientras el Modo Estudio lo haya encendido una cara, y no la persona."""
+    """Está mientras el Modo Estudio lo haya encendido una cara, y no la persona. Dice de qué modo se venía."""
     return comun.carpeta_sesion() / "cubo-estudio"
 
 
@@ -75,13 +75,21 @@ def encender_estudio():
     # Si apenas se está apagando («deactivating»), no cuenta: se vuelve a encender.
     if modo_estudio("is-active")[1] in ("active", "activating", "reloading"):
         return True                      # ya lo tenías: al salir se queda como estaba
-    marca_estudio().touch()
+    de = modo.actual()
+    marca_estudio().write_text(de if de in modo.DEL_SERVICIO else "")
     return modo_estudio("--no-block", "start")[0]
 
 
 def apagar_estudio():
-    if marca_estudio().exists():
-        marca_estudio().unlink(missing_ok=True)
+    try:
+        de = marca_estudio().read_text().strip()
+    except OSError:
+        return
+    marca_estudio().unlink(missing_ok=True)
+    if de in modo.DEL_SERVICIO and modo_estudio("is-active")[1] == "active":
+        modo.ruta_pedido().write_text(de)                    # la perilla vuelve a donde la dejaste; al arrancar apaga el Estudio
+        modo.sistema("--no-block", "start", modo.UNIDAD)
+    else:
         modo_estudio("--no-block", "stop")
 
 

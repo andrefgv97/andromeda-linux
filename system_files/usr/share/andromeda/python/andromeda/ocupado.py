@@ -15,13 +15,8 @@ from pathlib import Path
 SIN_GRABAR = {"andromeda-semefue", "andromeda-prueba"}
 
 
-def grabando(nodos=None):
-    """¿Alguna app está grabando audio, o hay un estudio (JACK) trabajando?"""
-    if nodos is None:
-        try:
-            nodos = json.loads(subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=10).stdout)
-        except (OSError, ValueError, subprocess.TimeoutExpired):
-            return False
+def _graban(nodos):
+    """Lo que dicen de sí los nodos de quien graba, o de un estudio (JACK) trabajando."""
     for nodo in nodos:
         info = nodo.get("info") or {}
         p = info.get("props") or {}
@@ -30,8 +25,31 @@ def grabando(nodos=None):
         if str(p.get("stream.monitor", "")).lower() == "true":       # un medidor de volumen
             continue
         if p.get("media.class") == "Stream/Input/Audio" or (p.get("client.api") == "jack" and not p.get("media.class")):
-            return True
-    return False
+            yield p
+
+
+def grabando(nodos=None):
+    """¿Alguna app está grabando audio, o hay un estudio (JACK) trabajando?"""
+    if nodos is None:
+        try:
+            nodos = json.loads(subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=10).stdout)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return False
+    return any(True for _ in _graban(nodos))
+
+
+def quienes_graban(nodos):
+    """Sus programas, por su número. Con el de verdad primero: dentro de un flatpak, el que dice la app es otro."""
+    clientes = {o.get("id"): (o.get("info") or {}).get("props") or {} for o in nodos}
+    salida = set()
+    for p in _graban(nodos):
+        suyo = clientes.get(p.get("client.id")) or {}
+        de_pulse = "pulse" in str(suyo.get("client.api") or p.get("client.api") or "")       # ese cliente es el traductor
+        for dato in (None if de_pulse else suyo.get("pipewire.sec.pid"), p.get("application.process.id"), suyo.get("application.process.id")):
+            if str(dato or "").isdigit():
+                salida.add(int(dato))
+                break
+    return salida
 
 
 def jugando():
