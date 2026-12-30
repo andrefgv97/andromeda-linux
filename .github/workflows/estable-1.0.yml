@@ -9,12 +9,12 @@ on:
 
 concurrency:
   group: publicar-iso
-  cancel-in-progress: false
+  cancel-in-progress: true
 permissions: {}
 jobs:
   preparar:
     if: github.repository == 'andrefgv97/andromeda-linux' && github.event.repository.private == false
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
@@ -43,9 +43,9 @@ jobs:
       matrix:
         include:
           - arq: x86_64
-            runner: ubuntu-26.04
+            runner: ubuntu-24.04
           - arq: aarch64
-            runner: ubuntu-26.04-arm
+            runner: ubuntu-24.04-arm
     env:
       PROBAR: "true"
       BORRADOR: ${{ needs.preparar.outputs.id }}
@@ -198,7 +198,7 @@ jobs:
   publicar:
     needs: [preparar, construir]
     name: Verificar, promover y publicar ambas ISO
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     concurrency:
       group: promote
