@@ -361,6 +361,15 @@ class ElComando(unittest.TestCase):
                 codigo = fin.code
         return codigo, salida.getvalue()
 
+    def test_equilibrio_pausa_y_creacion_conserva_el_ambiente(self):
+        with CasaDePrueba(), mock.patch.object(programa.modo, "actual", return_value="equilibrio") as actual:
+            self.correr("ambiente", "on")
+            self.assertEqual(programa.en_papel()["callado"]["por"], "equilibrio")
+            self.assertEqual(ambiente.MODOS["equilibrio"], ambiente.MODOS["juegos"])
+            for modo in ("creacion", "render", "normal"):
+                actual.return_value = modo
+                self.assertIsNone(programa.en_papel()["callado"])
+
     def test_lo_de_siempre(self):
         with CasaDePrueba():
             self.assertEqual(self.correr("ambiente", "on")[0], 0)
@@ -522,10 +531,11 @@ class ElServicio(Escritorio):
 
         # El Modo Estudio, y al terminar vuelve.
         bus = dbus.bus.BusConnection(os.environ["DBUS_SESSION_BUS_ADDRESS"])
-        bus.request_name("org.andromedalinux.Estudio")
-        self.assertEqual(espera(lambda: como()["callado"])["por"], "estudio")
-        bus.release_name("org.andromedalinux.Estudio")
-        espera(lambda: como()["callado"] is None)
+        for servicio_bus, clave in (("Estudio", "estudio"), ("Modo.Equilibrio", "equilibrio")):
+            bus.request_name("org.andromedalinux." + servicio_bus)
+            self.assertEqual(espera(lambda: como()["callado"])["por"], clave)
+            bus.release_name("org.andromedalinux." + servicio_bus)
+            espera(lambda: como()["callado"] is None)
 
         # Otro tema: el lugar cambia con él, y la música que se dejó fija, no.
         pide({"musica": {"encendido": True, "de": "papel"}})

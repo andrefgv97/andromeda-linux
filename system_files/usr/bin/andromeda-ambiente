@@ -2,7 +2,7 @@
 """El ambiente y la música de tu tema: lluvia, una chimenea, un arroyo… y una pieza lenta que nunca se repite igual.
 
 Los dos se encienden, se apagan y se regulan por separado. Se callan solos cuando suena otra cosa, cuando usas el
-micrófono, en los modos Estudio, IA y Juegos y en el escenario; al rato de volver el silencio, regresan. Todo lo hizo Andromeda: no
+micrófono, en los modos Estudio, IA, Juegos y Equilibrio y en el escenario; al rato de volver el silencio, regresan. Todo lo hizo Andromeda: no
 hay grabaciones de nadie.
 
     andromeda ambiente                 cómo está
@@ -52,7 +52,8 @@ def en_papel():
 
 def en_pausa():
     """El modo que lo tiene en pausa: su servicio está detenido para no ocupar memoria, y no hay que despertarlo."""
-    return next((m for m in ("ia", "juegos") if modo.actual() == m), None)
+    actual = modo.actual()
+    return actual if actual in ("ia", "juegos", "equilibrio") else None
 
 
 def mirar():

@@ -8,17 +8,24 @@
   juegos    el procesador al máximo, la pantalla al ritmo del juego y nada más trabajando: ni avisos, ni
             actualizaciones, ni el índice de archivos
   estudio   el Modo Estudio: el equipo se dedica a grabar
+  creacion  Edición 3D. Pausa los efectos visuales y el índice de archivos. Con corriente pide rendimiento.
+  render    Mantiene el equipo despierto y pospone las actualizaciones hasta que cambies de modo.
+  equilibrio Reparte los recursos entre tus tareas y conserva los modelos que tenías en IA.
 
 Nada cambia para siempre: al salir de un modo vuelve todo lo que cambió, aunque el programa se cierre de golpe. Al
 iniciar sesión se empieza en Normal. También está en la barra de arriba, en el menú (Modos) y en Meta+Mayús+M, que lo va
 girando.
 
     andromeda modo                     en cuál está y qué cambió
-    andromeda modo eco                 girar la perilla (normal, eco, ia, juegos o estudio)
+    andromeda modo eco                 girar la perilla
     andromeda modo siguiente           la posición que sigue
+    andromeda modo 3d                  editar con tu pantalla y tus avisos como siempre
+    andromeda modo render              evitar que el equipo se suspenda durante un render
+    andromeda modo equilibrio          combinar tareas sin sacar los modelos de la memoria
+    andromeda modo normal              devolver al equipo sus ajustes
 
     andromeda ia                       cuánta memoria queda, qué modelo cabe y qué la ocupa
-    andromeda ia on | off              poner y quitar el modo IA (al quitarlo, el modelo sale de la memoria)
+    andromeda ia on | off              poner y quitar el modo IA (al apagarlo, el modelo sale de la memoria)
     andromeda ia contexto [N]          cuántos tokens de contexto se apartan al hacer la cuenta (de fábrica, 8192)
     andromeda ia soltar                saca los modelos de la memoria sin cerrar nada
     andromeda ia cerrar                ofrece cerrar, una por una, las apps que más ocupan
@@ -49,6 +56,33 @@ from andromeda.comun import Color, fila, t  # noqa: E402
 
 ICONO = "andromeda-modos"
 
+AYUDA_EN = """Choose a mode for your computer. Start each session in Normal.
+
+    andromeda mode                      show the active mode and what it changed
+    andromeda mode eco                  save power and dim the screen
+    andromeda mode ai                   make room for local AI models
+    andromeda mode games                focus on the game
+    andromeda mode studio               prepare for recording
+    andromeda mode 3d                   edit in 3D with performance on AC power
+    andromeda mode render               keep the computer awake and postpone updates
+    andromeda mode balance              share resources and keep AI models loaded
+    andromeda mode normal               restore your settings
+    andromeda mode next                 step through modes, skipping the Render profile
+
+Both 3D profiles pause visual effects and file indexing. Your display settings,
+notifications and backups stay in place. Return to Normal when the job is done.
+
+    andromeda ai                        show available memory and models that fit
+    andromeda ai on | off               turn AI mode on or off
+    andromeda ai context [N]            reserve context tokens
+    andromeda ai unload                 unload local models
+    andromeda ai close                  ask before closing each memory-heavy app
+    andromeda ai graphics [more|N|default]
+                                        show or change the AMD integrated GPU memory limit
+
+Use --json for machine-readable output or --aviso for an on-screen message.
+Use --aunque-grabe only if you accept the risk of an audio dropout while recording."""
+
 
 # ── Lo que se dice ───────────────────────────────────────────────────────────
 SENALES = {"puesto": ("verde", "●"), "espera": ("amarillo", "◌"), "falla": ("amarillo", "!"), "bateria": ("tenue", "◐"), "nada": ("tenue", "◐"), "fundido": ("amarillo", "✶"), "no": ("tenue", "○")}
@@ -61,7 +95,7 @@ def cmd_estado(e):
         color, signo = SENALES[luz["como"]]
         apagada = luz["como"] in ("no", "bateria", "nada")
         print(f"  {getattr(Color, color)}{signo}{Color.fin} {Color.tenue if apagada else ''}{luz['dice']}{Color.fin if apagada else ''}")
-    otros = " · ".join(t(*modo.NOMBRES[m]).lower() for m in modo.MODOS if m != e["modo"])
+    otros = " · ".join("3d" if m == "creacion" else t(*modo.NOMBRES[m]).lower() for m in modo.MODOS if m != e["modo"])
     print(f"\n  {Color.tenue}{t('Girar: andromeda modo', 'Turn: andromeda mode')} {otros}{Color.fin}\n")
 
 
@@ -306,9 +340,17 @@ def main():
     banderas = {a for a in partes if a.startswith("--")}
     partes = [a for a in partes if not a.startswith("--")]
     orden = partes.pop(0).lower() if partes else "estado"
+    if orden in ("ayuda", "help", "-h") or "--help" in banderas:
+        print(t(__doc__.split("SPDX-")[0].strip(), AYUDA_EN))
+        return 0
     if orden == "memoria":                                   # «andromeda ia …»
         return cmd_memoria(partes, banderas)
     if cual := modo.buscar(orden):
+        if cual == "creacion" and partes:
+            perfil = modo.buscar(partes[0]) if len(partes) == 1 else None
+            if perfil not in modo.CREACION:
+                comun.salir("Elige edición o render.", "Choose editing or render.", 2)
+            cual = perfil
         return cmd_cambiar(cual, banderas)
     if orden in ("siguiente", "next"):
         return cmd_siguiente(banderas)
@@ -327,9 +369,6 @@ def main():
     if orden == "soltar":
         from andromeda import modo_servicio
         return modo_servicio.soltar()
-    if orden in ("ayuda", "help", "-h"):
-        print(__doc__.split("SPDX-")[0].strip())
-        return 0
     comun.salir(f"No conozco «{orden}». Mira: andromeda modo ayuda", f"Unknown command “{orden}”. See: andromeda mode help", 2)
 
 

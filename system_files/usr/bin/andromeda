@@ -10,7 +10,7 @@
 #   andromeda phantom [on|off|probar]   Modo Phantom: todo por la red Tor (ver
 #                                       andromeda-phantom)
 #   andromeda agujero [on|off|pausa|…]  Agujero Negro: se traga anuncios y estafas en todo el equipo
-#   andromeda modo [eco|ia|juegos|…]    los modos, como los de un coche: Normal, Eco, IA, Juegos y Estudio
+#   andromeda modo [eco|ia|juegos|…]    los modos, como los de un coche: Normal, Eco, IA, Juegos, Estudio, Creación 3D y Equilibrio
 #   andromeda ia [on|off|cerrar|…]      cuánta memoria queda y qué modelo de IA cabe
 #   andromeda estudio [on|off|probar]   Modo Estudio: el equipo se dedica a grabar
 #   andromeda suena [instrumento]       ¿por qué no suena?: sigue el sonido y dice dónde se corta
@@ -318,7 +318,9 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
   andromeda agujero [on|off|pausa|…]  Agujero Negro: se traga anuncios, rastreadores y
                                       estafas en todo el equipo
   andromeda modo [eco|ia|juegos|…]    los modos, como los de un coche: Normal, Eco, IA,
-                                      Juegos y Estudio. Al salir, todo vuelve a como estaba
+                                      Juegos, Estudio, Creación 3D y Equilibrio
+  andromeda 3d [edicion|render|…]     abre Godot o Blender y sigue un render
+  andromeda equilibrio [activar|…]    reparte CPU entre IA, 3D, música y juegos
   andromeda ia [on|off|cerrar|…]      cuánta memoria queda, qué modelo de IA cabe y qué
                                       la está ocupando
   andromeda gpu [estado|probar|auto]  Rendimiento de la Radeon 780M y prueba Vulkan
@@ -375,7 +377,9 @@ ${B}andromeda${N} — Andromeda Linux image info, updates and channels
   andromeda blackhole [on|off|…]      Black Hole: swallows ads, trackers and scams on
                                       the whole computer
   andromeda mode [eco|ai|games|…]     modes, like the ones in a car: Normal, Eco, AI,
-                                      Games and Studio. Leave one and everything goes back
+                                      Games, Studio, 3D Creation and Balance
+  andromeda 3d [edit|render|…]        open Godot or Blender and monitor a render
+  andromeda balance [on|select|…]     balance CPU across AI, 3D, music and games
   andromeda ai [on|off|close|…]       how much memory is left, which AI model fits and
                                       what is taking it up
   andromeda gpu [status|test|auto]    Radeon 780M performance and Vulkan test
@@ -426,6 +430,8 @@ agujero | agujero-negro | blackhole | black-hole | anuncios | ads) exec /usr/bin
 modo | modos | mode | modes) exec /usr/bin/andromeda-modo "$@" ;;
 ia | ai) exec /usr/bin/andromeda-modo memoria "$@" ;;
 gpu | radeon) exec /usr/bin/andromeda-gpu "$@" ;;
+3d | creacion | creation) exec /usr/bin/andromeda-3d "$@" ;;
+equilibrio | balance) exec /usr/bin/andromeda-equilibrio "$@" ;;
 preparar | setup) exec /usr/bin/andromeda-preparar "$@" ;;
 estudio | studio) exec /usr/bin/andromeda-estudio "$@" ;;
 suena | no-suena | sound | sonido | porque-no-suena) exec /usr/bin/andromeda-suena "$@" ;;

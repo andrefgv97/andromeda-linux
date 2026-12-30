@@ -1,4 +1,6 @@
 [
+ {"id": "equilibrio-10", "es": "En Equilibrio, combina IA, 3D, Música y Juegos. La grabación tiene prioridad", "en": "In Balance, combine AI, 3D, Music and Games. Recording takes priority"},
+ {"id": "creacion-10", "es": "Abre Godot o Blender desde Creación 3D. Elige Edición o Render y vigila la memoria", "en": "Open Godot or Blender in 3D Creation. Choose Editing or Render and track memory"},
  {"id": "estudio-10", "es": "Prepara tu estudio y elige entrada y salida. Revisa MIDI, plugins y tus herramientas", "en": "Set up your studio and choose audio inputs and outputs. Check MIDI, plug-ins and your tools"},
  {"id": "latencia-10", "es": "El Estudio revisa el búfer real. Con un cable puedes medir la latencia de ida y vuelta", "en": "Studio checks the actual buffer. Measure round-trip latency with a loopback cable"},
  {"id": "directo-10", "es": "Escenario recuerda tu canción tras un cierre inesperado y espera si desconectas el micro", "en": "Stage remembers the song after a crash and waits if you disconnect your microphone"},

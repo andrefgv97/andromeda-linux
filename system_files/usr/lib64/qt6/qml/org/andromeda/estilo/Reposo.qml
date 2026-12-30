@@ -1,5 +1,5 @@
 /*
-    Para los widgets que trabajan solos: «puesto» mientras el equipo está en el modo Eco, IA o Juegos. Ahí
+    Para los widgets que trabajan solos: «puesto» mientras andromeda-modo sostiene un modo. Ahí
     descansan, nada se mide ni da vueltas, y siguen donde iban al volver a Normal.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux

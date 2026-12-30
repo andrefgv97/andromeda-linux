@@ -112,3 +112,46 @@ test("estudio: la carga y los cortes del rack, y un archivo a medias no lo tumba
     igual(m.leer("estudio", '{"carga": 140, "cortes": 3}').pie, ["3 cortes", "3 dropouts"]);
     assert.equal(m.leer("estudio", '{"carga": 14').cifra, "0");
 });
+
+test("la perilla conserva los cinco focos y ofrece dos topes nuevos sin confundir Render con Equilibrio", () => {
+    igual(m.modos(), [...MODOS, "creacion", "equilibrio"]);
+    assert.equal(m.posicion("render"), "creacion");
+    for (const [i, modo] of m.modos().entries()) {
+        assert.equal(m.posicion(modo), modo);
+        const grados = m.gradosDe(i);
+        if (i < 5) assert.equal(grados, -80 + i * 40);
+        igual(m.giro(grados), { tope: i, angulo: grados });
+    }
+    igual([-150, 95, 97, 127, 129, 175].map((g) => m.giro(g).tope), [0, 4, 5, 5, 6, 6]);
+    let anterior = -80;
+    for (let g = -90; g < 160; g++) {
+        const actual = m.giro(g).angulo;
+        assert.ok(actual >= anterior && actual <= 144);
+        anterior = actual;
+    }
+});
+
+test("Equilibrio sustituye el conjunto al alternar cada tarea y conserva al menos una", () => {
+    const inicial = ["ia", "3d", "musica"];
+    const todas = m.tareasConCambio(inicial, "juegos");
+    igual(todas, ["ia", "3d", "musica", "juegos"]);
+    igual(m.tareasConCambio(todas, "juegos"), inicial);
+    igual(m.tareasConCambio(inicial, "3d"), ["ia", "musica"]);
+    igual(m.tareasConCambio(["musica"], "ia"), ["ia", "musica"]);
+    assert.equal(m.tareasConCambio(["3d"], "3d"), null);
+    assert.equal(m.tareasConCambio(inicial, "otra"), null);
+    igual(inicial, ["ia", "3d", "musica"]);
+});
+
+test("3D y Equilibrio muestran la RAM disponible sin sumar la GTT ni inventar lecturas", () => {
+    const gib = 2 ** 30;
+    const datos = { total: 30 * gib, disponible: 12.5 * gib, gtt_total: 15 * gib, gtt_usada: 9 * gib };
+    const l = m.disponible(datos);
+    igual([l.valor, l.cifra, l.unidad, l.escala, l.pie], [12.5 / 32, "12.5", "GiB", [0, 8, 16, 24, 32], ["de 30.0", "of 30.0"]]);
+    igual(m.medida(datos.gtt_usada, datos.gtt_total), { cantidad: 9, total: 15, fraccion: 0.6 });
+    assert.equal(m.disponible({ total: gib, disponible: 0 }).cifra, "0.0");
+    for (const [cantidad, total] of [[null, null], [null, gib], [0, 0], [1, undefined], [-1, gib], [2 * gib, gib], ["1", gib]]) {
+        assert.equal(m.medida(cantidad, total), null);
+        assert.equal(m.disponible({ disponible: cantidad, total }), null);
+    }
+});

@@ -501,7 +501,7 @@ done < <(grep -oE 'img\("[a-z-]+\.(png|webp)"' "${ROOT}${camerino}/contents/ui/C
 [[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-escenario.svg" ]]
 [[ -s "${ROOT}/usr/share/fonts/andromeda/PermanentMarker-Regular.ttf" && -s "${ROOT}/usr/share/licenses/andromeda-fonts/PermanentMarker-LICENSE.txt" ]]
 grep -qx 'Exec=/usr/bin/andromeda-escenario pulso' "${ROOT}/usr/share/dbus-1/services/org.andromedalinux.Pulso.service"
-for unidad in uupd rpm-ostreed-automatic; do
+for unidad in uupd rpm-ostreed-automatic bootc-fetch-apply-updates; do
     grep -qx 'ConditionPathExistsGlob=!/run/user/\*/andromeda-escenario/activo' "${ROOT}/usr/lib/systemd/system/${unidad}.service.d/20-andromeda-estudio.conf"
 done
 if [[ -z "${ROOT}" ]]; then
@@ -511,13 +511,15 @@ if [[ -z "${ROOT}" ]]; then
 fi
 
 # Los Modos: su programa, su tablero con todas sus piezas, su atajo y su lugar en la barra. Vienen en Normal.
-for archivo in /usr/bin/andromeda-modo /usr/share/andromeda/python/andromeda/{modo,modo_servicio,pantallas,prestado,ia,fusible,grafica}.py; do
+for archivo in /usr/bin/andromeda-{modo,3d,equilibrio} /usr/share/andromeda/python/andromeda/{modo,modo_servicio,pantallas,prestado,ia,fusible,grafica,creacion,equilibrio,pesos}.py; do
     python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${archivo}"
 done
-[[ -x "${ROOT}/usr/bin/andromeda-modo" ]]
+for herramienta in modo 3d equilibrio; do
+    [[ -x "${ROOT}/usr/bin/andromeda-${herramienta}" ]]
+done
 tablero=/usr/share/plasma/plasmoids/org.andromeda.modos
 [[ "$(jq -r '.KPlugin.Id' "${ROOT}${tablero}/metadata.json")" == org.andromeda.modos ]]
-for archivo in main.qml Tablero.qml Camino.qml Reloj.qml Perilla.qml Testigos.qml Guantera.qml Cartilla.qml Tecla.qml Escrito.qml lecturas.js; do
+for archivo in main.qml Tablero.qml Camino.qml Reloj.qml Perilla.qml Testigos.qml Guantera.qml Consola.qml Cartilla.qml Tecla.qml Escrito.qml lecturas.js; do
     [[ -s "${ROOT}${tablero}/contents/ui/${archivo}" ]]
 done
 while read -r imagen; do
@@ -529,6 +531,7 @@ done < <(grep -hoE '(imagen\("|images/)[a-z-]+[a-z](\.(png|webp))?"' "${ROOT}${t
     printf 'foco-%s.png\ncaratula-%s.png\ncuero-%s.webp\n' {normal,eco,ia,juegos,estudio}{,,}
     printf 'barra-luz-%s.png\n' eco ia juegos estudio
     printf 'camino-%s\n' {normal,eco,ia,estudio}.webp juegos.png
+    printf '%s.svg\n' camino-3d foco-creacion foco-equilibrio
     echo vista.jpg)
 [[ -s "${ROOT}${tablero}/contents/sounds/clac.oga" ]]
 [[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-modos.svg" ]]
@@ -540,7 +543,7 @@ if [[ "${estado}" =~ ^(enabled|enabled-runtime|linked)$ ]]; then
     echo "andromeda-modo.service quedó encendido: siempre se empieza en Normal" >&2
     exit 1
 fi
-for unidad in uupd rpm-ostreed-automatic; do
+for unidad in uupd rpm-ostreed-automatic bootc-fetch-apply-updates; do
     grep -qx 'ConditionPathExistsGlob=!/run/user/\*/andromeda-modo/activo' "${ROOT}/usr/lib/systemd/system/${unidad}.service.d/20-andromeda-estudio.conf"
 done
 if [[ -z "${ROOT}" ]]; then
@@ -638,7 +641,7 @@ python3 -c 'import sys, tomllib; d = tomllib.load(open(sys.argv[1], "rb")); asse
     "${ROOT}/usr/lib/bootc/kargs.d/20-andromeda-estudio.toml"
 grep -Eq '^1000:60000\s+-\s+rtprio\s+70$' "${ROOT}/etc/security/limits.d/26-andromeda-estudio.conf"
 grep -q 'cpu_dma_latency.*uaccess' "${ROOT}/usr/lib/udev/rules.d/70-andromeda-estudio.rules"
-for unidad in uupd rpm-ostreed-automatic; do
+for unidad in uupd rpm-ostreed-automatic bootc-fetch-apply-updates; do
     grep -qx 'ConditionPathExistsGlob=!/run/user/\*/andromeda-estudio/activo' "${ROOT}/usr/lib/systemd/system/${unidad}.service.d/20-andromeda-estudio.conf"
 done
 if [[ -z "${ROOT}" ]]; then

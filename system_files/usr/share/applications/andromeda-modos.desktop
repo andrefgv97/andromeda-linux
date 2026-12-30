@@ -2,12 +2,12 @@
 Type=Application
 Name=Modes
 Name[es]=Modos
-GenericName=Normal, Eco, AI, Games or Studio
-GenericName[es]=Normal, Eco, IA, Juegos o Estudio
+GenericName=Normal, Eco, AI, Games, Studio, 3D Creation or Balance
+GenericName[es]=Normal, Eco, IA, Juegos, Estudio, Creación 3D o Equilibrio
 Comment=Turn the knob to what you are about to do, like the drive modes of a car
 Comment[es]=Gira la perilla a lo que vas a hacer, como los modos de un coche
-Keywords=mode;eco;battery;power;performance;games;gaming;ai;llm;model;memory;ram;ollama;studio;
-Keywords[es]=modo;eco;ahorro;bateria;batería;energía;rendimiento;juegos;ia;modelo;memoria;ram;ollama;estudio;
+Keywords=mode;eco;battery;power;performance;games;gaming;ai;llm;model;memory;ram;ollama;studio;3d;creation;editing;render;blender;balance;
+Keywords[es]=modo;eco;ahorro;bateria;batería;energía;rendimiento;juegos;ia;modelo;memoria;ram;ollama;estudio;3d;creación;edición;render;blender;equilibrio;
 Exec=/usr/libexec/andromeda-ventana modos
 Icon=andromeda-modos
 Categories=System;Settings;

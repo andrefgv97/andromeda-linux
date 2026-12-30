@@ -24,10 +24,10 @@ WallpaperItem {
         && bateria.status === Loader.Ready && bateria.item.baja
     readonly property bool sinAceleracion: configuration.PausarSinAceleracion
         && aceleracion.status === Loader.Ready && aceleracion.item.sinAceleracion
-    readonly property bool grabando: configuration.PausarEnEstudio
-        && estudio.status === Loader.Ready && estudio.item.encendido
+    readonly property bool pausaPorModo: estudio.status === Loader.Ready
+        && (estudio.item.trabajo || configuration.PausarEnEstudio && estudio.item.encendido)
     readonly property bool animando: configuration.Animacion && !tapado && !bateriaBaja
-        && !sinAceleracion && !grabando
+        && !sinAceleracion && !pausaPorModo
 
     readonly property int separacion: 26
     readonly property int tiras: 24
@@ -100,7 +100,6 @@ WallpaperItem {
 
     Loader {
         id: estudio
-        active: fondo.configuration.PausarEnEstudio
         source: "Estudio.qml"
     }
 

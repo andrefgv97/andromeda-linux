@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 56 56">
+  <!-- SPDX-FileCopyrightText: 2026 Andromeda Linux
+       SPDX-License-Identifier: GPL-2.0-or-later -->
+  <defs>
+    <radialGradient id="luz">
+      <stop stop-color="#fff"/>
+      <stop offset=".14" stop-color="#4EEBF9"/>
+      <stop offset=".25" stop-color="#4EEBF9" stop-opacity=".52"/>
+      <stop offset="1" stop-color="#4EEBF9" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="28" cy="28" r="28" fill="url(#luz)"/>
+  <circle cx="27" cy="26" r="2" fill="#fff"/>
+</svg>

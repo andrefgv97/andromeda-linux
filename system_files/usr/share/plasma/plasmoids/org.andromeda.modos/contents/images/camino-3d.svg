@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="340" viewBox="0 0 960 170">
+  <!-- SPDX-FileCopyrightText: 2026 Andromeda Linux
+       SPDX-License-Identifier: GPL-2.0-or-later -->
+  <defs>
+    <linearGradient id="cielo" x2="0" y2="1">
+      <stop stop-color="#11162f"/><stop offset=".58" stop-color="#694b9e"/>
+      <stop offset=".89" stop-color="#ee88ac"/><stop offset="1" stop-color="#ffcd9b"/>
+    </linearGradient>
+    <linearGradient id="suelo" x2="0" y2="1">
+      <stop stop-color="#8e477f"/><stop offset=".45" stop-color="#28214e"/><stop offset="1" stop-color="#0b162e"/>
+    </linearGradient>
+    <linearGradient id="sol" x2="0" y2="1">
+      <stop stop-color="#fff5cd"/><stop offset=".62" stop-color="#ffb19d"/><stop offset="1" stop-color="#ff8185"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#ffc1b3" stop-opacity=".84"/><stop offset="1" stop-color="#fd7692" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#cielo)" d="M0 0H960V101H0Z"/>
+  <path stroke="#e7ffff" stroke-linecap="round" stroke-width="1.7" d="M52 23h.4m70-8h.4m23 16h.4m69-11h.5m37 22h.2m22-36h.4m33 26h.2m27-12h.5m36 22h.4M549 19h.2m26 27h.2m41-36h.5m64 25h.2m17-16h.5m85 8h.4m52 9h.5m7-26h.2m74 4h.4"/>
+  <path stroke="#dccaff" d="M108 19h8m-4-4v8M303 20h6m-3-3v6M662 24h8m-4-4v8M748 36h5m-2.5-2.5v5"/>
+  <ellipse cx="451" cy="91" rx="207" ry="152" fill="url(#halo)"/>
+  <circle cx="451" cy="87" r="58" fill="url(#sol)"/>
+  <path fill="#ab578b" d="M0 72L103 51 172 79 240 47 293 76 351 61 413 88 442 83 470 95 546 71 574 73 644 52 712 85 815 51 865 67 960 44V106H0Z"/>
+  <path fill="#694480" d="M0 73L102 55 179 94 249 68 281 88 341 76 427 101H487L575 86 605 79 623 87 729 37 797 78 868 45 960 76V105H0Z"/>
+  <path fill="url(#suelo)" d="M0 99H960V170H0Z"/>
+  <g stroke="#ad89ee" stroke-width=".8" opacity=".62">
+    <path d="M451 98L-150 170M451 98L-30 170M451 98L90 170M451 98L210 170M451 98L330 170M451 98V170M451 98L572 170M451 98L692 170M451 98L812 170M451 98L932 170M451 98L1052 170"/>
+    <path d="M0 103H960M0 107H960M0 113H960M0 122H960M0 136H960M0 160H960"/>
+  </g>
+  <g fill="#192249" stroke="#7bd6ea" stroke-width=".7" stroke-linejoin="round">
+    <path d="M0 36L49 50 86 25 146 68 183 58 255 91 279 84 405 101 286 113 223 111 107 143 0 142Z"/>
+    <path fill="#454584" d="M86 25L118 105 146 68Z M183 58L163 99 255 91Z M279 84L286 113 405 101Z M0 36L49 50 0 108Z"/>
+    <path fill="#103b60" d="M0 108L49 50 118 105 107 143Z M118 105L146 68 163 99Z M223 111L255 91 286 113Z"/>
+    <path fill="none" d="M49 50L86 25 118 105 223 111 163 99 183 58M255 91L286 113"/>
+    <path d="M496 101L588 83 611 89 683 47 713 60 760 34 803 68 872 20 923 57 960 48V144L845 137 772 113 680 120 587 105Z"/>
+    <path fill="#604b91" d="M496 101L588 83 565 104Z M611 89L683 47 660 99Z M713 60L760 34 734 87Z M803 68L872 20 836 96Z"/>
+    <path fill="#163e63" d="M660 99L734 87 680 120Z M734 87L760 34 803 68 772 113Z M836 96L872 20 923 57Z M845 137L923 57 960 144Z"/>
+    <path fill="none" d="M588 83L587 105 611 89 660 99 713 60 734 87 772 113 836 96 845 137M683 47L734 87M803 68L836 96M923 57L960 48"/>
+  </g>
+  <path fill="#10152c" stroke="#64efff" stroke-width="1.4" d="M451 99L258 170H644Z"/>
+  <path stroke="#8878c1" d="M451 99L287 170M451 99L615 170M396 120H506M358 134H544M312 151H590"/>
+  <path stroke="#ffc2cb" stroke-width="3" d="M451 102v3m0 5v6m0 9v11m0 14v19"/>
+</svg>

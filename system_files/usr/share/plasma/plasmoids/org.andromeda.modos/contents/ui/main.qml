@@ -1,5 +1,5 @@
 /*
-    Los Modos: la perilla de un coche, para todo el equipo. Normal, Eco, IA, Juegos y Estudio.
+    Los Modos: la perilla de un coche, para todo el equipo. Normal, Eco, IA, Juegos, Estudio, 3D y Equilibrio.
 
     En la barra es la perilla chica: un clic abre el tablero, la rueda la gira y el clic de en medio regresa a Normal.
     Desde el menú se abre en su propia ventana (andromeda-ventana modos). El trabajo lo hace /usr/bin/andromeda-modo.
@@ -31,20 +31,25 @@ PlasmoidItem {
     // Su ventana, si se queda atrás de otra cosa, no se mueve ni pregunta tan seguido: puede haber un juego adelante.
     property bool atendida: true
 
-    readonly property var modos: ["normal", "eco", "ia", "juegos", "estudio"]
-    readonly property var nombres: ({ normal: Estilo.t("Normal", "Normal"), eco: "Eco", ia: Estilo.t("IA", "AI"), juegos: Estilo.t("Juegos", "Games"), estudio: Estilo.t("Estudio", "Studio") })
+    readonly property var modos: Lecturas.modos()
+    readonly property var nombres: ({ normal: Estilo.t("Normal", "Normal"), eco: "Eco", ia: Estilo.t("IA", "AI"), juegos: Estilo.t("Juegos", "Games"), estudio: Estilo.t("Estudio", "Studio"), creacion: Estilo.t("Edición 3D", "3D editing"), render: Estilo.t("Render 3D", "3D render"), equilibrio: Estilo.t("Equilibrio", "Balance") })
     readonly property var para: ({
         normal: Estilo.t("El equipo, como siempre", "The computer, as always"),
         eco: Estilo.t("Gasta lo menos posible", "Uses as little power as it can"),
         ia: Estilo.t("Toda la memoria para tus modelos", "All the memory for your models"),
         juegos: Estilo.t("Todo para el juego, sin interrupciones", "Everything for the game, no interruptions"),
-        estudio: Estilo.t("El equipo se dedica a grabar", "The computer is all about recording")
+        estudio: Estilo.t("El equipo se dedica a grabar", "The computer is all about recording"),
+        creacion: Estilo.t("Edita en Godot o Blender con menos tareas de fondo", "Edit in Godot or Blender with fewer background tasks"),
+        render: Estilo.t("Pide evitar la suspensión y pausa las actualizaciones", "Requests sleep inhibition and pauses updates"),
+        equilibrio: Estilo.t("Reparte los recursos entre las tareas que elijas", "Share resources across the tasks you pick")
     })
 
     // En cuál está de verdad, y a cuál se giró la perilla mientras el equipo termina de cambiar.
-    readonly property string puesto: deEstudio.registered ? "estudio" : deJuegos.registered ? "juegos" : deIA.registered ? "ia" : deEco.registered ? "eco" : "normal"
+    readonly property string puesto: deEstudio.registered ? "estudio" : deRender.registered ? "render" : deCreacion.registered ? "creacion" : deEquilibrio.registered ? "equilibrio" : deJuegos.registered ? "juegos" : deIA.registered ? "ia" : deEco.registered ? "eco" : "normal"
     property string pedido: ""
     readonly property string modo: pedido !== "" ? pedido : puesto
+    readonly property string posicion: Lecturas.posicion(modo)
+    readonly property bool conConsola: posicion === "creacion" || posicion === "equilibrio"
     property bool corriendo: false
 
     property var estado: ({ luces: [] })
@@ -83,7 +88,11 @@ PlasmoidItem {
     }
 
     function mover(pasos) {
-        elegir(modos[Math.max(0, Math.min(modos.length - 1, modos.indexOf(modo) + pasos))]);
+        const indice = modos.indexOf(posicion);
+        const siguiente = Math.max(0, Math.min(modos.length - 1, indice + pasos));
+        if (indice !== siguiente) {
+            elegir(modos[siguiente]);
+        }
     }
 
     function aplicar(aunqueGrabe) {
@@ -147,7 +156,43 @@ PlasmoidItem {
         });
     }
 
+    property var informe: null
+    property bool midiendo: false
+    property bool guardando: false
+    property string abriendo: ""
+    property int peticion: 0
+
+    // Una lectura compartida por el reloj y la consola. Un cambio de mezcla invalida
+    // la consulta anterior para que nunca deshaga la selección al llegar tarde.
+    function consultar(tareas) {
+        if (!conConsola || modo !== puesto || guardando || (midiendo && !tareas)) {
+            return;
+        }
+        const numero = ++peticion;
+        midiendo = true;
+        guardando = !!tareas;
+        const args = ["/usr/bin/andromeda", posicion === "creacion" ? "3d" : "equilibrio"];
+        ordenes.leer(args.concat(tareas ? ["elegir"].concat(tareas) : ["estado"], ["--json"]), (d, codigo) => {
+            if (numero !== peticion) {
+                return;
+            }
+            const fallo = codigo || !d || d.error || (posicion === "equilibrio" && !Array.isArray(d.tareas));
+            midiendo = false;
+            guardando = false;
+            informe = fallo ? null : d;
+            lectura = informe ? Lecturas.disponible(informe) : null;
+            if (fallo && tareas) {
+                avisar(Estilo.t("Equilibrio", "Balance"), (d && d.texto) || Estilo.t("No se guardaron las tareas.", "Could not save tasks."), [{ texto: Estilo.t("Entendido", "Got it"), clave: "olvidar" }]);
+                consultar();
+            }
+        });
+    }
+
     function medir() {
+        if (conConsola) {
+            consultar();
+            return;
+        }
         const de = modo;
         ordenes.correr(Lecturas.orden(de), (salida) => {
             if (de !== modo) {
@@ -196,6 +241,19 @@ PlasmoidItem {
         } else if (que === "servidor") {
             aviso = null;
             ordenes.pedir([programa, "memoria", "cerrar", "servidor", cual], () => despues.restart());
+        } else if (que === "medir") {
+            consultar();
+        } else if (que === "tarea" && posicion === "equilibrio" && informe) {
+            const nuevas = Lecturas.tareasConCambio(informe.tareas, cual);
+            if (nuevas) consultar(nuevas);
+        } else if (que === "3d" && posicion === "creacion" && !abriendo && ["blender", "godot"].includes(cual)) {
+            abriendo = cual;
+            ordenes.pedir(["/usr/bin/andromeda", "3d", "abrir", cual], (salida, codigo) => {
+                abriendo = "";
+                if (codigo && posicion === "creacion") {
+                    avisar(cual === "godot" ? "Godot" : "Blender", Estilo.t("No se pudo abrir la aplicación.", "Could not open the application."), [{ texto: Estilo.t("Entendido", "Got it"), clave: "olvidar" }]);
+                }
+            });
         } else if (que === "steam") {
             ordenes.pedir([programa, "steam"]);
             expanded = false;
@@ -227,15 +285,22 @@ PlasmoidItem {
     }
 
     onModoChanged: {
+        ++peticion;
+        midiendo = false;
+        guardando = false;
+        informe = null;
         lectura = null;
         guanteraCerrada = false;
         if (aLaVista) {
-            medir();
+            Qt.callLater(medir);
         }
     }
     onPuestoChanged: {
         leerEstado();                            // sus luces, aunque algo todavía no conteste
         corteReciente = false;
+        if (aLaVista && conConsola) {
+            Qt.callLater(medir);
+        }
     }
     onAbiertaChanged: {
         if (abierta && aLaVista) {
@@ -251,6 +316,7 @@ PlasmoidItem {
             }
         } else {
             lectura = null;
+            informe = null;
             cuentas = null;
             leido = "";
         }
@@ -270,13 +336,16 @@ PlasmoidItem {
     Vigia { id: deEco; watchedService: "org.andromedalinux.Modo.Eco" }
     Vigia { id: deIA; watchedService: "org.andromedalinux.Modo.IA" }
     Vigia { id: deJuegos; watchedService: "org.andromedalinux.Modo.Juegos" }
+    Vigia { id: deCreacion; watchedService: "org.andromedalinux.Modo.Creacion" }
+    Vigia { id: deRender; watchedService: "org.andromedalinux.Modo.Render" }
+    Vigia { id: deEquilibrio; watchedService: "org.andromedalinux.Modo.Equilibrio" }
     Vigia { id: deEstudio; watchedService: "org.andromedalinux.Estudio" }
 
     Timer { id: asentar; interval: 420; onTriggered: raiz.aplicar(false) }
     Timer { id: otraVez; interval: 260; onTriggered: raiz.medir() }
     Timer { id: olvidarAviso; interval: 6500; onTriggered: raiz.aviso = null }
     Timer { id: despues; interval: 1600; onTriggered: raiz.contarMemoria() }
-    Timer { interval: raiz.atendida ? 1000 : 5000; repeat: true; running: raiz.aLaVista; onTriggered: raiz.medir() }
+    Timer { interval: raiz.conConsola ? (raiz.atendida ? 4000 : 20000) : (raiz.atendida ? 1000 : 5000); repeat: true; running: raiz.aLaVista; onTriggered: raiz.medir() }
     // Las luces cambian solas pocas veces: al quitar la corriente, o cuando algo por fin contesta.
     Timer { interval: raiz.estado.luces.some((l) => l.como === "espera") ? 1500 : 12000; repeat: true; running: raiz.aLaVista && !raiz.corriendo; onTriggered: raiz.leerEstado() }
     Timer { interval: raiz.atendida ? 6000 : 20000; repeat: true; running: raiz.aLaVista && raiz.abierta; onTriggered: raiz.contarMemoria() }
@@ -328,7 +397,9 @@ PlasmoidItem {
             anchors.centerIn: parent
             width: perillita.width * 1.66
             height: width
-            source: raiz.modo === "normal" ? "" : Qt.resolvedUrl("../images/barra-luz-" + raiz.modo + ".png")
+            source: raiz.posicion === "normal" ? "" : raiz.conConsola
+                ? Qt.resolvedUrl("../images/foco-" + raiz.posicion + ".svg")
+                : Qt.resolvedUrl("../images/barra-luz-" + raiz.posicion + ".png")
             opacity: chica.containsMouse ? 1 : 0.88
         }
         Item {
@@ -343,7 +414,7 @@ PlasmoidItem {
                 source: Qt.resolvedUrl("../images/barra-marca.png")
                 mipmap: true
                 antialiasing: true
-                rotation: -80 + 40 * raiz.modos.indexOf(raiz.modo)
+                rotation: Lecturas.gradosDe(raiz.modos.indexOf(raiz.posicion))
                 Behavior on rotation { enabled: Kirigami.Units.longDuration > 1; SpringAnimation { spring: 6; damping: 0.42; epsilon: 0.2 } }
             }
             // Un corte de audio se nota: la perilla se pone roja unos segundos.
@@ -397,10 +468,16 @@ PlasmoidItem {
             anchors.centerIn: parent
             scale: Math.min((hoja.width - (raiz.enVentana ? 48 : 0)) / width, (hoja.height - (raiz.enVentana ? 48 : 0)) / height)
             focus: true
-            calma: hoja.calma
+            calma: hoja.calma || raiz.conConsola
             aLaVista: raiz.aLaVista && raiz.atendida
-            modo: raiz.modo
-            esperando: raiz.modo !== raiz.puesto
+            modo: raiz.posicion
+            consola.perfil: raiz.conConsola && !raiz.aviso ? raiz.modo : ""
+            consola.informe: raiz.informe
+            consola.midiendo: raiz.midiendo
+            consola.guardando: raiz.guardando
+            consola.abriendo: raiz.abriendo
+            consola.hayRadeon: raiz.hayRadeon
+            esperando: raiz.corriendo || raiz.modo !== raiz.puesto
             luces: raiz.luces
             lectura: raiz.lectura
             cuentas: raiz.cuentas

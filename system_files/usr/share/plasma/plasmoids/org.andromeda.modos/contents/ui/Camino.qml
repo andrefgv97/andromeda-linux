@@ -15,6 +15,8 @@ Item {
 
     property string modo: "normal"
     property bool anda: true
+    readonly property bool digital: modo === "creacion" || modo === "equilibrio"
+    readonly property string cuero: digital ? "normal" : modo
 
     readonly property real fx: 430
     readonly property real fy: 98
@@ -25,7 +27,7 @@ Item {
         ia: { izq: -6.2, en: -1.95, der: 2.55, cada: 1.5, tarda: 520 },
         juegos: { izq: -3.6, en: 0, der: 3.6, cada: 2, tarda: 330 },
         estudio: { izq: -3.1, en: 0, der: 3.1, cada: 1.15, tarda: 625 }       // un traste por pulso, a 96
-    })[modo]
+    })[digital ? "normal" : modo]
     property real recorrido: 0
     readonly property real fase: recorrido % 1
 
@@ -53,19 +55,19 @@ Item {
         to: 24
         duration: 24 * camino.es.tarda
         loops: Animation.Infinite
-        running: camino.anda && camino.visible
+        running: !camino.digital && camino.anda && camino.visible
     }
 
     Image {
         width: 960
         height: camino.modo === "juegos" ? 171 : 170
-        source: camino.imagen("camino-" + camino.modo + (camino.modo === "juegos" ? ".png" : ".webp"))
+        source: camino.digital ? camino.imagen("camino-3d.svg") : camino.imagen("camino-" + camino.modo + (camino.modo === "juegos" ? ".png" : ".webp"))
         smooth: camino.modo !== "juegos"
     }
 
     Loader {
         anchors.fill: parent
-        sourceComponent: ({ normal: denoche, eco: amanecer, ia: luces, juegos: maquina, estudio: diapason })[camino.modo]
+        sourceComponent: camino.digital ? null : ({ normal: denoche, eco: amanecer, ia: luces, juegos: maquina, estudio: diapason })[camino.modo]
     }
 
     // ── Normal y Eco: la raya de en medio ──

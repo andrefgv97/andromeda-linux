@@ -52,4 +52,8 @@ Kirigami.FormLayout {
         enabled: animacion.checked
         text: root.es ? "Quedarse quieto en los modos Eco, IA, Juegos y Estudio" : "Stay still in Eco, AI, Games and Studio modes"
     }
+
+    QQC2.Label {
+        text: root.es ? "Creación 3D y Equilibrio siempre pausan el fondo." : "3D Creation and Balance always pause the wallpaper."
+    }
 }

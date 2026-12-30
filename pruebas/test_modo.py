@@ -20,7 +20,7 @@ from pathlib import Path
 from unittest import mock
 
 from apoyo import RAIZ, CasaDePrueba, cargar
-from escritorio import Escritorio, espera
+from escritorio import Escritorio, dbus, espera
 
 import test_estudio
 from andromeda import ambiente, comun, estudio, fusible, ia, modo, ocupado, pantallas
@@ -152,7 +152,6 @@ class Perilla(Escritorio):
         return {x["clave"]: x["como"] for x in estado["luces"]}
 
     def duenos(self):
-        import dbus
         bus = dbus.bus.BusConnection(os.environ["DBUS_SESSION_BUS_ADDRESS"])
         return sorted(str(n) for n in bus.list_names() if str(n).startswith("org.andromedalinux."))
 
@@ -170,6 +169,7 @@ class Perilla(Escritorio):
 
         e = modo.cambiar("normal")
         self.assertEqual((e["modo"], set(self.como(e).values())), ("normal", {"no"}))
+        self.assertTrue(modo.ruta_solto().exists(), "al volver a Normal se sueltan los modelos")
         espera(lambda: self.diarios("suelta") == ["energia", "suspension"])
         self.assertEqual(self.activas(), set(TODOS))
         self.assertFalse(self.marca.exists() or modo.ruta_estado().exists())
@@ -191,6 +191,94 @@ class Perilla(Escritorio):
         e = modo.cambiar("eco")                               # del mismo servicio a sí mismo
         self.assertEqual((e["modo"], self.duenos()), ("eco", ["org.andromedalinux.Modo", "org.andromedalinux.Modo.Eco"]))
         self.assertEqual(self.diarios("perfil"), ["performance", "performance", "performance", "power-saver"])
+
+    def test_creacion_y_render_conservan_la_pantalla_los_avisos_y_las_copias(self):
+        copias = "andromeda-ecos.service"
+        (self.fingido / "activas").write_text(" ".join((*TODOS, copias, "uupd.service")))
+        (self.fingido / "actualizador").write_text("active\n")
+        antes = self.activas()
+        pantallas_antes = self.lee("pantallas"), self.lee("brillos")
+        for cual, apellido in (("creacion", "Creacion"), ("render", "Render")):
+            with self.subTest(cual=cual):
+                e = modo.cambiar(cual)
+                self.assertNotIn("error", e, self.lee("errores"))
+                self.assertEqual(modo.actual(), cual)
+                self.assertEqual(self.duenos(), [modo.NOMBRE_BUS, f"{modo.NOMBRE_BUS}.{apellido}"])
+                luces = {"energia", "fondo", "servicios"}
+                if cual == "render":
+                    luces.update(("dormir", "actualizar"))
+                self.assertEqual(self.como(e), {k: "puesto" if k in luces else "no" for k in modo.LUCES})
+                pausadas = {"kde-baloo.service", "uupd.service"} if cual == "render" else {"kde-baloo.service"}
+                self.assertEqual(self.activas(), antes - pausadas)
+                self.assertEqual((self.lee("pantallas"), self.lee("brillos")), pantallas_antes)
+                self.assertEqual((self.marca / "activo").exists(), cual == "render")
+                self.assertEqual("stop --no-block uupd.service" in self.lee("ordenes"), cual == "render")
+        self.assertEqual(self.diarios("pide"), ["energia", "energia", "suspension"])
+        self.assertEqual(self.diarios("perfil"), ["performance", "performance"])
+        self.assertEqual(modo.cambiar("normal")["modo"], "normal")
+        espera(lambda: self.diarios("suelta") == ["energia", "energia", "suspension"])
+        self.assertEqual(self.activas(), antes)
+        self.assertFalse((self.fingido / "doctor").exists())
+        self.assertIn("start --no-block uupd.service", self.lee("ordenes"))
+
+    def test_edicion_y_render_con_bateria(self):
+        (self.fingido / "bateria").write_text("si\n")
+        for cual in modo.CREACION:
+            self.assertEqual(self.como(modo.cambiar(cual))["energia"], "bateria")
+        self.assertEqual(self.diarios("perfil"), [])
+        self.assertEqual(self.diarios("pide"), ["suspension"])
+
+    def test_de_ia_a_equilibrio_conserva_los_modelos(self):
+        from andromeda import equilibrio
+        self.assertEqual(modo.cambiar("ia")["modo"], "ia")
+        e = modo.cambiar("balanced")
+        self.assertNotIn("error", e, self.lee("errores"))
+        self.assertEqual(modo.actual(), "equilibrio")
+        self.assertFalse(modo.ruta_solto().exists())
+        self.assertNotIn("solto", e)
+        self.assertEqual(self.duenos(), [modo.NOMBRE_BUS, f"{modo.NOMBRE_BUS}.Equilibrio"])
+        encendidas = {"dormir", "actualizar", "fondo", "ambiente", "servicios"}
+        self.assertEqual(self.como(e), {k: "puesto" if k in encendidas else "no" for k in modo.LUCES})
+        self.assertEqual(self.activas(), set(modo.SERVICIOS) - {"kde-baloo.service"})
+        self.assertTrue((self.marca / "activo").exists())
+        espera(lambda: equilibrio.registro().exists())
+        self.assertEqual(comun.leer_json(equilibrio.registro())["modo"], "equilibrio")
+        self.assertNotIn("balanced", self.diarios("perfil"))
+        self.assertEqual(modo.cambiar("normal")["modo"], "normal")
+        self.assertFalse(equilibrio.registro().exists(), "el controlador cerró su informe")
+        self.assertEqual(self.activas(), set(TODOS))
+        self.assertFalse(self.marca.exists())
+
+    def test_equilibrio_restauracion_si_no_alcanzo_a_cerrar(self):
+        from andromeda import equilibrio, modo_servicio, pesos
+        self.marca.mkdir()
+        (self.marca / "modo").write_text("equilibrio")
+        comun.escribir_json(equilibrio.registro(), {"decision": "carga"})
+        with mock.patch.object(pesos, "restaurar") as restaurar, mock.patch.object(ia, "soltar") as soltar:
+            modo_servicio.soltar()
+            restaurar.assert_called_once_with()
+            soltar.assert_not_called()
+        self.assertFalse(equilibrio.registro().exists())
+
+    def test_render_devuelve_solo_lo_que_pauso_si_se_cierra_de_golpe(self):
+        antes = {*TODOS, "uupd.service"} - {"kde-baloo.service"}
+        (self.fingido / "activas").write_text(" ".join(sorted(antes)))
+        (self.fingido / "actualizador").write_text("active\n")
+        self.assertEqual(self.como(modo.cambiar("render"))["servicios"], "nada")
+        os.kill(int(self.lee(modo.UNIDAD)), signal.SIGKILL)
+        espera(lambda: self.diarios("suelta") == ["energia", "suspension"])
+        self.soltar()
+        self.assertEqual(modo.actual(), "normal")
+        self.assertEqual(self.activas(), antes)
+        self.assertFalse((self.marca / "activo").exists())
+        self.assertIn("start --no-block uupd.service", self.lee("ordenes"))
+
+    def test_perfiles_desde_la_terminal(self):
+        for orden, modo_esperado in ((("3D", "edición"), "creacion"), (("creation", "render"), "render"),
+                                     (("next",), "equilibrio"), (("siguiente",), "normal")):
+            hecho = subprocess.run([sys.executable, "-B", str(RAIZ / self.PROGRAMA), *orden, "--json"], text=True, capture_output=True)
+            self.assertEqual(hecho.returncode, 0, hecho.stderr)
+            self.assertEqual(json.loads(hecho.stdout)["modo"], modo_esperado)
 
     def test_eco_baja_la_pantalla_y_la_devuelve(self):
         e = modo.cambiar("eco")
@@ -283,7 +371,6 @@ class Perilla(Escritorio):
         e = modo.cambiar("ia")
         self.assertEqual((self.como(e)["energia"], self.diarios("perfil")), ("bateria", []), "un trabajo largo prefiere que alcance")
         conexion, _ = self.llamar("org.freedesktop.UPower", "/org/freedesktop/UPower")
-        import dbus
         cable = dbus.Interface(conexion.get_object("org.freedesktop.UPower", "/org/freedesktop/UPower"), "andromeda.Prueba")
         cable.Conectar(True)
         espera(lambda: self.como(modo.estado())["energia"] == "puesto")
@@ -302,15 +389,18 @@ class Perilla(Escritorio):
 
     def test_grabando_o_en_escena_no_se_mueve(self):
         with mock.patch.object(ocupado, "grabando", lambda: True):
-            e = modo.cambiar("ia")
-            self.assertEqual((e["error"], modo.actual()), ("grabando", "normal"))
+            for cual in ("ia", "creacion", "render", "equilibrio"):
+                e = modo.cambiar(cual)
+                self.assertEqual((e["error"], modo.actual()), ("grabando", "normal"))
             self.assertEqual(modo.cambiar("ia", aunque_grabe=True)["modo"], "ia", "si la persona insiste, sí")
         comun.escribir_json(modo.escenario.ruta_estado(), {})
-        e = modo.cambiar("normal", aunque_grabe=True)
-        self.assertEqual((e["error"], modo.actual()), ("escenario", "ia"))
+        for cual in ("normal", "creacion", "render", "equilibrio"):
+            e = modo.cambiar(cual, aunque_grabe=True)
+            self.assertEqual((e["error"], modo.actual()), ("escenario", "ia"))
 
     def test_el_boton_da_la_vuelta(self):
-        self.assertEqual([modo.siguiente(m) for m in modo.MODOS], ["eco", "ia", "juegos", "estudio", "normal"])
+        self.assertEqual([modo.siguiente(m) for m in modo.VUELTA], ["eco", "ia", "juegos", "estudio", "creacion", "equilibrio", "normal"])
+        self.assertEqual(modo.siguiente("render"), "equilibrio")
         # Dos toques seguidos: solo se pone el último, sin pasar por el de en medio.
         toque = [sys.executable, "-B", str(RAIZ / self.PROGRAMA), "siguiente", "--aviso"]
         with mock.patch.dict(os.environ, {"PATH": f"{self.fingido}:{os.environ['PATH']}"}):
@@ -394,7 +484,7 @@ class Unidades(unittest.TestCase):
                         pendientes += sigue.get(una, ())
 
     def test_las_actualizaciones_esperan(self):
-        for unidad in ("uupd", "rpm-ostreed-automatic"):
+        for unidad in ("uupd", "rpm-ostreed-automatic", "bootc-fetch-apply-updates"):
             self.assertIn(f"ConditionPathExistsGlob=!/run/user/*/{modo.CARPETA}/activo", self.lee(f"system/{unidad}.service.d/20-andromeda-estudio.conf"))
 
     def test_cada_luz_se_explica_en_los_dos_idiomas(self):
@@ -407,9 +497,21 @@ class Unidades(unittest.TestCase):
                             self.assertNotIn("  ", luz["dice"])
 
     def test_como_lo_escriba_la_persona(self):
-        for texto, m in (("IA", "ia"), ("AI", "ia"), (" Games ", "juegos"), ("studio", "estudio"), ("off", "normal"), ("eco", "eco")):
+        for texto, m in (("IA", "ia"), ("AI", "ia"), (" Games ", "juegos"), ("studio", "estudio"), ("off", "normal"), ("eco", "eco"),
+                         ("3D", "creacion"), ("creación", "creacion"), ("edición", "creacion"), ("editing", "creacion"),
+                         ("creation", "creacion"), ("rendering", "render"), ("BALANCE", "equilibrio"), ("balanced", "equilibrio")):
             self.assertEqual(modo.buscar(texto), m)
         self.assertIsNone(modo.buscar("nieve"))
+
+    @unittest.skipUnless(dbus, "hace falta D-Bus en Python")
+    def test_vigila_memoria_y_sigue_tras_una_lectura_fallida(self):
+        from andromeda import creacion, modo_servicio
+        fin = mock.Mock()
+        fin.wait.side_effect = (False, False, True)
+        with mock.patch.object(creacion, "vigilar_memoria", side_effect=(OSError(), None)) as vigilar:
+            modo_servicio.vigilar_memoria(fin)
+        self.assertEqual(fin.wait.call_args_list, [mock.call(7)] * 3)
+        self.assertEqual(vigilar.call_args_list, [mock.call(), mock.call()])
 
     def test_los_testigos_del_tablero_son_los_mismos(self):
         ui = (RAIZ / "usr/share/plasma/plasmoids/org.andromeda.modos/contents/ui/Testigos.qml").read_text()
@@ -634,6 +736,9 @@ class Comando(unittest.TestCase):
             self.assertIn("Modo Normal", self.correr().stdout)
             self.assertIn("Normal mode", self.correr(idioma="en_US.UTF-8").stdout)
             self.assertIn("andromeda modo siguiente", self.correr("ayuda").stdout)
+            self.assertIn("andromeda modo equilibrio", self.correr("ayuda").stdout)
+            self.assertIn("andromeda mode render", self.correr("--help", idioma="en_US.UTF-8").stdout)
+            self.assertEqual(self.correr("3d", "nieve").returncode, 2)
             self.assertEqual(self.correr("nieve").returncode, 2)
             self.assertIn("andromeda ia on", self.correr("memoria").stdout)
             self.assertIn("tokens of context", self.correr("memoria", idioma="en_US.UTF-8").stdout)
