@@ -62,6 +62,7 @@ MODOS = REPO / "system_files/usr/share/plasma/plasmoids/org.andromeda.modos/cont
 NOMBRES_MODOS = {"normal": (-131, -12), "eco": (-80, -73), "ia": (0, -100), "juegos": (85, -73), "estudio": (131, -12)}
 CARACOL = REPO / "system_files/usr/share/plasma/plasmoids/org.andromeda.ambiente/contents/images/barra-caracol-no.webp"
 ARRANQUE = REPO / "system_files/usr/share/plymouth/themes/andromeda"
+BIENVENIDA = REPO / "system_files/usr/share/plasma/look-and-feel/org.andromeda.cosmico.desktop/contents"
 JOYA = (748, 78)                                 # la joya, dentro del rack (840 × 546; ver Rack.qml)
 TECLAS = {"ardour": (147, 515), "guitarix": (329, 515), "conexiones": (511, 515), "suena": (693, 515)}
 ANCHO, ALTO = 1920, 1080
@@ -449,6 +450,48 @@ class PantallaDeArranque:
         return float(np.corrcoef(zona.ravel(), self.modelo.ravel())[0, 1])
 
 
+class Bienvenida:
+    """Al entrar a la sesión: el mismo tocadiscos en su cielo. La cámara se acerca y el brazo baja la aguja."""
+
+    CIELO = np.s_[:240, :480]                        # una esquina donde solo hay cielo
+    CABEZA = np.s_[480:600, 1020:1170]               # donde queda la cabeza del brazo cuando la aguja ya bajó
+    TECLAS = np.s_[360:720, 1150:1420]               # y donde quedan el fader y las teclas
+
+    def __init__(self):
+        self.hasta, self.vista = 0.0, False
+        self.cielo = self.gris(BIENVENIDA / "splash/images/cielo.jpg")
+        self.final = self.gris(BIENVENIDA / "previews/splash.png")
+
+    def empezar(self):
+        self.hasta = time.monotonic() + 150
+
+    @staticmethod
+    def gris(foto):
+        imagen = Image.open(foto).convert("L")
+        return np.asarray(imagen if imagen.size == (ANCHO, ALTO) else imagen.resize((ANCHO, ALTO), Image.LANCZOS), np.float32)
+
+    def mirar(self, maquina):
+        """Un vistazo; termina cuando la aguja ya está en el disco, o cuando la pantalla se va sin que bajara."""
+        if time.monotonic() > self.hasta:
+            return None
+        gris = self.gris(maquina.foto("arranque", callada=True))
+
+        def igual(que, zona):
+            return float(np.corrcoef(gris[zona].ravel(), que[zona].ravel())[0, 1])
+
+        esta = igual(self.cielo, self.CIELO) > 0.9
+        cabeza, teclas = igual(self.final, self.CABEZA), igual(self.final, self.TECLAS)
+        if esta and min(cabeza, teclas) < 0.85:
+            self.vista = True
+            return None
+        if not esta and not self.vista:
+            return None
+        self.hasta = 0.0
+        if esta:
+            maquina.foto("bienvenida")
+        return f"aguja={'si' if esta else 'no'} cabeza={cabeza:.2f} teclas={teclas:.2f}"
+
+
 # ── Lo que tiene que cumplirse ───────────────────────────────────────────────
 def juzgar_cambio(datos, vieja, nueva):
     """La actualización y el regreso, por huellas: qué versión quedó encendida en cada arranque."""
@@ -794,6 +837,9 @@ def juzgar(datos):
     pide(uno("nueva_escritorio") == "si", "no cargó el escritorio")
     arranque = dict(re.findall(r"(\w+)=([\d.]+)", uno("pantalla_de_arranque")))
     pide(arranque and int(arranque["giro"]) > GIRA, f"no se vio girar el disco en la pantalla de arranque: «{uno('pantalla_de_arranque')}»")
+    pide(uno("bienvenida"), "no se vio la bienvenida al entrar a la sesión")
+    if "aguja=no" in uno("bienvenida"):
+        avisos.append("la bienvenida se fue antes de que bajara la aguja")
     for argumento in ("preempt=full", "threadirqs"):
         pide(argumento in uno("arranque").split(), f"el arranque no trae «{argumento}»: {uno('arranque')}")
     pide("PREEMPT" in uno("preferencia") and "(full)" in uno("preferencia"), f"el núcleo no quedó en «full»: {uno('preferencia')}")
@@ -932,7 +978,7 @@ def main():
         intrusa = nueva.inventar("intrusa", "99.20261231", 1, "Una que nadie firmó")
 
     datos, fin = {}, False
-    arranque = PantallaDeArranque()
+    arranque, bienvenida = PantallaDeArranque(), Bienvenida()
     maquina = Maquina(disco, carpeta)
     if not vieja:
         arranque.empezar()
@@ -945,6 +991,10 @@ def main():
             if visto := arranque.mirar(maquina):
                 datos["pantalla_de_arranque"] = [visto]
                 print(f"   pantalla de arranque: {visto}", flush=True)
+                bienvenida.empezar()
+            if visto := bienvenida.mirar(maquina):
+                datos["bienvenida"] = [visto]
+                print(f"   bienvenida: {visto}", flush=True)
             texto = maquina.serie.read_bytes().decode("utf-8", "replace") if maquina.serie.exists() else ""
             nuevo, leido_antes = texto[leido:], leido
             corte = nuevo.rfind("\n") + 1

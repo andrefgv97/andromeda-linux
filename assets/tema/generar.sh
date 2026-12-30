@@ -27,14 +27,10 @@ for w, h in [(3840, 2160), (2560, 1440), (1920, 1080)]:
     im.save(f'{estatico}/images/{w}x{h}.jpg', quality=90, subsampling=0, optimize=True)
 grande.resize((640, 360), Image.LANCZOS).save(f'{estatico}/screenshot.png', optimize=True)
 Image.open(SAL + 'cielo.jpg').resize((1920, 1080), Image.LANCZOS).save(f'{splash}/cielo.jpg', quality=88, optimize=True)
-Image.open(SAL + 'disco.png').resize((1024, 1024), Image.LANCZOS).save(f'{splash}/disco.png', optimize=True)
 PY
 
-mkdir -p "${SALIDA}/splash"
-python3 "${aqui}/splash_y_vistas.py" "${SALIDA}/splash"
-cp "${SALIDA}/splash/vinilo.png" "${SALIDA}/splash/brazo.svg" "${lnf}/splash/images/"
-# (Las otras dos muestras son fotos del escritorio de verdad: assets/temas/generar.sh cosmico --foto)
-cp "${SALIDA}/splash/splash.png" "${lnf}/previews/"
+# (El tocadiscos de la bienvenida y su muestra salen de assets/arranque/armar.py; las otras dos muestras son
+# fotos del escritorio de verdad: assets/temas/generar.sh cosmico --foto)
 
 rm -rf "${SALIDA}/sonidos"
 python3 "${aqui}/sonidos.py" "${SALIDA}/sonidos"

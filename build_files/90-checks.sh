@@ -213,8 +213,15 @@ grep -qx 'Theme=andromeda' "${ROOT}/usr/share/plymouth/plymouthd.defaults"
 for imagen in watermark background-tile lock entry bullet capslock keyboard keymap-render; do
     [[ -s "${ROOT}${arranque}/${imagen}.png" ]]
 done
-[[ "$(find "${ROOT}${arranque}" -name 'throbber-00[0-9][0-9].png' -size +1k | wc -l)" -eq 27 ]]
-[[ -s "${ROOT}${lnf}/contents/splash/images/plato.png" ]]
+# Una vuelta entera del disco: sesenta cuadros, uno por cada paso de Plymouth. Y las capas con que la bienvenida
+# baja la aguja.
+[[ "$(find "${ROOT}${arranque}" -name 'throbber-00[0-9][0-9].png' -size +1k | wc -l)" -eq 60 ]]
+for capa in mueble cara brillo sombra sonando brazo surco; do
+    [[ -s "${ROOT}${lnf}/contents/splash/images/${capa}.webp" ]]
+done
+for cuentas in medidas perspectiva; do
+    [[ -s "${ROOT}${lnf}/contents/splash/${cuentas}.js" ]]
+done
 # Despegue, la bienvenida: su plasmoide (oculto en «Añadir widgets»), sus imágenes y
 # su sonido, el ayudante, la entrada del menú y el autoinicio; lo que usa de otros
 # paquetes; y ya sin el Portal de Bazzite, sus anuncios ni la bienvenida de KDE.
