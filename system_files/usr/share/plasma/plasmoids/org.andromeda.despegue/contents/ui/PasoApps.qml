@@ -1,7 +1,6 @@
 /*
     Estación 3, «Tus apps»: juegos, Android y creatividad, para instalar con un botón
-    desde Flathub (Waydroid se configura en la terminal, como manda Bazzite). Las apps
-    de música de Andromeda llegarán después.
+    desde Flathub (Waydroid se configura en la terminal, como manda Bazzite). Los editores 3D tienen su propio instalador opcional.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -63,8 +62,8 @@ Item {
         Encabezado {
             Layout.fillWidth: true
             titulo: Estilo.t("Tus apps", "Your apps")
-            detalle: Estilo.t("Instala con un botón. Vienen de Flathub, la tienda de apps de Linux.",
-                              "Install with one button. They come from Flathub, Linux's app store.")
+            detalle: Estilo.t("Elige tus apps de Flathub y configura Prisma y Engine por separado.",
+                              "Choose apps from Flathub and set up Prisma and Engine separately.")
         }
 
         Text {
@@ -260,14 +259,23 @@ Item {
 
         Item { Layout.fillHeight: true }
 
-        Text {
+        RowLayout {
             Layout.fillWidth: true
-            text: Estilo.t("Las apps de música de Andromeda llegarán en una próxima versión.",
-                           "Andromeda's own music apps arrive in a coming version.")
-            color: Estilo.textoTenue
-            font.family: Estilo.letra
-            font.pixelSize: 12
-            wrapMode: Text.WordWrap
+            Ordenes { id: abrir }
+            Text {
+                Layout.fillWidth: true
+                text: Estilo.t("Creación 3D · Instalación opcional o vínculo local", "3D creation · Optional installation or local build")
+                color: Estilo.textoSuave
+                font.family: Estilo.letra
+                font.pixelSize: 13
+                elide: Text.ElideRight
+            }
+            Boton {
+                texto: Estilo.t("Prisma y Engine", "Prisma and Engine")
+                icono: "andromeda-creadores"
+                destacado: true
+                onClicked: abrir.pedir(["kstart", "--application", "andromeda-creadores"])
+            }
         }
     }
 }

@@ -1,4 +1,5 @@
 [
+ {"id": "creadores-10", "es": "Abre Prisma y Engine para conectar tus editores y enviar modelos y pistas al proyecto", "en": "Open Prisma and Engine to link your editors and send models and music to your project"},
  {"id": "equilibrio-10", "es": "En Equilibrio, combina IA, 3D, Música y Juegos. La grabación tiene prioridad", "en": "In Balance, combine AI, 3D, Music and Games. Recording takes priority"},
  {"id": "creacion-10", "es": "Abre Godot o Blender desde Creación 3D. Elige Edición o Render y vigila la memoria", "en": "Open Godot or Blender in 3D Creation. Choose Editing or Render and track memory"},
  {"id": "estudio-10", "es": "Prepara tu estudio y elige entrada y salida. Revisa MIDI, plugins y tus herramientas", "en": "Set up your studio and choose audio inputs and outputs. Check MIDI, plug-ins and your tools"},

@@ -17,7 +17,9 @@ Rectangle {
     property var estado: ({})
     property string mensaje: ""
     property bool fallo: false
-    readonly property var nombres: [Estilo.t("Audio", "Audio"), "MIDI", "Plugins", Estilo.t("Tocar", "Play")]
+    readonly property var nombres: [Estilo.t("Audio", "Audio"), "MIDI", "Plugins", Estilo.t("Tocar", "Play"), "Engine"]
+    readonly property var proyecto: estado.engine || ({ proyecto: "", valido: false })
+    readonly property var propios: (estado.complementos || []).filter(x => (x.andromeda || []).length)
     signal pedir(var argumentos)
     signal aplicacion(string idApp)
     signal cerrar()
@@ -28,7 +30,7 @@ Rectangle {
         fallo = false;
         mensaje = args[0] === "midi" ? Estilo.t("Toca una tecla o mueve un control en los próximos 8 segundos…",
                                             "Play a key or move a control in the next 8 seconds…")
-                  : args[0] === "vincular" ? Estilo.t("Elige tu archivo en la ventana de selección.", "Choose your file in the picker.")
+                  : ["vincular", "proyecto", "elegir-audio"].includes(args[0]) ? Estilo.t("Elige tu archivo en la ventana de selección.", "Choose your file in the picker.")
                   : Estilo.t("Comprobando…", "Checking…");
         pedir(args);
     }
@@ -45,7 +47,7 @@ Rectangle {
         } else {
             estado = datos;
         }
-        if (["elegir", "vincular", "olvidar"].includes(accion)) {
+        if (["elegir", "vincular", "olvidar", "proyecto", "elegir-audio"].includes(accion)) {
             ocupado = true;
             pedir(["repasar"]);
         }
@@ -269,6 +271,27 @@ Rectangle {
                         visible: guia.paso === 2
                         Layout.fillWidth: true
                         spacing: 12
+                        Titulo { text: Estilo.t("Plugins de Andromeda", "Andromeda plug-ins") }
+                        Rotulo {
+                            text: guia.propios.length
+                                ? Estilo.t("Coincidencias por nombre o fabricante. Comprueba su origen antes de usarlas en tu DAW.",
+                                           "Matches by name or vendor. Check their source before using them in your DAW.")
+                                : Estilo.t("No se han identificado plugins nativos de Andromeda.", "No native Andromeda plug-ins identified.")
+                        }
+                        Repeater {
+                            model: guia.propios
+                            Rotulo {
+                                required property var modelData
+                                text: modelData.tipo + "   ·   " + modelData.andromeda.join("   ·   ")
+                                color: "#9ef2ee"
+                            }
+                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Tecla { texto: Estilo.t("Abrir Ardour", "Open Ardour"); onClicked: guia.aplicacion("ardour9") }
+                            Tecla { texto: Estilo.t("Instrumentos y FX", "Instruments and FX"); onClicked: guia.ir(3) }
+                        }
                         Titulo { text: Estilo.t("Plugins de Linux", "Linux plugins") + " · " + (guia.estado.maquina || "") }
                         Rotulo {
                             text: Estilo.t("Consigue la versión para tu arquitectura y sigue las instrucciones de licencia del fabricante. Para instalar a mano, abre tu carpeta y copia el paquete entero. Pulsa Actualizar y vuelve a buscar plugins en tu DAW.",
@@ -317,8 +340,21 @@ Rectangle {
                     ColumnLayout {
                         visible: guia.paso === 3
                         Layout.fillWidth: true
-                        spacing: 14
-                        Titulo { text: Estilo.t("Pedaleras en tu navegador", "Pedalboards in your browser") }
+                        spacing: 11
+                        Titulo { text: Estilo.t("Instrumentos y efectos de Andromeda", "Andromeda instruments and effects") }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Tecla {
+                                texto: "Plugins   ·   " + guia.propios.reduce((n, formato) => n + formato.andromeda.length, 0)
+                                descripcion: Estilo.t("Ver plugins nativos de Andromeda", "Show native Andromeda plug-ins")
+                                onClicked: guia.ir(2)
+                            }
+                            Tecla {
+                                texto: Estilo.t("Enviar música a Engine", "Send music to Engine")
+                                onClicked: guia.ir(4)
+                            }
+                        }
                         Rotulo {
                             text: Estilo.t("Vincula tu copia HTML de confianza para usarla sin red. El enlace se guarda en tu cuenta. Usa audífonos y permite el micrófono en el navegador solo si vas a tocar.",
                                            "Link your trusted HTML copy for offline use. The link stays in your account. Use headphones and allow microphone access in the browser only when you play.")
@@ -377,6 +413,43 @@ Rectangle {
                             Tecla { texto: "Ardour"; onClicked: guia.aplicacion("ardour9") }
                             Tecla { texto: Estilo.t("Constelaciones", "Constellations"); onClicked: guia.aplicacion("andromeda-constelaciones") }
                             Tecla { texto: Estilo.t("Modo Escenario", "Stage Mode"); onClicked: guia.aplicacion("andromeda-escenario") }
+                        }
+                    }
+
+                    ColumnLayout {
+                        visible: guia.paso === 4
+                        Layout.fillWidth: true
+                        spacing: 12
+                        Titulo { text: Estilo.t("Tu música en Andromeda Engine o Godot", "Your music in Andromeda Engine or Godot") }
+                        Rotulo {
+                            text: Estilo.t("Elige el archivo project.godot de tu juego. Creación 3D también usará esta carpeta para las escenas de Prisma.",
+                                           "Select your game’s project.godot file. 3D Creation will use the same folder for scenes from Prisma.")
+                        }
+                        Rotulo {
+                            color: guia.proyecto.valido ? "#9ef2ee" : "#ffca8a"
+                            text: guia.proyecto.valido ? guia.proyecto.proyecto
+                                : guia.proyecto.proyecto ? Estilo.t("Revisa la carpeta elegida y pulsa Actualizar.", "Check the selected folder and refresh.")
+                                : Estilo.t("Aún no hay proyecto elegido.", "No project selected yet.")
+                        }
+                        Tecla {
+                            texto: guia.proyecto.valido ? Estilo.t("Cambiar proyecto", "Change project") : Estilo.t("Elegir proyecto", "Choose project")
+                            destacado: !guia.proyecto.valido
+                            onClicked: guia.ejecutar("proyecto")
+                        }
+                        Rotulo {
+                            text: Estilo.t("Exporta una pista WAV PCM u OGG Vorbis en mono o estéreo. Se guardará una copia en res://Musica/ con un nombre libre. En el editor, arrástrala a un AudioStreamPlayer.",
+                                           "Export a mono or stereo PCM WAV or Ogg Vorbis track. A copy will be saved under a free name in res://Musica/. In the editor, drag it onto an AudioStreamPlayer.")
+                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Tecla {
+                                texto: Estilo.t("Elegir y copiar pista", "Choose and copy track")
+                                destacado: guia.proyecto.valido
+                                enabled: !guia.ocupado && guia.proyecto.valido
+                                onClicked: guia.ejecutar("elegir-audio", guia.proyecto.proyecto)
+                            }
+                            Tecla { texto: Estilo.t("Abrir Ardour", "Open Ardour"); onClicked: guia.aplicacion("ardour9") }
                         }
                     }
                 }

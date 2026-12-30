@@ -1,0 +1,14 @@
+{
+  "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+  "legal/Andromeda-Linux-Apache-2.0.txt": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+  "legal/Mercury-MIT.txt": "556c87ac8b0beff0623b7b94e1c33f914c18b8fce4dcf64df4a0af942487ce61",
+  "scripts/startup/bl_app_templates_system/Andromeda_Prisma/bridge/borrador.mjs": "246018d71fe725f614d031248e56ad3ec57200c9a7499e2458b04c761ddfb072",
+  "scripts/startup/bl_app_templates_system/Andromeda_Prisma/bridge/prisma.mjs": "05d2bee6d72c728ef19cf0d530310ac350a8c1f03096b79cbb2857d29f945cc8",
+  "scripts/startup/bl_app_templates_system/Andromeda_Prisma/engine.py": "66da43e43c0a3892ca0ca9b8395cd4feeba543f82ec30564dafef76183b5f4cd",
+  "scripts/startup/bl_app_templates_system/Andromeda_Prisma/geometry.py": "bede1c85b3eabe35a0cdda4113f1e5da4af894fedc0cf5a5ee733a3b0c291ce4",
+  "scripts/startup/bl_app_templates_system/Andromeda_Prisma/inbox.py": "0eefd5c4a6e29b3ba46203484292e8888f17d62a000157a03079c8ef5a1b01c3",
+  "scripts/startup/bl_app_templates_system/Andromeda_Prisma/inspection.py": "d8c8c1b642960e656443bd471a27fea3822f601dd544cdb5febaa4027deb8db2",
+  "scripts/startup/bl_app_templates_system/Andromeda_Prisma/protocol.py": "e0bfe40da4ca2dbd322d5bb58a7889e9d598daed109c0057bb2526c68493999c",
+  "scripts/startup/bl_app_templates_system/Andromeda_Prisma/schema.py": "645d60fdcf5cb362153568a3ffee7628689e512a6c2d2a6dca4db4d9d1c959a0",
+  "scripts/startup/bl_app_templates_system/Andromeda_Prisma/transport.py": "5c4c8429aacb78fa99523c71687c36a81fea30a261f8bab955e74e3e6a6516b4"
+}

@@ -26,7 +26,16 @@ PlasmoidItem {
         Layout.preferredHeight: 610
         focus: true
 
-        Llamada { nombre: "preparar"; ventana: guia.Window.window }
+        Llamada {
+            nombre: "preparar"
+            ventana: guia.Window.window
+            onArgumento: (valor) => {
+                if (valor === "tocar" || valor === "engine") {
+                    guia.ir(valor === "tocar" ? 3 : 4);
+                    if (!guia.ocupado) guia.actualizar();
+                }
+            }
+        }
         Ordenes { id: ordenes }
 
         onPedir: (argumentos) => {

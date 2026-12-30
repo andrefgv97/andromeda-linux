@@ -152,7 +152,10 @@ PlasmoidItem {
     }
 
     function abrir(programa) {
-        ordenes.pedir(["kstart", "--application", programa]);
+        if (programa === "andromeda-preparar")
+            ordenes.pedir(["/usr/libexec/andromeda-ventana", "preparar", "tocar"]);
+        else
+            ordenes.pedir(["kstart", "--application", programa]);
         expanded = false;
     }
 

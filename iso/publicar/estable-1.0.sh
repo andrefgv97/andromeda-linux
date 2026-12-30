@@ -7,8 +7,8 @@ export GH_REPO=$GITHUB_REPOSITORY
 etiqueta=v1.0
 descarga="https://github.com/$GH_REPO/releases/download/$etiqueta"
 api="repos/$GH_REPO/releases"
-origen=2f71341771b0b2e0b2e3d5c99e6dfd6e18e28f0d
-compilacion=52833850594
+origen=1eade0514c880dfba598c117b433ae0dd6d6dc1d
+compilacion=52840694439
 arquitecturas=(x86_64 aarch64)
 
 repositorio() {

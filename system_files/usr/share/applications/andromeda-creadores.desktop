@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Prisma and Engine
+Name[es]=Prisma y Engine
+GenericName=3D creation
+GenericName[es]=Creación 3D
+Comment=Install or link 3D editors and send models and music to your project
+Comment[es]=Instala o vincula editores 3D y envía modelos y música a tu proyecto
+Keywords=Andromeda;Prisma;Engine;Godot;Blender;GLB;3D;
+Exec=/usr/libexec/andromeda-ventana creadores
+Icon=andromeda-creadores
+Categories=Graphics;3DGraphics;
+StartupNotify=true
+StartupWMClass=andromeda-creadores
+SingleMainWindow=true

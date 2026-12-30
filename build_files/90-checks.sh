@@ -330,7 +330,7 @@ for agente in claude codex; do
 done
 # Cada ventana tiene su programa (paso 76), y su acceso del menú dice cuál es: por ahí la
 # reconoce el dock.
-for ventana in despegue ecos cabinas cuarentena preparar radeon estudio modos suena escenario actualizar agujero constelaciones; do
+for ventana in despegue ecos cabinas cuarentena preparar creadores radeon estudio modos suena escenario actualizar agujero constelaciones; do
     cmp -s "${ROOT}/usr/bin/plasmawindowed" "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}"
     [[ -x "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}" ]]
     acceso="${ROOT}/usr/share/applications/andromeda-${ventana}.desktop"
@@ -511,11 +511,20 @@ if [[ -z "${ROOT}" ]]; then
 fi
 
 # Los Modos: su programa, su tablero con todas sus piezas, su atajo y su lugar en la barra. Vienen en Normal.
-for archivo in /usr/bin/andromeda-{modo,3d,equilibrio} /usr/share/andromeda/python/andromeda/{modo,modo_servicio,pantallas,prestado,ia,fusible,grafica,creacion,equilibrio,pesos}.py; do
+for archivo in /usr/bin/andromeda-{modo,3d,equilibrio} /usr/share/andromeda/python/andromeda/{modo,modo_servicio,pantallas,prestado,ia,fusible,grafica,creacion,creadores,traspaso,descarga_3d,partidas,equilibrio,pesos}.py; do
     python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${archivo}"
 done
 for herramienta in modo 3d equilibrio; do
     [[ -x "${ROOT}/usr/bin/andromeda-${herramienta}" ]]
+done
+creadores=/usr/share/plasma/plasmoids/org.andromeda.creadores
+jq -e '.KPlugin.Id == "org.andromeda.creadores" and .NoDisplay' "${ROOT}${creadores}/metadata.json" >/dev/null
+for archivo in main Taller; do
+    [[ -s "${ROOT}${creadores}/contents/ui/${archivo}.qml" ]]
+done
+[[ -s "${ROOT}/usr/share/icons/hicolor/scalable/apps/andromeda-creadores.svg" ]]
+for archivo in prisma/{panel.py,archivos.json} engine/{plugin.cfg,plugin.gd} traspaso/{exportar.py,andromeda_traspaso.py}; do
+    [[ -s "${ROOT}/usr/share/andromeda/creadores/${archivo}" ]]
 done
 tablero=/usr/share/plasma/plasmoids/org.andromeda.modos
 [[ "$(jq -r '.KPlugin.Id' "${ROOT}${tablero}/metadata.json")" == org.andromeda.modos ]]

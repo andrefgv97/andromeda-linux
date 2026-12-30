@@ -9,10 +9,14 @@
     andromeda preparar vincular fx|orquesta   elige un HTML / choose an HTML app
     andromeda preparar olvidar fx|orquesta    quita el vínculo / remove a link
     andromeda preparar abrir fx|orquesta|lite|VST3|VST2|CLAP|LV2|latencia
+    andromeda preparar proyecto               elige project.godot
+    andromeda preparar enviar-audio ARCHIVO  copia una pista WAV PCM u OGG Vorbis al proyecto
 
     andromeda setup [status|choose input NAME|choose output NAME|midi CLIENT:PORT]
     andromeda setup [link|unlink|open] fx|orquesta
     andromeda setup open lite|VST3|VST2|CLAP|LV2|latency
+    andromeda setup project                   choose project.godot
+    andromeda setup send-audio FILE           copy a PCM WAV or Ogg Vorbis track to the project
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
