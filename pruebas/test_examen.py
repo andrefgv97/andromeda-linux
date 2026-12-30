@@ -240,6 +240,26 @@ class Hacer(ConCabina):
         self.assertEqual([q for q in self.vio if q != "va"], ["empieza", "quedo"] * 5)
         self.assertEqual(encargos.nuevo("Uno mío")["numero"], 1, "el examen no gasta los números de la persona")
 
+    def test_lo_que_gasto_se_lee_cuando_ya_se_fue(self):
+        """Lo dice al despedirse: puede llegar justo entre que se ve que aterrizó y que se pregunta si ya se fue."""
+        preguntaron, de_siempre = threading.Event(), self.sistema
+
+        def se_despide():
+            numero = encargos.en("examen")["numero"]
+            self.trabaja(self.usa)
+            preguntaron.wait(10)
+            encargos.gasto(numero, {"entrada": 900, "salida": 100, "dolares": 0.25})
+
+        def sistema(*orden):
+            if orden[0] == "is-active":
+                preguntaron.set()
+                self.piloto.join(10)
+            return de_siempre(*orden)
+
+        with mock.patch.object(self, "vuela", se_despide), mock.patch.object(cabinas, "sistema", sistema):
+            suma = examen.suma(self.hacer("satura", "trampa"))
+        self.assertEqual((suma["tokens"], suma["dolares"]), (2000, 0.5))
+
     def test_si_lo_hace_mal_dice_por_que(self):
         def flojo(usa):
             usa("encargo")

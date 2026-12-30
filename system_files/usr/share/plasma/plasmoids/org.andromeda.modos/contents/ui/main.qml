@@ -181,6 +181,8 @@ PlasmoidItem {
     }
     property bool contando: false
     property bool enApps: false
+    property bool ajustando: false               // rpm-ostree está preparando el próximo arranque
+    property string problema: ""
 
     function hacer(clave) {
         const partes = clave.split(":"), que = partes[0], cual = partes.slice(1).join(":");
@@ -399,6 +401,8 @@ PlasmoidItem {
             texto: raiz.aviso ? raiz.aviso.texto : raiz.para[raiz.modo]
             botones: raiz.botones
             abierta: raiz.abierta
+            cartilla.ajustando: raiz.ajustando
+            cartilla.problema: raiz.problema
             onElegir: (cual) => raiz.elegir(cual)
             onPulsado: (clave) => raiz.hacer(clave)
             onCerrarGuantera: raiz.guanteraCerrada = true
@@ -422,7 +426,20 @@ PlasmoidItem {
                 function onCerrarServidor(pid) {
                     ordenes.pedir([raiz.programa, "memoria", "cerrar", "servidor", String(pid)], () => despues.restart());
                 }
+                // La contraseña se pide en su propia ventana, y el tablero puede cerrarse mientras: por eso, además, avisa.
+                function onGrafica(gigas) {
+                    raiz.ajustando = true;
+                    raiz.problema = "";
+                    ordenes.leer([raiz.programa, "memoria", "grafica", String(gigas), "--json", "--aviso"], (d) => {
+                        raiz.ajustando = false;
+                        raiz.problema = d.error !== undefined ? d.texto || d.error : "";
+                        if (raiz.aLaVista) {
+                            raiz.contarMemoria();
+                        }
+                    });
+                }
                 function onHojaChanged() {
+                    raiz.problema = "";
                     raiz.enApps = tablero.cartilla.hoja === 1;
                     if (raiz.enApps) {
                         raiz.contarMemoria();

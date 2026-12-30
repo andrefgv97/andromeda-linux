@@ -500,7 +500,7 @@ if [[ -z "${ROOT}" ]]; then
 fi
 
 # Los Modos: su programa, su tablero con todas sus piezas, su atajo y su lugar en la barra. Vienen en Normal.
-for archivo in /usr/bin/andromeda-modo /usr/share/andromeda/python/andromeda/{modo,modo_servicio,pantallas,prestado,ia}.py; do
+for archivo in /usr/bin/andromeda-modo /usr/share/andromeda/python/andromeda/{modo,modo_servicio,pantallas,prestado,ia,fusible,grafica}.py; do
     python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${archivo}"
 done
 [[ -x "${ROOT}/usr/bin/andromeda-modo" ]]
@@ -568,6 +568,19 @@ fi
 if [[ -z "${ROOT}" ]]; then
     udevadm verify --no-style --resolve-names=never "${al_conectar[@]}"
 fi
+
+# Si la memoria se acaba: primero los modelos, y al final el escritorio, el sonido y quien vigila. Una unidad que cambie
+# de nombre se quedaría sin su protección sin que nadie lo notara.
+for unidad in plasma-kwin_wayland plasma-plasmashell pipewire pipewire-pulse wireplumber; do
+    if ! unit_file_exists user "${unidad}.service"; then
+        echo "::error::Ya no existe ${unidad}.service: su protección contra la falta de memoria no le llega a nadie" >&2
+        exit 1
+    fi
+    grep -qx 'OOMScoreAdjust=100' "${ROOT}/usr/lib/systemd/user/${unidad}.service.d/10-andromeda.conf"
+done
+for modelos in system/ollama user/ollama user/homebrew.ollama; do
+    grep -qx 'OOMScoreAdjust=1000' "${ROOT}/usr/lib/systemd/${modelos}.service.d/10-andromeda.conf"
+done
 
 # Modo Estudio: su programa, su rack, sus permisos de tiempo real y los programas de audio.
 [[ -x "${ROOT}/usr/bin/andromeda-estudio" ]]

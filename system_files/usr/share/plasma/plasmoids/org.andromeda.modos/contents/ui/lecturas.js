@@ -32,7 +32,7 @@ const ORDENES = {
         + 'for h in /sys/class/hwmon/hwmon*; do read -r n < "$h/name" || continue; [ "$n" = amdgpu ] || continue; s=; for l in "$h"/in*_label; do [ -r "$l" ] && read -r n < "$l" && [ "$n" = vddnb ] && s=si; done; [ "$s" ] || continue; '
         + 'for c in power1_average power1_input; do [ -r "$h/$c" ] && read -r n < "$h/$c" && echo "chip $n" && break; done; break; done; '
         + 'for p in /sys/devices/system/cpu/cpufreq/policy*; do read -r n < "$p/scaling_cur_freq" && read -r s < "$p/cpuinfo_max_freq" && echo "velocidad $n $s"; done; ',
-    ia: 'while read -r n v _; do case "$n" in MemTotal:|MemAvailable:) echo "$n $v";; esac; done < /proc/meminfo; ',
+    ia: 'while read -r n v _; do case "$n" in MemTotal:|MemAvailable:|GPUReclaim:) echo "$n $v";; esac; done < /proc/meminfo; ',
     juegos: 'for d in /sys/class/drm/card[0-9]*/device; do [ -r "$d/gpu_busy_percent" ] && read -r n < "$d/gpu_busy_percent" || continue; g=; for h in "$d"/hwmon/hwmon*; do [ -r "$h/temp1_input" ] && read -r g < "$h/temp1_input"; done; echo "grafica $n $g"; done; '
         + '[ -e /proc/driver/nvidia/version ] && nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits | while IFS=", " read -r n g _; do echo "grafica $n ${g}000"; done; ' + PROCESADOR,
     estudio: 'cat "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/andromeda/estudio.json"; ',
@@ -131,7 +131,8 @@ function deEco(datos, memoria) {
 }
 
 function deMemoria(datos) {
-    const total = numero(datos, "MemTotal:") / GIB, libre = numero(datos, "MemAvailable:") / GIB;
+    // GPUReclaim: lo que la gráfica integrada acaba de soltar. El núcleo lo devuelve en cuanto hace falta.
+    const total = numero(datos, "MemTotal:") / GIB, libre = (numero(datos, "MemAvailable:") + numero(datos, "GPUReclaim:")) / GIB;
     const tanque = Math.max(4, Math.ceil(total / 4) * 4);
     return { valor: entre(libre / tanque, 0, 1), cifra: libre.toFixed(1), unidad: "GB", rotulo: ["MEMORIA LIBRE", "FREE MEMORY"], pie: total ? ["de " + total.toFixed(1), "of " + total.toFixed(1)] : ["", ""], escala: cuartos(tanque) };
 }

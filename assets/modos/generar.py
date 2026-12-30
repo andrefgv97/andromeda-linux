@@ -787,23 +787,27 @@ SIGNOS = {   # como los del tablero de un coche: trazo parejo, en una caja de 24
     "fondo": '<rect x="2.800" y="4.400" width="18.400" height="15.200" rx="1.800"/><path d="M3.200 17l5.300-6l4 4.500l2.700-2.700l5.600 5"/><circle cx="16" cy="8.700" r="1.500"/>',
     "ambiente": '<path d="M8.700 17.600V5.200l10.200-2v12.200"/><ellipse cx="6.300" cy="17.700" rx="2.500" ry="2.100"/><ellipse cx="16.500" cy="15.500" rx="2.500" ry="2.100"/>',
     "actualizar": '<path d="M20 12a8 8 0 1 1-2.500-5.800M20.300 3.200l-.4 4.200l-4.200-.4M12 7.600v4.900l3 1.900"/>',
-    "servicios": '<path d="M10.300 3.300h3.400l.6 2.400l1.900.8l2.200-1.200l2.300 2.300l-1.200 2.200l.8 1.900l2.400.6M10.300 3.300l-.6 2.400l-1.900.8l-2.200-1.200l-2.300 2.300l1.200 2.200l-.8 1.900l-2.400.6v0M1.300 12.300v1.400l2.400.6l.8 1.900l-1.200 2.200l2.300 2.300l2.200-1.200l1.900.8l.6 2.400h3.400l.6-2.400l1.900-.8l2.200 1.200l2.300-2.300l-1.200-2.200l.8-1.900l2.400-.6v-1.400M10 10.300v4.900M14 10.300v4.900"/>'}
+    "servicios": '<path d="M10.300 3.300h3.400l.6 2.400l1.900.8l2.200-1.200l2.300 2.300l-1.200 2.200l.8 1.900l2.400.6M10.300 3.300l-.6 2.400l-1.900.8l-2.200-1.200l-2.300 2.300l1.200 2.200l-.8 1.900l-2.400.6v0M1.300 12.300v1.400l2.400.6l.8 1.900l-1.200 2.200l2.300 2.300l2.200-1.200l1.900.8l.6 2.400h3.400l.6-2.400l1.900-.8l2.200 1.200l2.300-2.300l-1.200-2.200l.8-1.900l2.400-.6v-1.400M10 10.300v4.900M14 10.300v4.900"/>',
+    "fusible": '<rect x="3.600" y="4.200" width="16.800" height="9.800" rx="2.300"/><path d="M6.400 14v5.800h3.200V14M14.400 14v5.800h3.200V14M6.900 9.100h1.700c1.200-3 2.600-3 3.400 0s2.200 3 3.400 0h1.700"/>'}
 TINTAS = (("apagado", "#8D87A8", 0.30, 0.0), ("puesto", "#6BF09E", 1.0, 1.0), ("espera", "#FFB43C", 1.0, 1.0), ("tenue", "#C9C3E0", 0.78, 0.25))
 
 
 def testigos():
-    """Una hoja con los nueve signos (columnas) en sus cuatro luces (renglones). Cada celda mide 34 × 36."""
-    lado, alto = 34 * E, 36 * E
+    """Una hoja con los diez signos (columnas) en sus cuatro luces (renglones). Cada celda mide 31 × 36."""
+    lado, alto = 31 * E, 36 * E
     n = len(SIGNOS)
     hoja = np.zeros((alto * len(TINTAS), lado * n, 4), np.float32)
     k = 0.92 * E
+    # Un signo encendido junto a otro apagado: el resplandor se acaba antes de la orilla de su celda, sin cortarse.
+    x = np.arange(lado)
+    orilla = escalon(0, 5 * E, np.minimum(x, lado - 1 - x).astype(np.float32))[None, :]
     for j, (_, color, alfa, brillo) in enumerate(TINTAS):
         for i, signo in enumerate(SIGNOS.values()):
             a = svg(lado, alto, f'<g transform="translate({lado / 2 - 12 * k} {alto / 2 - 12 * k}) scale({k})" fill="none" stroke="{color}" stroke-width="1.750" stroke-linecap="round" stroke-linejoin="round">{signo}</g>')
             capa = np.zeros((alto, lado, 4), np.float32)
             if brillo:
                 aura = desenfocar(a[..., 3], 7) * 1.5 + desenfocar(a[..., 3], 2.5) * 0.35
-                capa = np.dstack([np.broadcast_to(mat.rgb(color), (alto, lado, 3)), np.clip(aura * 0.62 * brillo, 0, 1)]).astype(np.float32)
+                capa = np.dstack([np.broadcast_to(mat.rgb(color), (alto, lado, 3)), np.clip(aura * 0.62 * brillo * orilla, 0, 1)]).astype(np.float32)
                 a[..., :3] = a[..., :3] * 0.62 + 0.38
             a[..., 3] *= alfa
             encima(capa, a)

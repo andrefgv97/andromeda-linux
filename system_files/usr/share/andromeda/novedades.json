@@ -1,4 +1,6 @@
 [
+ {"id": "fusible", "es": "Si se acaba la memoria, ahora cae el modelo de IA y no tu toma: el modo IA y el Estudio llevan un fusible", "en": "If memory runs out, now the AI model goes, not your take: AI and Studio modes carry a fuse"},
+ {"id": "memoria-grafica", "es": "¿Gráfica integrada de AMD? En la guantera del modo IA le das más memoria, y caben modelos más grandes", "en": "AMD integrated graphics? Give it more memory in AI mode's glove box and larger models fit"},
  {"id": "memoria-libre", "es": "600 MB más de memoria libre: Steam ya no se abre solo al entrar. Si lo quieres así, actívalo en «Inicio automático»", "en": "600 MB more free memory: Steam no longer opens on its own at login. Want it back? Turn it on under «Autostart»"},
  {"id": "salir-de-cabinas", "es": "De Cabinas ya se puede salir: ni el dado, ni Esc, ni Alt + F4 servían. Y si una cara se atora, al cerrarla se va igual", "en": "You can leave Booths again: the die, Esc and Alt + F4 did nothing. And if a face ever gets stuck, closing it still works"},
  {"id": "modos", "es": "Modos, como en un coche: donde estaba la luz del Estudio hay una perilla con Eco, IA y Juegos. Al salir, todo vuelve", "en": "Modes, like in a car: where the Studio light was there is a knob with Eco, AI and Games. Leave one and it all goes back"},

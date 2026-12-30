@@ -331,6 +331,12 @@ gira eco
 en_modo eco
 gira ia 15                               # con tiempo para que algo quisiera revivir lo que se pausó
 en_modo ia
+# El fusible: el escritorio y el sonido, al final de la lista de lo que el núcleo cerraría si se acaba la memoria.
+dato puntajes "$(for programa in kwin_wayland plasmashell pipewire pipewire-pulse wireplumber andromeda-modo; do
+    echo "${programa}=$(cat "/proc/$(pgrep -u "${quien}" -o -f "(^|/)${programa}( |$)")/oom_score_adj" 2>/dev/null)"
+done | paste -sd' ')"
+# Y la memoria de la gráfica: aquí no hay una integrada de AMD, así que ni la ofrece ni la toca.
+dato grafica "$(como andromeda-modo memoria grafica 21 --json 2>&1 | jq -c '{aplica, error}' 2>/dev/null) $(grep -c ttm.pages_limit /proc/cmdline)"
 dato ia_cuentas "$(como andromeda-modo memoria estado --json --apps 2>&1 | jq -c '{memoria, reserva, tope, equivale, grafica, apps: [.apps[]?.nombre]}' 2>/dev/null)"
 en_sesion /usr/libexec/andromeda-ventana modos
 sleep 14
@@ -437,7 +443,9 @@ dato escenario_salir "$(escenario estado | jq -c .activo)"
 sleep 3
 dato escenario_luego "$(fuera)"
 # Lo mismo, con los visuales en la pantalla; y se cierra de golpe.
-pantalla="$(como kscreen-doctor --json 2>/dev/null | jq -r '[.outputs[] | select(.enabled)][0].name')"
+# (Desde la sesión: la pantalla de KWin puede llamarse wayland-1, y «como» siempre busca wayland-0.)
+pantalla="$(en_sesion --pipe --wait kscreen-doctor --json 2>/dev/null | jq -r '[.outputs[] | select(.enabled)][0].name')"
+dato escenario_pantalla "${pantalla}"
 como andromeda-escenario ajustes "{\"pantallas\":{\"${pantalla}\":\"telon\"}}" >/dev/null
 en_sesion /usr/libexec/andromeda-ventana escenario escena
 espera 40 en_escena true

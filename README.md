@@ -482,13 +482,14 @@ Como en un coche: le dices al equipo qué vas a hacer y se acomoda. La perilla v
 | **Normal** | El equipo, como siempre | Nada. Aquí empieza cada sesión |
 | **Eco** | Que dure la batería y no haga ruido | Procesador en ahorro, pantalla a 60 Hz y con menos brillo, el fondo y los widgets quietos, y el índice de archivos en pausa |
 | **IA** | Correr modelos en tu equipo | Le deja la memoria a tus modelos: fondo y widgets quietos, y en pausa el ambiente, KDE Connect, los avisos por internet y el índice de archivos. El procesador va al máximo (con corriente) y el equipo no se suspende a media respuesta |
-| **Juegos** | Que nada te saque de la partida | Procesador al máximo y la gráfica sin freno, la pantalla al ritmo del juego (VRR, si la tuya puede), y ni avisos, ni actualizaciones, ni nada trabajando atrás. Trae un botón para abrir Steam, si lo tienes |
+| **Juegos** | Que nada te saque de la partida | Procesador al máximo (con corriente), la pantalla al ritmo del juego (VRR, si la tuya puede), y ni avisos, ni actualizaciones, ni nada trabajando atrás. Trae un botón para abrir Steam, si lo tienes |
 | **Estudio** | Grabar | El [Modo Estudio](#modo-estudio), con su rack |
 
 - **Todo es prestado.** Al salir de un modo vuelve lo que cambió, también si el programa se cierra de golpe o si el equipo se apaga con *Eco* puesto. Lo que hayas movido tú mientras tanto (el brillo, por ejemplo) se queda como lo dejaste.
 - **Solo los cambias tú.** Ninguno se pone solo: ni por la batería, ni por la hora, ni al abrir un juego.
 - **El audio va primero.** Si algo está grabando, avisa antes de cambiar de modo. En el Modo Escenario no se mueve nada.
 - **La guantera** se abre en el modo IA: cuánta memoria queda, qué tamaño de modelo cabe con el contexto que elijas, cuáles de los que ya tienes entran (y cuáles, solo con menos contexto) y qué apps ocupan más, con un botón para cerrarlas de una en una. Nunca cierra nada sin preguntar.
+- **Si la memoria se acaba,** en el modo IA y en el Estudio salta un [fusible](#si-se-acaba-cae-el-modelo): se va el modelo y no lo que estabas haciendo.
 - **Al salir del modo IA** el modelo sale de la memoria. A Ollama y a un `llama-server` que reparte varios modelos se les pide; uno que solo sirve un modelo (así trabaja RamaLama) habría que cerrarlo, así que te lo dice y decides tú.
 - **Andromeda no trae modelos ni motores de IA.** Trabaja con los que instales: Ollama, llama.cpp o RamaLama.
 - **También sin abrir el tablero:** la rueda del ratón sobre la perilla de la barra la va girando, el botón de en medio vuelve a Normal, y `Meta+Mayús+M` pasa al siguiente.
@@ -498,6 +499,7 @@ andromeda modo              # en cuál está y qué cambió
 andromeda modo eco          # normal, eco, ia, juegos o estudio
 andromeda ia                # cuánta memoria queda, qué modelo cabe y qué la ocupa
 andromeda ia soltar         # saca los modelos de la memoria sin cerrar nada
+andromeda ia grafica        # cuánta memoria puede tomar una gráfica integrada de AMD
 ```
 
 ## La memoria, libre
@@ -509,6 +511,36 @@ Recién encendido y sin hacer nada, Andromeda ocupa unos 600 MB menos que antes,
 - **Lo que solo le sirve a algunos equipos espera a que haga falta.** Cardwire, que reparte los programas entre dos gráficas, corre si tienes dos o si abres su ventana. Input Remapper, que cambia lo que hacen tus teclas y botones, si guardaste algún cambio o al abrirlo. Y el que calla el panel táctil de un control de PlayStation mientras juegas en Steam, al conectar uno.
 
 La memoria en reposo se mide en cada cambio que se propone: si engorda, no pasa (`pruebas/arranque/`).
+
+### Si se acaba, cae el modelo
+
+Cuando ya no queda memoria, Linux cierra el programa que más ocupa. Con un modelo en una gráfica integrada se equivoca: lo que tiene ahí no se le apunta a ningún programa, así que el modelo le parece chico y cierra otra cosa. Se provocó en una máquina virtual de 8 GB con un modelo de prueba cargado, una toma grabándose, un estudio abierto y un programa que no dejaba de crecer, dos veces cada caso:
+
+| | Qué se cerró | Cuánto tiempo se detuvo todo antes |
+|---|---|---|
+| Sin nada de esto | El navegador una vez y el estudio la otra. El modelo siguió ahí | 12 y 14 segundos |
+| **Modo IA** | El modelo. Lo demás siguió | 8 segundos las dos veces |
+| **Modo Estudio** | El modelo. Lo demás siguió | 0.7 y 2.3 segundos |
+| Sin ningún modo, con Ollama como servicio | El modelo. Lo demás siguió | 15 segundos las dos veces |
+
+- **El fusible** va con el modo IA y con el Estudio. El núcleo avisa cuando los programas empiezan a detenerse por falta de memoria; si de verdad ya no queda, se le pide al motor que suelte el modelo y, si no alcanza, se cierra. Mientras haya memoria no hace nada. El tablero dice qué soltó y a qué hora.
+- **En el Estudio salta enseguida,** porque el audio va primero. En el modo IA espera a que también se llene la mitad del intercambio, que aquí es memoria comprimida y se aguanta bien.
+- **Sin ningún modo,** el Ollama que corre como servicio es lo primero que se cierra, y el escritorio y el sonido, lo último. Un `llama-server` o un RamaLama abiertos a mano no tienen esa marca: con esos, pon el modo IA o el Estudio.
+
+### Más memoria para una gráfica integrada de AMD
+
+Esas gráficas no traen memoria propia: usan la del equipo, y Linux les deja tomar hasta la mitad. Con 32 GB son unos 14, y lo que no cabe del modelo lo hace el procesador, más despacio. En la guantera del modo IA, la hoja *Gráfica* dice cuánta puede tomar hoy, cuánta conviene en tu equipo y la cambia con un botón.
+
+- **Es hasta dónde puede llegar, no algo que se aparte.** Lo que la gráfica no use sigue siendo memoria del equipo, y siempre se deja una reserva para lo demás: 6 GB, o un octavo en los equipos grandes.
+- **Entra al reiniciar,** porque el controlador lo lee una sola vez, al arrancar. Pide tu contraseña y nunca se cambia solo; *Deshacer* lo deja como venía.
+- **Solo sale donde sirve.** NVIDIA, las tarjetas sueltas, ARM y las máquinas virtuales no pasan por aquí.
+- Es el método que recomienda [la guía de AMD](https://rocm.docs.amd.com/en/develop/reference/system-optimization/rdna3-5.html) (`ttm.pages_limit`) para sus gráficas más nuevas. El núcleo lo lee igual en las anteriores, como la Radeon 780M, pero **falta probarlo en un equipo con una**.
+
+```bash
+andromeda ia grafica            # cuánta puede tomar hoy y cuánta conviene
+andromeda ia grafica mas        # la que conviene; o los GB que tú digas: andromeda ia grafica 20
+andromeda ia grafica fabrica    # como venía
+```
 
 ## Modo Estudio
 

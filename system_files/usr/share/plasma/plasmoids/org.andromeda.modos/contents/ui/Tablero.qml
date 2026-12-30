@@ -153,10 +153,15 @@ FocusScope {
         prueba: tablero.prueba
         calma: tablero.calma
         resumen: {
-            const si = tablero.luces.filter((l) => l.como === "puesto").length;
+            // El fusible no le cambia nada al equipo: no se cuenta.
+            const si = tablero.luces.filter((l) => l.como === "puesto" && l.clave !== "fusible").length;
             const no = tablero.luces.filter((l) => l.como === "falla").length;
+            const fundido = tablero.luces.find((l) => l.como === "fundido");
             if (tablero.esperando) {
                 return Estilo.t("Cambiando…", "Switching…");
+            }
+            if (fundido) {
+                return fundido.dice;                  // lo primero que se quiere saber: a dónde se fue el modelo
             }
             if (tablero.modo === "normal") {
                 return Estilo.t("Nada cambió: el equipo está como lo dejaste", "Nothing changed: the computer is as you left it");

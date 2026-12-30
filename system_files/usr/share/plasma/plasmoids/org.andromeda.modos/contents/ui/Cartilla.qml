@@ -1,6 +1,7 @@
 /*
     El cuadernillo de la guantera, en el modo IA: qué modelo cabe en la memoria que queda, cuáles de los tuyos entran y qué
-    apps abiertas la están ocupando. Aquí nada se cierra solo: cada quien tiene su botón, y pregunta.
+    apps abiertas la están ocupando. Aquí nada se cierra solo: cada quien tiene su botón, y pregunta. Con una gráfica
+    integrada de AMD trae otra hoja: cuánta memoria del equipo puede tomar, y el botón para cambiarlo.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -16,9 +17,12 @@ Item {
     id: cartilla
 
     property var cuentas: null                   // lo que contesta «andromeda-modo memoria --json»
-    property int hoja: 0                         // 0, los modelos; 1, las apps
+    property int hoja: 0                         // 0, los modelos; 1, las apps; 2, la gráfica
     property bool calma: false
     property string seguro: ""                   // la app que ya se tocó una vez
+    property bool ajustando: false               // se está preparando el próximo arranque
+    property string problema: ""                 // por qué no se pudo
+    readonly property var ajuste: cuentas && cuentas.ajuste && cuentas.ajuste.aplica ? cuentas.ajuste : null
 
     readonly property var contextos: [2048, 4096, 8192, 16384, 32768, 65536, 131072]
     readonly property color tinta: "#2B2340"
@@ -29,6 +33,7 @@ Item {
     signal soltar()
     signal cerrarApp(string clave)
     signal cerrarServidor(int pid)
+    signal grafica(int gigas)                    // 0, como viene de fábrica
     signal cerrar()
 
     width: 252
@@ -43,6 +48,11 @@ Item {
     }
 
     onHojaChanged: seguro = ""
+    onAjusteChanged: {
+        if (ajuste === null && hoja === 2 && cuentas !== null) {
+            hoja = 0;
+        }
+    }
     Timer { id: olvidar; interval: 4000; onTriggered: cartilla.seguro = "" }
 
     component Renglon: Escrito {
@@ -78,14 +88,14 @@ Item {
 
     Image { anchors.fill: parent; source: Qt.resolvedUrl("../images/cartilla.png") }
 
-    // ── Las dos hojas, en la franja de arriba ──
+    // ── Las hojas, en la franja de arriba ──
     Row {
         x: 16
         y: 6
         height: 30
         spacing: 14
         Repeater {
-            model: [Estilo.t("Modelos", "Models"), Estilo.t("Apps abiertas", "Open apps")]
+            model: cartilla.ajuste ? [Estilo.t("Modelos", "Models"), "Apps", Estilo.t("Gráfica", "Graphics")] : [Estilo.t("Modelos", "Models"), Estilo.t("Apps abiertas", "Open apps")]
             Item {
                 id: pestana
                 required property int index
@@ -334,6 +344,131 @@ Item {
             text: Estilo.t("Si tienen algo sin guardar, te preguntan.", "If they have unsaved work, they ask you.")
             color: cartilla.tenue
             font.pixelSize: 11
+        }
+    }
+
+    // ── La gráfica integrada: cuánta memoria del equipo puede tomar ──
+    Item {
+        id: laGrafica
+        x: 16
+        y: 42
+        width: 222
+        height: 196
+        visible: cartilla.hoja === 2 && a !== null
+
+        readonly property var a: cartilla.ajuste
+        readonly property real gib: 1073741824
+        readonly property real total: a ? a.total : 1
+        readonly property real hoy: a ? a.tope : 0
+        // Hasta dónde llegaría con lo que se ofrece o con lo que ya se pidió.
+        readonly property bool espera: a !== null && a.pendiente !== null
+        readonly property bool puedeMas: a !== null && !espera && !a.cambiado && a.conviene > 0
+        readonly property real luego: !a ? 0 : espera ? (a.pendiente ? a.pendiente * gib : total / 2) : puedeMas ? a.conviene * gib : hoy
+        // Deshacer es volver a lo que está puesto ahora mismo.
+        readonly property int comoEsta: a && a.cambiado ? Math.round(hoy / gib) : 0
+
+        Renglon {
+            width: parent.width
+            text: Estilo.t("Puede tomar hasta ", "It can take up to ") + cartilla.ocupa(parent.hoy)
+            font.pixelSize: 15
+            font.weight: Font.Bold
+        }
+        Renglon {
+            y: 21
+            width: parent.width
+            text: Estilo.t("de los " + cartilla.ocupa(parent.total) + " del equipo", "of this computer's " + cartilla.ocupa(parent.total))
+            color: cartilla.tenue
+        }
+
+        // Toda la memoria, y hasta dónde llega la gráfica: hoy, en tinta; lo que cambiaría, a rayas.
+        Item {
+            y: 42
+            width: parent.width
+            height: 14
+            clip: true
+            Shape {
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+                visible: Math.abs(laGrafica.luego - laGrafica.hoy) > 0.3 * laGrafica.gib
+                ShapePath {
+                    strokeColor: cartilla.violeta
+                    strokeWidth: 1.4
+                    fillColor: "transparent"
+                    PathSvg {
+                        path: {
+                            const ancho = 220 / laGrafica.total;
+                            const desde = 1 + ancho * Math.min(laGrafica.hoy, laGrafica.luego), hasta = 1 + ancho * Math.max(laGrafica.hoy, laGrafica.luego);
+                            let trazo = "M" + hasta + " 0 V14";
+                            for (let x = desde + 2; x < hasta; x += 5) {
+                                const alto = Math.min(14, hasta - x);
+                                trazo += " M" + x + " 14 L" + (x + alto) + " " + (14 - alto);
+                            }
+                            return trazo;
+                        }
+                    }
+                }
+            }
+            Rectangle { x: 1; y: 1; width: 220 * Math.min(laGrafica.hoy, laGrafica.luego) / laGrafica.total; height: 12; color: cartilla.violeta }
+            Rectangle { anchors.fill: parent; radius: 3; color: "transparent"; border.width: 1; border.color: "#995F5674" }
+            Accessible.ignored: true
+        }
+
+        Column {
+            y: 64
+            width: parent.width
+            spacing: 7
+            Renglon {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                lineHeight: 1.12
+                text: {
+                    const g = laGrafica, quedan = cartilla.ocupa(g.total - g.luego);
+                    if (!g.a) {
+                        return "";
+                    }
+                    if (cartilla.ajustando) {
+                        return Estilo.t("Preparando el próximo arranque. Puede tardar un minuto.", "Getting the next boot ready. It may take a minute.");
+                    }
+                    if (cartilla.problema !== "") {
+                        return cartilla.problema;
+                    }
+                    if (g.espera) {
+                        return g.a.pendiente ? Estilo.t("Listo. Al reiniciar podrá tomar hasta " + g.a.pendiente + " GB, y quedan " + quedan + " para lo demás.", "Done. After a restart it can take up to " + g.a.pendiente + " GB, leaving " + quedan + " for everything else.")
+                            : Estilo.t("Listo. Al reiniciar vuelve a la mitad, como viene.", "Done. After a restart it goes back to half, as it comes.");
+                    }
+                    if (g.a.cambiado) {
+                        return Estilo.t("Así la dejaste. Quedan " + quedan + " para lo demás.", "You set it this way. " + quedan + " are left for everything else.");
+                    }
+                    return g.puedeMas ? Estilo.t("Con " + g.a.conviene + " GB entra un modelo mayor y quedan " + quedan + " para lo demás.", "With " + g.a.conviene + " GB a larger model fits, and " + quedan + " stay for the rest.")
+                        : Estilo.t("En este equipo la mitad es lo que conviene: con más, al sistema le faltaría memoria.", "On this computer half is best: with more, the system would run short.");
+                }
+            }
+            Impreso {
+                visible: laGrafica.espera || laGrafica.puedeMas || (laGrafica.a !== null && laGrafica.a.cambiado)
+                puede: !cartilla.ajustando
+                texto: laGrafica.espera ? Estilo.t("Deshacer", "Undo") : laGrafica.puedeMas ? Estilo.t("Dejarle hasta " + laGrafica.a.conviene + " GB", "Let it take " + laGrafica.a.conviene + " GB") : Estilo.t("Volver a la de fábrica", "Back to default")
+                onPulsado: cartilla.grafica(laGrafica.espera ? laGrafica.comoEsta : laGrafica.puedeMas ? laGrafica.a.conviene : 0)
+            }
+            Renglon {
+                width: parent.width
+                visible: laGrafica.puedeMas
+                text: Estilo.t("Pide tu contraseña y se aplica al reiniciar.", "Asks for your password; applies on restart.")
+                color: cartilla.tenue
+            }
+        }
+
+        // Lo que el BIOS le aparta no lo puede usar nadie más: bajarlo es memoria ganada.
+        Rectangle { y: 157; width: parent.width; height: 1; color: "#553C2F5F"; visible: delBios.visible }
+        Renglon {
+            id: delBios
+            y: 162
+            width: parent.width
+            visible: laGrafica.a !== null && laGrafica.a.aparte >= laGrafica.gib
+            wrapMode: Text.WordWrap
+            lineHeight: 1.12
+            text: !laGrafica.a ? "" : Estilo.t("El BIOS le aparta otros " + Math.round(laGrafica.a.aparte / laGrafica.gib) + " GB. En su menú los puedes bajar a 512 MB.",
+                                              "The BIOS sets aside " + Math.round(laGrafica.a.aparte / laGrafica.gib) + " GB more. Its menu lets you lower that to 512 MB.")
+            color: cartilla.tenue
         }
     }
 }

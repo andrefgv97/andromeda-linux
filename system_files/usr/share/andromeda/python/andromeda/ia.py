@@ -44,15 +44,17 @@ PESADA = 200 << 20               # por debajo de esto no vale la pena ofrecer ce
 
 # ── La memoria ───────────────────────────────────────────────────────────────
 def memoria(texto=None):
-    """{"total", "libre", "usada"} en bytes."""
+    """{"total", "libre", "usada", "intercambio", "intercambio_libre"} en bytes."""
     if texto is None:
         try:
             texto = Path("/proc/meminfo").read_text()
         except OSError:
             texto = ""
     dato = {m[1]: int(m[2]) * 1024 for m in re.finditer(r"(?m)^(\w+):\s+(\d+) kB", texto)}
-    total, libre = dato.get("MemTotal", 0), dato.get("MemAvailable", 0)
-    return {"total": total, "libre": libre, "usada": max(0, total - libre)}
+    # Lo que una gráfica integrada acaba de soltar se lo guarda el núcleo por si se vuelve a pedir, y lo devuelve en cuanto
+    # hace falta. No lo cuenta en MemAvailable: sin sumarlo, un modelo que ya salió de la memoria parecería seguir ahí.
+    total, libre = dato.get("MemTotal", 0), dato.get("MemAvailable", 0) + dato.get("GPUReclaim", 0)
+    return {"total": total, "libre": libre, "usada": max(0, total - libre), "intercambio": dato.get("SwapTotal", 0), "intercambio_libre": dato.get("SwapFree", 0)}
 
 
 def reserva(total):
@@ -109,21 +111,36 @@ def _texto(ruta):
         return ""
 
 
-def grafica(raiz="/sys/class/drm"):
-    """La tarjeta con más memoria para un modelo: {"tope", "libre", "comparte"}, o None.
+DRM = "/sys/class/drm"
 
-    «comparte» es la gráfica que vive dentro del procesador: su memoria es la misma RAM, y el núcleo le deja tomar
-    solo una parte. En las de AMD se reconocen porque miden el voltaje del puente (vddnb), que las tarjetas no tienen."""
+
+def tarjetas(raiz=None):
+    """Las gráficas de AMD, por su carpeta en /sys. (Las de NVIDIA y las de Intel no dicen ahí su memoria.)"""
+    return [Path(x).parent for x in sorted(glob.glob(f"{raiz or os.environ.get('ANDROMEDA_DRM') or DRM}/card[0-9]*/device/mem_info_vram_total"))]
+
+
+def comparte(aparato):
+    """¿Es la gráfica que vive dentro del procesador? Su memoria es la misma RAM, y el núcleo le deja tomar solo una parte.
+    Se reconoce porque mide el voltaje del puente (vddnb), que las tarjetas no tienen."""
+    return any(_texto(x) == "vddnb" for x in aparato.glob("hwmon/hwmon*/in*_label"))
+
+
+def prestada(aparato):
+    """La memoria del equipo que esa gráfica tiene tomada en este momento."""
+    return _entero(aparato / "mem_info_gtt_used")
+
+
+def grafica(raiz=None):
+    """La tarjeta con más memoria para un modelo: {"tope", "libre", "comparte"}, o None."""
     mejor = None
-    for tarjeta in sorted(glob.glob(f"{raiz}/card[0-9]*/device/mem_info_vram_total")):
-        aparato = Path(tarjeta).parent
+    for aparato in tarjetas(raiz):
         propia, usada = _entero(aparato / "mem_info_vram_total"), _entero(aparato / "mem_info_vram_used")
         prestada, tomada = _entero(aparato / "mem_info_gtt_total"), _entero(aparato / "mem_info_gtt_used")
-        comparte = any(_texto(x) == "vddnb" for x in aparato.glob("hwmon/hwmon*/in*_label"))
-        tope, libre = (propia + prestada, propia - usada + prestada - tomada) if comparte else (propia, propia - usada)
+        suya = comparte(aparato)
+        tope, libre = (propia + prestada, propia - usada + prestada - tomada) if suya else (propia, propia - usada)
         if mejor is None or tope > mejor["tope"]:
-            mejor = {"tope": tope, "libre": max(0, libre), "comparte": comparte}
-    if raiz == "/sys/class/drm" and Path("/proc/driver/nvidia/version").exists():
+            mejor = {"tope": tope, "libre": max(0, libre), "comparte": suya}
+    if raiz is None and Path("/proc/driver/nvidia/version").exists():
         with contextlib.suppress(OSError, ValueError, subprocess.TimeoutExpired, IndexError):
             hecho = subprocess.run(["nvidia-smi", "--query-gpu=memory.total,memory.free", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=5)
             tope, libre = (int(x) << 20 for x in hecho.stdout.splitlines()[0].split(","))
@@ -351,8 +368,9 @@ def en_memoria(pid, raiz="/proc"):
     return suma + sum(en_la_grafica([pid], raiz).values())
 
 
-def en_la_grafica(pids, raiz="/proc"):
-    """{pid: bytes} de lo que cada programa tiene en la gráfica, según el núcleo. Cada cliente se cuenta una vez."""
+def en_la_grafica(pids, raiz="/proc", lugares=("vram", "gtt")):
+    """{pid: bytes} de lo que cada programa tiene en la gráfica, según el núcleo. Cada cliente se cuenta una vez.
+    «vram» es la memoria propia de la tarjeta (o la que aparta el BIOS) y «gtt», la que toma de la del equipo."""
     vistos, suma = set(), {}
     for pid in pids:
         for ruta in glob.glob(f"{raiz}/{pid}/fdinfo/*"):
@@ -364,7 +382,7 @@ def en_la_grafica(pids, raiz="/proc"):
             if (clave := (aparato[1] if aparato else "", cliente[1])) in vistos:
                 continue
             vistos.add(clave)
-            for lugar in ("vram", "gtt"):
+            for lugar in lugares:
                 m = re.search(rf"(?m)^drm-(?:resident|memory)-{lugar}:\s*(\d+)(?: (KiB|MiB))?", texto)
                 if m:
                     suma[pid] = suma.get(pid, 0) + int(m[1]) * {"MiB": 1 << 20, "KiB": 1024, None: 1}[m[2]]
@@ -538,6 +556,9 @@ def cuentas(tokens=None, *, con_apps=False):
         x["cabe"] = como_cabe(x, espacio, tokens)
         x["grafica"] = bool(tarjeta) and pide(x, tokens) <= tarjeta["tope"]
     salida = {"memoria": m, "reserva": aparta, "contexto": tokens, "espacio": espacio, "tope": tope, "equivale": equivale(tope), "grafica": tarjeta, "cargados": puestos, "modelos": tiene}
+    if tarjeta and tarjeta["comparte"]:
+        from . import grafica as ajuste
+        salida["ajuste"] = ajuste.estado()                       # su tope se puede subir: ver grafica.py
     if con_apps:
         salida["apps"] = pesadas()
     return salida

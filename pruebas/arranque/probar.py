@@ -735,13 +735,13 @@ def juzgar_memoria(datos):
 
 
 def juzgar_escena(carpeta):
-    """Con los visuales en la pantalla no se puede ver lo mismo que con la letra."""
+    """La letra va sobre negro y los visuales llenan la pantalla: si casi todo sigue igual, es que siguió la letra."""
     try:
         letra, visuales = (np.asarray(Image.open(carpeta / f"{foto}.png").convert("RGB")).astype(int) for foto in ("6c-escenario-atril", "6d-escenario-telon"))
     except OSError as e:
         return [f"faltan las fotos del Modo Escenario: {e}"], [], []
     cambio = 100 * (np.abs(letra - visuales).max(2) > 14).mean()
-    return ([f"los visuales se ven igual que la letra: solo cambia el {cambio:.1f} % de la pantalla"] if cambio < 5 else []), [], []
+    return ([f"donde iban los visuales salió la letra: solo cambia el {cambio:.1f} % de la pantalla"] if cambio < 50 else []), [], []
 
 
 def juzgar_temas(datos):
@@ -829,6 +829,10 @@ def juzgar(datos):
     pide(uno("modos_servicios").split() == ["loaded"] * 4, f"algún servicio de los que se pausan ya no se llama así: {uno('modos_servicios')}")
     en_ia = puesto("modo_ia")
     pide(set(en_ia.get("servicios", "").split(",")) == {"inactive"} and set(en_ia.get("vivos", "").split(",")) == {"0"}, f"en el modo IA revivió algo de lo que se pausa: {uno('modo_ia')}")
+    pide('"fusible":"puesto"' in uno("gira_ia"), f"en el modo IA el fusible no quedó puesto: {uno('gira_ia')}")
+    pide(uno("puntajes") == " ".join(f"{p}=100" for p in ("kwin_wayland", "plasmashell", "pipewire", "pipewire-pulse", "wireplumber", "andromeda-modo")),
+         f"si se acaba la memoria, el escritorio o el sonido caerían igual que los demás: {uno('puntajes')}")
+    pide(uno("grafica") == '{"aplica":false,"error":"no-aplica"} 0', f"en un equipo sin gráfica integrada de AMD quiso cambiarle la memoria: {uno('grafica')}")
     for nombre, clave in (("al morirse de golpe", "modo_golpe"), ("al volver a Normal", "modo_normal")):
         cambio = {k: (tranquilo.get(k), v) for k, v in puesto(clave).items() if k != "libre" and tranquilo.get(k) != v}
         pide(puesto(clave).get("modo") == "normal" and not cambio, f"{nombre}, un modo no lo devolvió todo (antes, después): {cambio} · {uno(clave)}")

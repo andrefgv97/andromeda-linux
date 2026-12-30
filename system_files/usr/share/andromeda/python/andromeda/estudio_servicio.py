@@ -8,6 +8,7 @@ Mientras corre, sostiene todo lo que hace falta para grabar sin interrupciones:
   avisos      No molestar
   pantalla    ni se apaga, ni se bloquea, ni se suspende el equipo
   actualizar  las actualizaciones automáticas esperan
+  fusible     si hay un modelo de IA en la memoria y se acaba, cae él y no tu toma (fusible.py)
 
 Nada se cambia de forma permanente: cada cosa se pide prestada (ver prestado.py) y se
 devuelve al apagar, también si este programa se cierra de golpe. El buffer lo regresa
@@ -32,7 +33,7 @@ import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 
-from . import comun, estudio, ocupado, prestado
+from . import comun, estudio, fusible, ocupado, prestado
 from .prestado import metadatos
 
 # El procesador puede descansar, pero solo en los modos de los que despierta en menos de
@@ -47,7 +48,9 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
     RAZON = ("Modo Estudio: para que no se corte tu toma", "Studio Mode: so your take is not interrupted")
 
     def __init__(self):
-        self.preparar("buffer", "despierto")
+        self.preparar("buffer", "despierto", "fusible")
+        self.fusible = fusible.Fusible(self.se_fundio, pronto=True)
+        self.fundido = None
         self.pedido = estudio.ajustes()["buffer"]
         self.desde = time.time()
         self.candado = threading.Lock()
@@ -130,16 +133,22 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
                 self.record = max(self.record, self.racha)
 
     def asomarse(self):
-        """Cada cinco segundos: qué interfaz es y si algo está grabando."""
+        """Cada cinco segundos: qué interfaz es y si algo está grabando. A quien graba se le cuida: si la memoria se acaba,
+        el núcleo lo deja para el final."""
         while not self.cerrando:
             lista = estudio.nodos()
             tarjetas = estudio.interfaces(lista)
             graba = ocupado.grabando(lista)
+            fusible.cuidar(ocupado.quienes_graban(lista))
             conductor = self.cuadro.get("conductor", "")
             esta = next((i for i in tarjetas if conductor in i["nodos"]), tarjetas[0] if tarjetas else None)
             with self.candado:
                 self.interfaz, self.graba = esta["nombre"] if esta else "", graba
             time.sleep(5)
+
+    def se_fundio(self, fuera):
+        self.fundido = fusible.anotar(fuera)
+        self.publicar()
 
     # ── Decir cómo va ────────────────────────────────────────────────────────
     def estado(self):
@@ -152,7 +161,7 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
                     "carga": round(100 * c.get("carga", 0.0)), "cortes": self.total, "ultimo": self.ultimo,
                     "culpable": self.culpable, "racha": self.racha, "record": self.record,
                     "interfaz": self.interfaz, "graba": self.graba, "puesto": dict(self.puesto),
-                    "esperando": sorted(self.esperando)}
+                    "esperando": sorted(self.esperando), "fundido": self.fundido}
 
     def publicar(self):
         try:
@@ -180,6 +189,7 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
         prestado.apartar_actualizaciones(marca)
         self.pedir_prestado()
         self.sostener_despierto()
+        self.puesto["fusible"] = self.fusible.poner()
         self.escuchar()
         threading.Thread(target=self.asomarse, daemon=True).start()
         self.publicar()

@@ -41,16 +41,16 @@ RAZON = {
 }
 
 # Lo que cada modo le pide prestado al equipo. En el tablero, cada cosa es una luz.
-LUCES = ("energia", "imagen", "pantalla", "dormir", "avisos", "fondo", "ambiente", "actualizar", "servicios")
+LUCES = ("energia", "imagen", "pantalla", "dormir", "avisos", "fondo", "ambiente", "actualizar", "servicios", "fusible")
 PIDE = {
     "normal": (),
     "eco": ("energia", "imagen", "fondo", "servicios"),
-    "ia": ("energia", "dormir", "fondo", "ambiente", "actualizar", "servicios"),
+    "ia": ("energia", "dormir", "fondo", "ambiente", "actualizar", "servicios", "fusible"),
     "juegos": ("energia", "imagen", "pantalla", "dormir", "avisos", "fondo", "ambiente", "actualizar", "servicios"),
-    "estudio": ("energia", "pantalla", "dormir", "avisos", "fondo", "ambiente", "actualizar"),
+    "estudio": ("energia", "pantalla", "dormir", "avisos", "fondo", "ambiente", "actualizar", "fusible"),
 }
 # Cómo le dice prestado.py a cada una.
-PRESTAMO = {"energia": "energia", "avisos": "avisos", "pantalla": "bloqueo", "dormir": "suspension"}
+PRESTAMO = {"energia": "energia", "avisos": "avisos", "pantalla": "bloqueo", "dormir": "suspension", "fusible": "fusible"}
 PERFIL = {"eco": "power-saver", "ia": "performance", "juegos": "performance"}
 SOLO_CON_CORRIENTE = ("ia",)                         # con batería, un trabajo largo prefiere que alcance; una partida, no
 
@@ -111,17 +111,28 @@ def _imagen(cual, como, dato):
     return t("La pantalla, ", "The screen, ") + t(" y ", " and ").join(partes)
 
 
-def dice(luz, cual, como="puesto", pausados=(), imagen=None):
+def _fusible(como, fundido):
+    if como == "fundido":
+        hora = time.strftime("%H:%M", time.localtime(fundido.get("cuando", 0)))
+        lista = fundido.get("modelos") or []
+        que = lista[0]["nombre"] if len(lista) == 1 else t(f"{len(lista)} modelos", f"{len(lista)} models")
+        return t(f"{hora} · Se acabó la memoria: solté {que}, y lo tuyo siguió", f"{hora} · Memory ran out: I let go of {que}, and your work went on")
+    if como == "falla":
+        return t("El fusible no se pudo poner: el núcleo no avisa cuando falta memoria", "The fuse could not be set: the kernel does not tell when memory runs short")
+    return t("El fusible: si se acaba la memoria, cae el modelo y no lo tuyo", "The fuse: if memory runs out, the model goes and your work stays") if como == "puesto" else t("El fusible va con el modo IA y el Estudio", "The fuse goes with AI and Studio modes")
+
+
+def dice(luz, cual, como="puesto", pausados=(), imagen=None, fundido=None):
     """Qué significa una luz, encendida o apagada, en una frase."""
     if luz == "imagen":
         return _imagen(cual, como, imagen or {})
+    if luz == "fusible":
+        return _fusible(como, fundido or {})
     if luz == "energia":
         if como == "bateria":
             return t("Con batería, el procesador se queda como estaba", "On battery, the processor stays as it was")
         if como == "no":
             return t("El procesador, como siempre", "The processor, as always")
-        if cual == "juegos":
-            return t("El procesador y la gráfica, sin freno", "Processor and graphics, no holding back")
         return t("El procesador, en ahorro", "The processor, saving power") if cual == "eco" else t("El procesador, al máximo", "The processor, at full speed")
     if luz == "servicios" and como != "no":
         nombres = [t(*SERVICIOS[s]) for s in pausados if s in SERVICIOS]
@@ -145,9 +156,10 @@ def dice(luz, cual, como="puesto", pausados=(), imagen=None):
     return t(*(apagada if como == "no" else encendida))
 
 
-def luces(cual, puesto=None, esperando=(), bateria=False, pausados=(), imagen=None):
+def luces(cual, puesto=None, esperando=(), bateria=False, pausados=(), imagen=None, fundido=None):
     """Las luces de un modo: [{"clave", "como", "dice"}]. Cómo está cada una: puesto; espera (todavía no contestan); falla;
-    bateria (se suelta sin corriente); nada (el modo lo pide, pero aquí no hay qué cambiar), o no (el modo no la toca)."""
+    bateria (se suelta sin corriente); nada (el modo lo pide, pero aquí no hay qué cambiar); fundido (el fusible ya hizo lo
+    suyo), o no (el modo no la toca)."""
     salida = []
     for luz in LUCES:
         como = "no"
@@ -157,13 +169,15 @@ def luces(cual, puesto=None, esperando=(), bateria=False, pausados=(), imagen=No
                 como = "falla" if imagen.get("falla") else "puesto" if any(imagen.get(k) for k in ("hercios", "brillo", "ritmo")) else "nada"
             elif luz == "servicios" and not pausados:
                 como = "nada"
+            elif luz == "fusible" and fundido:
+                como = "fundido"
             elif clave is None or puesto is None or puesto.get(clave):
                 como = "puesto"
             elif clave in esperando:
                 como = "espera"
             else:
                 como = "bateria" if luz == "energia" and bateria else "falla"
-        salida.append({"clave": luz, "como": como, "dice": dice(luz, cual, como, pausados, imagen)})
+        salida.append({"clave": luz, "como": como, "dice": dice(luz, cual, como, pausados, imagen, fundido)})
     return salida
 
 
@@ -174,11 +188,11 @@ def estado():
     base = {"modo": cual, "nombre": t(*NOMBRES[cual]), "para": t(*PARA[cual]), "desde": dato.get("desde", 0)}
     if cual == "estudio":
         suyo = estudio.estado()
-        base.update(desde=suyo.get("desde", 0), luces=luces(cual, suyo.get("puesto") or {}, suyo.get("esperando") or ()))
+        base.update(desde=suyo.get("desde", 0), luces=luces(cual, suyo.get("puesto") or {}, suyo.get("esperando") or (), fundido=suyo.get("fundido")))
     elif cual == "normal":
         base["luces"] = luces(cual)
     else:
-        base["luces"] = luces(cual, dato.get("puesto") or {}, dato.get("esperando") or (), dato.get("bateria", False), dato.get("pausados") or (), dato.get("imagen"))
+        base["luces"] = luces(cual, dato.get("puesto") or {}, dato.get("esperando") or (), dato.get("bateria", False), dato.get("pausados") or (), dato.get("imagen"), dato.get("fundido"))
     return base
 
 

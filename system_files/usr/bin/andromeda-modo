@@ -5,8 +5,8 @@
   eco       el procesador en ahorro, la pantalla a 60 Hz y con menos brillo, y el fondo quieto: más batería, menos calor
             y menos ruido
   ia        toda la memoria para tus modelos: pausa lo prescindible, dice qué modelo cabe y qué apps ocupan más
-  juegos    el procesador al máximo y la gráfica sin freno, la pantalla al ritmo del juego y nada más trabajando: ni
-            avisos, ni actualizaciones, ni el índice de archivos
+  juegos    el procesador al máximo, la pantalla al ritmo del juego y nada más trabajando: ni avisos, ni
+            actualizaciones, ni el índice de archivos
   estudio   el Modo Estudio: el equipo se dedica a grabar
 
 Nada cambia para siempre: al salir de un modo vuelve todo lo que cambió, aunque el programa se cierre de golpe. Al
@@ -22,6 +22,12 @@ girando.
     andromeda ia contexto [N]          cuántos tokens de contexto se apartan al hacer la cuenta (de fábrica, 8192)
     andromeda ia soltar                saca los modelos de la memoria sin cerrar nada
     andromeda ia cerrar                ofrece cerrar, una por una, las apps que más ocupan
+    andromeda ia grafica               cuánta memoria puede tomar la gráfica integrada de AMD
+    andromeda ia grafica mas | N       dejarla llegar a lo que conviene en este equipo, o hasta N GB (al reiniciar)
+    andromeda ia grafica fabrica       volver a la mitad, como viene
+
+Con el modo IA o el Estudio puestos hay un fusible: si la memoria se acaba, se suelta el modelo y no lo que estabas
+haciendo.
 
 Andromeda no trae modelos ni motores: trabaja con los que instales (Ollama, llama.cpp o RamaLama).
 Opciones: --json, --aviso (responde en la pantalla; lo usa el atajo), --aunque-grabe.
@@ -45,7 +51,7 @@ ICONO = "andromeda-modos"
 
 
 # ── Lo que se dice ───────────────────────────────────────────────────────────
-SENALES = {"puesto": ("verde", "●"), "espera": ("amarillo", "◌"), "falla": ("amarillo", "!"), "bateria": ("tenue", "◐"), "nada": ("tenue", "◐"), "no": ("tenue", "○")}
+SENALES = {"puesto": ("verde", "●"), "espera": ("amarillo", "◌"), "falla": ("amarillo", "!"), "bateria": ("tenue", "◐"), "nada": ("tenue", "◐"), "fundido": ("amarillo", "✶"), "no": ("tenue", "○")}
 
 
 def cmd_estado(e):
@@ -227,7 +233,60 @@ def cmd_memoria(partes, banderas):
             for a in apps:
                 print(f"  {ia.en_gigas(a['bytes'])}  {a['nombre']}")
         return 0
+    if orden in ("grafica", "gráfica", "graphics", "gpu"):
+        return cmd_grafica(partes, en_json, avisa="--aviso" in banderas)
     comun.salir(f"No conozco «{orden}». Mira: andromeda modo ayuda", f"Unknown command “{orden}”. See: andromeda mode help", 2)
+
+
+def cmd_grafica(partes, en_json, avisa=False):
+    """Hasta dónde puede tomar memoria la gráfica integrada. Se cambia para el próximo arranque y se deshace igual."""
+    from andromeda import grafica
+    e = grafica.estado()
+    if partes:
+        pedido = partes[0].lower().removesuffix("gb")
+        if pedido in ("mas", "más", "more"):
+            gigas = e.get("conviene") or None
+            if e["aplica"] and not gigas:
+                comun.salir("En este equipo la mitad es lo que conviene: con más, al sistema le faltaría memoria.", "On this computer half is best: with more, the system would run short.")
+        elif pedido in ("fabrica", "fábrica", "default", "factory"):
+            gigas = 0
+        elif pedido.isdigit():
+            gigas = int(pedido)
+        else:
+            comun.salir("Dime cuántos GB, «mas» o «fabrica».", "Tell me how many GB, “more” or “default”.", 2)
+        if e["aplica"] and not en_json and gigas <= grafica.mayor(e["total"]):
+            print(t("Preparando el próximo arranque: puede tardar un minuto.", "Getting the next boot ready: it may take a minute."))
+        e = grafica.cambiar(gigas or 0)
+        if avisa and e["pendiente"] is not None and not e.get("error"):     # lo pidió la ventana, que pudo haberse cerrado
+            comun.avisar(t("Listo: se aplica al reiniciar", "Done: it applies after a restart"),
+                         t(f"La gráfica podrá tomar hasta {e['pendiente']} GB de la memoria del equipo.", f"The graphics will be able to take up to {e['pendiente']} GB of the computer's memory.") if e["pendiente"]
+                         else t("La gráfica vuelve a tomar hasta la mitad, como viene.", "The graphics go back to taking up to half, as it comes."), "andromeda-modos")
+    if en_json:
+        print(json.dumps(e, ensure_ascii=False))
+        return 1 if e.get("error") else 0
+    if e.get("error"):
+        print(f"{Color.rojo}{e['texto']}{Color.fin}" + (f"\n{e['detalle']}" if e.get("detalle") else ""), file=sys.stderr)
+        return 1
+    if not e["aplica"]:
+        print(t("La gráfica de este equipo no es una integrada de AMD: aquí no hay nada que cambiar.", "This computer's graphics are not integrated AMD ones: there is nothing to change."))
+        return 0
+    decir_grafica(e)
+    return 0
+
+
+def decir_grafica(e):
+    from andromeda import ia
+    comun.titulo(t("La memoria de la gráfica", "The graphics' memory"), t("la toma de la del equipo, y solo cuando la usa", "it borrows the computer's, and only while using it"))
+    print()
+    fila(t("Hoy", "Today"), t(f"puede tomar hasta {ia.en_gigas(e['tope'])} de {ia.en_gigas(e['total'])}", f"can take up to {ia.en_gigas(e['tope'])} of {ia.en_gigas(e['total'])}") + ("" if e["cambiado"] else f" {Color.tenue}{t('(la mitad, como viene)', '(half, as it comes)')}{Color.fin}"))
+    if e["aparte"] >= 1 << 30:
+        fila(t("Aparte", "Set aside"), t(f"el BIOS le aparta {ia.en_gigas(e['aparte'])} que el sistema no ve. Con 512 MB basta: el resto lo toma cuando le hace falta",
+                                         f"the BIOS sets aside {ia.en_gigas(e['aparte'])} the system cannot see. 512 MB is enough: it takes the rest when it needs it"))
+    if e["pendiente"] is not None:
+        fila(t("Al reiniciar", "After a restart"), f"{Color.verde}" + (t(f"podrá tomar hasta {e['pendiente']} GB", f"it will be able to take up to {e['pendiente']} GB") if e["pendiente"] else t("vuelve a la mitad", "back to half")) + Color.fin)
+    elif not e["cambiado"] and e["conviene"]:
+        fila(t("Conviene", "Better"), t(f"{e['conviene']} GB: quedan {ia.en_gigas(e['total'] - (e['conviene'] << 30))} para todo lo demás", f"{e['conviene']} GB: {ia.en_gigas(e['total'] - (e['conviene'] << 30))} remain for everything else"))
+    print(f"\n  {Color.tenue}{t('andromeda ia grafica mas · andromeda ia grafica fabrica', 'andromeda ai graphics more · andromeda ai graphics default')}{Color.fin}\n")
 
 
 def cmd_steam():
