@@ -43,12 +43,11 @@ PLASMOIDES = "usr/share/plasma/plasmoids"
 def variar(disco, cual):
     """Pone en el disco lo que se propone para arrancar más rápido («b») o lo quita («a», como está hoy)."""
     with memoria.abierto(disco) as raiz:
-        etc = next((raiz / "ostree/deploy/default/deploy").glob("*.0/etc"))
+        # Tras el primer arranque hay dos instalaciones de lo mismo (Bazzite cambia los argumentos del núcleo): en las dos.
+        todos = sorted((raiz / "ostree/deploy/default/deploy").glob("*.[0-9]/etc"))
         casa = raiz / "ostree/deploy/default/var/home/prueba/.local/share/plasma/plasmoids"
-        for f in sorted((VELOZ / "etc").rglob("*")):
+        for etc, f in ((e, f) for e in todos for f in sorted((VELOZ / "etc").rglob("*")) if f.is_file()):
             destino = etc / f.relative_to(VELOZ / "etc")
-            if f.is_dir():
-                continue
             if cual == "b":
                 memoria.escribir(destino, f.read_text(), "systemd_unit_file_t")
                 memoria.etiquetar(destino.parent, "systemd_unit_file_t")
@@ -61,7 +60,7 @@ def variar(disco, cual):
                 shutil.copytree(VELOZ / PLASMOIDES / nombre, casa / nombre, dirs_exist_ok=True)
             elif (casa / nombre).exists():
                 shutil.rmtree(casa / nombre)
-        print(f"   variante {cual}:", sorted(str(x.relative_to(etc)) for x in etc.glob("systemd/system/*/50-prueba.conf")), sorted(x.name for x in casa.glob("*")) if casa.exists() else [], flush=True)
+        print(f"   variante {cual}:", [e.parent.name[-6:] for e in todos], sorted(str(x.relative_to(e)) for e in todos for x in [*e.glob("systemd/system/*/50-prueba.conf"), *e.glob("systemd/system/bazzite-hardware-setup.service")]), sorted(x.name for x in casa.glob("*")) if casa.exists() else [], flush=True)
 
 
 class Grabadora(threading.Thread):
