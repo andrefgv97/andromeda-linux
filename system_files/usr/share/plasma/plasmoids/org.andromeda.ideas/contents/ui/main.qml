@@ -13,7 +13,6 @@
 
 import QtQuick
 import QtQuick.Layouts
-import QtMultimedia
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5Support
@@ -60,7 +59,7 @@ PlasmoidItem {
         if (grabando) {
             pedir("parar");
         } else {
-            reproductor.stop();
+            callar();
             pedir("grabar");
         }
     }
@@ -70,13 +69,20 @@ PlasmoidItem {
             return;
         }
         if (reproduciendo === idea.ruta) {
-            reproductor.stop();
+            callar();
             return;
         }
         reproduciendo = idea.ruta;
         avance = 0;
-        reproductor.source = "file://" + idea.ruta.split("/").map(encodeURIComponent).join("/");
-        reproductor.play();
+        reproductor.active = true;
+        reproductor.item.source = "file://" + idea.ruta.split("/").map(encodeURIComponent).join("/");
+        reproductor.item.play();
+    }
+
+    function callar() {
+        if (reproductor.item) {
+            reproductor.item.stop();
+        }
     }
 
     function mostrarAviso(texto) {
@@ -154,15 +160,20 @@ PlasmoidItem {
         onTriggered: raiz.aviso = ""
     }
 
-    MediaPlayer {
+    Loader {
         id: reproductor
-        audioOutput: AudioOutput {}
-        onPositionChanged: if (duration > 0) raiz.avance = position / duration
-        onPlaybackStateChanged: {
-            if (playbackState === MediaPlayer.StoppedState) {
-                raiz.reproduciendo = "";
-                raiz.avance = 0;
-            }
+        active: false
+        source: "Reproductor.qml"
+    }
+
+    Connections {
+        target: reproductor.item
+        function onAvanzo(cuanto) {
+            raiz.avance = cuanto;
+        }
+        function onTermino() {
+            raiz.reproduciendo = "";
+            raiz.avance = 0;
         }
     }
 
@@ -435,7 +446,7 @@ PlasmoidItem {
                                     evento.accepted = true;
                                 } else if (evento.key === Qt.Key_Delete) {
                                     if (fila.sonando) {
-                                        reproductor.stop();
+                                        raiz.callar();
                                     }
                                     raiz.pedir("papelera", modelData.ruta);
                                     evento.accepted = true;

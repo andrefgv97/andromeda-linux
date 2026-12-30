@@ -14,7 +14,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Window
-import QtMultimedia
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5Support
@@ -53,7 +52,7 @@ PlasmoidItem {
             clave = 0;
             fiesta = !fiesta;
             if (fiesta) {
-                sonido.stop();
+                sonido.item?.stop();
                 paso = 1;
             }
         }
@@ -219,13 +218,22 @@ PlasmoidItem {
         }
     }
 
-    MediaPlayer {
+    // Se trae cuando ya se dibujó el primer cuadro: la ventana no lo espera para verse.
+    Loader {
         id: sonido
-        source: Qt.resolvedUrl("../sounds/despegue.oga")
-        audioOutput: AudioOutput {
-            id: salidaSonido
-            volume: 0.8
+        property int cuadros: 0
+        active: cuadros > 1
+        source: "Sonido.qml"
+
+        // La intro puede empezar antes que ese primer cuadro: entonces se trae en ese momento.
+        function tocar() {
+            cuadros = 2;
+            item.play();
         }
+    }
+    FrameAnimation {
+        running: sonido.cuadros < 2
+        onTriggered: sonido.cuadros += 1
     }
 
     // Si el ayudante no contesta, la intro arranca de todos modos.
@@ -245,8 +253,7 @@ PlasmoidItem {
             } else {
                 stop();
                 raiz.cuenta = 0;
-                sonido.stop();
-                sonido.play();
+                sonido.item?.desdeElPrincipio();
                 cierre.start();
             }
         }
@@ -264,7 +271,7 @@ PlasmoidItem {
 
     NumberAnimation {
         id: apagar
-        target: salidaSonido
+        target: sonido.item ? sonido.item.audioOutput : null
         property: "volume"
         to: 0
         duration: 1300
@@ -335,7 +342,8 @@ PlasmoidItem {
             id: laFiesta
             anchors.fill: parent
             active: raiz.fiesta
-            sourceComponent: Fiesta { quieto: raiz.calma }
+            source: "Fiesta.qml"
+            onLoaded: item.quieto = Qt.binding(() => raiz.calma)
         }
 
         Intro {
@@ -344,7 +352,7 @@ PlasmoidItem {
             activa: raiz.paso === -1 && raiz.decidido
             quieto: raiz.calma
             onEmpezar: raiz.siguiente()
-            onSonar: sonido.play()
+            onSonar: sonido.tocar()
         }
 
         Novedades {

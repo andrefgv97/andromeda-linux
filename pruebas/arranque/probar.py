@@ -704,6 +704,21 @@ def juzgar_tarjetas(carpeta):
     return [f"la tarjeta «{nombre}» no quedó como estaba después de cambiar de tema: {cuanto:.0f} % distinta" for nombre, cuanto in cambio.items() if cuanto > 5], [], []
 
 
+def juzgar_entrada(datos):
+    """Que nadie vuelva a retrasar la pantalla de entrada (paso 83). Los segundos dependen de la máquina que toque: solo se anotan."""
+    visto = datos.get("entrada", [""])[-1]
+    fallos = [f"{texto}: «{visto}»" for quiere, texto in (
+        (r" cuentas=0 ", "al encender despertó el que reparte usuarios de prestado para contenedores, y medio sistema lo espera"),
+        (r" mudanza=no ", "la mudanza del Wi-Fi de Bazzite se repite en cada arranque"),
+        (r" espera=0$", "la configuración del equipo volvió a esperar a tuned")) if not re.search(quiere, visto)]
+    # Igual que con la memoria: en las compilaciones de todos los días solo avisa.
+    if fallos and os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
+        for texto in fallos:
+            print(f"::warning title=La pantalla de entrada tarda más::{texto}")
+        fallos = []
+    return fallos, [], [f"hasta la pantalla de entrada: {visto}"]
+
+
 def juzgar_memoria(datos):
     """Cuánta memoria gasta sin hacer nada, y que lo que en este equipo no hace falta espere a que alguien lo use."""
     def uno(clave):
@@ -1006,7 +1021,7 @@ def main():
         maquina.apagar()
         disco.unlink(missing_ok=True)
 
-    fallos, avisos, notas = (sum(partes, []) for partes in zip(juzgar_cambio(datos, vieja, nueva), juzgar_firma(datos, firma), juzgar_boton(datos, inventada, nueva), juzgar_proteccion(datos), juzgar_temas(datos), juzgar_ambiente(datos), juzgar_memoria(datos), juzgar_escena(carpeta), juzgar_tarjetas(carpeta), juzgar_mac(datos), juzgar(datos), strict=True))
+    fallos, avisos, notas = (sum(partes, []) for partes in zip(juzgar_cambio(datos, vieja, nueva), juzgar_firma(datos, firma), juzgar_boton(datos, inventada, nueva), juzgar_proteccion(datos), juzgar_temas(datos), juzgar_ambiente(datos), juzgar_entrada(datos), juzgar_memoria(datos), juzgar_escena(carpeta), juzgar_tarjetas(carpeta), juzgar_mac(datos), juzgar(datos), strict=True))
     if not fin:
         fallos.insert(0, "la máquina no terminó sus pruebas")
         print("── Final del puerto serie", flush=True)

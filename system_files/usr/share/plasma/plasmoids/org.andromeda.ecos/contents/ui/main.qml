@@ -11,7 +11,6 @@
 
 import QtQuick
 import QtQuick.Layouts
-import QtMultimedia
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.andromeda.estilo
@@ -262,26 +261,26 @@ PlasmoidItem {
         onTriggered: raiz.refrescar()
     }
 
-    // El de antes y el de ahora, en el mismo punto de la canción.
-    MediaPlayer {
+    // El de antes y el de ahora.
+    Loader {
+        id: tocador
+        active: false
+        source: "Tocador.qml"
+    }
+    QtObject {
         id: musica
-        property string cual: ""           // «antes» o «ahora»
-        audioOutput: AudioOutput {}
-        onPlaybackStateChanged: if (playbackState === MediaPlayer.StoppedState) cual = ""
+        readonly property string cual: tocador.item ? tocador.item.cual : ""
+        readonly property real duration: tocador.item ? tocador.item.duration : 0
+        readonly property real position: tocador.item ? tocador.item.position : 0
 
+        function stop() {
+            if (tocador.item) {
+                tocador.item.stop();
+            }
+        }
         function poner(otro) {
-            const donde = cual === "" ? 0 : position;
-            if (cual === otro) {
-                stop();
-                return;
-            }
-            cual = "";
-            source = raiz.url((otro === "antes" ? raiz.carpeta.dentro : raiz.carpeta.ruta) + "/" + raiz.tocado.nombre);
-            play();
-            cual = otro;
-            if (donde > 0) {
-                position = donde;
-            }
+            tocador.active = true;
+            tocador.item.poner(otro, raiz.url((otro === "antes" ? raiz.carpeta.dentro : raiz.carpeta.ruta) + "/" + raiz.tocado.nombre));
         }
     }
 

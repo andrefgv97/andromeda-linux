@@ -227,6 +227,11 @@ dato revision "$(como andromeda-estudio revisar --json 2>&1)"
 dato antes "$(puesto)"
 foto 1-escritorio
 
+# ── Cuánto tardó en llegar a la pantalla de entrada ──────────────────────────
+# Y si alguien volvió a hacerla esperar (paso 83): si despertó el que reparte usuarios de prestado, si se repitió
+# la mudanza del Wi-Fi, y a quién espera la configuración del equipo.
+dato entrada "$(systemd-analyze time 2>/dev/null | sed -n '1s/^Startup finished in //p') cuentas=$(systemctl show -P InactiveExitTimestampMonotonic systemd-nsresourced.service) mudanza=$(systemctl show -P ConditionResult bazzite-iwd-migration.service) espera=$(systemctl show -P After bazzite-hardware-setup.service | grep -c 'tuned\.service')"
+
 # ── Cuánta memoria gasta sin hacer nada ──────────────────────────────────────
 # Lo ocupado, cuando el inicio de sesión ya se acomodó: tres lecturas seguidas parecidas y el procesador
 # tranquilo. Y quién gasta más, para saber a quién preguntarle si un día sube.

@@ -4,6 +4,7 @@ Un nombre repetido o una propiedad que ya no existe no se notan al compilar: la 
 adentro solo hay un mensaje de error. Dentro de la imagen se abren todos, sin pantalla.
 """
 
+import json
 import os
 import re
 import shutil
@@ -12,6 +13,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+import wave
 from pathlib import Path
 
 from apoyo import RAIZ
@@ -69,3 +71,71 @@ class Abrir(unittest.TestCase):
             self.assertGreater(len(salidas), 12)
             quejas = [f"{nombre}: {renglon[:400]}" for nombre, dice in salidas.items() for renglon in dice.read_text(errors="replace").splitlines() if QUEJAS.search(renglon) and "org.freedesktop" not in renglon]
         self.assertEqual(quejas, [])
+
+    def correr(self, casa, guion, hasta):
+        """Un widget de prueba con ese guion adentro, sin pantalla ni bocinas. Devuelve lo que dijo, hasta esa palabra."""
+        paquete = casa / ".local/share/plasma/plasmoids/org.prueba.piezas"
+        (paquete / "contents/ui").mkdir(parents=True)
+        (casa / "run").mkdir(mode=0o700)
+        (paquete / "metadata.json").write_text(json.dumps({"KPackageStructure": "Plasma/Applet", "X-Plasma-API-Minimum-Version": "6.0", "KPlugin": {"Id": "org.prueba.piezas", "Name": "Piezas"}}))
+        (paquete / "contents/ui/main.qml").write_text("import QtQuick\nimport org.kde.plasma.plasmoid\nPlasmoidItem {\n" + guion + "\n}\n")
+        ambiente = {"HOME": str(casa), "XDG_RUNTIME_DIR": str(casa / "run"), "PATH": os.environ.get("PATH", "/usr/bin"), "LANG": "es_MX.UTF-8",
+                    "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software", "QT_FORCE_STDERR_LOGGING": "1"}
+        dice = []
+        with subprocess.Popen(["timeout", "-k", "3", "30", "dbus-run-session", "plasmawindowed", "org.prueba.piezas"], env=ambiente, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                              text=True, errors="replace", start_new_session=True) as p:
+            for renglon in p.stderr:
+                dice.append(renglon)
+                if hasta in renglon:
+                    break
+            if p.poll() is None:
+                os.killpg(p.pid, signal.SIGKILL)          # con los servicios que haya despertado
+        return "".join(dice)
+
+    def test_lo_que_se_carga_despues(self):
+        """Lo que va en su propio archivo para no estorbar al abrir (el sonido, por ejemplo) no se carga hasta usarse: si no
+        abriera, no se notaría hasta que alguien lo tocara. Aquí se cargan todos."""
+        piezas = sorted({(f.parent / dicho).resolve() for carpeta in (PLASMOIDES, FONDOS) for paquete in nuestros(carpeta) for f in (paquete / "contents/ui").rglob("*.qml")
+                         for dicho in re.findall(r'\bsource: "([A-Z]\w*\.qml)"', f.read_text())})
+        self.assertGreater(len(piezas), 8)
+        self.assertEqual([str(p) for p in piezas if not p.is_file()], [])
+        with tempfile.TemporaryDirectory(prefix="andromeda-piezas-") as sala:
+            dice = self.correr(Path(sala), """
+    Component.onCompleted: {
+        for (const f of %s) {
+            const pieza = Qt.createComponent("file://" + f);
+            console.warn("PIEZA", f, pieza.status === Component.Ready ? "bien" : pieza.errorString());
+        }
+        console.warn("PIEZAS LISTAS");
+    }""" % json.dumps([str(p) for p in piezas]), "PIEZAS LISTAS")
+        self.assertIn("PIEZAS LISTAS", dice)
+        self.assertEqual(len(re.findall(r"PIEZA \S+ bien$", dice, re.M)), len(piezas), dice[-3000:])
+
+    def test_ecos_sigue_en_el_mismo_punto(self):
+        """Al comparar la canción de antes con la de ahora, la otra sigue donde iba: no vuelve a empezar."""
+        with tempfile.TemporaryDirectory(prefix="andromeda-tocador-") as sala:
+            casa = Path(sala)
+            for cual in ("antes", "ahora"):
+                with wave.open(str(casa / f"{cual}.wav"), "wb") as w:
+                    w.setnchannels(1)
+                    w.setsampwidth(2)
+                    w.setframerate(8000)
+                    w.writeframes(bytes(2 * 8000 * 30))
+            dice = self.correr(casa, """
+    Loader { id: t; source: "file://%s"; onLoaded: item.poner("antes", "file://%s/antes.wav") }
+    Timer {
+        interval: 100; repeat: true; running: true
+        property real iba: 0
+        property int vueltas: 0
+        onTriggered: {
+            if (iba === 0 && t.item.position > 1500) {
+                iba = t.item.position;
+                t.item.poner("ahora", "file://%s/ahora.wav");
+            } else if (iba > 0 && t.item.position > 0 && ++vueltas === 4) {
+                console.warn("PUNTO", t.item.cual, iba, t.item.position);
+            }
+        }
+    }""" % (PLASMOIDES / "org.andromeda.ecos/contents/ui/Tocador.qml", casa, casa), "PUNTO")
+        punto = re.search(r"PUNTO ahora (\d+) (\d+)$", dice, re.M)
+        self.assertTrue(punto, dice[-3000:])
+        self.assertGreaterEqual(int(punto[2]), int(punto[1]))
