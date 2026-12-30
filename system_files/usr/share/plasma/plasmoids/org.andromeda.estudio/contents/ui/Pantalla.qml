@@ -26,7 +26,7 @@ Item {
         if (r.avance) {
             const a = r.avance;
             const cortes = a.cortes === 0 ? Estilo.t("sin cortes", "no dropouts") : a.cortes === 1 ? Estilo.t("1 corte", "1 dropout") : a.cortes + Estilo.t(" cortes", " dropouts");
-            return { titulo: Estilo.t("Probando ", "Testing ") + a.buffer, texto: a.segundo < 3 ? Estilo.t("ajustando…", "settling…") : cortes,
+            return { titulo: Estilo.t("Probando ", "Testing ") + a.buffer, texto: !a.tasa ? Estilo.t("ajustando…", "settling…") : cortes,
                      color: a.cortes > 0 ? alerta : fosforo, parte: a.total ? a.segundo / a.total : 0 };
         }
         if (r.leyendo) {
@@ -42,6 +42,17 @@ Item {
                                      ? Estilo.t("Si se repite, cierra lo que no uses.", "If it happens again, close what you are not using.")
                                      : Estilo.t("Si se repite, sube el buffer un tope.", "If it happens again, raise the buffer one step.")) };
         }
+        if (r.resultado && r.resultado.veredicto === "inconclusa" && (!r.encendido || r.resultado.cuando >= e.desde)) {
+            return { titulo: r.resultado.titulo, texto: r.resultado.texto, color: alerta };
+        }
+        if (r.encendido && !e.medido) {
+            return { titulo: Estilo.t("Esperando audio", "Waiting for audio"),
+                     texto: Estilo.t("Sin lectura de PipeWire. Reproduce audio para verificar el buffer.", "No PipeWire data. Play audio to verify the buffer."), color: alerta };
+        }
+        if (r.encendido && !r.avance && e.buffer !== (e.virtual ? 1024 : r.pedido)) {
+            return { titulo: Estilo.t("Buffer diferente", "Buffer mismatch"),
+                     texto: Estilo.t("PipeWire usa ", "PipeWire is using ") + e.buffer + Estilo.t(" muestras.", " samples."), color: alerta };
+        }
         if (r.encendido && e.virtual) {
             return { titulo: Estilo.t("Encendido", "On"), texto: Estilo.t("Máquina virtual: aquí el buffer se queda en 1024.", "Virtual machine: here the buffer stays at 1024."), color: fosforo };
         }
@@ -50,7 +61,7 @@ Item {
             return { titulo: Estilo.t("Encendido, pero falta algo", "On, but something is off"), texto: falla.texto, color: alerta };
         }
         if (r.encendido) {
-            return { titulo: e.graba ? Estilo.t("Grabando", "Recording") : Estilo.t("Listo para grabar", "Ready to record"),
+            return { titulo: e.graba ? Estilo.t("Grabando", "Recording") : Estilo.t("Estudio encendido", "Studio on"),
                      texto: !e.cortes ? Estilo.t("Sin avisos, sin actualizaciones y sin bloqueo.", "No notifications, no updates, no screen lock.")
                           : e.cortes === 1 ? Estilo.t("Hubo 1 corte desde que lo encendiste.", "There was 1 dropout since you turned it on.")
                           : Estilo.t("Van ", "") + e.cortes + Estilo.t(" cortes desde que lo encendiste.", " dropouts since you turned it on."), color: fosforo };

@@ -11,7 +11,7 @@
 #   2. Descarga el instalador oficial de Fedora (netinst) y comprueba su firma.
 #   3. Une las dos cosas con mkksiso, la herramienta de Fedora para esto.
 #
-# Necesita podman, skopeo, jq y unos 25 GB libres. Hay que correrlo en una máquina
+# Necesita podman, skopeo, cosign, jq y unos 25 GB libres. Hay que correrlo en una máquina
 # con la misma arquitectura que la variante (andromeda-arm, en una máquina ARM).
 #
 # Variables opcionales:
@@ -48,7 +48,7 @@ falla() {
     exit 1
 }
 
-for herramienta in podman skopeo jq sha256sum; do
+for herramienta in podman skopeo cosign jq sha256sum; do
     command -v "${herramienta}" >/dev/null || falla "falta ${herramienta}"
 done
 
@@ -93,13 +93,13 @@ echo "   versión:  ${version} (Fedora ${fedora}, ${arq})"
 echo "   tamaño:   $((peso / 1024 / 1024)) MB comprimida"
 echo "   seguirá:  ${destino}"
 
-# ── 2. Firma de la imagen, si el proyecto ya firma ───────────────────────────
-if [[ -s "${raiz}/keys/cosign.pub" && -z "${ISO_IMAGE:-}" ]]; then
-    aviso "Firma de la imagen"
-    command -v cosign >/dev/null || falla "hay keys/cosign.pub pero falta cosign para comprobar la firma"
-    cosign verify --key "${raiz}/keys/cosign.pub" "${repo}@${digest}" >/dev/null
-    echo "   firma válida"
-fi
+# ── 2. Firmas de la imagen, también si se indica ISO_IMAGE ─────────────────
+aviso "Identidad de Actions y firma de bootc"
+[[ "${destino}" == "${registro}/${variante}:testing" || "${destino}" == "${registro}/${variante}:stable" ]] ||
+    falla "el destino debe ser un canal de la misma variante"
+[[ "${repo}" == "${registro}/${variante}" ]] || falla "la imagen y el destino no coinciden"
+"${raiz}/system_files/usr/libexec/andromeda-firma" verificar "${repo}@${digest}"
+echo "   firmas válidas"
 
 # ── 3. Espacio y carpeta de trabajo ──────────────────────────────────────────
 mkdir -p "${salida}" "${trabajo}"
@@ -112,18 +112,9 @@ fi
 
 # ── 4. Copia de la imagen, tal cual está en el registro ──────────────────────
 aviso "Copiando la imagen (sin descomprimirla)"
-if ! skopeo copy --retry-times 3 --preserve-digests "docker://${repo}@${digest}" "oci:${trabajo}/container"; then
-    echo "   No se pudo conservar el formato original; se copia convirtiéndolo." >&2
-    rm -rf "${trabajo:?}/container"
-    skopeo copy --retry-times 3 "docker://${repo}@${digest}" "oci:${trabajo}/container"
-fi
+skopeo copy --retry-times 3 --preserve-digests "docker://${repo}@${digest}" "oci:${trabajo}/container"
 digest_copia="$(skopeo inspect "oci:${trabajo}/container" | jq -r '.Digest')"
-if [[ "${digest_copia}" == "${digest}" ]]; then
-    echo "   la copia tiene el mismo digest que la publicada"
-else
-    echo "   AVISO: el digest de la copia (${digest_copia}) no coincide con el publicado;"
-    echo "   el sistema instalado bajará la imagen completa en su primera actualización."
-fi
+[[ "${digest_copia}" == "${digest}" ]] || falla "la copia no conserva el digest firmado"
 
 # ── 5. Kickstart ─────────────────────────────────────────────────────────────
 ks="$(<"${raiz}/iso/andromeda.ks.in")"

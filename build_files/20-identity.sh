@@ -89,13 +89,8 @@ if [[ "${BASE_IMAGE}" == *@sha256:* ]]; then
     BASE_DIGEST="${BASE_IMAGE##*@}"
 fi
 
-if [[ -s "${CTX}/keys/cosign.pub" ]]; then
-    SIGNED=true
-    IMAGE_REF="ostree-image-signed:docker://${IMAGE_REGISTRY}/${IMAGE_NAME}"
-else
-    SIGNED=false
-    IMAGE_REF="ostree-unverified-registry:${IMAGE_REGISTRY}/${IMAGE_NAME}"
-fi
+SIGNED=true
+IMAGE_REF="ostree-image-signed:docker://${IMAGE_REGISTRY}/${IMAGE_NAME}"
 
 # --- os-release --------------------------------------------------------------
 # Se conservan los campos de la base que no se tocan aquí (VERSION_ID, CPE_NAME,
@@ -212,6 +207,7 @@ jq -n \
         "name": $name,
         "pretty-name": $pretty,
         "edition": $edition,
+        "studio-version": "1.0",
         "version": $version,
         "build-channel": $channel,
         "registry": $registry,

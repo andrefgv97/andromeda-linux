@@ -7,6 +7,8 @@ SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
 """
 
+import contextlib
+import fcntl
 import json
 import os
 import platform
@@ -47,6 +49,14 @@ def ruta_prueba():
     return comun.carpeta_sesion() / "estudio-prueba.json"
 
 
+@contextlib.contextmanager
+def prueba_exclusiva():
+    """Un bloqueo del kernel se libera incluso si muere el cliente. No reemplazar este archivo."""
+    with (comun.carpeta_sesion() / "estudio-prueba.lock").open("a") as f:
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
 def ruta_resultado():
     """El resultado de la última prueba de sonido."""
     return comun.carpeta_estado() / "estudio-prueba.json"
@@ -81,7 +91,7 @@ def estado():
     if datos.get("activo"):
         return datos
     buffer = ajustes()["buffer"]
-    return {"activo": False, "buffer": buffer, "pedido": buffer, "tasa": TASA, "ms": milisegundos(buffer),
+    return {"activo": False, "buffer": buffer, "pedido": buffer, "tasa": None, "ms": None, "medido": False,
             "virtual": maquina_virtual()}
 
 
@@ -198,7 +208,7 @@ class Cortes:
         salida = {"cortes": cortes, "culpable": culpable, "suena": principal is not None}
         if principal:
             c = principal[0]
-            salida.update(conductor=c["nombre"], id=c["id"], buffer=c["cuadro"], tasa=c["tasa"], carga=c["carga"])
+            salida.update(conductor=c["nombre"], id=c["id"], buffer=c["cuadro"], tasa=c["tasa"], carga=c["carga"], medido=c["medido"] and bool(c["tasa"]))
         return salida
 
 

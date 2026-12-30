@@ -28,16 +28,19 @@ from .prestado import metadatos
 SONIDOS = "restore.stream.Output/Audio.media.role:Notification"
 
 
-def callar_sonidos(callar=True):
-    """Pone en silencio los sonidos de aviso. Contesta cómo estaban, o None si no se pudo."""
+def callar_sonidos(marca):
+    """Conserva el estado anterior y silencia los sonidos de aviso."""
     antes = metadatos(SONIDOS, cuales="route-settings")
     try:
         datos = json.loads(antes) if antes else {"channels": ["MONO"], "volumes": [1.0]}
     except ValueError:
         return None
-    if not metadatos(SONIDOS, json.dumps({**datos, "mute": callar}), cuales="route-settings"):
-        return None
-    return antes or json.dumps({**datos, "mute": False})
+    if not isinstance(datos, dict):
+        return False
+    # Que ExecStopPost pueda devolverlos incluso si nos cierran al pedir silencio.
+    # pw-metadata recibe una sola línea.
+    (marca / "sonidos").write_text(json.dumps(datos if antes else {**datos, "mute": False}))
+    return bool(metadatos(SONIDOS, json.dumps({**datos, "mute": True}), cuales="route-settings"))
 
 
 class Servicio(prestado.Prestamos, dbus.service.Object):
@@ -50,6 +53,11 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
         self.desde = time.time()
         self.bucle = GLib.MainLoop()
         self.companias = set()
+
+    def sin_ventana(self):
+        if not self.companias:
+            self.bucle.quit()
+        return False
 
     def pedir_energia(self):
         """Solo conectado a la corriente: con batería importa más que alcance para todo el concierto."""
@@ -80,17 +88,27 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
             def cambio(dueno):
                 if not dueno:
                     self.companias.discard(quien)
-                    GLib.timeout_add_seconds(6, lambda: self.companias or self.bucle.quit())
+                    GLib.timeout_add_seconds(6, self.sin_ventana)
             self.sesion.watch_name_owner(quien, cambio)
         return json.dumps(self.estado(), ensure_ascii=False)
+
+    @dbus.service.method(escenario.NOMBRE_BUS, in_signature="sii", out_signature="b", sender_keyword="quien")
+    def Marcar(self, huella, numero, renglon, quien=None):
+        """Solo la ventana que acompaña la sesión puede dejar una posición para retomar."""
+        return quien in self.companias and escenario.marcar(str(huella), int(numero), int(renglon))
+
+    def esperar_ventana(self):
+        GLib.timeout_add_seconds(15, self.sin_ventana)
+        return False
 
     def servir(self):
         marca = prestado.carpeta_marca(escenario.CARPETA)
         marca.mkdir(mode=0o700, parents=True, exist_ok=True)
-        antes = callar_sonidos()
-        if antes:
-            (marca / "sonidos").write_text(antes)
-            self.puesto["sonidos"] = True
+        if escenario.espera_ventana():
+            # Si se cerró mientras arrancaba el servicio no alcanzó a llamar Acompanar.
+            # El plazo corre al llegar al bucle, después de las operaciones de arranque.
+            GLib.idle_add(self.esperar_ventana)
+        self.puesto["sonidos"] = bool(callar_sonidos(marca))
         prestado.apartar_actualizaciones(marca)
         self.pedir_prestado()
         self.publicar()

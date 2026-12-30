@@ -35,6 +35,7 @@ from gi.repository import GLib
 
 from . import comun, estudio, fusible, ocupado, prestado
 from .prestado import metadatos
+from .comun import t
 
 # El procesador puede descansar, pero solo en los modos de los que despierta en menos de
 # esto. Con 0 no descansaría nunca: más calor y los ventiladores sonando en tu grabación.
@@ -63,6 +64,7 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
         self.guardado = guardado.get("racha", 0) if isinstance(guardado, dict) else 0
         self.record = self.guardado      # la racha más larga de siempre
         self.cuadro = {}
+        self.lectura = 0.0
         self.interfaz = ""
         self.graba = False
         self.oyente = None
@@ -121,6 +123,7 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
         with self.candado:
             c = self.cortes.cuadro(renglones)
             self.cuadro = c
+            self.lectura = time.monotonic()
             if estudio.ruta_prueba().exists():
                 return
             if c["cortes"]:
@@ -128,7 +131,7 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
                 self.ultimo = time.time()
                 self.culpable = c["culpable"]
                 self.racha = 0
-            elif c["suena"]:
+            elif c.get("medido"):
                 self.racha += 1
                 self.record = max(self.record, self.racha)
 
@@ -153,17 +156,40 @@ class Servicio(prestado.Prestamos, dbus.service.Object):
     # ── Decir cómo va ────────────────────────────────────────────────────────
     def estado(self):
         with self.candado:
-            c = self.cuadro
+            c = self.cuadro if time.monotonic() - self.lectura <= 2.25 else {}
+            medido = c.get("medido", False)
             buffer = c.get("buffer") or estudio.buffer_real(self.pedido)
             tasa = c.get("tasa") or estudio.TASA
             return {"activo": True, "desde": self.desde, "pedido": self.pedido, "buffer": buffer, "tasa": tasa,
-                    "ms": estudio.milisegundos(buffer, tasa), "virtual": estudio.maquina_virtual(), "suena": c.get("suena", False),
+                    "medido": medido, "ms": estudio.milisegundos(buffer, tasa) if medido else None, "virtual": estudio.maquina_virtual(), "suena": c.get("suena", False),
                     "carga": round(100 * c.get("carga", 0.0)), "cortes": self.total, "ultimo": self.ultimo,
                     "culpable": self.culpable, "racha": self.racha, "record": self.record,
                     "interfaz": self.interfaz, "graba": self.graba, "puesto": dict(self.puesto),
                     "esperando": sorted(self.esperando), "fundido": self.fundido}
 
+    def recuperar(self):
+        """Si mataron al cliente durante la prueba, el bloqueo ya está libre y se devuelve el ajuste."""
+        ruta = estudio.ruta_prueba()
+        if not ruta.exists():
+            return
+        try:
+            with estudio.prueba_exclusiva():
+                d = comun.leer_json(ruta)
+                if not isinstance(d, dict) or "era" not in d:
+                    return
+                anterior = str(d.get("anterior", ""))
+                if d["era"] and anterior.isdigit() and not metadatos("clock.force-quantum", anterior):
+                    return  # PipeWire se está reiniciando. Reintentar en la próxima publicación.
+                ruta.unlink(missing_ok=True)
+                if not d["era"]:
+                    GLib.idle_add(self.bucle.quit)
+                comun.escribir_json(estudio.ruta_resultado(), {"veredicto": "inconclusa", "recomendado": None, "cuando": time.time(),
+                    "texto": t("Se interrumpió la prueba. Vuelve a intentarlo.", "The test stopped. Please try again.")})
+        except OSError:
+            pass  # La prueba aún es dueña del bloqueo o acaba de terminar.
+
     def publicar(self):
+        self.recuperar()
         try:
             comun.escribir_json(estudio.ruta_estado(), self.estado())
         except OSError:

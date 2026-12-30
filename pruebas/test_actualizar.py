@@ -222,12 +222,19 @@ cat "$FINGIDO/estado"
 '''
 
 
+FIRMA = '''#!/bin/sh
+[ "$1" = preparar ] || exit 2
+echo "$1" >> "$FINGIDO/verificaciones"
+[ ! -e "$FINGIDO/firma-rechazada" ]
+'''
+
+
 class Servicio(unittest.TestCase):
     def setUp(self):
         carpeta = tempfile.TemporaryDirectory(prefix="andromeda-actualizar-")
         self.addCleanup(carpeta.cleanup)
         self.f = Path(carpeta.name)
-        for nombre, guion in {"bootc": BOOTC, "rpm-ostree": OSTREE, "uupd": '#!/bin/sh\necho "$*" > "$FINGIDO/apps"\n'}.items():
+        for nombre, guion in {"bootc": BOOTC, "rpm-ostree": OSTREE, "andromeda-firma": FIRMA, "uupd": '#!/bin/sh\necho "$*" > "$FINGIDO/apps"\n'}.items():
             (self.f / nombre).write_text(guion)
             (self.f / nombre).chmod(0o755)
         (self.f / "estado").write_text(json.dumps({"deployments": [despliegue("sha256:vieja", booted=True)]}))
@@ -238,8 +245,9 @@ class Servicio(unittest.TestCase):
         if hay:
             (self.f / "hay").write_text(json.dumps({"deployments": [despliegue("sha256:nueva", "45.2", staged=True), despliegue("sha256:vieja", booted=True)]}))
         guion = ("import importlib.util, sys; from importlib.machinery import SourceFileLoader as C; c = C('s', sys.argv[1]);"
-                 "m = importlib.util.module_from_spec(importlib.util.spec_from_loader('s', c)); c.exec_module(m); m.ESPERAS = (0.1,); sys.exit(m.main())")
-        hecho = subprocess.run([sys.executable, "-B", "-c", guion, str(RAIZ / "usr/libexec/andromeda-actualizar")], env=self.entorno, capture_output=True, text=True, timeout=60, check=False)
+                 "m = importlib.util.module_from_spec(importlib.util.spec_from_loader('s', c)); c.exec_module(m); m.ESPERAS = (0.1,); m.FIRMA = sys.argv[2]; sys.exit(m.main())")
+        hecho = subprocess.run([sys.executable, "-B", "-c", guion, str(RAIZ / "usr/libexec/andromeda-actualizar"), str(self.f / "andromeda-firma")],
+                               env=self.entorno, capture_output=True, text=True, timeout=60, check=False)
         self.fases = [r.split()[1] for r in hecho.stdout.splitlines() if r.startswith("fase:")]
         self.assertFalse((self.f / "actualizando").exists())                 # la luz de la barra se apaga siempre
         return hecho.returncode, comun.leer_json(self.f / "avance.json")
@@ -261,6 +269,16 @@ class Servicio(unittest.TestCase):
         codigo, a = self.correr()
         self.assertEqual((codigo, a["fase"]), (0, "lista"))
         self.assertEqual(self.fases.count("esperando"), 2)
+        self.assertEqual((self.f / "verificaciones").read_text().splitlines(), ["preparar"] * 3)
+
+    def test_rechazo_de_firma_detiene_la_actualizacion(self):
+        (self.f / "firma-rechazada").touch()
+        antes = (self.f / "estado").read_text()
+        codigo, a = self.correr()
+        self.assertEqual((codigo, a["fase"], a["motivo"]), (1, "fallo", "firma"))
+        self.assertEqual(self.fases, ["buscando", "fallo"])
+        self.assertFalse((self.f / "apps").exists())
+        self.assertEqual((self.f / "estado").read_text(), antes)
 
     def test_explica_por_que_no_pudo(self):
         for error, motivo in (("connection timed out", "sin-internet"), ("No space left on device", "lleno")):

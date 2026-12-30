@@ -1,4 +1,8 @@
 [
+ {"id": "estudio-10", "es": "Prepara tu estudio y elige entrada y salida. Revisa MIDI, plugins y tus herramientas", "en": "Set up your studio and choose audio inputs and outputs. Check MIDI, plug-ins and your tools"},
+ {"id": "latencia-10", "es": "El Estudio revisa el búfer real. Con un cable puedes medir la latencia de ida y vuelta", "en": "Studio checks the actual buffer. Measure round-trip latency with a loopback cable"},
+ {"id": "directo-10", "es": "Escenario recuerda tu canción tras un cierre inesperado y espera si desconectas el micro", "en": "Stage remembers the song after a crash and waits if you disconnect your microphone"},
+ {"id": "radeon-10", "es": "En la Radeon 780M, abre Modos para ver la carga, la temperatura y la prueba Vulkan", "en": "On a Radeon 780M, open Modes for GPU load, temperature and a Vulkan benchmark"},
  {"id": "tocadiscos", "es": "El tocadiscos de la página de Andromeda ya enciende tu equipo: gira en 3D, y al entrar el brazo baja la aguja", "en": "The turntable from Andromeda's web page now greets you: it spins in 3D at boot, and drops the needle as you log in"},
  {"id": "cabinas-espacio", "es": "Cabinas ahora es una estación espacial: cada agente tiene su nave, y el planeta amanece y anochece a la hora que es", "en": "Booths is now a space station: each agent has its own ship, and the planet below has dawn and dusk at your local time"},
  {"id": "fusible", "es": "Si se acaba la memoria, ahora cae el modelo de IA y no tu toma: el modo IA y el Estudio llevan un fusible", "en": "If memory runs out, now the AI model goes, not your take: AI and Studio modes carry a fuse"},

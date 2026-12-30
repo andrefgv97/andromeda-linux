@@ -253,7 +253,7 @@ if [[ -n "${policy}" ]]; then
     if [[ -n "${signed}" ]]; then
         good "Solo acepta imágenes firmadas de: ${signed}"
     else
-        note "Todavía no exige firma para las imágenes de Andromeda (falta keys/cosign.pub)"
+        bad "Falta la verificación de firma de Andromeda"
     fi
 fi
 

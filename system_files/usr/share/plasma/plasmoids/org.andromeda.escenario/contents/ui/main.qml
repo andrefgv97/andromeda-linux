@@ -18,6 +18,7 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.workspace.dbus as DBus
 import org.kde.kirigami as Kirigami
 import org.andromeda.estilo
+import "directo.js" as Directo
 
 PlasmoidItem {
     id: raiz
@@ -29,6 +30,15 @@ PlasmoidItem {
     property bool propio: false                  // si ya hay un repertorio, o van todas
     property var ajustes: ({ nombre: "", escena: "galaxia", fuente: "salida", tinta: "blanca", tamano: 1, letra_publico: false, pantallas: {} })
     property bool listo: false
+    property var hojas: ({})
+    property var avisos: []
+    property var pausa: null
+    property string huella: ""
+    property int lectura: 0
+    property int pedido: 0
+    property bool confirmarToma: false
+    property string proteccion: ""
+    property var reparto: ({})
 
     // Lo que pasa ahora.
     property bool enEscena: false
@@ -48,6 +58,33 @@ PlasmoidItem {
     property var pulso: ({ volumen: 0, golpe: 0, chispa: 0, bandas: [0, 0, 0, 0, 0, 0, 0, 0] })
     property string onda: ""
     property var fuentes: []
+    property var audio: ({})
+    property bool oyendo: false
+    readonly property bool faltaFuente: audio.disponible === false || audio.fuente === false || !oyendo
+    readonly property string avisoEnVivo: {
+        if (saliendo) {
+            return Estilo.t("Esc otra vez para salir", "Esc again to leave");
+        }
+        if (proteccion === "avisos") {
+            return Estilo.t("Los avisos aún pueden sonar", "Notifications may still sound");
+        }
+        if (proteccion === "pantalla") {
+            return Estilo.t("Revisa el bloqueo y la suspensión", "Check screen lock and sleep");
+        }
+        if (proteccion === "marca") {
+            return Estilo.t("No se pudo guardar la posición", "Could not save your place");
+        }
+        if (audio.salida === false) {
+            return Estilo.t("Revisa la salida de audio", "Check audio output");
+        }
+        if (faltaFuente) {
+            return Estilo.t("Visuales sin señal · Reconectando", "Visuals offline · Reconnecting");
+        }
+        if (Directo.sinTelon(Qt.application.screens, reparto)) {
+            return Estilo.t("Telón desconectado", "Audience screen disconnected");
+        }
+        return "";
+    }
 
     readonly property string siguiente: numero + 1 < canciones.length ? canciones[numero + 1].titulo : ""
     readonly property string verso: {
@@ -63,8 +100,17 @@ PlasmoidItem {
     // ── Lo guardado ──────────────────────────────────────────────────────────
     function cargar(d) {
         if (!d || !d.canciones) {
+            error = Estilo.t("No se pudo leer el repertorio. Vuelve a cargarlo.", "Could not read the setlist. Reload it.");
             return;
         }
+        if (enEscena) {
+            return;
+        }
+        error = "";
+        hojas = d.hojas || {};
+        avisos = d.avisos || [];
+        pausa = d.retomar || null;
+        huella = d.huella || "";
         canciones = d.canciones;
         biblioteca = d.biblioteca;
         carpeta = d.carpeta;
@@ -79,11 +125,19 @@ PlasmoidItem {
 
     // Con la ventana ya abierta, lo que se haya cambiado desde la terminal también cuenta.
     function releer() {
+        if (enEscena || ocupado) {
+            return;
+        }
+        confirmarToma = false;
+        error = "";
         listo = false;
         ordenes.leer(["/usr/bin/andromeda-escenario", "repertorio", "--json"], cargar);
     }
 
     function ordenar(titulos) {
+        if (enEscena || ocupado) {
+            return;
+        }
         // Un renglón vacío, para que un repertorio sin canciones siga siendo un repertorio.
         ordenes.leer(["/usr/bin/andromeda-escenario", "repertorio", "--json"].concat(titulos.length ? titulos : [" "]), cargar);
     }
@@ -94,42 +148,37 @@ PlasmoidItem {
     }
 
     // ── La canción ───────────────────────────────────────────────────────────
-    function ir(cual) {
+    function ir(cual, continuar) {
+        const pedida = ++lectura;
         numero = Math.max(0, Math.min(canciones.length, cual));
         const c = canciones[numero];
-        if (!c) {
-            cancion = { titulo: "", artista: "", lineas: [], sincronizada: false };
-            actual = -1;
-            return;
-        }
-        if (c.archivo === "") {
-            cancion = { titulo: c.titulo, artista: "", lineas: [], sincronizada: false };
-            actual = -1;
-            return;
-        }
-        const pedida = numero;
-        ordenes.leer(["/usr/bin/andromeda-escenario", "letra", c.archivo, c.titulo, "--json"], (d) => {
-            if (pedida === numero && d && d.lineas) {
-                cancion = d;
-                actual = -1;
-                renglon(1);
-                tocadoA = 0;
+        actual = -1;
+        tocadoA = 0;
+        function mostrar(d) {
+            if (pedida !== lectura || !d || !d.lineas) {
+                return;
             }
-        });
+            cancion = d.titulo ? d : Object.assign({}, d, { titulo: c.titulo });
+            const lugar = continuar >= 0 && continuar < d.lineas.length;
+            actual = lugar ? continuar : Directo.siguiente(d.lineas, -1, 1);
+            tocadoA = lugar ? Date.now() : 0;
+        }
+        if (c && hojas[c.archivo]) {
+            mostrar(hojas[c.archivo]);
+            return;
+        }
+        // No dejar el verso anterior en el telón ante una lectura lenta o fallida.
+        cancion = { titulo: c ? c.titulo : "", artista: "", lineas: [], sincronizada: false };
+        if (c && c.archivo && !avisos.some((a) => a.numero === numero && a.motivo !== "al_tocar")) {
+            ordenes.leer(["/usr/bin/andromeda-escenario", "letra", c.archivo, c.titulo, "--json"], mostrar);
+        }
     }
 
     function renglon(pasos) {
         const l = cancion.lineas || [];
         let i = actual;
         for (let n = 0; n < Math.abs(pasos); ++n) {
-            let j = i + Math.sign(pasos);
-            while (j >= 0 && j < l.length && (l[j].x === "" && !l[j].a || l[j].s)) {
-                j += Math.sign(pasos);
-            }
-            if (j < 0 || j >= l.length) {
-                break;
-            }
-            i = j;
+            i = Directo.siguiente(l, i, Math.sign(pasos));
         }
         ponerRenglon(i);
     }
@@ -179,25 +228,68 @@ PlasmoidItem {
     }
 
     // ── A escena ─────────────────────────────────────────────────────────────
-    function salir() {
-        if (ocupado || enEscena) {
+    function salir(retomar) {
+        if (ocupado || enEscena || !listo) {
+            return;
+        }
+        const pantallas = repartir();
+        if (!Object.values(pantallas).some((p) => p !== "nada")) {
+            error = Estilo.t("Asigna una pantalla al atril o al telón.", "Assign a screen to lyrics or visuals.");
             return;
         }
         ocupado = true;
         error = "";
+        const orden = ["/usr/bin/andromeda-escenario", "on", "--json", "--con-ventana"];
+        if (confirmarToma) {
+            orden.push("--aunque-grabe");
+            confirmarToma = false;
+        }
         paciencia.restart();
-        ordenes.leer(["/usr/bin/andromeda-escenario", "on", "--json"], (d) => {
-            ocupado = false;
-            if (!d || !d.activo) {
-                error = Estilo.t("No se pudo encender. Inténtalo otra vez.", "It could not be turned on. Try again.");
+        const turno = ++pedido;
+        ordenes.leer(orden, (d) => {
+            if (turno !== pedido) {
                 return;
             }
-            desde = d.desde;
-            muestraNombre = true;
-            negro = false;
-            saliendo = false;
-            acompanar();
-            enEscena = true;
+            if (!d || !d.activo) {
+                paciencia.stop();
+                ocupado = false;
+                confirmarToma = !!d && d.error === "grabando";
+                if (confirmarToma) {
+                    cancelarToma.restart();
+                }
+                error = confirmarToma ? d.texto : Estilo.t("No se pudo encender. Inténtalo otra vez.", "It could not be turned on. Try again.");
+                return;
+            }
+            // Solo se abre al público cuando el servicio ya vigila esta ventana.
+            DBus.SessionBus.asyncCall({ service: "org.andromedalinux.Escenario", path: "/org/andromedalinux/Escenario", iface: "org.andromedalinux.Escenario", member: "Acompanar", arguments: [], signature: "" }, () => {
+                if (turno !== pedido) {
+                    return;
+                }
+                paciencia.stop();
+                ocupado = false;
+                desde = d.desde;
+                proteccion = Directo.proteccion(d);
+                reparto = pantallas;
+                muestraNombre = true;
+                negro = false;
+                saliendo = false;
+                if (retomar && pausa) {
+                    ir(pausa.numero, pausa.renglon);
+                    muestraNombre = false;
+                }
+                pausa = null;
+                enEscena = true;
+                marca.restart();
+                if (proteccion) {
+                    comprobar.restart();
+                }
+            }, () => {
+                if (turno === pedido) {
+                    paciencia.stop();
+                    ocupado = false;
+                    error = Estilo.t("No se pudo conectar con el servicio.", "Could not connect to the service.");
+                }
+            });
         });
     }
 
@@ -206,17 +298,67 @@ PlasmoidItem {
         saliendo = false;
         ocupado = true;
         paciencia.restart();
-        ordenes.leer(["/usr/bin/andromeda-escenario", "off", "--json"], () => { ocupado = false; });
+        const turno = ++pedido;
+        ordenes.leer(["/usr/bin/andromeda-escenario", "off", "--json"], (d) => {
+            if (turno === pedido) {
+                paciencia.stop();
+                ocupado = false;
+                if (!d || d.error || d.activo) {
+                    error = Estilo.t("Revisa el servicio con andromeda escenario off.", "Check the service with andromeda stage off.");
+                }
+            }
+        });
         if (ventana) {
             ventana.requestActivate();
         }
     }
 
-    function acompanar() {
-        DBus.SessionBus.asyncCall({ service: "org.andromedalinux.Escenario", path: "/org/andromedalinux/Escenario", iface: "org.andromedalinux.Escenario", member: "Acompanar", arguments: [], signature: "" }, () => {}, () => {});
+    Timer {
+        id: paciencia
+        interval: 45000
+        onTriggered: {
+            raiz.pedido += 1;
+            raiz.ocupado = false;
+            raiz.error = Estilo.t("Sin respuesta. Revisa el servicio con andromeda escenario off.", "No response. Check the service with andromeda stage off.");
+        }
+    }
+    Timer { id: cancelarToma; interval: 10000; onTriggered: { if (raiz.confirmarToma) { raiz.confirmarToma = false; raiz.error = ""; } } }
+    Timer {
+        id: comprobar
+        interval: 4000
+        onTriggered: if (raiz.enEscena) {
+            ordenes.leer(["/usr/bin/andromeda-escenario", "estado", "--json"], (d) => {
+                if (d && d.activo && raiz.enEscena) {
+                    raiz.proteccion = Directo.proteccion(d);
+                    if (d.esperando.length) {
+                        comprobar.restart();
+                    }
+                }
+            });
+        }
     }
 
-    Timer { id: paciencia; interval: 15000; onTriggered: raiz.ocupado = false }
+    // El servicio guarda solo índice, verso y una huella del repertorio. Se borra con «off».
+    onNumeroChanged: if (enEscena) { marca.restart(); }
+    onActualChanged: if (enEscena) { marca.restart(); }
+    Timer {
+        id: marca
+        interval: 250
+        onTriggered: {
+            if (!raiz.enEscena || raiz.numero >= raiz.canciones.length || !raiz.huella) {
+                return;
+            }
+            DBus.SessionBus.asyncCall({ service: "org.andromedalinux.Escenario", path: "/org/andromedalinux/Escenario", iface: "org.andromedalinux.Escenario", member: "Marcar",
+                arguments: [new DBus.string(raiz.huella), new DBus.int32(raiz.numero), new DBus.int32(raiz.actual)], signature: "(sii)" },
+                (r) => {
+                    if (!r.value && !raiz.proteccion) {
+                        raiz.proteccion = "marca";
+                    } else if (r.value && raiz.proteccion === "marca") {
+                        raiz.proteccion = "";
+                    }
+                }, () => {});
+        }
+    }
 
     // Si alguien apaga el modo por otro lado (andromeda escenario off), aquí también se vuelve.
     DBus.DBusServiceWatcher {
@@ -225,6 +367,8 @@ PlasmoidItem {
         onRegisteredChanged: {
             if (!registered && raiz.enEscena) {
                 raiz.enEscena = false;
+                raiz.saliendo = false;
+                raiz.error = Estilo.t("Servicio detenido. Puedes volver al mismo verso.", "Service stopped. You can resume at this line.");
             }
         }
     }
@@ -232,6 +376,11 @@ PlasmoidItem {
     // Todo se maneja con el teclado, un pedal o un control de presentaciones, desde cualquier pantalla.
     function tecla(e) {
         const papel = atrilActivo;
+        // Un pedal sostenido o mantener Esc pulsado no debe saltar canciones ni cerrar el concierto.
+        if (e.isAutoRepeat && ![Qt.Key_Down, Qt.Key_Up, Qt.Key_Plus, Qt.Key_Minus, Qt.Key_Equal].includes(e.key)) {
+            e.accepted = true;
+            return;
+        }
         if (e.key === Qt.Key_Escape) {
             if (saliendo) {
                 volver();
@@ -313,18 +462,24 @@ PlasmoidItem {
         }
     }
 
-    function fuente(cual) {
-        llamarPulso("Fuente", [new DBus.string(cual)], "(s)", (r) => {
-            try {
-                const d = JSON.parse(String(r));
+    function recibirFuentes(r) {
+        try {
+            const d = JSON.parse(String(r));
+            if (d.fuente === ajustes.fuente) {
                 fuentes = d.fuentes;
-                if (d.fuente !== ajustes.fuente && cual === ajustes.fuente) {
-                    ajustes = Object.assign({}, ajustes, { fuente: d.fuente });      // la que estaba guardada ya no está conectada
-                }
-            } catch (e) {
-                // Sin sonido encendido no hay de dónde oír; los visuales se mueven solos.
+                audio = d.audio;
+                oyendo = d.oyendo;
             }
-        });
+        } catch (e) {
+            oyendo = false;
+            if (mirando) {
+                reintenta.restart();
+            }
+        }
+    }
+
+    function fuente(cual) {
+        llamarPulso("Fuente", [new DBus.string(cual)], "(s)", recibirFuentes);
     }
 
     DBus.SignalWatcher {
@@ -332,6 +487,8 @@ PlasmoidItem {
         service: "org.andromedalinux.Pulso"
         path: "/org/andromedalinux/Pulso"
         iface: "org.andromedalinux.Pulso"
+
+        function dbusFuentes(texto) { raiz.recibirFuentes(texto); }
 
         function dbusCuadro(texto) {
             const t = String(texto), n = (i) => parseInt(t.substr(i * 2, 2), 16) / 255;
@@ -351,6 +508,9 @@ PlasmoidItem {
         watchedService: "org.andromedalinux.Pulso"
         onRegisteredChanged: {
             if (!registered && raiz.mirando) {
+                raiz.oyendo = false;
+                raiz.pulso = { volumen: 0, golpe: 0, chispa: 0, bandas: [0, 0, 0, 0, 0, 0, 0, 0] };
+                raiz.onda = "";
                 reintenta.restart();
             }
         }
@@ -359,19 +519,14 @@ PlasmoidItem {
 
     // ── Las pantallas ────────────────────────────────────────────────────────
     // Con una sola, la letra. Con más, la letra donde está esta ventana y los visuales en las otras.
+    function repartir() {
+        const lista = Qt.application.screens;
+        const aqui = ventana && ventana.screen ? ventana.screen.name : lista.length && lista[0] ? lista[0].name : "";
+        return Directo.repartir(lista, aqui, ajustes.pantallas);
+    }
+
     function papelDe(pantalla, lista) {
-        if (!pantalla) {
-            return "nada";                       // una que se acaba de desconectar
-        }
-        const guardado = ajustes.pantallas[pantalla.name];
-        if (guardado) {
-            return guardado;
-        }
-        if (lista.length < 2) {
-            return "atril";
-        }
-        const aqui = ventana && ventana.screen ? ventana.screen.name : lista[0].name;
-        return pantalla.name === aqui ? "atril" : "telon";
+        return pantalla ? Directo.papel(pantalla.name, enEscena ? reparto : repartir(), enEscena) : "nada";
     }
 
     Instantiator {
@@ -383,10 +538,10 @@ PlasmoidItem {
             readonly property string papel: raiz.papelDe(modelData, Qt.application.screens)
 
             screen: modelData
-            x: modelData.virtualX
-            y: modelData.virtualY
-            width: modelData.width
-            height: modelData.height
+            x: modelData ? modelData.virtualX : 0
+            y: modelData ? modelData.virtualY : 0
+            width: modelData ? modelData.width : 1
+            height: modelData ? modelData.height : 1
             color: "#000000"
             title: papel === "atril" ? Estilo.t("Atril", "Music stand") : Estilo.t("Visuales", "Visuals")
             flags: Qt.Window | Qt.FramelessWindowHint
@@ -400,7 +555,7 @@ PlasmoidItem {
 
                 Loader {
                     anchors.fill: parent
-                    active: escena.visible
+                    active: escena.visible && escena.papel !== "negro"
                     sourceComponent: escena.papel === "atril" ? elAtril : elTelon
                     onLoaded: if (escena.papel === "atril") { raiz.atrilActivo = item; }
                 }
@@ -422,7 +577,7 @@ PlasmoidItem {
             actual: raiz.actual
             desde: raiz.desde
             calma: raiz.calma
-            aviso: raiz.saliendo ? Estilo.t("Esc otra vez para salir", "Esc again to leave") : ""
+            aviso: raiz.avisoEnVivo
             onAvanzar: (cuanto) => raiz.pagina(atril, cuanto)
         }
     }
@@ -456,12 +611,12 @@ PlasmoidItem {
         Component.onCompleted: raiz.calma = calma
         // andromeda escenario on: directo a escena, en cuanto se sepa qué se toca.
         onArgumento: (que) => {
-            if (que === "escena") {
+            if (que === "escena" && !raiz.enEscena && !raiz.ocupado) {
                 raiz.releer();
                 espera.restart();
             }
         }
-        Timer { id: espera; interval: 700; repeat: true; onTriggered: if (raiz.listo) { stop(); raiz.salir(); } }
+        Timer { id: espera; interval: 700; repeat: true; onTriggered: if (raiz.listo || raiz.error) { stop(); if (raiz.listo) { raiz.salir(); } } }
 
         Camerino {
             anchors.centerIn: parent

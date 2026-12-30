@@ -179,7 +179,7 @@ class Firma:
 
 
 # ── El disco ─────────────────────────────────────────────────────────────────
-def instalar(repo, etiqueta, destino, carpeta):
+def instalar(repo, etiqueta, destino, carpeta, firma=None):
     """Lo mismo que hace un equipo de verdad: bootc instala la imagen en un disco vacío."""
     disco = carpeta / "disco.raw"
     disco.unlink(missing_ok=True)
@@ -198,6 +198,7 @@ def instalar(repo, etiqueta, destino, carpeta):
           "-v", "/dev:/dev", "-v", f"{carpeta}:/salida", "-v", f"{registros}:/etc/containers/registries.conf.d/99-prueba.conf:ro",
           "-e", "LD_PRELOAD=/salida/sin-esperar.so", INSTALADOR, "bootc", "install", "to-disk", "--generic-image", "--via-loopback", "--filesystem", "btrfs", "--skip-fetch-check",
           "--source-imgref", f"docker://{REGISTRO}/{repo}:{etiqueta}", "--target-imgref", destino,
+          *(["--enforce-container-sigpolicy"] if firma else []),
           "--karg", "console=tty0", "--karg", "console=ttyS0,115200",
           # Con una consola por el puerto serie, Plymouth se queda en puro texto; en un equipo no hay.
           "--karg", "plymouth.ignore-serial-consoles", "/salida/disco.raw")
@@ -967,7 +968,7 @@ def main():
     if vieja:
         print(f"   vieja: {vieja.huella} {vieja.letreros.get('org.opencontainers.image.version')}", flush=True)
     firma = Firma(pedido.cosign, carpeta, pedido.destino) if pedido.cosign else None
-    disco = instalar(repo, "vieja" if vieja else "nueva", pedido.destino, carpeta)
+    disco = instalar(repo, "vieja" if vieja else "nueva", pedido.destino, carpeta, firma)
     preparar_equipo(disco, pedido.destino, "vieja" if vieja else "nueva", firma)
     # Ya instalada la anterior, el canal pasa a tener la nueva: lo que encontrará al actualizarse.
     nueva.etiquetar(etiqueta)

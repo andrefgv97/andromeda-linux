@@ -105,7 +105,7 @@ class Escalera(unittest.TestCase):
 
     def test_el_resultado_guardado_se_dice_en_el_idioma_de_hoy(self):
         with CasaDePrueba():
-            comun.escribir_json(estudio.ruta_resultado(), {"escalones": [{"buffer": 128, "cortes": 0}, {"buffer": 64, "cortes": 3}], "titulo": "Listo para grabar", "puntos": []})
+            comun.escribir_json(estudio.ruta_resultado(), {"version_prueba": 2, "tasa": 48000, "escalones": [{"buffer": 128, "cortes": 0}, {"buffer": 64, "cortes": 3}], "titulo": "Listo para grabar", "puntos": []})
             for idioma, titulo in (("es_MX.UTF-8", "Listo para grabar"), ("en_US.UTF-8", "Ready to record")):
                 dicho = subprocess.run([sys.executable, "-B", str(RAIZ / "usr/bin/andromeda-estudio"), "resultado"], capture_output=True, text=True, check=True,
                                        env={**os.environ, "LANG": idioma, "LC_ALL": "", "LC_MESSAGES": "", "LANGUAGE": ""}).stdout
@@ -223,6 +223,8 @@ while :; do
   printf '%s\\n' "S   ID  QUANT   RATE    WAIT    BUSY   W/Q   B/Q  ERR FORMAT           NAME "
   printf 'R   43 %6d  48000 147.1us  23.4us  0.25  0.00 %4d     F32P 2 48000 alsa_input.usb\\n' "$q" "$e"
   printf 'R   58      0      0  11.2us   8.8us  0.00  0.24 %4d         F32P 2 0  + gx_head_amp\\n' "$e"
+  printf 'R   59      0      0  11.2us   8.8us  0.00  0.24    0         F32P 2 0  + andromeda-prueba\\n'
+  printf 'R   60      0      0  11.2us   8.8us  0.00  0.24    0         F32P 2 0  + andromeda-prueba-salida\\n'
   sleep 0.25
 done
 ''',
@@ -249,7 +251,12 @@ class DePuntaAPunta(Escritorio):
 
     def encender(self):
         servicio = self.servir()
-        espera(lambda: self.estado().get("puesto") and all(v for k, v in self.estado()["puesto"].items() if k != "despierto"))
+        # PSI y el dispositivo de latencia dependen del núcleo del anfitrión.
+        disponibles = os.path.exists("/proc/pressure/memory")
+        espera(lambda: self.estado().get("puesto") and all(v for k, v in self.estado()["puesto"].items()
+                                                           if k != "despierto" and (k != "fusible" or disponibles)))
+        if not disponibles:
+            self.assertIs(self.estado()["puesto"]["fusible"], False)
         return servicio
 
     def test_enciende_cuenta_y_lo_devuelve_todo(self):
@@ -312,6 +319,21 @@ class DePuntaAPunta(Escritorio):
         servicio.wait(10)
         self.soltar()
         self.assertIn("--no-ask-password start --no-block uupd.service", (self.fingido / "ordenes").read_text())
+
+    @unittest.skipUnless(shutil.which("setpriv"), "la inyección de SIGKILL necesita la limpieza de util-linux")
+    def test_el_servicio_recupera_el_buffer_si_matan_al_cliente(self):
+        estudio.guardar_buffer(256)
+        self.encender()
+        cliente = subprocess.Popen([sys.executable, "-B", str(RAIZ / self.PROGRAMA), "probar", "--json"],
+                                   stdout=subprocess.DEVNULL)
+        try:
+            espera(lambda: estudio.ruta_prueba().exists() and self.cuadro() == "128")
+        finally:
+            cliente.kill()
+            cliente.wait(5)
+        espera(lambda: not estudio.ruta_prueba().exists() and self.cuadro() == "256")
+        espera(lambda: (comun.leer_json(estudio.ruta_resultado()) or {}).get("veredicto") == "inconclusa")
+        self.assertTrue(self.estado()["activo"])
 
     def test_la_prueba_de_sonido_encuentra_el_tamano(self):
         (self.fingido / "aguanta").write_text("256\n")                # con 128 se corta; con 256, no

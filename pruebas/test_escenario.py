@@ -12,6 +12,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from apoyo import RAIZ, CasaDePrueba, cargar
 from escritorio import Escritorio, espera
@@ -120,6 +121,92 @@ class Letras(unittest.TestCase):
         datos = json.loads(salida.getvalue())
         self.assertEqual((datos["canciones"], datos["propio"], [c["titulo"] for c in datos["biblioteca"]]), ([], True, ["Faro"]))
         self.assertEqual(letras.repertorio(), [])
+
+
+class AntesDeSalir(unittest.TestCase):
+    def setUp(self):
+        casa = CasaDePrueba()
+        casa.__enter__()
+        self.addCleanup(casa.__exit__)
+        self.carpeta = letras.carpetas()[0]
+        self.carpeta.mkdir(parents=True)
+        self.una = self.carpeta / "Primera.cho"
+        self.una.write_text("[C]Una línea\notra línea\n", encoding="utf-8")
+        (self.carpeta / "Segunda.txt").write_text("[Coro]\n  ")
+        (self.carpeta / "Repertorio.txt").write_text("Primera\nSegunda\nImprovisación\nPrimera\n")
+        self.lista = letras.repertorio()
+
+    def test_precarga_sin_duplicar_y_distingue_letra_vacia(self):
+        d = escenario.preparar(self.lista)
+        self.assertEqual(len(d["hojas"]), 1)
+        self.una.unlink()
+        self.assertEqual(d["hojas"][str(self.una)]["lineas"][1]["x"], "otra línea")
+        self.assertEqual(d["avisos"], [{"numero": 1, "motivo": "vacia"}, {"numero": 2, "motivo": "falta"}])
+        d = escenario.preparar(self.lista)
+        self.assertEqual([a["numero"] for a in d["avisos"] if a["motivo"] == "ilegible"], [0, 3])
+
+    def test_una_muy_grande_no_impide_cargar_las_demas(self):
+        (self.carpeta / "Segunda.txt").write_text("a" * (escenario.MAX_LETRA + 1))
+        d = escenario.preparar(self.lista)
+        self.assertEqual(d["avisos"][0]["motivo"], "al_tocar")
+        self.assertIn(str(self.una), d["hojas"])
+        with mock.patch.object(escenario, "MAX_REPERTORIO", 10):
+            self.assertEqual(escenario.preparar(self.lista)["hojas"], {})
+
+    def test_inicio_desde_la_ventana_tiene_plazo_incluso_si_el_arranque_falla(self):
+        def sistema(operacion, unidad):
+            self.assertEqual(escenario.espera_ventana(), operacion == "start")
+            return subprocess.CompletedProcess([], 1, "", "rechazado")
+
+        with mock.patch.object(programa, "sistema", side_effect=sistema):
+            self.assertFalse(programa.encender(con_ventana=True)["activo"])
+        self.assertFalse(escenario.ruta_espera().exists())
+
+    def test_apunte_privado_y_caducidad(self):
+        d = escenario.preparar(self.lista)
+        self.assertIsNone(d["retomar"])
+        self.assertFalse(escenario.marcar("letra", 0, 0))
+        self.assertTrue(escenario.marcar(d["huella"], 3, 1))
+        ruta = escenario.ruta_pausa()
+        self.assertEqual(ruta.stat().st_mode & 0o777, 0o600)
+        self.assertNotIn("Primera", ruta.read_text())
+        self.assertEqual(escenario.preparar(self.lista)["retomar"], {"numero": 3, "renglon": 1})
+        self.assertIsNone(escenario.preparar(self.lista[::-1])["retomar"])
+        with mock.patch.object(escenario.time, "time", return_value=json.loads(ruta.read_text())["fecha"] + 13 * 3600):
+            self.assertIsNone(escenario.preparar(self.lista)["retomar"])
+        self.una.write_text("versión distinta")
+        self.assertIsNone(escenario.preparar(self.lista)["retomar"])
+        ruta.write_text("interrumpido")
+        self.assertIsNone(escenario.preparar(self.lista)["retomar"])
+
+    def test_fallo_al_guardar_no_detiene_el_concierto(self):
+        with mock.patch.object(escenario.comun, "escribir_json", side_effect=OSError("disco lleno")):
+            self.assertFalse(escenario.marcar("a" * 64, 0, 5))
+
+    def test_salida_intencional_pierde_la_marca_solo_si_funciona(self):
+        escenario.marcar("a" * 64, 0, 5)
+        with mock.patch.object(programa, "sistema", return_value=subprocess.CompletedProcess([], 1, "", "falló")):
+            self.assertIn("error", programa.apagar())
+            self.assertTrue(escenario.ruta_pausa().exists())
+        with mock.patch.object(programa, "sistema", return_value=subprocess.CompletedProcess([], 0, "", "")):
+            self.assertFalse(programa.apagar()["activo"])
+            self.assertFalse(escenario.ruta_pausa().exists())
+
+    def test_aviso_si_se_va_a_cerrar_otro_modo_durante_una_toma(self):
+        def nodo(nombre, clase):
+            return {"info": {"state": "running", "props": {"node.name": nombre, "media.class": clase}}}
+        nodos = [nodo("andromeda-pulso", "Stream/Input/Audio"), nodo("usb", "Audio/Source"), nodo("salida", "Audio/Sink")]
+        estado = escenario.audio(nodos, "usb")
+        self.assertTrue(estado["fuente"] and estado["salida"])
+        self.assertFalse(estado["grabando"])
+        self.assertFalse(escenario.audio(nodos, "otra")["fuente"])
+        nodos.append(nodo("DAW", "Stream/Input/Audio"))
+        with mock.patch.object(programa.modo, "actual", return_value="eco"), mock.patch.object(programa.estudio, "nodos", return_value=nodos), \
+                mock.patch.object(programa, "sistema", return_value=subprocess.CompletedProcess([], 0, "", "")) as sistema:
+            self.assertEqual(programa.encender()["error"], "grabando")
+            sistema.assert_not_called()
+            programa.encender(aunque_grabe=True)
+            sistema.assert_called_with("start", escenario.UNIDAD)
 
 
 class Ajustes(unittest.TestCase):
@@ -238,6 +325,18 @@ if [ -n "$5" ]; then echo "$6" > "$FINGIDO/tipo"; echo "$5" > "$FINGIDO/sonidos"
         self.soltar()
         self.assertFalse(self.sonidos()["mute"])
 
+    def test_solo_la_ventana_acompanante_marca_y_sobrevive_al_fallo(self):
+        servicio = self.encender()
+        conexion, remoto = self.llamar(escenario.NOMBRE_BUS, escenario.OBJETO)
+        self.addCleanup(conexion.close)
+        self.assertFalse(remoto.Marcar("b" * 64, 5, 9))
+        remoto.Acompanar()
+        self.assertTrue(remoto.Marcar("b" * 64, 5, 9))
+        servicio.kill()
+        servicio.wait(10)
+        self.soltar()
+        self.assertEqual(json.loads(escenario.ruta_pausa().read_text())["renglon"], 9)
+
     def test_la_actualizacion_que_detuvo_la_retoma(self):
         (self.fingido / "actualizador").write_text("active\n")
         servicio = self.encender()
@@ -255,10 +354,61 @@ if [ -n "$5" ]; then echo "$6" > "$FINGIDO/tipo"; echo "$5" > "$FINGIDO/sonidos"
                 self.assertIn(f"ConditionPathExistsGlob=!/run/user/*/andromeda-{modo}/activo", texto)
 
 
+@unittest.skipUnless(np, "hace falta numpy")
+class Reconectar(Escritorio):
+    CARPETA = "andromeda-escenario"
+    FINGIDOS = {"pw-dump": '#!/bin/sh\ncat "$FINGIDO/nodos"\n',
+                "pw-record": '''#!/bin/sh
+echo "$*" >> "$FINGIDO/abiertos"
+exec sleep 90
+'''}
+
+    def test_vuelve_la_misma_entrada_sin_abrir_otro_microfono(self):
+        def conectar(*nombres):
+            datos = [{"info": {"props": {"node.name": nombre, "media.class": "Audio/Source"}}} for nombre in nombres]
+            (self.fingido / "nodos").write_text(json.dumps(datos))
+
+        conectar("portatil", "usb-guitarra")
+        servicio = subprocess.Popen([sys.executable, "-B", str(RAIZ / "usr/bin/andromeda-escenario"), "pulso"])
+        self.addCleanup(lambda: servicio.poll() is None and (servicio.terminate(), servicio.wait(timeout=5)))
+        import dbus
+        bus = dbus.bus.BusConnection(os.environ["DBUS_SESSION_BUS_ADDRESS"])
+        self.addCleanup(bus.close)
+        espera(lambda: bus.name_has_owner(pulso.NOMBRE_BUS))
+        remoto = dbus.Interface(bus.get_object(pulso.NOMBRE_BUS, pulso.OBJETO), pulso.NOMBRE_BUS)
+        remoto.Fuente("usb-guitarra")
+        remoto.Mirar(False)
+        abiertos = self.fingido / "abiertos"
+        espera(abiertos.exists)
+        conectar("portatil")
+        espera(lambda: not json.loads(remoto.Fuente(""))["oyendo"])
+        self.assertEqual(json.loads(remoto.Fuente(""))["fuente"], "usb-guitarra")
+        conectar("usb-guitarra", "portatil")
+        espera(lambda: len(abiertos.read_text().splitlines()) == 2)
+        self.assertTrue(json.loads(remoto.Fuente(""))["oyendo"])
+        for linea in abiertos.read_text().splitlines():
+            self.assertIn("--target usb-guitarra", linea)
+            self.assertIn('"node.dont-fallback": true', linea)
+        remoto.Dejar()
+        self.assertFalse(json.loads(remoto.Fuente(""))["oyendo"])
+
+
 class Orden(unittest.TestCase):
     def correr(self, *partes, idioma="es_MX.UTF-8"):
         return subprocess.run([sys.executable, "-B", str(RAIZ / "usr/bin/andromeda-escenario"), *partes], capture_output=True, text=True, check=False,
                               env={**os.environ, "LANG": idioma, "LC_ALL": "", "LC_MESSAGES": "", "LANGUAGE": ""})
+
+    def test_revision_en_dos_idiomas_y_en_json(self):
+        with CasaDePrueba():
+            ruta = letras.ruta_repertorio()
+            ruta.parent.mkdir(parents=True)
+            ruta.write_text("Intro\n")
+            self.assertIn("Intro · sin letra", self.correr("revisar").stdout)
+            self.assertIn("Intro · no lyrics", self.correr("check", idioma="en_US.UTF-8").stdout)
+            datos = json.loads(self.correr("check", "--json").stdout)
+            self.assertEqual(datos["avisos"], [{"numero": 0, "motivo": "falta", "titulo": "Intro"}])
+            self.assertNotIn("hojas", datos)
+
 
     def test_en_los_dos_idiomas(self):
         with CasaDePrueba():

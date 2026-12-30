@@ -8,7 +8,7 @@
 # qué base se construyó.
 ARG BASE_IMAGE="ghcr.io/ublue-os/bazzite:stable"
 
-# Contexto de construcción: scripts, archivos del sistema y llave pública.
+# Contexto de construcción: scripts, archivos del sistema y material de firma.
 # Solo se monta durante el RUN; no queda copiado en la imagen final.
 FROM scratch AS ctx
 COPY build_files /

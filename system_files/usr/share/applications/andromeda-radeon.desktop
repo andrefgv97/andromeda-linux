@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Radeon performance
+Name[es]=Rendimiento Radeon
+GenericName=GPU monitor and Vulkan compute test
+GenericName[es]=Monitor de GPU y prueba de cálculo Vulkan
+Comment=Monitor clock, temperature and memory, and measure FP32 throughput
+Comment[es]=Consulta frecuencia, temperatura y memoria, y mide el rendimiento FP32
+Keywords=Radeon;780M;AMD;GPU;Vulkan;FP32;TFLOPS;performance;
+Keywords[es]=Radeon;780M;AMD;GPU;Vulkan;FP32;TFLOPS;rendimiento;
+Exec=/usr/libexec/andromeda-ventana radeon
+Icon=andromeda-radeon
+Categories=System;Monitor;
+StartupNotify=true
+StartupWMClass=andromeda-radeon
+SingleMainWindow=true

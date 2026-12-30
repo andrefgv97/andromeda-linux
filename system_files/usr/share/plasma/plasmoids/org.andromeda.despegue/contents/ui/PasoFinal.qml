@@ -144,14 +144,29 @@ Item {
                 opacity: 0.8
             }
 
-            Boton {
+            Ordenes { id: ordenes }
+
+            Row {
                 anchors.centerIn: parent
-                texto: Estilo.t("¡Despegar!", "Lift off!")
-                destacado: true
-                implicitWidth: 240
-                implicitHeight: 52
-                enabled: !paso.contando
-                onClicked: paso.despegue.despegar()
+                spacing: 16
+
+                Boton {
+                    texto: Estilo.t("Preparar el estudio", "Studio setup")
+                    icono: "audio-card"
+                    implicitWidth: 208
+                    implicitHeight: 48
+                    enabled: !paso.contando
+                    onClicked: ordenes.pedir(["kstart", "--application", "andromeda-preparar"])
+                }
+
+                Boton {
+                    texto: Estilo.t("¡Despegar!", "Lift off!")
+                    destacado: true
+                    implicitWidth: 208
+                    implicitHeight: 48
+                    enabled: !paso.contando
+                    onClicked: paso.despegue.despegar()
+                }
             }
         }
     }

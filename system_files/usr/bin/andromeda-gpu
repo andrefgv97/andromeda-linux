@@ -1,0 +1,78 @@
+#!/usr/bin/python3
+"""Rendimiento de la Radeon 780M. SPDX-License-Identifier: GPL-2.0-or-later"""
+import fcntl
+import json
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import comun, radeon  # noqa: E402
+from andromeda.comun import t  # noqa: E402
+
+
+def main(args):
+    if args == ["vigilar"]:
+        radeon.vigilar()
+        return 0
+    if args and args[0] in ("ia", "ai", "3d", "juegos", "games") and len(args) >= 3 and args[1] == "--":
+        tipo = {"ai": "ia", "games": "juegos"}.get(args[0], args[0])
+        env = radeon.entorno(radeon.estado(), tipo, os.environ)
+        try:
+            os.execvpe(args[2], args[2:], env)
+        except OSError as error:
+            print(error, file=sys.stderr)
+            return 127
+    en_json = "--json" in args
+    orden = [x for x in args if x != "--json"]
+    if not args and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        os.execl("/usr/libexec/andromeda-ventana", "andromeda-ventana", "radeon")
+    d = radeon.estado()
+    fallo = False
+    if orden in (["probar"], ["test"]):
+        with (comun.carpeta_sesion() / "radeon.lock").open("a") as bloqueo:
+            try:
+                fcntl.flock(bloqueo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                resultado = {"ok": False, "error": t("Prueba en curso", "Test already running")}
+            else:
+                resultado = radeon.probar(d)
+            d = {**radeon.estado(), "prueba": resultado}
+            fallo = not resultado["ok"]
+    elif orden in (["auto", "on"], ["auto", "off"]):
+        encender = orden[-1] == "on"
+        if d["compatible"]:
+            comun.escribir_json(radeon.ajustes(), {"auto": encender})
+            try:
+                subprocess.run(["systemctl", "--user", "restart" if encender else "stop", radeon.SERVICIO],
+                               check=True, timeout=8, stdout=subprocess.DEVNULL)
+            except (OSError, subprocess.SubprocessError):
+                fallo = True
+            d = radeon.estado()
+            if fallo:
+                d["motivo"] = t("Cambio guardado para la siguiente sesión", "Change saved for next session")
+    elif orden not in ([], ["estado"], ["status"]):
+        print("andromeda gpu [estado|probar|auto on|auto off] [--json]\nandromeda gpu juegos|ia|3d -- PROGRAMA [ARG…]")
+        return 0 if orden[0] in ("help", "ayuda", "-h", "--help") else 2
+    if en_json:
+        print(json.dumps(d, ensure_ascii=False))
+    else:
+        comun.titulo(d["modelo"] or "Radeon 780M", d["cpu"])
+        print(" ", d["motivo"])
+        if d["compatible"]:
+            for nombre, clave, unidad in (("GPU", "uso", "%"), ("GPU", "mhz", "MHz"), (t("Temperatura", "Temperature"), "temperatura", "°C")):
+                if d[clave] is not None:
+                    comun.fila(nombre, f"{d[clave]} {unidad}")
+            if d["doble"]:
+                comun.fila(t("Picos FP32", "FP32 ceilings"), f"{d['simple']:.2f} / {d['doble']:.2f} TFLOPS")
+            comun.fila("OverDrive", t("Datos expuestos, solo lectura", "Data exposed, read only")
+                       if d["controles"]["overdrive_visible"] else t("Sin información", "No information"))
+        if d["prueba"]:
+            r = d["prueba"]
+            comun.fila(t("Prueba Vulkan", "Vulkan test"), f"{r['tflops']:.3f} TFLOPS" if r.get("ok") else r.get("error", "—"))
+    return int(fallo)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

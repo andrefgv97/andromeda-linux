@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Andromeda Linux
+     SPDX-License-Identifier: GPL-2.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="borde" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#ffceaa"/><stop offset=".42" stop-color="#fa7086"/><stop offset="1" stop-color="#7030a6"/>
+    </linearGradient>
+    <linearGradient id="cobre" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fff4d4"/><stop offset=".5" stop-color="#feb380"/><stop offset="1" stop-color="#b24859"/>
+    </linearGradient>
+    <radialGradient id="chip" cx=".3" cy=".12" r=".95">
+      <stop stop-color="#593755"/><stop offset=".6" stop-color="#251730"/><stop offset="1" stop-color="#100e1e"/>
+    </radialGradient>
+    <linearGradient id="trazo">
+      <stop stop-color="#e06ea4"/><stop offset=".5" stop-color="#ff7148"/><stop offset="1" stop-color="#fff4bd"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="27" fill="#140e29" stroke="url(#borde)" stroke-width="3"/>
+  <path stroke="url(#cobre)" stroke-width="6" stroke-linecap="round" d="M34 16v10m15-10v10m15-10v10m15-10v10m15-10v10M34 102v10m15-10v10m15-10v10m15-10v10m15-10v10M16 34h10M16 49h10M16 64h10M16 79h10M16 94h10M102 34h10M102 49h10M102 64h10M102 79h10M102 94h10"/>
+  <rect x="23" y="23" width="82" height="82" rx="13" fill="url(#chip)" stroke="url(#borde)" stroke-width="4"/>
+  <path stroke="#9e6c89" stroke-width="1" opacity=".37" d="M34 44h60M34 64h60M34 84h60M44 34v60M64 34v60M84 34v60"/>
+  <path d="M33 74h12l10-21 13 29 14-38 6 14h8" fill="none" stroke="url(#trazo)" stroke-linejoin="round" stroke-linecap="round" stroke-width="6"/>
+</svg>

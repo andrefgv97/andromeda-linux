@@ -37,7 +37,6 @@
 set -euo pipefail
 
 INFO_FILE="${ANDROMEDA_INFO_FILE:-/usr/share/andromeda/image-info.json}"
-KEY_FILE="${ANDROMEDA_KEY_FILE:-/etc/pki/containers/andromeda.pub}"
 CHANNELS=(testing stable)
 
 lang="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
@@ -106,10 +105,8 @@ row() { printf '  %s%-14s%s %s\n' "${CYAN}" "$1" "${N}" "$2"; }
 signature_badge() {
     if [[ "$1" == ostree-image-signed:* ]]; then
         printf '%s✓ %s%s' "${GREEN}" "$(t 'firma verificada' 'signature verified')" "${N}"
-    elif [[ -s "${KEY_FILE}" ]]; then
-        printf '%s! %s%s' "${YELLOW}" "$(t 'sin verificar: corre andromeda canal' 'unverified: run andromeda channel')" "${N}"
     else
-        printf '%s%s%s' "${D}" "$(t 'sin firma (todavía no configurada)' 'unsigned (not set up yet)')" "${N}"
+        printf '%s! %s%s' "${YELLOW}" "$(t 'sin verificar: corre andromeda canal' 'unverified: run andromeda channel')" "${N}"
     fi
 }
 
@@ -147,11 +144,9 @@ cmd_channel() {
     status="$(status_json)"
     booted="$(booted_ref "${status}")"
     current="$(plain_ref "${booted}")"
-    repo="$(ref_repo "${current}")"
-    # Solo se cambia entre imágenes de Andromeda; si no, se toma la de esta instalación.
-    if [[ "${repo##*/}" != andromeda* ]]; then
-        repo="$(info image)"
-    fi
+    # La política solo cubre la variante canónica de la instalación.
+    repo="$(info image)"
+    [[ "${repo}" =~ ^ghcr\.io/andrefgv97/andromeda(-arm|-nvidia)?$ ]] || die "Origen desconocido." "Unknown origin."
     [[ -n "${repo}" ]] || die "No encontré qué imagen de Andromeda usar." "Could not tell which Andromeda image to use."
 
     if [[ -z "${target}" ]]; then
@@ -167,12 +162,7 @@ cmd_channel() {
     *) die "Canal desconocido: ${target}. Usa testing o stable." "Unknown channel: ${target}. Use testing or stable." ;;
     esac
 
-    # Con la llave instalada, el cambio exige la firma de Andromeda.
-    if [[ -s "${KEY_FILE}" ]]; then
-        transport="ostree-image-signed:docker://"
-    else
-        transport="ostree-unverified-registry:"
-    fi
+    transport="ostree-image-signed:docker://"
     ref="${transport}${repo}:${target}"
 
     if [[ "$(default_ref "${status}")" == "${ref}" ]]; then
@@ -185,6 +175,11 @@ cmd_channel() {
     fi
 
     say "Cambiando a ${ref}" "Switching to ${ref}"
+    if ((EUID)); then
+        pkexec /usr/libexec/andromeda-firma preparar "${target}"
+    else
+        /usr/libexec/andromeda-firma preparar "${target}"
+    fi
     rpm-ostree rebase "${ref}"
     printf '%s%s%s\n' "${GREEN}" "$(t "Listo. Reinicia para usar el canal ${target}." "Done. Reboot to use the ${target} channel.")" "${N}"
 }
@@ -201,7 +196,7 @@ cmd_base() {
     else
         ref="ostree-unverified-registry:${base}"
     fi
-    back="sudo bootc switch $(info image):testing"
+    back="https://github.com/andrefgv97/andromeda-linux#probarla-sin-reinstalar"
 
     say "Esto cambia el sistema a ${name}, sin lo que añade Andromeda:" "This switches the system to ${name}, without what Andromeda adds:"
     printf '  %s%s%s\n' "${B}" "${ref}" "${N}"
@@ -326,6 +321,9 @@ ${B}andromeda${N} — información, actualizaciones y canales de Andromeda Linux
                                       Juegos y Estudio. Al salir, todo vuelve a como estaba
   andromeda ia [on|off|cerrar|…]      cuánta memoria queda, qué modelo de IA cabe y qué
                                       la está ocupando
+  andromeda gpu [estado|probar|auto]  Rendimiento de la Radeon 780M y prueba Vulkan
+  andromeda preparar [--json]         Configurar interfaz, MIDI, plugins y herramientas
+  andromeda estudio latencia          Medir ida y vuelta con un cable de línea
   andromeda estudio [on|off|probar]   Modo Estudio: baja latencia, sin avisos y todo
                                       el equipo para grabar
   andromeda suena [instrumento]       ¿por qué no suena?: sigue el sonido hasta las
@@ -380,6 +378,9 @@ ${B}andromeda${N} — Andromeda Linux image info, updates and channels
                                       Games and Studio. Leave one and everything goes back
   andromeda ai [on|off|close|…]       how much memory is left, which AI model fits and
                                       what is taking it up
+  andromeda gpu [status|test|auto]    Radeon 780M performance and Vulkan test
+  andromeda setup [--json]            Set up audio, MIDI, plugins and music tools
+  andromeda studio latency            Measure round-trip latency with a line cable
   andromeda studio [on|off|test]      Studio Mode: low latency, no notifications and
                                       the whole computer for recording
   andromeda sound [instrument]        why is there no sound?: follows it to the
@@ -424,6 +425,8 @@ phantom | fantasma) exec "${ANDROMEDA_PHANTOM:-/usr/bin/andromeda-phantom}" "$@"
 agujero | agujero-negro | blackhole | black-hole | anuncios | ads) exec /usr/bin/andromeda-agujero "$@" ;;
 modo | modos | mode | modes) exec /usr/bin/andromeda-modo "$@" ;;
 ia | ai) exec /usr/bin/andromeda-modo memoria "$@" ;;
+gpu | radeon) exec /usr/bin/andromeda-gpu "$@" ;;
+preparar | setup) exec /usr/bin/andromeda-preparar "$@" ;;
 estudio | studio) exec /usr/bin/andromeda-estudio "$@" ;;
 suena | no-suena | sound | sonido | porque-no-suena) exec /usr/bin/andromeda-suena "$@" ;;
 afinado | tuned | tono | key) exec /usr/bin/andromeda-afinado "$@" ;;

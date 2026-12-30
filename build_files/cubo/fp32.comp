@@ -1,0 +1,40 @@
+#version 450
+// SPDX-FileCopyrightText: 2026 Andromeda Linux
+// SPDX-License-Identifier: GPL-2.0-or-later
+// 16 acumuladores FP32 por hilo. Se escriben todos para que el compilador no
+// pueda descartar cadenas independientes. Los operandos llegan en cada envío.
+layout(local_size_x = 128) in;
+layout(push_constant) uniform Parametros {
+    uint vueltas;
+    uint semilla;
+    float factor;
+    float suma;
+} p;
+layout(std430, set = 0, binding = 0) writeonly buffer Resultados {
+    vec4 datos[];
+};
+
+vec4 inicio(uint canal) {
+    uvec4 claves = (gl_GlobalInvocationID.x + p.semilla + canal + uvec4(0, 1, 2, 3)) & 255u;
+    return vec4(0.25) + vec4(claves) / 2048.0;
+}
+
+#define PASO \
+    a = fma(a, factor, suma); \
+    b = fma(b, factor, suma); \
+    c = fma(c, factor, suma); \
+    d = fma(d, factor, suma);
+
+void main() {
+    precise vec4 a = inicio(0u), b = inicio(4u), c = inicio(8u), d = inicio(12u);
+    vec4 factor = vec4(p.factor), suma = vec4(p.suma);
+    for (uint i = 0u; i < p.vueltas; ++i) {
+        PASO PASO PASO PASO
+        PASO PASO PASO PASO
+    }
+    uint id = gl_GlobalInvocationID.x * 4u;
+    datos[id] = a;
+    datos[id + 1u] = b;
+    datos[id + 2u] = c;
+    datos[id + 3u] = d;
+}

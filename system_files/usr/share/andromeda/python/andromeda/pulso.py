@@ -21,9 +21,11 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 
 import numpy as np
 
+from . import escenario
 from .comun import t
 
 NOMBRE_BUS = "org.andromedalinux.Pulso"
@@ -106,14 +108,19 @@ def escribir(cuadro, onda=False):
     return datos.hex()
 
 
-def fuentes():
+def grafo():
+    try:
+        r = subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=3)
+        nodos = json.loads(r.stdout) if r.returncode == 0 else []
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
+    return nodos if isinstance(nodos, list) and all(isinstance(n, dict) for n in nodos) else []
+
+
+def fuentes(nodos=None):
     """De dónde se puede oír: la salida del equipo y cada entrada conectada."""
     salida = [{"id": SALIDA, "nombre": t("Lo que suena en el equipo", "What the computer plays")}]
-    try:
-        nodos = json.loads(subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=10).stdout)
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        return salida
-    for nodo in nodos:
+    for nodo in grafo() if nodos is None else nodos:
         p = (nodo.get("info") or {}).get("props") or {}
         if p.get("media.class") in ("Audio/Source", "Audio/Source/Virtual") and p.get("node.name"):
             salida.append({"id": p["node.name"], "nombre": p.get("node.description") or p["node.name"]})
@@ -128,6 +135,8 @@ def oyente(fuente):
         # Oír la salida no es usar el micrófono: Plasma no lo anuncia. Con una entrada sí, como debe ser.
         propiedades.update({"stream.capture.sink": True, "stream.monitor": True, "media.class": "Stream/Input/Audio/Internal"})
     else:
+        # Si se desenchufa, no dejar que la sesión lo sustituya por otro micrófono.
+        propiedades.update({"node.dont-fallback": True, "node.dont-reconnect": True, "node.dont-move": True})
         orden += ["--target", fuente]
     proceso = subprocess.Popen([*orden, "-P", json.dumps(propiedades), "-"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     os.set_blocking(proceso.stdout.fileno(), False)
@@ -145,11 +154,53 @@ def servir():
             self.sesion, self.bucle = sesion, bucle
             self.quienes = {}                    # {quien: si quiere la onda}
             self.fuente = SALIDA
+            self.nodos = []
+            self.consultando = False
+            self.ultimo = ""
             self.proceso = self.vigia = None
             self.pulso, self.sobra, self.callado = Pulso(), b"", 0
             super().__init__(dbus.service.BusName(NOMBRE_BUS, sesion, do_not_queue=True), OBJETO)
             GLib.timeout_add_seconds(15, self.revisar)
             GLib.timeout_add(100, self.sin_audio)
+            GLib.timeout_add_seconds(4, self.consultar)
+
+        def consultar(self):
+            # pw-dump puede tardar si PipeWire se está levantando. Que la espera
+            # no detenga los cuadros ni la orden de dejar de oír.
+            if self.quienes and not self.consultando:
+                self.consultando = True
+                def leer():
+                    GLib.idle_add(self.recibir, grafo())
+                threading.Thread(target=leer, daemon=True).start()
+            return True
+
+        def recibir(self, nodos):
+            self.consultando = False
+            self.nodos = nodos
+            if not self.quienes:
+                return False
+            if self.disponible():
+                if self.proceso is None:
+                    self.abrir()
+            elif self.proceso and nodos:
+                # Un fallo aislado de pw-dump no corta un flujo que sigue sano.
+                self.cerrar()
+            self.publicar()
+            return False
+
+        def disponible(self):
+            return escenario.audio(self.nodos, self.fuente)["fuente"]
+
+        def estado(self):
+            return json.dumps({"fuente": self.fuente, "fuentes": fuentes(self.nodos),
+                               "audio": escenario.audio(self.nodos, self.fuente),
+                               "oyendo": self.proceso is not None}, ensure_ascii=False)
+
+        def publicar(self):
+            valor = self.estado()
+            if valor != self.ultimo:
+                self.ultimo = valor
+                self.Fuentes(valor)
 
         def abrir(self):
             self.cerrar()
@@ -165,7 +216,11 @@ def servir():
                 GLib.source_remove(self.vigia)
             if self.proceso:
                 self.proceso.terminate()
-                self.proceso.wait()
+                try:
+                    self.proceso.wait(timeout=0.5)
+                except subprocess.TimeoutExpired:
+                    self.proceso.kill()
+                    self.proceso.wait()
                 self.proceso.stdout.close()
             self.proceso = self.vigia = None
 
@@ -174,9 +229,13 @@ def servir():
                 datos = os.read(self.proceso.stdout.fileno(), 65536)
             except BlockingIOError:
                 return True
-            if not datos:                        # PipeWire se reinició: se vuelve a abrir en un momento
+            except OSError:
+                datos = b""
+            if not datos:
                 self.vigia = None
-                GLib.timeout_add(1500, lambda: self.quienes and self.abrir() and False)
+                self.cerrar()
+                self.publicar()
+                # El siguiente sondeo reabre solo si sigue conectada la misma fuente.
                 return False
             datos = self.sobra + datos
             entero = len(datos) // 4 * 4
@@ -214,7 +273,7 @@ def servir():
                 self.sesion.watch_name_owner(quien, cambio)
             self.quienes[quien] = bool(onda)
             if self.proceso is None:
-                self.abrir()
+                self.consultar()
 
         @dbus.service.method(NOMBRE_BUS, in_signature="", out_signature="", sender_keyword="quien")
         def Dejar(self, quien=None):
@@ -224,13 +283,17 @@ def servir():
 
         @dbus.service.method(NOMBRE_BUS, in_signature="s", out_signature="s")
         def Fuente(self, cual):
-            """Cambia de dónde oye; sin decir cuál, solo contesta. Devuelve {"fuente", "fuentes"}."""
-            todas = fuentes()
-            if cual and str(cual) != self.fuente and any(f["id"] == cual for f in todas):
+            """Conserva la fuente elegida aunque no esté conectada. Sin nombre, solo consulta."""
+            if cual and str(cual) != self.fuente:
+                self.cerrar()
                 self.fuente = str(cual)
-                if self.quienes:
-                    self.abrir()
-            return json.dumps({"fuente": self.fuente, "fuentes": todas}, ensure_ascii=False)
+                self.consultar()
+                self.publicar()
+            return self.estado()
+
+        @dbus.service.signal(NOMBRE_BUS, signature="s")
+        def Fuentes(self, datos):
+            """Solo cuando cambia algo: entradas disponibles y estado de la elegida."""
 
         @dbus.service.signal(NOMBRE_BUS, signature="s")
         def Cuadro(self, datos):

@@ -14,9 +14,14 @@ set -xeuo pipefail
 
 ROOT="${ROOT:-}"
 
+if [[ -s "${TALLER:-/run/taller}/andromeda-fp32" ]]; then
+    install -Dm0755 "${TALLER:-/run/taller}/andromeda-fp32" "${ROOT}/usr/libexec/andromeda-fp32"
+    install -Dm0644 "${TALLER:-/run/taller}/fp32.spv" "${ROOT}/usr/share/andromeda/fp32.spv"
+fi
+
 carpeta="${ROOT}/usr/libexec/andromeda-ventanas"
 install -d -m 0755 "${carpeta}"
-for ventana in despegue ecos cabinas cuarentena estudio modos suena escenario actualizar agujero constelaciones; do
+for ventana in despegue ecos cabinas cuarentena preparar radeon estudio modos suena escenario actualizar agujero constelaciones; do
     install -m 0755 "${ROOT}/usr/bin/plasmawindowed" "${carpeta}/andromeda-${ventana}"
 done
 

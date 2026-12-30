@@ -27,6 +27,7 @@ sys.dont_write_bytecode = True
 from andromeda import actualizar, comun  # noqa: E402
 
 SENAL = actualizar.AVANCE.with_name("actualizando")      # existe mientras se trabaja: la luz de la barra la mira
+FIRMA = "/usr/libexec/andromeda-firma"
 INTENTOS = 4
 ESPERAS = (5, 15, 40)
 
@@ -146,6 +147,13 @@ def sistema(avance):
     orden, canal = (["bootc", "upgrade"], "--progress-fd") if con_bootc else (["rpm-ostree", "upgrade"], None)
     for intento in range(INTENTOS):
         avance.fase("buscando", motivo="")
+        # El canal puede haber cambiado durante una espera. Se vuelve a
+        # verificar en cada intento, tanto con bootc como con rpm-ostree.
+        try:
+            subprocess.run([FIRMA, "preparar"], check=True, timeout=390)
+        except (OSError, subprocess.SubprocessError):
+            avance.fase("fallo", motivo="firma")
+            return None
         codigo, dicho = correr(orden, avance, canal)
         if codigo == 0:
             break

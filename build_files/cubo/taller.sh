@@ -26,6 +26,14 @@ instala "pipewire-devel-${suya}-${de}.${arquitectura}" ||
     instala "https://kojipkgs.fedoraproject.org/packages/pipewire/${suya}/${de}/${arquitectura}/pipewire-devel-${suya}-${de}.${arquitectura}.rpm" ||
     instala pipewire-devel
 
+# Prueba corta FP32 de la Radeon integrada. Solo se lanza bajo demanda.
+if [[ "${arquitectura}" == x86_64 ]]; then
+    instala gcc glslang vulkan-headers vulkan-loader-devel
+    compilador="$(command -v glslangValidator || command -v glslang)"
+    "${compilador}" -V -S comp "${aqui}/fp32.comp" -o "${destino}/fp32.spv"
+    gcc -std=c11 -O2 -Wall -Wextra "${aqui}/fp32.c" -o "${destino}/andromeda-fp32" -lvulkan -lm
+fi
+
 usadas="$(rpm -q --qf '%{version}' qt6-qtdeclarative-devel)"
 if [[ "${usadas%.*}" != "${version%.*}" ]]; then
     # Sin este programa la imagen sale sin las caras del Cubo (las quita el paso 76). No es motivo

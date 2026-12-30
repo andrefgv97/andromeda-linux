@@ -2,7 +2,7 @@
   <img src="system_files/usr/share/pixmaps/andromeda-logo.png" width="160" alt="Andromeda Linux">
 </p>
 
-# Andromeda Linux
+# Andromeda Linux 1.0
 
 **A studio for musicians that is ready to play.** Andromeda Linux is an atomic, image-based Linux distribution built on [Bazzite](https://bazzite.gg) (Fedora Atomic + KDE Plasma) with [bootc](https://bootc.dev). This repository builds the images (x86_64 and ARM) and publishes them to the GitHub Container Registry. Status: **personal testing**. The audio studio, eight full themes with three animated wallpapers each, the Cube and the protection tools are in; next comes measuring it all on real hardware.
 
@@ -10,7 +10,9 @@
 
 Andromeda Linux es una distribución atómica para músicos, lista también para jugar, construida sobre Bazzite con bootc. Este repositorio compila las imágenes y las publica en GitHub Container Registry (GHCR).
 
-**Estado: en pruebas.** Ya trae el [estudio de audio](#modo-estudio), [modos como los de un coche](#modos), [ocho temas completos](#más-temas) con [tres fondos animados](#fondos-vivos) y [su propio ambiente y su música](#ambiente-y-música) cada uno, [el Cubo](#el-cubo) y las herramientas para [protegerte](#privacidad-y-seguridad). Cada cambio se compila, se instala y se enciende en una máquina virtual antes de llegar a los equipos. Falta medirlo con interfaces de audio y en equipos de verdad.
+**Estado: en pruebas.** Ya trae el [estudio de audio](#modo-estudio), [modos como los de un coche](#modos), [ocho temas completos](#más-temas) con [tres fondos animados](#fondos-vivos) y [su propio ambiente y su música](#ambiente-y-música) cada uno, [el Cubo](#el-cubo) y las herramientas para [protegerte](#privacidad-y-seguridad). Las compilaciones ejecutan pruebas de los programas y las solicitudes de cambio pueden probar también el arranque en una máquina virtual. Falta medirlo con interfaces de audio y en equipos de verdad.
+
+**[Guía de Andromeda 1.0](docs/Andromeda-1.0.md)** · Abre `andromeda preparar` para elegir la interfaz, comprobar MIDI, localizar plugins y abrir tus herramientas. El Modo Estudio comprueba el búfer efectivo y permite medir la latencia de ida y vuelta con un cable. En una Radeon 780M, `andromeda gpu` muestra el perfil, los sensores y una prueba Vulkan opcional.
 
 ## Así se ve
 
@@ -164,28 +166,22 @@ Hasta dónde llega: la Touch Bar muestra las teclas de función, o las de brillo
 
 ## Probarla sin reinstalar
 
-Si ya tienes Bazzite (o Fedora Kinoite, en ARM) instalado, no hace falta la ISO: el sistema se cambia a Andromeda con un comando y conserva tus archivos.
+En Bazzite o Fedora Kinoite, empieza desde una copia de confianza de este repositorio, con `skopeo` y Cosign 3.1.5 en el PATH. Guarda una copia de tus archivos importantes. Espera a que la [compilación oficial](https://github.com/andrefgv97/andromeda-linux/actions/workflows/build.yml) de la 1.0 haya publicado la variante elegida en `testing`.
 
-1. Parte de un Bazzite ya instalado con la ISO que corresponde a tu tarjeta (en la máquina virtual, la de AMD/Intel; en la PC con GTX 1060, la de NVIDIA GTX 9xx/10xx).
-2. Abre una terminal y cámbiate a Andromeda:
-
-   ```bash
-   # máquina virtual o tarjeta AMD/Intel
-   sudo bootc switch ghcr.io/andrefgv97/andromeda:testing
-   # PC con GTX 1060
-   sudo bootc switch ghcr.io/andrefgv97/andromeda-nvidia:testing
-   ```
-
-3. Reinicia. Si abres el menú de arranque (con Esc mientras enciende), la entrada dice «Andromeda Linux».
-4. Escribe `andromeda` en la terminal para ver la imagen, el canal y la versión.
-
-**En la Mac Studio (ARM):** crea una máquina virtual ARM (con UTM o con tu Andromeda Capsule) e instala Fedora Kinoite 45 con su ISO para aarch64. Después, desde su terminal:
+Desde la raíz del repositorio, elige `andromeda` para AMD o Intel, `andromeda-nvidia` para la base NVIDIA o `andromeda-arm` para una máquina virtual con Kinoite en Apple Silicon. El primer cambio usa el digest exacto comprobado por las dos firmas.
 
 ```bash
-sudo bootc switch ghcr.io/andrefgv97/andromeda-arm:testing
+(
+    set -eu
+    variante=andromeda
+    repo="ghcr.io/andrefgv97/$variante"
+    digest="$(skopeo inspect --no-tags --format '{{.Digest}}' "docker://$repo:testing")"
+    system_files/usr/libexec/andromeda-firma verificar "$repo@$digest"
+    sudo bootc switch "$repo@$digest"
+)
 ```
 
-Cuando la firma esté configurada, corre una vez `andromeda canal testing`: a partir de ahí, cada actualización se instala solo si trae la firma de Andromeda.
+Tras arrancar en Andromeda 1.0, ejecuta `andromeda canal testing` y reinicia para seguir el canal firmado. Hazlo también si llegaste desde una instalación antigua que usaba un origen sin verificar. Comprueba con `andromeda` que el origen es el canal elegido. Las instalaciones nuevas desde la ISO de esta versión ya tienen configurado el canal.
 
 **Para volver atrás:** elige la entrada anterior en el menú de arranque (el sistema siempre guarda la versión previa), o corre `andromeda base` para regresar a la base (Bazzite, o Fedora Kinoite en ARM). Tus archivos, ajustes y apps de Flatpak se conservan.
 
@@ -264,7 +260,7 @@ Andromeda no trae telemetría ni acceso remoto encendido, y cada compilación lo
 
 Las estadísticas de uso de KDE (*Configuración del sistema → Comentarios del usuario*) vienen apagadas y solo se envían si las enciendes. `avahi-daemon` anuncia el nombre del equipo en tu red local para impresoras y otros equipos; no sale a internet. Los agentes de máquina virtual (QEMU, VMware, VirtualBox) solo arrancan dentro de una máquina virtual.
 
-**Mientras no haya llave de firma**, el equipo acepta cualquier imagen que se publique en tu cuenta de GitHub, así que esa cuenta es la llave de todo: protégela con verificación en dos pasos. Con la firma configurada (paso 2 de abajo), solo acepta imágenes firmadas con tu llave.
+**Firmas de actualización.** El sistema exige la identidad del flujo de GitHub Actions de la rama `main`, el repositorio y la firma nativa de la imagen. La primera consulta puede descargar los datos de confianza de Sigstore. Si la verificación falla, la actualización se detiene. Protege el acceso al repositorio y a los flujos de publicación. [Cómo se verifican las imágenes](keys/README.md).
 
 ## Modo Phantom
 
@@ -746,25 +742,9 @@ Suéltalo en la cápsula (o clic derecho en Dolphin → *Abrir en cuarentena*, o
 
 Los programas están en `system_files/usr/bin/andromeda-*` y `system_files/usr/share/andromeda/python/andromeda/`; sus pruebas, en `pruebas/` (`just pruebas`), y las imágenes salen de `assets/ventanas/`.
 
-## Configuración inicial (una sola vez)
+## Publicar imágenes
 
-1. **Repositorio público.** *Settings → General → Danger Zone → Change visibility → Public*. En repositorios públicos GitHub Actions es gratis y sin límite, y cualquier equipo puede descargar la imagen sin iniciar sesión.
-2. **Llave de firma.** En la Mac:
-
-   ```bash
-   brew install cosign
-   COSIGN_PASSWORD="" cosign generate-key-pair   # crea cosign.key y cosign.pub
-   pbcopy < cosign.key                           # copia la llave privada
-   ```
-
-   - En GitHub: *Settings → Secrets and variables → Actions → New repository secret*. Nombre: `SIGNING_SECRET`; valor: pega lo copiado.
-   - Sube `cosign.pub` a la carpeta `keys/` del repositorio (*Add file → Upload files*).
-   - Guarda `cosign.key` en un lugar seguro y nunca la subas al repositorio.
-
-   Desde ese momento, los equipos solo aceptan versiones firmadas con ella. El camino completo se ensaya en cada pull request con una llave que se inventa para la ocasión.
-3. **Paquetes públicos.** Después de la primera compilación, en tu perfil → *Packages*, abre `andromeda`, `andromeda-nvidia` y `andromeda-arm`. Si dicen *Private*: *Package settings → Change visibility → Public* (este cambio es definitivo).
-
-Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cosign.pub`), y en cada equipo ya instalado copia la llave pública nueva a `/etc/pki/containers/andromeda.pub` antes de actualizar.
+El flujo oficial usa la identidad de GitHub Actions y una clave efímera por imagen. Mantén protegida la rama `main` y revisa los cambios a `.github/workflows/`. Para descargar sin una cuenta, los paquetes de GHCR deben ser públicos. La promoción a `stable` y la publicación de una ISO son operaciones separadas. [Detalles y pruebas](keys/README.md).
 
 ## Qué trae la fase 1
 
@@ -773,7 +753,7 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 - **Actualizaciones automáticas** en las tres variantes: con uupd en las de Bazzite y con rpm-ostree en la de ARM.
 - **ujust** (variantes x86): `andromeda-info`, `andromeda-channel` y `andromeda-back-to-bazzite`.
 - **Modo Phantom:** el Navegador Phantom (Tor Browser) y un interruptor para mandar todo el sistema por la red Tor.
-- **Firma:** con `keys/cosign.pub`, el sistema solo acepta imágenes de Andromeda firmadas con esa llave.
+- **Firma:** verificación de las dos firmas por digest antes de publicar, crear la ISO y actualizar.
 - En las variantes x86, todo lo demás viene de Bazzite: Steam, Proton, Lutris, códecs y controladores. La de ARM trae lo de Fedora Kinoite.
 
 ## Estructura
@@ -785,7 +765,7 @@ Si algún día cambias de llave, cambia las dos a la vez (el secreto y `keys/cos
 | `mac/` | El guion que se corre en macOS, antes de instalar, para apartar el firmware del Wi-Fi |
 | `pruebas/` | Las pruebas de los programas propios; corren en cada compilación. `js/` prueba las cuentas del cielo, las frases del arranque y que la aguja de la bienvenida caiga en el disco. `maquina.sh` prueba la Cuarentena completa, con los paquetes de juguete que hace `fabrica.py` (nunca con programas malos de verdad). `arranque/` instala en una máquina virtual la versión publicada, la actualiza a la nueva (firmada con una llave de mentira: lo que nadie firmó no entra), mide cuánta memoria gasta sin hacer nada, revisa el escritorio, los Modos y «Actualizar ahora», y vuelve atrás (`arrancar.sh`). Las dos corren en los pull requests. `pilotos.sh` revisa, con los programas de verdad de Claude Code y Codex y un modelo de mentira (`modelo.py`, sin cuenta ni gasto), que una cabina los sepa despertar y que adentro no toquen nada tuyo |
 | `system_files/` | Archivos que se copian tal cual al sistema (misma estructura de carpetas) |
-| `keys/` | Llave pública de firma |
+| `keys/` | Firma de imágenes y licencia de Cosign |
 | `andromeda.env` | Nombres de la imagen y del repositorio |
 | `iso/` | La ISO de instalación: instrucciones del instalador (`andromeda.ks.in`), armado (`build-iso.sh`, `remaster.sh`), revisión del arranque UEFI (`comprobar-uefi.sh`), pruebas en máquina virtual (`test/`) y publicación en Releases (`publicar/`: partes, manifiesto y comprobación de la descarga) |
 | `Justfile` | `just build`, `just iso`, `just lint`, `just pruebas`, `just pruebas-js`, `just logo` |

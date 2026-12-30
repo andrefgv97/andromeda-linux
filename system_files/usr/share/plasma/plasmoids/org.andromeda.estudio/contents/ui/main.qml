@@ -39,15 +39,16 @@ PlasmoidItem {
     property string aviso: ""
     property bool corteReciente: false           // hubo un corte hace menos de nueve segundos
 
-    Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
-    Plasmoid.icon: "andromeda-estudio"
     preferredRepresentation: enBarra ? compactRepresentation : fullRepresentation
     toolTipMainText: Estilo.t("Modo Estudio", "Studio Mode")
     toolTipSubText: {
         if (!encendido) {
             return Estilo.t("Apagado. Un clic y el equipo se dedica a grabar.", "Off. One click and the computer is all about recording.");
         }
-        const cuanto = estado.buffer ? estado.buffer + Estilo.t(" muestras · ", " samples · ") + estado.ms + " ms" : "";
+        if (!estado.medido) {
+            return Estilo.t("Esperando audio de PipeWire", "Waiting for PipeWire audio");
+        }
+        const cuanto = estado.buffer ? estado.buffer + Estilo.t(" muestras · ", " samples · ") + estado.ms + Estilo.t(" ms por ciclo", " ms per cycle") : "";
         const cortes = !estado.cortes ? Estilo.t("sin cortes", "no dropouts") : estado.cortes === 1 ? Estilo.t("1 corte", "1 dropout") : estado.cortes + Estilo.t(" cortes", " dropouts");
         return cuanto + (cuanto ? " · " : "") + cortes;
     }
@@ -132,6 +133,7 @@ PlasmoidItem {
         ordenes.leer([programa, "probar", "--json"], (d) => {
             avance = null;
             if (d.error !== undefined) {
+                resultado = d.titulo ? d : null;
                 avisar(d.error);
             } else {
                 resultado = d;

@@ -199,6 +199,7 @@ Item {
                 anchors.centerIn: parent
                 anchors.verticalCenterOffset: index === 0 ? telon.height * 0.008 : 0
                 width: telon.width * 0.86
+                textFormat: Text.PlainText
                 text: telon.nombre
                 color: index === 0 ? Qt.rgba(0, 0, 0, 0.55) : "#FFFFFF"
                 font.family: Estilo.letraTitulos
@@ -239,6 +240,7 @@ Item {
             anchors.bottomMargin: telon.height * 0.075
             anchors.horizontalCenter: parent.horizontalCenter
             width: telon.width * 0.88
+            textFormat: Text.PlainText
             text: telon.verso !== "" ? telon.verso : ultimo
             onTextChanged: if (telon.verso !== "") { ultimo = telon.verso; entra.restart(); }
             color: "#FFFFFF"

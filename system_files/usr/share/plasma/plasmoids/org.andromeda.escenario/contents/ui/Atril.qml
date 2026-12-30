@@ -155,13 +155,14 @@ Item {
 
                     width: columna.width
                     height: parte ? atril.letra * 1.05 : modelData.a ? conAcordes.height : simple.height
-                    opacity: toca || enEsta ? 1 : index < atril.actual ? 0.34 : 0.74
+                    opacity: toca || enEsta ? 1 : index < atril.actual ? 0.57 : 0.81
                     Behavior on opacity { enabled: !atril.calma; NumberAnimation { duration: 220 } }
 
                     // El nombre de una parte: Coro, Puente…
                     Text {
                         visible: renglon.parte
                         anchors.bottom: parent.bottom
+                        textFormat: Text.PlainText
                         text: renglon.parte ? renglon.modelData.x : ""
                         color: atril.acorde
                         font.family: Estilo.letra
@@ -173,6 +174,7 @@ Item {
                         id: simple
                         visible: !renglon.parte && !renglon.modelData.a
                         width: parent.width
+                        textFormat: Text.PlainText
                         text: visible ? renglon.modelData.x || " " : ""
                         color: atril.claro
                         font.family: Estilo.letra
@@ -257,6 +259,7 @@ Item {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: atril.total === 0 ? Estilo.t("Tu repertorio está vacío", "Your setlist is empty") : atril.cancion.titulo || Estilo.t("Fin del repertorio", "End of the setlist")
             color: atril.claro
             font.family: Estilo.letra
@@ -292,9 +295,10 @@ Item {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: atril.total > 0 && atril.numero < atril.total ? (atril.numero + 1) + "/" + atril.total + "   " + (atril.hayLetra ? atril.cancion.titulo : "") : ""
                 color: atril.claro
-                opacity: 0.62
+                opacity: 0.84
                 elide: Text.ElideRight
                 font.family: Estilo.letra
                 font.weight: Font.Medium
@@ -307,7 +311,7 @@ Item {
                 visible: bateria.IsPresent === true && bateria.State === 2
                 text: Estilo.t("Batería ", "Battery ") + carga + " %"
                 color: carga <= 12 ? "#FF5C6C" : carga <= 25 ? "#FFC046" : atril.claro
-                opacity: carga <= 25 ? 1 : 0.62
+                opacity: carga <= 25 ? 1 : 0.84
                 font.family: Estilo.letra
                 font.weight: Font.Medium
                 font.pixelSize: cabeza.height * 0.42
@@ -319,7 +323,7 @@ Item {
                 readonly property int minutos: atril.desde > 0 ? Math.max(0, Math.floor((ahora.getTime() / 1000 - atril.desde) / 60)) : 0
                 text: (atril.desde > 0 ? minutos + " min   " : "") + ahora.getHours() + ":" + atril.dos(ahora.getMinutes())
                 color: atril.claro
-                opacity: 0.62
+                opacity: 0.84
                 font.family: Estilo.letra
                 font.weight: Font.Medium
                 font.pixelSize: cabeza.height * 0.42
@@ -351,14 +355,30 @@ Item {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
+            id: advertencia
+            anchors.left: parent.left
+            anchors.leftMargin: atril.margen
+            width: Math.min(implicitWidth, parent.width * (atril.siguiente ? 0.53 : 0.89))
+            text: atril.aviso
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: "#FFD178"
+            font.family: Estilo.letra
+            font.weight: Font.DemiBold
+            font.pixelSize: pie.height * 0.46
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: advertencia.right
+            anchors.leftMargin: 14
             anchors.right: parent.right
             anchors.rightMargin: atril.margen
-            width: parent.width - 2 * atril.margen
             horizontalAlignment: Text.AlignRight
             elide: Text.ElideRight
-            text: atril.aviso !== "" ? atril.aviso : atril.siguiente !== "" ? Estilo.t("Sigue: ", "Next: ") + atril.siguiente : ""
-            color: atril.aviso !== "" ? "#FFC046" : atril.claro
-            opacity: atril.aviso !== "" ? 1 : 0.55
+            text: atril.siguiente !== "" ? Estilo.t("Sigue: ", "Next: ") + atril.siguiente : ""
+            textFormat: Text.PlainText
+            color: atril.claro
+            opacity: 0.86
             font.family: Estilo.letra
             font.weight: Font.Medium
             font.pixelSize: pie.height * 0.46

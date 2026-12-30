@@ -228,7 +228,10 @@ Item {
             y: 174; width: parent.width
             horizontalAlignment: Text.AlignHCenter
             readonly property int real: rack.avance ? rack.avance.buffer : rack.encendido ? (rack.estado.buffer || rack.pedido) : rack.pedido
-            text: real + " · " + (Math.round(10000 * real / (rack.estado.tasa || 48000)) / 10) + " ms"
+            readonly property int hz: rack.avance ? (rack.avance.tasa || 0) : rack.encendido && rack.estado.medido ? rack.estado.tasa : 0
+            text: real + " · " + (hz ? (Math.round(10000 * real / hz) / 10) + Estilo.t(" ms/ciclo", " ms/cycle") : "— ms")
+            fontSizeMode: Text.Fit
+            minimumPixelSize: 12
             color: "#FFFFFF"
             font.family: Estilo.letra
             font.pixelSize: 16

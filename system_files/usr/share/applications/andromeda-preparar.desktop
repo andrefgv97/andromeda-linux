@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Studio setup
+Name[es]=Preparar el estudio
+GenericName=Audio, MIDI and plugins
+GenericName[es]=Audio, MIDI y plugins
+Comment=Choose an interface, test a controller and open your music tools
+Comment[es]=Elige tu interfaz, prueba tu controlador y abre tus herramientas musicales
+Keywords=audio;interface;input;output;MIDI;plugins;VST3;LV2;CLAP;Phantom FX;
+Keywords[es]=audio;interfaz;entrada;salida;MIDI;plugins;VST3;LV2;CLAP;Phantom FX;
+Exec=/usr/libexec/andromeda-ventana preparar
+Icon=andromeda-estudio
+Categories=AudioVideo;Audio;
+StartupNotify=true
+StartupWMClass=andromeda-preparar
+SingleMainWindow=true

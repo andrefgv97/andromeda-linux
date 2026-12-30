@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [{"Name": "Andromeda Linux"}],
+        "Category": "Multimedia",
+        "Description": "Set up audio, MIDI and plugins",
+        "Description[es]": "Prepara el audio, el MIDI y los plugins",
+        "Icon": "andromeda-estudio",
+        "Id": "org.andromeda.preparar",
+        "License": "GPL-2.0-or-later",
+        "Name": "Studio setup",
+        "Name[es]": "Preparar el estudio",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "NoDisplay": true,
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

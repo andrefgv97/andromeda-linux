@@ -38,12 +38,16 @@ if [[ -n "${policy}" ]]; then
     jq empty "${policy}"
 fi
 
-# Si hay llave pública, la regla de firma quedó escrita en esa política.
-if [[ -s "${CTX}/keys/cosign.pub" ]]; then
-    [[ -s "${ROOT}/etc/pki/containers/andromeda.pub" ]]
-    [[ -n "${policy}" ]]
-    jq -e '[.transports.docker | to_entries[] | select(.value[0].keyPath == "/etc/pki/containers/andromeda.pub")] | length > 0' \
-        "${policy}" >/dev/null
+# Ninguna variante puede heredar el permiso general de la distribución base.
+[[ -n "${policy}" && -x "${ROOT}/usr/libexec/andromeda-firma" ]]
+for variante in ${IMAGE_VARIANTS:-andromeda andromeda-nvidia andromeda-arm}; do
+    jq -e --arg repo "${IMAGE_REGISTRY:-ghcr.io/andrefgv97}/${variante}" '
+        .transports.docker[$repo] == [{"type":"sigstoreSigned","keyPath":"/run/andromeda-firma/cosign.pub",
+                                       "signedIdentity":{"type":"matchRepository"}}]' "${policy}" >/dev/null
+done
+if [[ -z "${ROOT}" ]]; then
+    /usr/libexec/andromeda-cosign version
+    command -v skopeo
 fi
 
 # El comando andromeda existe y su sintaxis es válida.
@@ -326,7 +330,7 @@ for agente in claude codex; do
 done
 # Cada ventana tiene su programa (paso 76), y su acceso del menú dice cuál es: por ahí la
 # reconoce el dock.
-for ventana in despegue ecos cabinas cuarentena estudio modos suena escenario actualizar agujero constelaciones; do
+for ventana in despegue ecos cabinas cuarentena preparar radeon estudio modos suena escenario actualizar agujero constelaciones; do
     cmp -s "${ROOT}/usr/bin/plasmawindowed" "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}"
     [[ -x "${ROOT}/usr/libexec/andromeda-ventanas/andromeda-${ventana}" ]]
     acceso="${ROOT}/usr/share/applications/andromeda-${ventana}.desktop"
@@ -590,8 +594,17 @@ for modelos in system/ollama user/ollama user/homebrew.ollama; do
 done
 
 # Modo Estudio: su programa, su rack, sus permisos de tiempo real y los programas de audio.
+[[ -x "${ROOT}/usr/bin/andromeda-gpu" && -s "${ROOT}/usr/share/plasma/plasmoids/org.andromeda.radeon/contents/ui/main.qml" ]]
+if [[ -z "${ROOT}" && "$(uname -m)" == x86_64 ]]; then
+    [[ -x /usr/libexec/andromeda-fp32 && -s /usr/share/andromeda/fp32.spv ]]
+    /usr/libexec/andromeda-fp32 --autoprueba
+fi
+[[ -x "${ROOT}/usr/bin/andromeda-preparar" ]]
+preparar=/usr/share/plasma/plasmoids/org.andromeda.preparar
+[[ -s "${ROOT}${preparar}/contents/ui/main.qml" ]]
+jq -e '.KPlugin.Id == "org.andromeda.preparar"' "${ROOT}${preparar}/metadata.json" >/dev/null
 [[ -x "${ROOT}/usr/bin/andromeda-estudio" ]]
-for archivo in /usr/bin/andromeda-estudio /usr/share/andromeda/python/andromeda/estudio{,_servicio,_prueba}.py; do
+for archivo in /usr/bin/andromeda-estudio /usr/share/andromeda/python/andromeda/estudio{,_servicio,_prueba,_latencia}.py; do
     python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${ROOT}${archivo}"
 done
 rack=/usr/share/plasma/plasmoids/org.andromeda.estudio

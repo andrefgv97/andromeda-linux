@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # Paso 30 — verificación de firmas.
 #
-# Si keys/cosign.pub existe, el sistema instalado solo acepta actualizaciones de
-# Andromeda firmadas con la llave privada que corresponde (el secreto SIGNING_SECRET
-# de GitHub). Las demás imágenes siguen las reglas que ya trae la base.
-# Sin keys/cosign.pub este paso no hace nada y la imagen no exige firma.
-#
+# Cada imagen publicada se firma con la identidad del flujo de main y con una
+# clave efímera. El verificador solo instala la pública en /run tras comprobar
+# el mensaje firmado. La VM aislada usa en su lugar una clave fija de prueba.
 # ROOT permite probar el script sobre una copia del sistema (vacío = la imagen real).
 set -xeuo pipefail
 
@@ -18,22 +16,29 @@ IMAGE_REGISTRY="${IMAGE_REGISTRY:-ghcr.io/${IMAGE_VENDOR}}"
 IMAGE_VARIANTS="${IMAGE_VARIANTS:-andromeda andromeda-nvidia andromeda-arm}"
 
 KEY_SRC="${CTX}/keys/cosign.pub"
-# Ruta de la llave dentro del sistema instalado (la que se escribe en policy.json).
-KEY_PATH="/etc/pki/containers/andromeda.pub"
+KEY_PATH="/run/andromeda-firma/cosign.pub"
 REGISTRIES_D="${ROOT}/etc/containers/registries.d"
 
-if [[ ! -s "${KEY_SRC}" ]]; then
-    echo "Sin keys/cosign.pub: esta imagen todavía no exige firma."
-    exit 0
-fi
-
-if grep -q 'PRIVATE KEY' "${KEY_SRC}"; then
-    echo "ERROR: keys/cosign.pub contiene una llave PRIVADA. Bórrala del repositorio y genera otra." >&2
-    exit 1
-fi
-if ! grep -q 'BEGIN PUBLIC KEY' "${KEY_SRC}"; then
-    echo "ERROR: keys/cosign.pub no parece una llave pública de cosign." >&2
-    exit 1
+if [[ -s "${KEY_SRC}" ]]; then
+    # Solo el ensayo de arranque, sobre una raíz temporal sin red.
+    [[ -n "${ROOT}" ]] || { echo "No se aceptan llaves estáticas en la imagen oficial" >&2; exit 1; }
+    ! grep -q 'PRIVATE KEY' "${KEY_SRC}" || exit 1
+    grep -q 'BEGIN PUBLIC KEY' "${KEY_SRC}"
+    KEY_PATH="/etc/pki/containers/andromeda.pub"
+    install -Dm0644 "${KEY_SRC}" "${ROOT}${KEY_PATH}"
+elif [[ -z "${ROOT}" ]]; then
+    case "$(uname -m)" in
+        x86_64) arq=amd64; suma=912502def4baf810eaf36b210a4f51e1da214f9f6d664e2a9a2154cfc67ee0d6 ;;
+        aarch64) arq=arm64; suma=516893301e9ec0f2594edfcf8f943ec3b3ba96f3aad2b507eff2b71e644e5fca ;;
+        *) exit 1 ;;
+    esac
+    archivo="$(mktemp)"
+    trap 'rm -f "${archivo}"' EXIT
+    curl -fsSL --retry 4 --retry-all-errors -o "${archivo}" \
+        "https://github.com/sigstore/cosign/releases/download/v3.1.5/cosign-linux-${arq}"
+    echo "${suma}  ${archivo}" | sha256sum --check --quiet
+    install -Dm0755 "${archivo}" /usr/libexec/andromeda-cosign
+    install -Dm0644 "${CTX}/keys/LICENSE-cosign" /usr/share/licenses/andromeda-cosign/LICENSE
 fi
 
 # Se edita la política que está en vigor, sin crear otra que la tape.
@@ -43,7 +48,6 @@ if [[ -z "${POLICY}" ]]; then
     exit 1
 fi
 
-install -Dm0644 "${KEY_SRC}" "${ROOT}${KEY_PATH}"
 
 # Dónde buscar las firmas: cosign las guarda junto a la imagen en GHCR.
 mkdir -p "${REGISTRIES_D}"
@@ -59,6 +63,15 @@ cat "${REGISTRIES_D}/andromeda.yaml"
 repos="$(for variant in ${IMAGE_VARIANTS}; do printf '%s/%s\n' "${IMAGE_REGISTRY}" "${variant}"; done | jq -R . | jq -s .)"
 tmp="$(mktemp)"
 jq --argjson repos "${repos}" --arg key "${KEY_PATH}" '
+    # bootc rechaza una política global permisiva. Conserva la política
+    # heredada para los transportes conocidos y cualquier excepción de la base.
+    if .default == [{"type":"insecureAcceptAnything"}] then
+        .default as $heredada |
+        reduce ["docker","containers-storage","oci","oci-archive","docker-archive",
+                "docker-daemon","dir","tarball","ostree","sif"][] as $tipo (.;
+            .transports[$tipo][""] //= $heredada) |
+        .default = [{"type":"reject"}]
+    else . end |
     reduce $repos[] as $repo (.;
         .transports.docker[$repo] = [{
             "type": "sigstoreSigned",

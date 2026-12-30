@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Radeon 780M performance
+Name[es]=Rendimiento de la Radeon 780M
+Exec=/usr/bin/systemctl --user start andromeda-radeon.service
+OnlyShowIn=KDE;
+NoDisplay=true

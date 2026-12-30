@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [{"Name": "Andromeda Linux"}],
+        "Category": "System Information",
+        "Description": "Live GPU readings and a Vulkan FP32 test",
+        "Description[es]": "Mediciones de la GPU y una prueba FP32 en Vulkan",
+        "Icon": "andromeda-radeon",
+        "Id": "org.andromeda.radeon",
+        "License": "GPL-2.0-or-later",
+        "Name": "Radeon performance",
+        "Name[es]": "Rendimiento Radeon",
+        "Version": "1.0",
+        "Website": "https://github.com/andrefgv97/andromeda-linux"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "NoDisplay": true,
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

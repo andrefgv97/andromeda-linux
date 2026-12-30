@@ -29,14 +29,11 @@ exec > >(tee -a /var/lib/andromeda/instalacion.log) 2>&1
 destino="@IMAGEN_DESTINO@"
 opciones=(--mutate-in-place --transport registry)
 
-# Si la imagen trae la llave de firma de Andromeda, se exige firma válida al actualizar.
-if [[ -s /etc/pki/containers/andromeda.pub ]] &&
-    bootc switch "${opciones[@]}" --enforce-container-sigpolicy "${destino}"; then
-    echo "Andromeda: actualizaciones desde ${destino} (firma obligatoria)"
-else
-    bootc switch "${opciones[@]}" "${destino}"
-    echo "Andromeda: actualizaciones desde ${destino}"
-fi
+# Solo la copia OCI local viaja sin adjuntos. El origen de red exige la
+# política nativa incluso sin conexión al instalar. Un fallo detiene esta etapa.
+test -x /usr/libexec/andromeda-firma
+bootc switch "${opciones[@]}" --enforce-container-sigpolicy "${destino}"
+echo "Andromeda: actualizaciones desde ${destino} (firma obligatoria)"
 %end
 
 # 2) Argumentos de arranque que la imagen declara en /usr/lib/bootc/kargs.d. El

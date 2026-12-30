@@ -56,6 +56,7 @@ PlasmoidItem {
     property var cuentas: null
     property bool guanteraCerrada: false         // la persona la cerró; se vuelve a abrir al regresar al modo IA
     property bool hayaSteam: false
+    property bool hayRadeon: false
     property var aviso: null                     // { titulo, texto, botones }
     property bool corteReciente: false
 
@@ -198,6 +199,9 @@ PlasmoidItem {
         } else if (que === "steam") {
             ordenes.pedir([programa, "steam"]);
             expanded = false;
+        } else if (que === "radeon") {
+            ordenes.pedir(["kstart", "--application", "andromeda-radeon"]);
+            expanded = false;
         } else if (que === "rack") {
             ordenes.pedir(["kstart", "--application", "andromeda-estudio"]);
             expanded = false;
@@ -211,8 +215,10 @@ PlasmoidItem {
         if (aviso) {
             return aviso.botones;
         }
-        if (modo === "juegos" && hayaSteam) {
-            return [{ texto: Estilo.t("Abrir Steam", "Open Steam"), clave: "steam" }];
+        if (modo === "juegos" || modo === "normal") {
+            const teclas = modo === "juegos" && hayaSteam ? [{ texto: Estilo.t("Abrir Steam", "Open Steam"), clave: "steam" }] : [];
+            if (hayRadeon) teclas.push({ texto: "Radeon", clave: "radeon" });
+            return teclas;
         }
         if (modo === "estudio") {
             return [{ texto: Estilo.t("Abrir el rack", "Open the rack"), clave: "rack" }];
@@ -251,6 +257,7 @@ PlasmoidItem {
     }
     Component.onCompleted: {
         leerEstado();
+        ordenes.leer(["/usr/bin/andromeda-gpu", "estado", "--json"], (d) => { hayRadeon = d.compatible === true; });
         ordenes.correr("command -v steam", (salida) => { hayaSteam = salida !== ""; });
         if (aLaVista) {
             medir();

@@ -1,0 +1,49 @@
+#!/usr/bin/python3
+"""Preparar el estudio · Studio setup
+
+    andromeda preparar                        abre la guía / open the guide
+    andromeda preparar estado                 audio, MIDI, plugins, apps (JSON)
+    andromeda preparar elegir entrada NOMBRE  elige entrada / choose an input
+    andromeda preparar elegir salida NOMBRE   elige salida / choose an output
+    andromeda preparar midi CLIENTE:PUERTO    prueba de 8 s / 8 s test
+    andromeda preparar vincular fx|orquesta   elige un HTML / choose an HTML app
+    andromeda preparar olvidar fx|orquesta    quita el vínculo / remove a link
+    andromeda preparar abrir fx|orquesta|lite|VST3|VST2|CLAP|LV2|latencia
+
+    andromeda setup [status|choose input NAME|choose output NAME|midi CLIENT:PORT]
+    andromeda setup [link|unlink|open] fx|orquesta
+    andromeda setup open lite|VST3|VST2|CLAP|LV2|latency
+
+SPDX-FileCopyrightText: 2026 Andromeda Linux
+SPDX-License-Identifier: GPL-2.0-or-later
+"""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
+sys.dont_write_bytecode = True
+from andromeda import preparar  # noqa: E402
+from andromeda.comun import t  # noqa: E402
+
+
+def main():
+    if len(sys.argv) < 2:
+        os.execl("/usr/libexec/andromeda-ventana", "andromeda-ventana", "preparar")
+    if sys.argv[1] in ("-h", "--help", "ayuda", "help"):
+        print(__doc__.split("SPDX")[0].strip())
+        return 0
+    try:
+        opciones = [arg for arg in sys.argv[1:] if arg != "--json"]
+        respuesta = preparar.ejecutar(opciones or ["estado"])
+    except preparar.Fallo as e:
+        respuesta = {"error": str(e)}
+    except (OSError, ValueError, RuntimeError):
+        respuesta = {"error": t("Revisa los permisos, el dispositivo y la ruta local.",
+                                "Check permissions, the device and the local path.")}
+    print(json.dumps(respuesta))
+    return int("error" in respuesta)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

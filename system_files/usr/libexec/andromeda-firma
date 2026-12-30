@@ -1,0 +1,127 @@
+#!/usr/bin/python3 -I
+"""Una firma de Actions autentica el digest y la clave efímera de bootc.
+
+La misma comprobación se ejecuta en el registro, al crear la ISO y antes de
+actualizar. Ninguna clave del registro se instala antes de ambas verificaciones.
+
+SPDX-License-Identifier: Apache-2.0
+"""
+import base64
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+IDENTIDAD = "https://github.com/andrefgv97/andromeda-linux/.github/workflows/build.yml@refs/heads/main"
+EMISOR = "https://token.actions.githubusercontent.com"
+REPO = r"ghcr\.io/andrefgv97/andromeda(?:-arm|-nvidia)?"
+HUELLA = r"sha256:[0-9a-f]{64}"
+FIRMADA = "ostree-image-signed:docker://"
+CLAVE = Path("/run/andromeda-firma/cosign.pub")
+FIJA = Path("/etc/pki/containers/andromeda.pub")
+INFO = Path("/usr/share/andromeda/image-info.json")
+COSIGN = "/usr/libexec/andromeda-cosign"
+
+
+def exigir(valor, mensaje):
+    if not valor:
+        raise ValueError(mensaje)
+
+
+def ejecutar(*orden):
+    return subprocess.run(orden, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True,
+                          check=True, timeout=120).stdout.strip()
+
+
+def comprobar(ref, cosign):
+    """Recibe siempre el digest, nunca una etiqueta que pueda cambiar."""
+    repo, _, digest = ref.partition("@")
+    exigir(re.fullmatch(REPO, repo) and re.fullmatch(HUELLA, digest), "Referencia de imagen no admitida")
+    informe = json.loads(ejecutar(cosign, "verify", "--certificate-identity", IDENTIDAD,
+                                  "--certificate-oidc-issuer", EMISOR, "--output=json", ref))
+    exigir(isinstance(informe, list) and informe, "Falta la firma de Actions")
+    # La anotación forma parte del mensaje firmado. No se toma de las etiquetas
+    # del registro ni de la salida sin verificar de «cosign download».
+    claves = set()
+    for entrada in informe:
+        datos = entrada["optional"]
+        if (entrada["critical"]["image"]["docker-manifest-digest"] == digest
+                and datos.get("andromeda.repo") == repo and datos.get("andromeda.pub")):
+            claves.add(datos["andromeda.pub"])
+    exigir(len(claves) == 1, "No hay una clave inequívoca para esta imagen")
+    clave = base64.b64decode(claves.pop(), validate=True)
+    exigir(re.fullmatch(rb"-----BEGIN PUBLIC KEY-----\n[A-Za-z0-9+/=\n]{40,2048}\n-----END PUBLIC KEY-----\n?", clave),
+           "Clave de actualización inválida")
+    # La transparencia se comprueba arriba con Fulcio y Rekor. El adjunto
+    # adicional para containers/image es una firma clásica con la clave
+    # de un solo uso, sin un segundo asiento de transparencia.
+    with tempfile.TemporaryDirectory() as tmp:
+        archivo = Path(tmp) / "clave.pub"
+        archivo.write_bytes(clave)
+        ejecutar(cosign, "verify", "--new-bundle-format=false", "--key", str(archivo),
+                 "--insecure-ignore-tlog=true", ref)
+    return clave
+
+
+def politica(repo):
+    for ruta in (Path("/etc/containers/policy.json"), Path("/usr/share/containers/policy.json")):
+        if ruta.is_file():
+            reglas = json.loads(ruta.read_text())["transports"]["docker"][repo]
+            exigir(len(reglas) == 1 and reglas[0]["type"] == "sigstoreSigned"
+                   and reglas[0]["signedIdentity"] == {"type": "matchRepository"}, "Política de firma inesperada")
+            return Path(reglas[0]["keyPath"])
+    raise ValueError("Falta la política de firmas")
+
+
+def activar(clave):
+    CLAVE.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=CLAVE.parent, delete=False) as fd:
+        ruta = Path(fd.name)
+        fd.write(clave)
+    try:
+        ruta.chmod(0o644)
+        os.replace(ruta, CLAVE)
+    finally:
+        ruta.unlink(missing_ok=True)
+
+
+def preparar(canal=None):
+    repo = json.loads(INFO.read_text())["image"]
+    exigir(re.fullmatch(REPO, repo), "Imagen desconocida")
+    if canal is None:
+        estado = json.loads(ejecutar("/usr/bin/rpm-ostree", "status", "--json"))
+        actual = next(d for d in estado["deployments"] if d.get("booted"))
+        ref = actual["container-image-reference"]
+        prefijo = FIRMADA + repo + ":"
+        exigir(ref.startswith(prefijo), "Origen sin verificar. Ejecuta andromeda canal testing o stable y reinicia")
+        canal = ref[len(prefijo):]
+    exigir(canal in ("testing", "stable"), "Canal no válido")
+    ruta = politica(repo)
+    if ruta == FIJA and FIJA.is_file():
+        # La máquina virtual de pruebas usa su propia raíz de confianza sin red.
+        # El propio bootc comprobará la firma con esa clave fija.
+        return
+    exigir(ruta == CLAVE, "Política de actualización incorrecta")
+    digest = ejecutar("/usr/bin/skopeo", "inspect", "--no-tags", "--format", "{{.Digest}}",
+                      f"docker://{repo}:{canal}")
+    activar(comprobar(f"{repo}@{digest}", COSIGN))
+
+
+def main(args):
+    if len(args) == 2 and args[0] == "verificar":
+        comprobar(args[1], "cosign")
+    elif args[:1] == ["preparar"] and len(args) in (1, 2):
+        exigir(os.geteuid() == 0, "Se requieren permisos de administrador")
+        preparar(*args[1:])
+    else:
+        raise ValueError("Uso: verificar IMAGEN@SHA256 | preparar [testing|stable]")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration, subprocess.SubprocessError) as e:
+        sys.exit(f"Error de firma de Andromeda: {e}")

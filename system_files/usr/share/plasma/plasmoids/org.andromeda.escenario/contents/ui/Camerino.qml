@@ -18,6 +18,36 @@ Item {
     readonly property string plumon: "Permanent Marker"
     property bool agregando: false
     readonly property var pantallas: Qt.application.screens
+    readonly property int pendientes: modo.avisos.filter((a) => a.motivo === "al_tocar").length
+    readonly property int faltan: modo.avisos.length - pendientes
+    readonly property string informe: {
+        if (modo.error) {
+            return modo.error;
+        }
+        if (!modo.listo) {
+            return Estilo.t("Revisando el repertorio…", "Checking the setlist…");
+        }
+        const datos = [];
+        if (modo.audio.grabando) {
+            datos.push(Estilo.t("Grabación en curso", "Recording in progress"));
+        }
+        if (modo.audio.salida === false) {
+            datos.push(Estilo.t("Revisa la salida de audio", "Check audio output"));
+        } else if (modo.faltaFuente) {
+            datos.push(Estilo.t("Visuales sin señal", "Visuals offline"));
+        }
+        if (faltan) {
+            datos.push(Estilo.t("Sin letra", "No lyrics") + " " + faltan);
+        }
+        if (pendientes) {
+            datos.push(Estilo.t("Lectura al tocar", "Read on demand") + " " + pendientes);
+        }
+        if (!datos.length) {
+            datos.push(Estilo.t("Letras en memoria", "Lyrics in memory") + " " + modo.canciones.length);
+            datos.push(Estilo.t("Salida conectada", "Output connected"));
+        }
+        return datos.join("  ·  ");
+    }
     readonly property bool hayTelon: {
         for (let i = 0; i < pantallas.length; ++i) {
             if (modo.papelDe(pantallas[i], pantallas) === "telon") {
@@ -81,6 +111,34 @@ Item {
             font.pixelSize: 32
             rotation: -1.2
         }
+        Text {
+            id: retomar
+            x: 215
+            y: 34
+            width: 135
+            visible: !!camerino.modo.pausa && !camerino.modo.enEscena
+            text: visible ? Estilo.t("Retomar ", "Resume ") + (camerino.modo.pausa.numero + 1) : ""
+            font.family: camerino.plumon
+            font.pixelSize: 18
+            color: activeFocus || retoma.containsMouse ? "#9A1421" : "#283783"
+            font.underline: true
+            activeFocusOnTab: visible
+            function seguir() { camerino.modo.salir(true); }
+            Keys.onReturnPressed: seguir()
+            Keys.onSpacePressed: seguir()
+            MouseArea {
+                id: retoma
+                anchors.fill: parent
+                anchors.margins: -5
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: retomar.seguir()
+            }
+            Accessible.role: Accessible.Button
+            Accessible.name: text
+            Accessible.onPressAction: seguir()
+        }
+
         // Subrayado a mano: dos trazos que no salen iguales.
         Repeater {
             model: [[31, 70, 1.04, -1.0], [38, 75, 0.88, -0.3]]
@@ -143,6 +201,7 @@ Item {
                 required property var modelData
                 required property int index
                 readonly property bool empieza: index === camerino.modo.numero
+                readonly property bool pendiente: camerino.modo.avisos.some((a) => a.numero === index)
                 width: lista.width
                 height: lista.renglon
                 z: arrastra.drag.active ? 5 : 0
@@ -183,9 +242,9 @@ Item {
                         x: 10
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 50
-                        text: (cancion.index + 1) + ".  " + cancion.modelData.titulo
+                        text: (cancion.index + 1) + ".  " + (cancion.pendiente ? "!  " : "") + cancion.modelData.titulo
                         textFormat: Text.PlainText
-                        color: cancion.modelData.archivo !== "" ? "#211A2E" : "#5B5468"
+                        color: cancion.pendiente ? "#8A1A25" : "#211A2E"
                         font.family: camerino.plumon
                         font.pixelSize: Math.min(25, lista.renglon * 0.60)
                         fontSizeMode: Text.HorizontalFit
@@ -238,7 +297,7 @@ Item {
                 }
 
                 Accessible.role: Accessible.ListItem
-                Accessible.name: (index + 1) + ". " + modelData.titulo + (modelData.archivo === "" ? Estilo.t(", sin letra", ", no lyrics") : "")
+                Accessible.name: (index + 1) + ". " + modelData.titulo + (pendiente ? Estilo.t(", letra sin precargar", ", lyrics not preloaded") : "")
                 Accessible.onPressAction: camerino.modo.ir(index)
             }
         }
@@ -317,22 +376,52 @@ Item {
         height: 76
         spacing: 5
 
-        Text {
-            text: Estilo.t("Modo Escenario", "Stage Mode")
-            color: "#FFFFFF"
-            font.family: Estilo.letraTitulos
-            font.weight: Font.Bold
-            font.pixelSize: 14
+        RowLayout {
+            Layout.fillWidth: true
+
+            Text {
+                Layout.fillWidth: true
+                text: Estilo.t("Modo Escenario", "Stage Mode")
+                color: "#FFFFFF"
+                font.family: Estilo.letraTitulos
+                font.weight: Font.Bold
+                font.pixelSize: 14
+            }
+            Text {
+                id: revisar
+                visible: !camerino.modo.enEscena
+                text: Estilo.t("Revisar", "Recheck")
+                color: activeFocus || zonaRevisar.containsMouse ? "#FFFFFF" : "#94EBFF"
+                font.underline: true
+                font.family: Estilo.letra
+                font.pixelSize: 14
+                activeFocusOnTab: visible
+                MouseArea {
+                    id: zonaRevisar
+                    anchors.fill: parent
+                    anchors.margins: -6
+                    cursorShape: Qt.PointingHandCursor
+                    hoverEnabled: true
+                    onClicked: camerino.modo.releer()
+                }
+                Keys.onReturnPressed: camerino.modo.releer()
+                Keys.onSpacePressed: camerino.modo.releer()
+                Accessible.role: Accessible.Button
+                Accessible.name: Estilo.t("Volver a leer las letras y el repertorio", "Reload lyrics and setlist")
+                Accessible.onPressAction: camerino.modo.releer()
+            }
         }
+
         Text {
             Layout.fillWidth: true
-            text: camerino.modo.error !== "" ? camerino.modo.error
-                : Estilo.t("Tu letra en grande, visuales para el público y nada que interrumpa: ni avisos, ni sus sonidos, ni la pantalla que se apaga.",
-                           "Your lyrics big, visuals for the audience, and nothing to interrupt: no notifications, no sounds, no screen going dark.")
-            color: camerino.modo.error !== "" ? "#FFC46B" : Qt.rgba(1, 1, 1, 0.80)
+            text: camerino.informe
+            textFormat: Text.PlainText
+            color: camerino.modo.error || camerino.modo.faltaFuente || camerino.modo.avisos.length || camerino.modo.audio.salida === false ? "#FFD593" : "#F5F4FC"
             font.family: Estilo.letra
-            font.pixelSize: 12
-            lineHeight: 1.1
+            font.pixelSize: 14
+            font.weight: Font.Medium
+            maximumLineCount: 3
+            elide: Text.ElideRight
             wrapMode: Text.WordWrap
         }
         Item { Layout.fillHeight: true }
@@ -389,10 +478,10 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 81
                 text: gobo.modelData[1]
-                color: gobo.puesto ? "#FFFFFF" : Qt.rgba(1, 1, 1, 0.70)
+                color: gobo.puesto ? "#FFFFFF" : "#E7E6EF"
                 font.family: Estilo.letra
                 font.weight: gobo.puesto ? Font.DemiBold : Font.Normal
-                font.pixelSize: 12
+                font.pixelSize: 13
             }
             Rectangle { anchors.fill: parent; anchors.margins: -2; radius: 10; color: "transparent"; border.width: 2; border.color: Estilo.cian; visible: gobo.activeFocus }
             MouseArea { id: tocado; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: camerino.modo.ajustar({ escena: gobo.modelData[0] }) }
@@ -451,9 +540,10 @@ Item {
     Text {
         id: oye
         readonly property var oidos: camerino.modo.fuentes
-        readonly property int cual: Math.max(0, oidos.findIndex((f) => f.id === camerino.modo.ajustes.fuente))
+        readonly property int cual: oidos.findIndex((f) => f.id === camerino.modo.ajustes.fuente)
+        readonly property bool elegible: oidos.length > 1 || (cual < 0 && oidos.length > 0)
         function siguiente() {
-            if (oidos.length > 1) {
+            if (elegible) {
                 const f = oidos[(cual + 1) % oidos.length].id;
                 camerino.modo.ajustar({ fuente: f });
                 camerino.modo.fuente(f);
@@ -462,14 +552,17 @@ Item {
         x: 478
         y: 636
         width: 262
-        text: Estilo.t("Los visuales oyen: ", "Visuals listen to: ") + (oidos.length === 0 ? Estilo.t("nada", "nothing") : oidos[cual].id === "salida" ? Estilo.t("lo que suena en el equipo", "what the computer plays") : oidos[cual].nombre)
-        color: zonaOye.containsMouse || activeFocus ? "#FFFFFF" : Qt.rgba(1, 1, 1, 0.76)
+        text: cual < 0 ? Estilo.t("Esperando la entrada elegida", "Waiting for the selected input")
+              : oidos[cual].id === "salida" ? Estilo.t("Visuales · Salida del equipo", "Visuals · Computer output")
+              : Estilo.t("Visuales · ", "Visuals · ") + oidos[cual].nombre
+        textFormat: Text.PlainText
+        color: cual < 0 ? "#FFD593" : zonaOye.containsMouse || activeFocus ? "#FFFFFF" : "#E7E6EF"
         font.family: Estilo.letra
-        font.pixelSize: 12
-        font.underline: oidos.length > 1
+        font.pixelSize: 13
+        font.underline: elegible
         elide: Text.ElideRight
-        activeFocusOnTab: oidos.length > 1
-        MouseArea { id: zonaOye; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; enabled: oye.oidos.length > 1; cursorShape: Qt.PointingHandCursor; onClicked: oye.siguiente() }
+        activeFocusOnTab: elegible
+        MouseArea { id: zonaOye; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; enabled: oye.elegible; cursorShape: Qt.PointingHandCursor; onClicked: oye.siguiente() }
         Keys.onReturnPressed: siguiente()
         Keys.onSpacePressed: siguiente()
         Accessible.role: Accessible.Button
@@ -531,9 +624,9 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: parent.height - 3
                     text: monitor.papel === "atril" ? Estilo.t("La letra", "Lyrics") : monitor.papel === "telon" ? Estilo.t("Visuales", "Visuals") : Estilo.t("Nada", "Nothing")
-                    color: zonaM.containsMouse || monitor.activeFocus ? "#FFFFFF" : Qt.rgba(1, 1, 1, 0.76)
+                    color: zonaM.containsMouse || monitor.activeFocus ? "#FFFFFF" : "#E7E6EF"
                     font.family: Estilo.letra
-                    font.pixelSize: 12
+                    font.pixelSize: 13
                     font.underline: zonaM.containsMouse || monitor.activeFocus
                 }
                 MouseArea { id: zonaM; anchors.fill: parent; anchors.bottomMargin: -14; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: monitor.siguiente() }
@@ -553,9 +646,9 @@ Item {
         width: 182
         visible: monitores.cuantas < 2 && !camerino.hayTelon
         text: Estilo.t("Conecta un proyector o una tele y ahí saldrán los visuales.", "Plug in a projector or a TV and the visuals go there.")
-        color: Qt.rgba(1, 1, 1, 0.80)
+        color: "#E7E6EF"
         font.family: Estilo.letra
-        font.pixelSize: 12
+        font.pixelSize: 13
         lineHeight: 1.1
         wrapMode: Text.WordWrap
     }
@@ -580,9 +673,9 @@ Item {
             height: canta.height
             verticalAlignment: Text.AlignVCenter
             text: Estilo.t("El verso, también para el público", "The line, for the audience too")
-            color: Qt.rgba(1, 1, 1, 0.80)
+            color: "#E7E6EF"
             font.family: Estilo.letra
-            font.pixelSize: 12
+            font.pixelSize: 13
             MouseArea { anchors.fill: parent; onClicked: canta.alternar() }
         }
     }
@@ -596,6 +689,10 @@ Item {
         height: 56
         activeFocusOnTab: true
         opacity: camerino.modo.ocupado ? 0.75 : 1
+        readonly property string rotulo: camerino.modo.enEscena ? Estilo.t("Volver", "Come back")
+            : camerino.modo.confirmarToma ? Estilo.t("Cambiar de todos modos", "Switch anyway")
+            : camerino.modo.ocupado ? Estilo.t("Preparando…", "Preparing…")
+            : Estilo.t("Salir a escena", "Go on stage")
         function tocar() {
             if (camerino.modo.enEscena) {
                 camerino.modo.volver();
@@ -613,17 +710,17 @@ Item {
         }
         Text {
             anchors.centerIn: parent
-            text: camerino.modo.enEscena ? Estilo.t("Volver", "Come back") : Estilo.t("Salir a escena", "Go on stage")
+            text: boton.rotulo
             color: "#FFFFFF"
             font.family: Estilo.letra
             font.weight: Font.DemiBold
-            font.pixelSize: 21
+            font.pixelSize: camerino.modo.confirmarToma ? 16 : 21
         }
         MouseArea { id: pisado; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: boton.tocar() }
-        Keys.onReturnPressed: tocar()
-        Keys.onSpacePressed: tocar()
+        Keys.onReturnPressed: (event) => { if (!event.isAutoRepeat) { tocar(); } }
+        Keys.onSpacePressed: (event) => { if (!event.isAutoRepeat) { tocar(); } }
         Accessible.role: Accessible.Button
-        Accessible.name: camerino.modo.enEscena ? Estilo.t("Volver", "Come back") : Estilo.t("Salir a escena", "Go on stage")
+        Accessible.name: boton.rotulo
         Accessible.onPressAction: tocar()
     }
 

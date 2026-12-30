@@ -7,7 +7,7 @@
 # ejemplo ghcr.io/andrefgv97/andromeda:testing) la máquina instala esa y se actualiza a IMAGEN,
 # que es como le llega a la gente; sin ella, instala IMAGEN directo.
 # Todo va firmado con una llave de mentira, hecha para la ocasión, y la máquina solo acepta lo firmado
-# con ella: así el camino de la firma está probado, haya o no una llave de verdad (keys/cosign.pub).
+# con ella: así se comprueba la política nativa sin usar la identidad de GitHub Actions.
 # Necesita podman, skopeo, curl, nc, sudo y lo que pide probar.py.
 set -euo pipefail
 

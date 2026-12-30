@@ -67,7 +67,7 @@ fi
 if [[ -z "${ROOT}" ]]; then
     faltan=()
     for paquete in ardour9 guitarix lv2-guitarix-plugins lsp-plugins-lv2 lv2-x42-plugins lv2-calf-plugins qpwgraph \
-        realtime-tests pipewire-utils pipewire-jack-audio-connection-kit tuned-ppd; do
+        realtime-tests pipewire-utils pipewire-jack-audio-connection-kit tuned-ppd alsa-utils skopeo vulkan-loader mesa-vulkan-drivers; do
         rpm -q "${paquete}" >/dev/null 2>&1 || faltan+=("${paquete}")
     done
     if ((${#faltan[@]} > 0)); then

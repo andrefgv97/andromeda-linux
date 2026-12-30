@@ -11,6 +11,7 @@ Las letras van en Música/Letras: .lrc (con la hora de cada verso), ChordPro (co
 
     andromeda escenario                cómo va
     andromeda escenario on | off       salir a escena y volver
+    andromeda escenario revisar        letras, entrada, salida, grabación y batería
     andromeda escenario repertorio     las canciones, en el orden en que las tocas
     andromeda escenario letra CANCIÓN  leer una letra aquí mismo
 
@@ -18,6 +19,7 @@ En escena: espacio, → o RePág/AvPág (los pedales de pasar página) avanzan; 
 canción; + y − el tamaño; 1, 2 y 3 el visual; B funde a negro; Esc dos veces, para salir.
 
 Opciones: --json, --sin-ventana (con on: solo el silencio, sin abrir nada).
+--aunque-grabe: permite cerrar otro modo durante una toma, una vez revisado el aviso.
 
 SPDX-FileCopyrightText: 2026 Andromeda Linux
 SPDX-License-Identifier: GPL-2.0-or-later
@@ -31,19 +33,34 @@ import time
 
 sys.path.insert(0, os.environ.get("ANDROMEDA_PYTHON", "/usr/share/andromeda/python"))
 sys.dont_write_bytecode = True
-from andromeda import comun, escenario, letras  # noqa: E402
+from andromeda import comun, escenario, estudio, letras, modo, ocupado  # noqa: E402
 from andromeda.comun import Color, fila, t  # noqa: E402
 
 
 def sistema(*orden):
-    return subprocess.run(["systemctl", "--user", *orden], capture_output=True, text=True)
+    try:
+        return subprocess.run(["systemctl", "--user", *orden], capture_output=True, text=True, timeout=35)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return subprocess.CompletedProcess(orden, 1, "", str(error))
 
 
-def encender():
+def encender(aunque_grabe=False, con_ventana=False):
     """Solo el servicio; la ventana lo llama antes de abrir el atril y los visuales."""
     if not escenario.estado()["activo"]:
+        # El servicio tiene Conflicts=andromeda-modo: solo en ese caso se cerraría
+        # otro modo. Una toma con Estudio o Normal puede seguir sin cambiar de perfil.
+        if not aunque_grabe and modo.actual() in modo.DEL_SERVICIO and escenario.audio(estudio.nodos(), "salida")["grabando"]:
+            return {"activo": False, "error": "grabando",
+                    "texto": t("Hay una grabación. Cambiar de modo puede cortar la toma.",
+                               "Recording in progress. Switching modes may interrupt the take.")}
         sistema("reset-failed", escenario.UNIDAD)
-        hecho = sistema("start", escenario.UNIDAD)
+        if con_ventana:
+            comun.escribir_json(escenario.ruta_espera(), time.monotonic())
+        try:
+            hecho = sistema("start", escenario.UNIDAD)
+        finally:
+            if con_ventana:
+                escenario.ruta_espera().unlink(missing_ok=True)
         if hecho.returncode != 0:
             return {"activo": False, "error": hecho.stderr.strip()[-200:]}
         for _ in range(30):
@@ -54,8 +71,43 @@ def encender():
 
 
 def apagar():
-    sistema("stop", escenario.UNIDAD)
-    return escenario.estado()
+    hecho = sistema("stop", escenario.UNIDAD)
+    e = escenario.estado()
+    if hecho.returncode or e["activo"]:
+        e["error"] = hecho.stderr.strip()[-200:] or "stop"
+    else:
+        try:
+            escenario.ruta_pausa().unlink(missing_ok=True)
+        except OSError:
+            pass
+    return e
+
+
+def revisar(en_json):
+    canciones = letras.repertorio()
+    datos = escenario.preparar(canciones)
+    audio = escenario.audio(estudio.nodos(), escenario.ajustes()["fuente"])
+    bateria = ocupado.con_poca_bateria()
+    avisos = [{**a, "titulo": canciones[a["numero"]]["titulo"]} for a in datos["avisos"]]
+    if en_json:
+        print(json.dumps({"canciones": len(canciones), "avisos": avisos, "audio": audio, "bateria_baja": bateria,
+                          "retomar": datos["retomar"]}, ensure_ascii=False))
+        return
+    comun.titulo(t("Antes de salir a escena", "Before going on stage"))
+    fila(t("En memoria", "In memory"), f"{len(canciones) - len(avisos)} / {len(canciones)}")
+    motivos = {"falta": t("sin letra", "no lyrics"), "vacia": t("letra vacía", "empty lyrics"),
+               "ilegible": t("no se pudo leer", "could not be read"), "al_tocar": t("se leerá al tocar", "read on demand")}
+    for a in avisos:
+        print(f"  {a['numero'] + 1}. {a['titulo']} · {motivos[a['motivo']]}")
+    if audio["disponible"]:
+        for k, nombre in (("salida", t("Salida", "Output")), ("fuente", t("Visuales", "Visuals"))):
+            fila(nombre, t("conectada", "connected") if audio[k] else t("sin conexión", "disconnected"))
+        if audio["grabando"]:
+            fila(t("Grabación", "Recording"), t("en curso", "in progress"))
+    else:
+        fila("PipeWire", t("sin respuesta", "no response"))
+    if bateria:
+        fila(t("Batería", "Battery"), t("conecta el cargador", "plug in the charger"))
 
 
 def decir(e):
@@ -84,7 +136,8 @@ def leer(archivo, titulo=""):
     """La letra de un archivo del repertorio, para la ventana."""
     try:
         datos = letras.leer(archivo)
-    except OSError:
+        json.dumps(datos, allow_nan=False)
+    except (OSError, ValueError, OverflowError):
         return {"titulo": titulo, "artista": "", "sincronizada": False, "lineas": []}
     datos["titulo"] = datos["titulo"] or titulo
     return datos
@@ -129,21 +182,27 @@ def main():
     if orden in ("on", "encender"):
         if not (en_json or sin_ventana):
             os.execv("/usr/libexec/andromeda-ventana", ["andromeda-ventana", "escenario", "escena"])
-        e = encender()
+        e = encender("--aunque-grabe" in argumentos, "--con-ventana" in argumentos and not sin_ventana)
         if e.get("error") and not en_json:
+            if e.get("error") == "grabando":
+                comun.salir(e["texto"] + " Usa --aunque-grabe para continuar.", e["texto"] + " Pass --aunque-grabe to continue.")
             comun.salir(f"No se pudo encender el Modo Escenario. ({e['error']})", f"Could not turn on Stage Mode. ({e['error']})")
         print(json.dumps(e, ensure_ascii=False)) if en_json else decir(e)
     elif orden in ("off", "apagar"):
         e = apagar()
+        if e.get("error") and not en_json:
+            comun.salir("No se confirmó la salida del Modo Escenario.", "Could not confirm that Stage Mode stopped.")
         print(json.dumps(e, ensure_ascii=False) if en_json else t("De vuelta. Todo quedó como estaba.", "Back. Everything is as it was."))
     elif orden in ("estado", "status"):
         e = escenario.estado()
         print(json.dumps(e, ensure_ascii=False)) if en_json else decir(e)
+    elif orden in ("revisar", "check", "preflight"):
+        revisar(en_json)
     elif orden in ("repertorio", "setlist", "canciones"):
         if en_json:
             # Con canciones después: ese es el orden nuevo. Así lo guarda la ventana.
             canciones = letras.guardar_repertorio(argumentos) if argumentos else letras.repertorio()
-            print(json.dumps({"canciones": canciones, "biblioteca": letras.biblioteca(), "archivo": str(letras.ruta_repertorio()), "propio": letras.ruta_repertorio().is_file(),
+            print(json.dumps({**escenario.preparar(canciones), "canciones": canciones, "biblioteca": letras.biblioteca(), "archivo": str(letras.ruta_repertorio()), "propio": letras.ruta_repertorio().is_file(),
                               "carpeta": str(letras.carpetas()[0]), "ajustes": escenario.ajustes()}, ensure_ascii=False))
             return 0
         for n, cancion in enumerate(letras.repertorio(), 1):
