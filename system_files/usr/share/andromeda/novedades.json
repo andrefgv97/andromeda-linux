@@ -1,4 +1,5 @@
 [
+ {"id": "tocadiscos", "es": "El tocadiscos de la página de Andromeda ya enciende tu equipo: gira en 3D, y al entrar el brazo baja la aguja", "en": "The turntable from Andromeda's web page now greets you: it spins in 3D at boot, and drops the needle as you log in"},
  {"id": "cabinas-espacio", "es": "Cabinas ahora es una estación espacial: cada agente tiene su nave, y el planeta amanece y anochece a la hora que es", "en": "Booths is now a space station: each agent has its own ship, and the planet below has dawn and dusk at your local time"},
  {"id": "fusible", "es": "Si se acaba la memoria, ahora cae el modelo de IA y no tu toma: el modo IA y el Estudio llevan un fusible", "en": "If memory runs out, now the AI model goes, not your take: AI and Studio modes carry a fuse"},
  {"id": "memoria-grafica", "es": "¿Gráfica integrada de AMD? En la guantera del modo IA le das más memoria, y caben modelos más grandes", "en": "AMD integrated graphics? Give it more memory in AI mode's glove box and larger models fit"},

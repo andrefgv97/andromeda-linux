@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Paso 78 — la pantalla de arranque: el disco-galaxia gira a 33⅓ mientras el equipo enciende.
+# Paso 78 — la pantalla de arranque: el tocadiscos gira mientras el equipo enciende.
 #
 # Plymouth la pinta desde el initramfs, antes de abrir el disco, así que el tema tiene que ir
 # también ahí. No se rehace con dracut: se le añade al final (ver injertar.py).

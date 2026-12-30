@@ -1,6 +1,9 @@
 /*
-    Pantalla de bienvenida de Andromeda: un disco con la galaxia gira,
-    el brazo del tocadiscos baja y aparecen frases mientras Plasma arranca.
+    Pantalla de bienvenida de Andromeda: el tocadiscos del arranque ya está girando; el brazo se
+    levanta, cruza y baja sobre el disco, la cámara se acerca y aparecen frases mientras Plasma arranca.
+
+    Es el mismo modelo que se ve al encender (assets/arranque/tocadiscos.py), en capas: aquí solo se
+    mueven, con la perspectiva de su cámara. En una pantalla de 1080 empieza en el mismo lugar.
 
     SPDX-FileCopyrightText: 2026 Andromeda Linux
     SPDX-License-Identifier: GPL-2.0-or-later
@@ -8,6 +11,8 @@
 
 import QtQuick
 import "file:///usr/lib64/qt6/qml/org/andromeda/estilo/frases.js" as Frases
+import "medidas.js" as Medidas
+import "perspectiva.js" as Perspectiva
 
 Rectangle {
     id: raiz
@@ -20,19 +25,45 @@ Rectangle {
     readonly property var frases: Frases.elegir(new Date(), es)
     property int frase: 0
 
-    // Medidas del tocadiscos: el pivote del brazo está en (248, 60) de brazo.svg
-    // (300 × 440) y la aguja cae cerca del borde exterior del disco.
-    readonly property real lado: Math.min(width, height) * 0.36
-    readonly property real radio: lado / 2
-    readonly property real escalaBrazo: radio * 0.00428
-    readonly property real centroX: width / 2
-    readonly property real centroY: height * 0.44
+    // Cuánto mide un punto del lienzo del modelo
+    readonly property real k: Medidas.CHICO * Math.min(height / 1080, width / 1100)
+
+    // La cámara: empieza donde se quedó el arranque y se acerca mientras el brazo cruza. El cielo, de tan lejos, no crece.
+    property real cerca: 1
+
+    // El brazo: dónde va, cuánto está levantado y cuánto le falta para llegar al disco (de 0 a 1)
+    property real giro: Medidas.DESCANSA
+    property real alza: 0
+    readonly property real camino: (giro - Medidas.DESCANSA) / (Medidas.TOCA - Medidas.DESCANSA)
+
+    function matriz(m) {
+        return Qt.matrix4x4(...Perspectiva.enCuatro(m));
+    }
+
+    // Lo que va con el brazo a la altura z y se fotografió con él en ese ángulo, a donde está ahora
+    function conElBrazo(pieza, z, angulo, levantado) {
+        return matriz(Perspectiva.mueve(Medidas.PIEZAS[pieza], Perspectiva.plano(Medidas.CAMARA, Medidas.PIVOTE, z, angulo, 0), Perspectiva.plano(Medidas.CAMARA, Medidas.PIVOTE, z, giro, levantado)));
+    }
 
     onStageChanged: {
         if (stage == 2) {
             entrada.start();
-            bajarBrazo.start();
+            acercarse.start();
+            ponerAguja.start();
         }
+    }
+
+    // Una capa del tocadiscos, en su lugar del lienzo
+    component Capa: Image {
+        required property string pieza
+        readonly property var caja: Medidas.PIEZAS[pieza]
+        x: caja[0]
+        y: caja[1]
+        width: caja[2]
+        height: caja[3]
+        source: "images/" + pieza + ".webp"
+        smooth: true
+        mipmap: true
     }
 
     Image {
@@ -46,83 +77,109 @@ Rectangle {
         id: contenido
         anchors.fill: parent
         opacity: 0
-
-        // El plato, con los puntos del estroboscopio: es el de la pantalla de arranque, donde el
-        // brazo espera levantado (assets/arranque/generar.py).
-        Image {
-            x: raiz.centroX - width / 2
-            y: raiz.centroY - height / 2
-            width: raiz.lado * 1.12
-            height: width
-            source: "images/plato.png"
-            smooth: true
-            mipmap: true
+        transform: Scale {
+            origin.x: raiz.width / 2
+            origin.y: raiz.height * Medidas.MIRA
+            xScale: raiz.cerca
+            yScale: raiz.cerca
         }
 
-        Image {
-            x: raiz.centroX - width / 2
-            y: raiz.centroY - height / 2
-            width: raiz.lado
-            height: raiz.lado
-            source: "images/vinilo.png"
-            smooth: true
-            mipmap: true
-        }
+        Item {
+            id: tocadiscos
+            x: raiz.width / 2 + Medidas.ORIGEN[0] * raiz.k
+            y: raiz.height / 2 + Medidas.ORIGEN[1] * raiz.k
+            transformOrigin: Item.TopLeft
+            scale: raiz.k
 
-        // Gira como cualquier disco, a 33⅓ y en el sentido de las manecillas. Va reflejada para que
-        // sus brazos queden atrás al girar, como en una galaxia de verdad.
-        Image {
-            id: galaxia
-            mirror: true
-            x: raiz.centroX - width / 2
-            y: raiz.centroY - height / 2
-            width: raiz.lado * 0.98
-            height: width
-            source: "images/disco.png"
-            smooth: true
-            mipmap: true
+            Capa {
+                pieza: "mueble"
+            }
 
-            RotationAnimator on rotation {
-                from: 0
-                to: 360
-                duration: 1800
-                loops: Animation.Infinite
-                running: raiz.visible
+            // Lo que está acostado en el disco: la cara gira a 33⅓, en el sentido de las manecillas;
+            // el surco que enciende la aguja se queda donde ella.
+            Item {
+                width: Medidas.LADO
+                height: Medidas.LADO
+                transform: Matrix4x4 {
+                    matrix: raiz.matriz(Medidas.CARA)
+                }
+
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: -Medidas.AIRE
+                    source: "images/cara.webp"
+                    smooth: true
+                    mipmap: true
+
+                    RotationAnimator on rotation {
+                        from: 0
+                        to: 360
+                        duration: 1800
+                        loops: Animation.Infinite
+                        running: raiz.visible
+                    }
+                }
+
+                Image {
+                    id: surco
+                    anchors.fill: parent
+                    source: "images/surco.webp"
+                    smooth: true
+                    mipmap: true
+                    opacity: 0
+                }
+            }
+
+            // La luz del vinilo y el eje no giran con él.
+            Capa {
+                pieza: "brillo"
+            }
+
+            // La sombra y el reflejo del brazo: los de dormido se van al moverse, y los otros llegan con la aguja.
+            Capa {
+                pieza: "sombra"
+                opacity: Math.max(0, 1 - 3 * raiz.camino)
+                visible: opacity > 0
+                transform: Matrix4x4 {
+                    matrix: raiz.conElBrazo("sombra", 0, Medidas.DESCANSA, 0)
+                }
+            }
+
+            Capa {
+                pieza: "sonando"
+                opacity: Math.max(0, 3 * raiz.camino - 2)
+                visible: opacity > 0
+                transform: Matrix4x4 {
+                    matrix: raiz.conElBrazo("sonando", 0, Medidas.TOCA, 0)
+                }
+            }
+
+            Capa {
+                pieza: "brazo"
+                transform: Matrix4x4 {
+                    matrix: raiz.conElBrazo("brazo", Medidas.PIVOTE[2], Medidas.DESCANSA, raiz.alza)
+                }
             }
         }
 
-        Image {
-            id: brazo
-            width: 300 * raiz.escalaBrazo
-            height: 440 * raiz.escalaBrazo
-            x: raiz.centroX + raiz.radio * 1.12 - 248 * raiz.escalaBrazo
-            y: raiz.centroY - raiz.radio * 0.92 - 60 * raiz.escalaBrazo
-            source: "images/brazo.svg"
-            sourceSize.width: width
-            sourceSize.height: height
-            smooth: true
-
-            transform: Rotation {
-                id: giroBrazo
-                origin.x: 248 * raiz.escalaBrazo
-                origin.y: 60 * raiz.escalaBrazo
-                angle: -26
-            }
+        Item {
+            id: renglon
+            y: raiz.height / 2 + Medidas.NOMBRE * raiz.k
         }
 
         Row {
             id: marca
             anchors.horizontalCenter: parent.horizontalCenter
-            y: raiz.centroY + raiz.radio + raiz.height * 0.05
-            spacing: raiz.height * 0.012
+            y: renglon.y - linux.baselineOffset
+            spacing: raiz.k * 5.1
 
             Text {
                 text: "Andromeda"
                 color: "#F4F2FF"
                 font.family: "Syncopate"
                 font.weight: Font.Bold
-                font.pixelSize: raiz.height * 0.037
-                font.letterSpacing: raiz.height * 0.037 * 0.2
+                font.pixelSize: raiz.k * 42.2
+                font.letterSpacing: raiz.k * 8.44
                 anchors.baseline: linux.baseline
             }
 
@@ -132,7 +189,7 @@ Rectangle {
                 color: "#C4B5FD"
                 font.family: "Tomorrow"
                 font.weight: Font.Light
-                font.pixelSize: raiz.height * 0.037
+                font.pixelSize: raiz.k * 42.2
             }
         }
 
@@ -174,12 +231,21 @@ Rectangle {
     }
 
     NumberAnimation {
-        id: bajarBrazo
-        target: giroBrazo
-        property: "angle"
-        from: -26
-        to: 0
-        duration: 1400
-        easing.type: Easing.OutCubic
+        id: acercarse
+        target: raiz
+        property: "cerca"
+        to: Medidas.CERCA
+        duration: 2200
+        easing.type: Easing.InOutCubic
+    }
+
+    SequentialAnimation {
+        id: ponerAguja
+
+        PauseAnimation { duration: 260 }
+        NumberAnimation { target: raiz; property: "alza"; to: Medidas.ALZA; duration: 260; easing.type: Easing.OutQuad }
+        NumberAnimation { target: raiz; property: "giro"; to: Medidas.TOCA; duration: 720; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: raiz; property: "alza"; to: 0; duration: 300; easing.type: Easing.InQuad }
+        NumberAnimation { target: surco; property: "opacity"; to: 1; duration: 700; easing.type: Easing.OutQuad }
     }
 }

@@ -1,20 +1,21 @@
 [Plymouth Theme]
 Name=Andromeda
-Description=El disco-galaxia gira a 33⅓ mientras el equipo enciende
+Description=El tocadiscos de Andromeda gira mientras el equipo enciende
 ModuleName=two-step
 
 [two-step]
 Font=Tomorrow 12
-TitleFont=Tomorrow 26
+TitleFont=Tomorrow 20
 ImageDir=/usr/share/plymouth/themes/andromeda
 HorizontalAlignment=.5
-VerticalAlignment=.44
+VerticalAlignment=.5
 WatermarkHorizontalAlignment=.5
-WatermarkVerticalAlignment=.757
+WatermarkVerticalAlignment=.5
 DialogHorizontalAlignment=.5
-DialogVerticalAlignment=.42
+DialogVerticalAlignment=.92
 TitleHorizontalAlignment=.5
-TitleVerticalAlignment=.382
+TitleVerticalAlignment=.934
+ProgressBarVerticalAlignment=.9524
 Transition=none
 TransitionDuration=0.0
 BackgroundStartColor=0x0B0B1E
