@@ -11,7 +11,6 @@
 
 import QtQuick
 import QtQuick.Layouts
-import QtMultimedia
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5Support
@@ -53,7 +52,7 @@ PlasmoidItem {
     function parar() {
         encendido = false;
         reloj.stop();
-        clic.stop();
+        callar();
         golpe = -1;
         vaiven.stop();
         anguloPendulo = 0;
@@ -61,11 +60,17 @@ PlasmoidItem {
 
     // Con el compás listo, el sonido y el reloj salen juntos.
     function sonar() {
-        if (!encendido || clic.status !== SoundEffect.Ready) {
+        if (!encendido || !clic.item.listo) {
             return;
         }
-        clic.play();
+        clic.item.play();
         reloj.restart();
+    }
+
+    function callar() {
+        if (clic.item) {
+            clic.item.stop();
+        }
     }
 
     // Tempo con toques: el promedio de los últimos cuatro intervalos.
@@ -104,7 +109,7 @@ PlasmoidItem {
         interval: 350
         onTriggered: {
             reloj.stop();
-            clic.stop();
+            raiz.callar();
             raiz.arrancar();
         }
     }
@@ -119,19 +124,33 @@ PlasmoidItem {
             if (!raiz.encendido || ruta === "") {
                 return;
             }
-            if (clic.source.toString() === "file://" + ruta && clic.status === SoundEffect.Ready) {
+            clic.active = true;
+            if (clic.item.source.toString() === "file://" + ruta && clic.item.listo) {
                 raiz.sonar();
             } else {
-                clic.source = "file://" + ruta;
+                clic.item.source = "file://" + ruta;
             }
         }
     }
 
-    SoundEffect {
+    Loader {
         id: clic
-        loops: SoundEffect.Infinite
-        volume: Plasmoid.configuration.Volumen
-        onStatusChanged: if (status === SoundEffect.Ready) raiz.sonar()
+        active: false
+        source: "Clic.qml"
+    }
+    Binding {
+        target: clic.item
+        property: "volume"
+        value: Plasmoid.configuration.Volumen
+        when: clic.item !== null
+    }
+    Connections {
+        target: clic.item
+        function onListoChanged() {
+            if (clic.item.listo) {
+                raiz.sonar();
+            }
+        }
     }
 
     Timer {

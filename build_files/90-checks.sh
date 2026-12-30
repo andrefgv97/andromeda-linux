@@ -569,6 +569,21 @@ if [[ -z "${ROOT}" ]]; then
     udevadm verify --no-style --resolve-names=never "${al_conectar[@]}"
 fi
 
+# La entrada (paso 83): systemd-nsresourced ya no se anuncia ante las cuentas, y su enchufe sigue ahí para quien lo use.
+# Que nada la retrase se ve al encender (pruebas/arranque).
+if unit_file_exists system systemd-nsresourced.socket; then
+    enchufe="${ROOT}/usr/lib/systemd/system/systemd-nsresourced.socket"
+    lineas_enchufe=("${enchufe}")
+    if [[ -d "${enchufe}.d" ]]; then lineas_enchufe+=("${enchufe}.d"/*.conf); fi
+    # Una línea vacía borra las anteriores: solo cuentan las que siguen a la última.
+    enlaces="$(sed -n 's/^Symlinks=//p' "${lineas_enchufe[@]}" | tac | sed '/^$/,$d')"
+    if [[ "${enlaces}" == */run/systemd/userdb/* ]]; then
+        echo "::error::systemd-nsresourced se sigue anunciando ante las cuentas: despertaría en cada arranque (paso 83)" >&2
+        exit 1
+    fi
+    grep -q '^ListenStream=/run/systemd/io.systemd.NamespaceResource$' "${enchufe}"
+fi
+
 # Si la memoria se acaba: primero los modelos, y al final el escritorio, el sonido y quien vigila. Una unidad que cambie
 # de nombre se quedaría sin su protección sin que nadie lo notara.
 for unidad in plasma-kwin_wayland plasma-plasmashell pipewire pipewire-pulse wireplumber; do

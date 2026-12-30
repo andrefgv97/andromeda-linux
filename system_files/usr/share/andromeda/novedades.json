@@ -1,4 +1,6 @@
 [
+ {"id": "enciende-antes", "es": "Enciende antes: tres cosas hacían esperar de más a la pantalla de entrada. En la prueba, de 11 a 6 segundos", "en": "Starts sooner: three things kept the login screen waiting for no reason. In our test, from 11 down to 6 seconds"},
+ {"id": "ecos-sigue", "es": "Ecos: al comparar antes y ahora, la canción ya no vuelve a empezar. Sigue en el mismo punto, para oír qué cambió", "en": "Ecos: when you compare before and now, the song no longer starts over. It carries on, so you hear what changed"},
  {"id": "cabinas-espacio", "es": "Cabinas ahora es una estación espacial: cada agente tiene su nave, y el planeta amanece y anochece a la hora que es", "en": "Booths is now a space station: each agent has its own ship, and the planet below has dawn and dusk at your local time"},
  {"id": "fusible", "es": "Si se acaba la memoria, ahora cae el modelo de IA y no tu toma: el modo IA y el Estudio llevan un fusible", "en": "If memory runs out, now the AI model goes, not your take: AI and Studio modes carry a fuse"},
  {"id": "memoria-grafica", "es": "¿Gráfica integrada de AMD? En la guantera del modo IA le das más memoria, y caben modelos más grandes", "en": "AMD integrated graphics? Give it more memory in AI mode's glove box and larger models fit"},

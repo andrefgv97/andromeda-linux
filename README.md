@@ -542,6 +542,18 @@ andromeda ia grafica mas        # la que conviene; o los GB que tú digas: andro
 andromeda ia grafica fabrica    # como venía
 ```
 
+## Enciende antes
+
+En la máquina de pruebas, la pantalla de entrada tarda 6.4 segundos desde que arranca Linux; antes eran 11.2. El escritorio queda completo a los 16.8 en lugar de 21.2. Una parte viene de *La memoria, libre*: hay menos cosas abriéndose a la vez. El resto, de quitar tres esperas que no servían de nada (`build_files/83-entrada.sh`):
+
+- **Las cuentas.** systemd le preguntaba por cada cuenta también al servicio que reparte usuarios de prestado para contenedores; despertaba en cada arranque y medio sistema lo esperaba. Sigue ahí para quien lo use, pero ya nadie lo despierta para eso.
+- **El Wi-Fi.** Una mudanza que Bazzite hizo una vez se repetía cada vez que encendías. Ahora corre solo si queda algo por mudar.
+- **La configuración del equipo** esperaba al servicio de energía, cosa que solo le hace falta a la consola de Valve.
+
+Y Ecos, Despegue y los widgets de Ideas y Metrónomo abren antes: el reproductor de sonido se trae después de que se ven, o cuando les pides que suenen.
+
+En un equipo de verdad los segundos son otros. Los tuyos los dice `systemd-analyze`.
+
 ## Modo Estudio
 
 Un botón y el equipo se dedica a grabar. Se enciende girando a *Estudio* la perilla de los [Modos](#modos), con `Meta+Mayús+E`, desde el menú de apps o con `andromeda estudio on`. Viene apagado y, al apagarlo, todo vuelve a como estaba.
