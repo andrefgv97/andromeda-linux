@@ -28,3 +28,4 @@ mkdir -p "$HOME" "$CARGO_HOME"
 rpmbuild -bb --nocheck --define "_topdir $taller" --define 'debug_package %{nil}' \
     --define '_smp_build_ncpus_max 4' ../SPECS/bootc.spec
 install -Dm0644 "$taller/RPMS/$(uname -m)/bootc-1.17.1-1.fc45.andromeda1.$(uname -m).rpm" "$salida/bootc.rpm"
+(cd "$salida" && sha256sum bootc.rpm >bootc.rpm.sha256)
