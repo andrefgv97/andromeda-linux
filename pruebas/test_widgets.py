@@ -19,7 +19,7 @@ from apoyo import RAIZ
 PLASMOIDES = RAIZ / "usr/share/plasma/plasmoids"
 FONDOS = RAIZ / "usr/share/plasma/wallpapers"
 MODULO = RAIZ / "usr/lib64/qt6/qml/org/andromeda"
-QUEJAS = re.compile(r"error when loading applet|is not a type|unavailable|non-existent property|ReferenceError|TypeError|SyntaxError|Unable to assign|is not installed|Cannot open: file:///usr/share/(plasma|andromeda)")
+QUEJAS = re.compile(r"error when loading applet|(?:compact|full)Representation of .* is not an Item|is not a type|unavailable|non-existent property|ReferenceError|TypeError|SyntaxError|Unable to assign|is not installed|Cannot open: file:///usr/share/(plasma|andromeda)")
 
 
 def nuestros(carpeta):

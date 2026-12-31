@@ -1487,9 +1487,8 @@ echo 'kargs = ["andromeda.prueba=1"]' >/run/falta.toml
 arreglo="$(ANDROMEDA_KARGS=/run/falta.toml timeout 300 andromeda-estudio arreglar --json 2>&1)"
 dato arreglar "${arreglo} · $(rpm-ostree kargs 2>/dev/null | tr ' ' '\n' | grep -c '^andromeda.prueba=1$') · $(ANDROMEDA_KARGS=/run/falta.toml andromeda-estudio revisar --json 2>/dev/null | jq -r '.puntos[0] | .texto + " [" + .arreglo + "]"')"
 
-# («is not an Item» lo dice Plasma de los botones de la barra que abren nuestro globo, a propósito: ver Globo.qml.)
-journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.(estudio|suena|escenario|tono|actualizar|agujero|ecos|cabinas)|andromeda-(estudio|suena|escenario|afinado|actualizar|agujero|ecos|cabina|cubo|cara|consola)|caras/|(estudio|escenario)\.json|(suena|pulso|prestado).*\.py' |
-    grep -vE '^(Starting|Started|Stopping|Stopped|Deactivated) |SIGKILL|status=9/KILL|Failed with result .signal|fullRepresentation of .* is not an Item' | sort | uniq -c | head -n 20 | while read -r renglon; do dato registro "${renglon}"; done
+journalctl -b -q --no-pager _UID="${uid}" -o cat 2>/dev/null | grep -E 'org\.andromeda\.(estudio|suena|escenario|tono|actualizar|agujero|ecos|cabinas|ambiente|modos|cubo)|andromeda-(estudio|suena|escenario|afinado|actualizar|agujero|ecos|cabina|cubo|cara|consola)|caras/|(estudio|escenario)\.json|(suena|pulso|prestado).*\.py' |
+    grep -vE '^(Starting|Started|Stopping|Stopped|Deactivated) |SIGKILL|status=9/KILL|Failed with result .signal' | sort | uniq -c | head -n 20 | while read -r renglon; do dato registro "${renglon}"; done
 dato avc "$(journalctl -b -q --no-pager -o cat --grep='avc:.*denied' 2>/dev/null | grep -E 'comm="(andromeda|bootc|ostree|skopeo|pipewire|wireplumber|pw-|guitarix|ardour|cyclictest)|cpu_dma_latency' | head -n 3 | tr '\n' ' ')"
 # Todo lo que SELinux detuvo en este arranque, junto por programa, para revisarlo a mano.
 journalctl -b -q --no-pager -o cat --grep='avc: +denied' 2>/dev/null |

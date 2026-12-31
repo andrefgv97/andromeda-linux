@@ -1,5 +1,5 @@
 """La memoria, libre: Steam se calla una sola vez y después manda la persona, y lo que solo le sirve a algunos
-equipos arranca cuando hace falta (paso 82). Y las ventanitas de la barra, que existen solo mientras se usan."""
+equipos arranca cuando hace falta (paso 82). Y las hojas de la barra, que se descargan al dejar de usarlas."""
 
 import os
 import re
@@ -140,15 +140,33 @@ class Paso82(unittest.TestCase):
 
 
 class Globos(unittest.TestCase):
-    """Los cinco botones de la barra abren el globo de Andromeda, no el de Plasma, que se queda para siempre."""
+    """Plasma abre el panel y el Loader de Andromeda libera su contenido al cerrarlo."""
 
     def test_los_cinco(self):
         for cual in ("cubo", "ambiente", "estudio", "actualizar", "modos"):
             with self.subTest(cual):
                 qml = (RAIZ / f"usr/share/plasma/plasmoids/org.andromeda.{cual}/contents/ui/main.qml").read_text()
-                self.assertIn("    fullRepresentation: enBarra ? globo.nada : lamina\n", qml)
-                self.assertRegex(qml, r"\n    Globo \{ id: globo; widget: raiz; hoja: raiz\.lamina \}\n    readonly property Component lamina: ")
                 self.assertIn("import org.andromeda.estilo", qml)
+                self.assertIn("preloadFullRepresentation: enBarra", qml)
+                panel = re.search(r"fullRepresentation:\s*Globo\s*\{([^}]*)\}", qml)
+                self.assertIsNotNone(panel)
+                for dato in ("enBarra: raiz.enBarra", "abierto: raiz.expanded",
+                             "boton: raiz.compactRepresentationItem", "sourceComponent: raiz.lamina"):
+                    self.assertIn(dato, panel.group(1))
+
+    def test_abrir_y_soltar(self):
+        rutas = ("qmltestrunner6", "qmltestrunner-qt6", "/usr/lib64/qt6/bin/qmltestrunner",
+                 "/usr/lib/qt6/bin/qmltestrunner")
+        ejecutor = next((r for r in rutas if shutil.which(r)), None)
+        if not ejecutor:
+            self.skipTest("hace falta qmltestrunner de Qt 6")
+        with tempfile.TemporaryDirectory() as carpeta:
+            shutil.copy(RAIZ / "usr/lib64/qt6/qml/org/andromeda/estilo/Globo.qml", carpeta)
+            prueba = shutil.copy(Path(__file__).parent / "qml/tst_globo.qml", carpeta)
+            orden = [ejecutor, "-input", prueba]
+            entorno = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software"}
+            resultado = subprocess.run(orden, env=entorno, timeout=30, capture_output=True, text=True, check=False)
+            self.assertEqual(resultado.returncode, 0, resultado.stdout + resultado.stderr)
 
 
 if __name__ == "__main__":

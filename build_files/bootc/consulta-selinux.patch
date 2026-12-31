@@ -1,0 +1,31 @@
+--- a/crates/lib/src/lsm.rs
++++ b/crates/lib/src/lsm.rs
+@@ -68,12 +68,28 @@
+     std::fs::read_to_string(SELF_CURRENT).with_context(|| format!("Reading {SELF_CURRENT}"))
+ }
+
++/// Consult the active policy before probing an invalid label.  Only a negative
++/// decision is conclusive. For an allowed or unknown decision we still need
++/// the kernel's real check (capabilities, mounts and other LSMs may restrict it).
++#[cfg(feature = "selinux")]
++fn mac_admin_allowed() -> Result<bool> {
++    let context = selinux::SecurityContext::current(true)?;
++    let class = selinux::SecurityClass::from_name("capability2")?;
++    let perm = class.access_vector_bit("mac_admin")?;
++    let decision = context.query_access_decision(&context, class, perm)?;
++    Ok(decision.allowed & perm != 0)
++}
++
+ /// Check if the current process has the capability to write SELinux security
+ /// contexts unknown to the current policy. In SELinux terms this capability is
+ /// gated under `mac_admin` (admin control over SELinux state), and in the Fedora
+ /// policy at least it's part of `install_t`.
+ #[context("Testing install_t")]
+ fn test_install_t() -> Result<bool> {
++    #[cfg(feature = "selinux")]
++    if matches!(mac_admin_allowed(), Ok(false)) {
++        return Ok(false);
++    }
+     let tmpf = tempfile::NamedTempFile::new()?;
+     // Our implementation here writes a label which is always unknown to the current policy
+     // to verify that we have the capability to do so.

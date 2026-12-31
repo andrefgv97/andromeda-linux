@@ -337,8 +337,13 @@ PlasmoidItem {
     }
 
     // ── La vitrina ───────────────────────────────────────────────────────────
-    fullRepresentation: enBarra ? globo.nada : lamina
-    Globo { id: globo; widget: raiz; hoja: raiz.lamina }
+    fullRepresentation: Globo {
+        enBarra: raiz.enBarra
+        abierto: raiz.expanded
+        boton: raiz.compactRepresentationItem
+        sourceComponent: raiz.lamina
+    }
+    preloadFullRepresentation: enBarra
     readonly property Component lamina: Item {
         id: vitrina
         readonly property bool calma: Kirigami.Units.longDuration < 1 || GraphicsInfo.api === GraphicsInfo.Software || raiz.sinAceleracion

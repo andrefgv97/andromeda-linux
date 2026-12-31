@@ -167,8 +167,13 @@ PlasmoidItem {
     }
 
     // ── Las seis, sin vuelo ──
-    fullRepresentation: enBarra ? globo.nada : lamina
-    Globo { id: globo; widget: raiz; hoja: raiz.lamina }
+    fullRepresentation: Globo {
+        enBarra: raiz.enBarra
+        abierto: raiz.expanded
+        boton: raiz.compactRepresentationItem
+        sourceComponent: raiz.lamina
+    }
+    preloadFullRepresentation: enBarra
     readonly property Component lamina: Item {
         id: lista
         property int viendo: 0

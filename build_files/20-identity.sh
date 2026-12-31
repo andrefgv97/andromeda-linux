@@ -207,7 +207,7 @@ jq -n \
         "name": $name,
         "pretty-name": $pretty,
         "edition": $edition,
-        "studio-version": "1.0",
+        "studio-version": "1.0.1",
         "version": $version,
         "build-channel": $channel,
         "registry": $registry,
