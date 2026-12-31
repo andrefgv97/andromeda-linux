@@ -8,7 +8,13 @@ etiqueta=v1.0
 descarga="https://github.com/$GH_REPO/releases/download/$etiqueta"
 api="repos/$GH_REPO/releases"
 origen=1eade0514c880dfba598c117b433ae0dd6d6dc1d
-compilacion=52840694439
+compilacion=53020661330
+# Imágenes firmadas que publicó esta compilación de main. No depender de
+# que testing siga apuntando a las mismas imágenes durante el lanzamiento.
+declare -Ar seleccion=(
+    [amd64]=sha256:78dd29d67c92eccab0d2547a943ac6792caf54bbb039e697eb3e9fbcb8d1d617
+    [arm64]=sha256:755405cc13ed47c39135ab6e57f5df2e669199c183f048d18a4b79a9bca8211c
+)
 arquitecturas=(x86_64 aarch64)
 
 repositorio() {
@@ -22,7 +28,7 @@ repositorio() {
 imagen() {
     repositorio "$1"
     if [[ $arch == amd64 ]]; then digest=$DIGEST_AMD64; else digest=$DIGEST_ARM64; fi
-    [[ $digest =~ ^sha256:[a-f0-9]{64}$ && $VERSION_SISTEMA =~ ^45[.][0-9]{8}$ ]]
+    [[ $digest == "${seleccion[$arch]}" && $VERSION_SISTEMA == 45.20261231 ]]
     ref="$repo@$digest"
 }
 verificar() {
@@ -56,7 +62,7 @@ case "$1" in
             run="$(gh api "$url")"
             jq -e --arg c "$origen" --arg r "$GH_REPO" '
                 .repository.full_name==$r and .repository.private==false and
-                .event=="push" and .path==".github/workflows/build.yml" and
+                .event=="schedule" and .path==".github/workflows/build.yml" and
                 .head_branch=="main" and .head_sha==$c' <<<"$run" >/dev/null
             if [[ $(jq -r .status <<<"$run") == completed ]]; then
                 jq -e '.conclusion=="success"' <<<"$run" >/dev/null
@@ -73,18 +79,15 @@ case "$1" in
             | sort == ["andromeda","andromeda-arm"]' >/dev/null
         ;;
     fijar)
-        # Solo se lee la etiqueta mutable aquí. La ISO y la promoción usan los digests verificados.
-        version=""
+        version=45.20261231
         for arq in "${arquitecturas[@]}"; do
             repositorio "$arq"
-            consulta="$(skopeo --override-arch "$arch" inspect --retry-times 3 --no-tags "docker://$repo:testing")"
-            jq -e --arg c "$origen" --arg a "$arch" '
+            digest="${seleccion[$arch]}"
+            consulta="$(skopeo --override-arch "$arch" inspect --retry-times 3 --no-tags "docker://$repo@$digest")"
+            jq -e --arg c "$origen" --arg a "$arch" --arg d "$digest" --arg v "$version" '
                 .Architecture==$a and .Os=="linux" and .Labels["org.opencontainers.image.revision"]==$c
-                and (.Digest|test("^sha256:[0-9a-f]{64}$"))' <<<"$consulta" >/dev/null
-            dato="$(jq -r '.Labels["org.opencontainers.image.version"]' <<<"$consulta")"
-            [[ $dato =~ ^45[.][0-9]{8}$ && ( -z $version || $version == "$dato" ) ]]
-            version=$dato
-            echo "$arch=$(jq -r .Digest <<<"$consulta")" >>"$GITHUB_OUTPUT"
+                and .Digest==$d and .Labels["org.opencontainers.image.version"]==$v' <<<"$consulta" >/dev/null
+            echo "$arch=$digest" >>"$GITHUB_OUTPUT"
         done
         echo "version=$version" >>"$GITHUB_OUTPUT"
         ;;
