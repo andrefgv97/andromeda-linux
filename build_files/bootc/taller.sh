@@ -26,6 +26,9 @@ sed -e '/^Source1:/a Patch0:         consulta-selinux.patch' \
 export HOME="$taller/home" CARGO_HOME="$taller/cargo" CARGO_NET_OFFLINE=true
 mkdir -p "$HOME" "$CARGO_HOME"
 rpmbuild -bb --nocheck --define "_topdir $taller" --define 'debug_package %{nil}' \
-    --define '_smp_build_ncpus_max 4' ../SPECS/bootc.spec
+    --define '_smp_build_ncpus_max 4' ../SPECS/bootc.spec 2>&1 |
+    # Evitar megabytes de líneas de órdenes de rustc en el registro de CI.
+    # Se conservan los diagnósticos de compilación y el estado de rpmbuild.
+    awk '!/^[[:space:]]+Running `.*rustc /'
 install -Dm0644 "$taller/RPMS/$(uname -m)/bootc-1.17.1-1.fc45.andromeda1.$(uname -m).rpm" "$salida/bootc.rpm"
 (cd "$salida" && sha256sum bootc.rpm >bootc.rpm.sha256)

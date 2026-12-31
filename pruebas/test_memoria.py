@@ -167,6 +167,7 @@ class Globos(unittest.TestCase):
             entorno = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software"}
             resultado = subprocess.run(orden, env=entorno, timeout=30, capture_output=True, text=True, check=False)
             self.assertEqual(resultado.returncode, 0, resultado.stdout + resultado.stderr)
+            self.assertNotRegex(resultado.stdout + resultado.stderr, r"TypeError|ReferenceError|Unable to assign")
 
 
 if __name__ == "__main__":

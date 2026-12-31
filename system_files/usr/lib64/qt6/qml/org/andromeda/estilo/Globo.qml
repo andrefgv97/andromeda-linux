@@ -45,7 +45,8 @@ Loader {
     }
     Timer {
         interval: 80
-        running: aviso.hovered && !globo.abierto
+        // Plasma puede destruir la vista compacta y su HoverHandler antes que la hoja.
+        running: globo.enBarra && !globo.abierto && !!globo.boton && !!aviso && aviso.hovered
         onTriggered: {
             globo.preparado = true;
             ida.restart();

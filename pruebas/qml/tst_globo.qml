@@ -34,6 +34,11 @@ Item {
         }
     }
 
+    Component {
+        id: botonTemporal
+        MouseArea { width: 50; height: 50 }
+    }
+
     TestCase {
         name: "Globo"
         when: windowShown
@@ -72,7 +77,22 @@ Item {
             globo.abierto = false
             tryCompare(globo, "item", null)
 
-            globo.boton = null
+            // Se retira el botón compacto con el panel abierto. El cierre
+            // y la siguiente apertura por teclado deben seguir funcionando.
+            const temporal = botonTemporal.createObject(escena)
+            globo.boton = temporal
+            globo.abierto = true
+            const anterior = globo.item
+            temporal.destroy()
+            tryCompare(globo, "boton", null)
+            compare(globo.item, anterior)
+            globo.abierto = false
+            tryCompare(globo, "item", null)
+            globo.abierto = true
+            compare(globo.status, Loader.Ready)
+            globo.abierto = false
+            tryCompare(globo, "item", null)
+
             globo.enBarra = false
             compare(globo.status, Loader.Ready)
             wait(globo.espera + 100)
