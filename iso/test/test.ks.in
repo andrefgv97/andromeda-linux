@@ -30,6 +30,27 @@ cat >/etc/andromeda-prueba-iso.sh <<'GUION'
 #!/usr/bin/bash
 # La salida de este guion va directo al puerto serie: ver la unidad de abajo.
 
+# Un informe vacío o un diario que no se pueda leer no cuentan como cero.
+registrar_avc() (
+    set -o pipefail
+    journalctl --sync || return 1
+    journalctl -b -q --no-pager -o cat | awk -v campo="$1" '
+        tolower($0) ~ /avc:[[:space:]]*denied/ { print "avc: " $0; n++ }
+        END { if (!NR) exit 1; print campo "=" (n+0) }'
+)
+
+registrar_plasma() (
+    set -o pipefail
+    [[ -n "$(journalctl -b -q --no-pager _UID="$1" -n 1 -o cat)" ]] || return 1
+    journalctl -b -q --no-pager _UID="$1" -o json --output-fields=MESSAGE,PRIORITY |
+        jq -rc '
+            select(.MESSAGE | type == "string") |
+            select(.MESSAGE | test("org[./]andromeda|andromeda-tema|andromeda-metronomo|look-and-feel|Splash[.]qml")) |
+            if (((.PRIORITY // "7") | tonumber) <= 4 or
+                (.MESSAGE | test("Representation of .* is not an Item|Error loading|ReferenceError|TypeError|SyntaxError|Unable to assign")))
+            then "escritorio_aviso: " + .MESSAGE else "escritorio_info: " + .MESSAGE end'
+)
+
 # Espera a que termine el arranque. Bazzite se reinicia solo la primera vez para
 # fijar sus argumentos de arranque: en ese caso el informe sale en el siguiente.
 estado="$(timeout 900 systemctl is-system-running --wait 2>/dev/null)" || true
@@ -59,12 +80,12 @@ fi
     for unidad in $(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | head -n 4); do
         journalctl -b -q --no-pager -u "${unidad}" 2>/dev/null | tail -n 6 | sed "s/^/detalle ${unidad}: /"
     done
-    echo "avc_denegados=$(journalctl -b -q --no-pager --grep='avc:.*denied' 2>/dev/null | wc -l)"
-    journalctl -b -q --no-pager --grep='avc:.*denied' 2>/dev/null | head -n 8 | sed 's/^/avc: /'
+    echo "paquete_bootc: $(rpm -q bootc)"
+    registrar_avc avc_denegados || echo "fallo_diario: arranque"
     # De qué servicio vienen (si el proceso seguía vivo cuando se registró).
     journalctl -b -q --no-pager _TRANSPORT=audit --grep='avc:.*denied' -o json 2>/dev/null |
         jq -r '"avc_origen: " + (._SYSTEMD_UNIT // ._SYSTEMD_USER_UNIT // ._SYSTEMD_SLICE // "?") + " " + (._COMM // "?") + " " + (._CMDLINE // "")' 2>/dev/null |
-        sort | uniq -c | head -n 8
+        sort | uniq -c
     if command -v andromeda >/dev/null; then
         andromeda 2>&1 | sed 's/^/andromeda: /'
     fi
@@ -116,10 +137,18 @@ if [[ -f ${autologin} ]]; then
         echo "escritorio_aceleracion: $(runuser -u prueba -- env XDG_RUNTIME_DIR="/run/user/${uid_prueba}" \
             DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${uid_prueba}/bus" \
             /usr/libexec/andromeda-aceleracion-grafica 2>/dev/null || echo error)"
-        # Solo lo del tema (el nombre del equipo también es «andromeda»).
-        journalctl -b -q --no-pager _UID="$(id -u prueba)" 2>/dev/null |
-            grep -E 'org[./]andromeda|andromeda-tema|andromeda-metronomo|look-and-feel|Splash\.qml' |
-            head -n 30 | sed 's/^/escritorio_log: /'
+        for widget in actualizar ambiente cubo modos; do
+            if grep -Fxq "plugin=org.andromeda.${widget}" "${casa}/.config/plasma-org.kde.plasma.desktop-appletsrc"; then
+                echo "escritorio_widget: ${widget}"
+            fi
+        done
+        echo "escritorio_selinux: $(getenforce)"
+        registrar_avc escritorio_avc || echo "fallo_diario: sesión"
+        if registrar_plasma "${uid_prueba}"; then
+            echo "escritorio_diario: completo"
+        else
+            echo "fallo_diario: Plasma"
+        fi
         echo "=== ANDROMEDA-PRUEBA ESCRITORIO LISTO ==="
     } 2>&1
     # Segunda captura: con aceleración gráfica, la galaxia gira unos 24 grados; sin

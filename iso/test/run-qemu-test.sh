@@ -387,6 +387,10 @@ if [[ " ${fases} " == *" primer-arranque "* && ${#fallos[@]} -eq 0 ]]; then
             fallos+=("el sistema instalado se identifica como «${id_sistema}» y debería ser «${espera_id}»")
         [[ ${imagen} == "${espera_imagen}" && ${transporte} == registry ]] ||
             fallos+=("el sistema instalado sigue «${transporte}:${imagen}» y debería seguir «registry:${espera_imagen}»")
+        if [[ ${PRUEBA_FIRMA:-0} == 1 ]]; then
+            jq -e '.status.booted.image.image.signature == "containerPolicy"' <<<"${json}" >/dev/null ||
+                fallos+=("el sistema instalado no exige la política de firmas de contenedores")
+        fi
         if [[ -n ${espera_digest} && ${digest} != "${espera_digest}" ]]; then
             fallos+=("el sistema instalado tiene el digest ${digest} y la ISO lleva ${espera_digest}")
         fi
@@ -415,7 +419,8 @@ if [[ " ${fases} " == *" primer-arranque "* && ${#fallos[@]} -eq 0 ]]; then
             *) avisos+=("estado del sistema al arrancar: ${estado:-desconocido}") ;;
         esac
         denegados="$(dato 'avc_denegados=')"
-        [[ ${denegados:-0} == 0 ]] || avisos+=("SELinux registró ${denegados} denegaciones en el primer arranque")
+        [[ ${denegados} == 0 ]] || fallos+=("SELinux en el primer arranque: ${denegados:-sin datos} denegaciones")
+        if grep -q 'fallo_diario:' "${informe}"; then fallos+=("falló la lectura del diario del arranque"); fi
     else
         fallos+=("primer-arranque: no hubo informe")
     fi
@@ -492,11 +497,11 @@ if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
     if [[ -s ${informe_escritorio} ]]; then
         escritorio() { sed -n "s/^.*$1//p" "${informe_escritorio}" | head -n 1; }
         [[ "$(escritorio 'escritorio_plasmashell: ')" == si ]] ||
-            avisos+=("el escritorio de Plasma no arrancó con el inicio de sesión automático")
+            fallos+=("el escritorio de Plasma no arrancó con el inicio de sesión automático")
         [[ "$(escritorio 'escritorio_fondo: ')" =~ ^[1-9] ]] ||
             avisos+=("el escritorio no usa el fondo animado de Andromeda")
         [[ "$(escritorio 'escritorio_paneles: ')" =~ ^[2-9] ]] ||
-            avisos+=("el escritorio no tiene la barra y el dock de Andromeda")
+            fallos+=("el escritorio no tiene la barra y el dock de Andromeda")
         # ¿Se movió la galaxia entre las dos capturas? Sin aceleración gráfica debe
         # quedarse quieta; con ella, girar.
         aceleracion_escritorio="$(escritorio 'escritorio_aceleracion: ')"
@@ -516,10 +521,19 @@ if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
             no:"se mueve"*) avisos+=("sin aceleración gráfica la galaxia debía quedarse quieta, y se movió") ;;
             si:quieto*) avisos+=("con aceleración gráfica la galaxia debía girar, y se quedó quieta") ;;
         esac
-        registros="$(grep -c 'escritorio_log: ' "${informe_escritorio}" || true)"
-        ((registros == 0)) || avisos+=("Plasma registró ${registros} mensajes sobre el tema (ver «Escritorio»)")
+        for widget in actualizar ambiente cubo modos; do
+            grep -Fxq "escritorio_widget: ${widget}" "${informe_escritorio}" ||
+                fallos+=("falta el widget ${widget} en la barra")
+        done
+        [[ $(escritorio 'escritorio_selinux: ') == Enforcing ]] || fallos+=("SELinux no está en modo estricto en el escritorio")
+        [[ $(escritorio 'escritorio_avc=') == 0 ]] || fallos+=("SELinux registró denegaciones o no hubo recuento en el escritorio")
+        [[ $(escritorio 'escritorio_diario: ') == completo ]] || fallos+=("falta el diario de Plasma")
+        if grep -q 'fallo_diario:' "${informe_escritorio}"; then fallos+=("falló la lectura del diario de sesión"); fi
+        registros="$(grep -c 'escritorio_aviso: ' "${informe_escritorio}" || true)"
+        ((registros == 0)) || fallos+=("Plasma registró ${registros} avisos sobre el tema (ver «Escritorio»)")
+        echo "Avisos de Plasma sobre el tema: ${registros}"
     else
-        avisos+=("no llegó el informe del escritorio")
+        fallos+=("no llegó el informe del escritorio")
     fi
     ((capturado_escritorio)) || avisos+=("no hubo captura del escritorio")
     # Despegue: se abrió sola, anotó que ya se vio y no salió ninguna otra bienvenida.
