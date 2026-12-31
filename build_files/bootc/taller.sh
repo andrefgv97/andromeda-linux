@@ -23,7 +23,8 @@ sed -e '/^Source1:/a Patch0:         consulta-selinux.patch' \
     -e 's/^Release:.*/Release:        1%{?dist}.andromeda1/' bootc.spec > ../SPECS/bootc.spec
 # Sin descargar dependencias Rust externas. Las pruebas de integración del
 # paquete se ejecutan en el sistema arrancado con SELinux, fuera del taller.
-export CARGO_NET_OFFLINE=true
+export HOME="$taller/home" CARGO_HOME="$taller/cargo" CARGO_NET_OFFLINE=true
+mkdir -p "$HOME" "$CARGO_HOME"
 rpmbuild -bb --nocheck --define "_topdir $taller" --define 'debug_package %{nil}' \
     --define '_smp_build_ncpus_max 4' ../SPECS/bootc.spec
 install -Dm0644 "$taller/RPMS/$(uname -m)/bootc-1.17.1-1.fc45.andromeda1.$(uname -m).rpm" "$salida/bootc.rpm"
