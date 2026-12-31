@@ -1,0 +1,39 @@
+---
+name: Revisar pruebas de Andromeda 1.0.1
+on:
+  push:
+    branches: [pruebas-1.0.1]
+    paths: [".github/workflows/comprobar-compilacion.yml"]
+permissions: {}
+jobs:
+  revisar:
+    if: github.repository == 'andrefgv97/andromeda-linux' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    timeout-minutes: 4
+    steps:
+      - name: Extraer los resultados de los registros de compilación
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMPILACION: "53036864143"
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY/actions"
+          gh api "$repo/runs/$COMPILACION" | jq -e '.head_branch=="main" and .path==".github/workflows/build.yml"' >/dev/null
+          for id in $(gh api "$repo/runs/$COMPILACION/jobs?per_page=100" --jq '.jobs[] | select(.status=="completed") | .id'); do
+            echo "Pruebas $id"
+            gh api "$repo/jobs/$id/logs" > "$RUNNER_TEMP/compilacion"
+            python3 - "$RUNNER_TEMP/compilacion" <<'PY'
+          import re,sys
+          lines=open(sys.argv[1], errors='replace').read().splitlines()
+          tag=r'bootc.rpm: OK|bootc-1.17.1-1.fc45.andromeda1[.](x86_64|aarch64)$|[ ]DIGEST: sha256:| IMAGE_VERSION: |Ran [0-9]+ tests|OK \(skipped=|test_todos_cargan |test_abrir_y_soltar |^.*(ERROR|FAIL): |##\[error\]|\bError: building'
+          for line in lines:
+              if re.search(tag,line):
+                  print('  |',line[:440])
+          if any('##[error]' in line for line in lines):
+              pos=next(i for i,l in enumerate(lines) if '##[error]' in l)
+              for line in lines[max(0,pos-78):pos]:
+                  print('  |',line[:750])
+          PY
+          done
