@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Lanzamiento exclusivo de la versión 1.0.1 desde su rama, sin cachés ni
+# Lanzamiento exclusivo de la versión 1.0.2 desde su rama, sin cachés ni
 # artefactos de Actions. Nunca se reemplaza una versión ya publicada.
 set -euo pipefail
-[[ $GITHUB_REPOSITORY == andrefgv97/andromeda-linux && $GITHUB_REF == refs/heads/release-1.0.1 ]]
+[[ $GITHUB_REPOSITORY == andrefgv97/andromeda-linux && $GITHUB_REF == refs/heads/release-1.0.2 ]]
 export GH_REPO=$GITHUB_REPOSITORY
-etiqueta=v1.0.1
+etiqueta=v1.0.2
 descarga="https://github.com/$GH_REPO/releases/download/$etiqueta"
 api="repos/$GH_REPO/releases"
 origen=e2d3ee4f530811389ea702a6b9a809dd3dacb5b4
@@ -40,7 +40,7 @@ verificar() {
 }
 borrador() {
     gh api "$api/$BORRADOR" | jq -e --arg c "$GITHUB_SHA" \
-        '.draft and .target_commitish==$c and .tag_name=="v1.0.1"' >/dev/null
+        '.draft and .target_commitish==$c and .tag_name=="v1.0.2"' >/dev/null
 }
 subir() {
     local f
@@ -93,11 +93,11 @@ case "$1" in
         ;;
     iniciar)
         gh api "repos/$GH_REPO" | jq -e '.visibility=="public" and .private==false' >/dev/null
-        previas="$(gh api --paginate "$api?per_page=100" --jq '.[]|select(.tag_name=="v1.0.1")|.id')"
-        [[ -z $previas ]] || { echo "Existe ya una publicación o un borrador v1.0.1"; exit 1; }
-        gh api "repos/$GH_REPO/git/matching-refs/tags/v1.0.1" | jq -e 'all(.[]; .ref!="refs/tags/v1.0.1")' >/dev/null
-        id="$(gh api --method POST "$api" -f tag_name=v1.0.1 -f target_commitish="$GITHUB_SHA" \
-            -F draft=true -f name="Andromeda Linux 1.0.1" -f body="Preparando las imágenes estables." --jq '.id')"
+        previas="$(gh api --paginate "$api?per_page=100" --jq '.[]|select(.tag_name=="v1.0.2")|.id')"
+        [[ -z $previas ]] || { echo "Existe ya una publicación o un borrador v1.0.2"; exit 1; }
+        gh api "repos/$GH_REPO/git/matching-refs/tags/v1.0.2" | jq -e 'all(.[]; .ref!="refs/tags/v1.0.2")' >/dev/null
+        id="$(gh api --method POST "$api" -f tag_name=v1.0.2 -f target_commitish="$GITHUB_SHA" \
+            -F draft=true -f name="Andromeda Linux 1.0.2" -f body="Preparando las imágenes estables." --jq '.id')"
         [[ $id =~ ^[0-9]+$ ]]
         echo "id=$id" >>"$GITHUB_OUTPUT"
         ;;
@@ -117,19 +117,19 @@ case "$1" in
     guardar)
         arq="$(uname -m)"
         datos="$(dirname "$ISO")/partes"
-        SHA256_ESPERADA="$(cut -d' ' -f1 "$ISO.sha256")" iso/publicar/partir-iso.sh "$ISO" 1.0.1 "$arq" "$datos"
+        SHA256_ESPERADA="$(cut -d' ' -f1 "$ISO.sha256")" iso/publicar/partir-iso.sh "$ISO" 1.0.2 "$arq" "$datos"
         cp "$ISO.json" "$datos/metadatos-$arq.json"
-        subir "$datos"/*.iso.part* "$datos/metadatos-$arq.json" "$datos/andromeda-linux-1.0.1-$arq.json"
+        subir "$datos"/*.iso.part* "$datos/metadatos-$arq.json" "$datos/andromeda-linux-1.0.2-$arq.json"
         ;;
     comprobar)
         borrador
         datos="$RUNNER_TEMP/publicacion"
         mkdir -p "$datos"
-        gh release download v1.0.1 -D "$datos" -p '*.json'
+        gh release download v1.0.2 -D "$datos" -p '*.json'
         : >"$datos/SHA256SUMS"
         for arq in "${arquitecturas[@]}"; do
             imagen "$arq"
-            manifiesto="$datos/andromeda-linux-1.0.1-$arq.json"
+            manifiesto="$datos/andromeda-linux-1.0.2-$arq.json"
             jq -e --arg a "$arq" --arg d "$digest" --arg r "$repo:stable" --slurpfile m "$manifiesto" \
                 '.arquitectura==$a and .digest==$d and ."digest-en-iso"==$d and ."se-actualiza-desde"==$r and .canal=="stable" and .sha256==$m[0].sha256 and .bytes==$m[0].tamano' \
                 "$datos/metadatos-$arq.json" >/dev/null
@@ -143,7 +143,7 @@ datos = pathlib.Path(sys.argv[1])
 validar = runpy.run_path("iso/publicar/verificar-descarga.py")["revisar_forma"]
 esperados = {f.name: (f.stat().st_size, hashlib.sha256(f.read_bytes()).hexdigest()) for f in datos.iterdir()}
 for arq in ("x86_64", "aarch64"):
-    ruta = datos / f"andromeda-linux-1.0.1-{arq}.json"
+    ruta = datos / f"andromeda-linux-1.0.2-{arq}.json"
     m = json.loads(ruta.read_text())
     validar(m, str(ruta))
     esperados.update({p["archivo"]: (p["tamano"], p["sha256"]) for p in m["partes"]})
@@ -157,34 +157,39 @@ for a in subidos:
         sys.exit(f"Archivo incompleto o cambiado en GitHub: {n}")
     print(n, largo, suma)
 PY
-        PROBADA=true iso/publicar/notas-del-release.sh 1.0.1 "$datos" "$descarga" >"$RUNNER_TEMP/notas.md"
-        gh release edit v1.0.1 --notes-file "$RUNNER_TEMP/notas.md"
+        PROBADA=true iso/publicar/notas-del-release.sh 1.0.2 "$datos" "$descarga" >"$RUNNER_TEMP/notas.md"
+        gh release edit v1.0.2 --notes-file "$RUNNER_TEMP/notas.md"
         ;;
     promover)
-        # Verificar las dos firmas de las dos imágenes antes de cambiar los canales.
-        for arq in "${arquitecturas[@]}"; do imagen "$arq"; verificar; done
-        for canal in "stable-1.0.1" stable; do
-            for arq in "${arquitecturas[@]}"; do
-                imagen "$arq"
-                skopeo copy --retry-times 3 --preserve-digests "docker://$ref" "docker://$repo:$canal"
-                [[ $(skopeo inspect --retry-times 3 --no-tags --format '{{.Digest}}' "docker://$repo:$canal") == "$digest" ]]
-                echo "$repo:$canal = $digest"
-            done
+        # La 1.0.2 corrige únicamente el instalador. Nunca retroceder el canal stable.
+        borrador
+        for arq in "${arquitecturas[@]}"; do
+            imagen "$arq"
+            verificar
+            [[ $(skopeo inspect --retry-times 3 --no-tags --format '{{.Digest}}' "docker://$repo:stable") == "$digest" ]] ||
+                { echo "El canal estable de $arq cambió durante la preparación."; exit 1; }
+        done
+        canal=stable-1.0.2
+        for arq in "${arquitecturas[@]}"; do
+            imagen "$arq"
+            skopeo copy --retry-times 3 --preserve-digests "docker://$ref" "docker://$repo:$canal"
+            [[ $(skopeo inspect --retry-times 3 --no-tags --format '{{.Digest}}' "docker://$repo:$canal") == "$digest" ]]
+            echo "$repo:$canal = $digest"
         done
         ;;
     publicar)
         borrador
-        gh release edit v1.0.1 --draft=false --prerelease=false --latest
-        gh api "$api/latest" | jq -e --argjson id "$BORRADOR" '.id==$id and .tag_name=="v1.0.1" and (.draft|not) and (.prerelease|not)' >/dev/null
+        gh release edit v1.0.2 --draft=false --prerelease=false --latest
+        gh api "$api/latest" | jq -e --argjson id "$BORRADOR" '.id==$id and .tag_name=="v1.0.2" and (.draft|not) and (.prerelease|not)' >/dev/null
         ;;
     verificar-descarga)
         for intento in 1 2 3; do
             if env -u GH_TOKEN -u GITHUB_TOKEN python3 -u iso/publicar/verificar-descarga.py \
                 --sha256sums "$descarga/SHA256SUMS" \
-                "$descarga/andromeda-linux-1.0.1-x86_64.json" "$descarga/andromeda-linux-1.0.1-aarch64.json"; then exit 0; fi
+                "$descarga/andromeda-linux-1.0.2-x86_64.json" "$descarga/andromeda-linux-1.0.2-aarch64.json"; then exit 0; fi
             sleep 12
         done
-        gh release edit v1.0.1 --draft=true
+        gh release edit v1.0.2 --draft=true
         exit 1
         ;;
     *) exit 2 ;;

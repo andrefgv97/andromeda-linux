@@ -1,15 +1,15 @@
 ---
-name: Andromeda Linux 1.0.1 estable
+name: Andromeda Linux 1.0.2 estable
 on:
   push:
-    branches: [release-1.0.1]
+    branches: [release-1.0.2]
     paths:
-      - ".github/workflows/estable-1.0.1.yml"
+      - ".github/workflows/estable-1.0.2.yml"
       - "iso/**"
 
 concurrency:
   group: publicar-iso
-  cancel-in-progress: true
+  cancel-in-progress: false
 permissions: {}
 jobs:
   preparar:
@@ -29,12 +29,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Probar la detección de los avisos de la 1.0
-        run: iso/test/probar-diario.sh
+      - name: Probar los contextos del instalador y la lectura del diario de SELinux y Plasma
+        run: |
+          set -euo pipefail
+          python3 -B iso/test/probar-contextos.py
+          iso/test/probar-diario.sh
       - name: Exigir que la compilación de main y sus pruebas hayan concluido con éxito
         env:
           GH_TOKEN: ${{ github.token }}
-        run: iso/publicar/estable-1.0.1.sh esperar
+        run: iso/publicar/estable-1.0.2.sh esperar
       - name: Instalar skopeo si hace falta
         run: |
           if ! command -v skopeo >/dev/null; then
@@ -50,12 +53,12 @@ jobs:
           export REGISTRY_AUTH_FILE="$RUNNER_TEMP/lectura.json"
           trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
           skopeo login --authfile "$REGISTRY_AUTH_FILE" ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
-          iso/publicar/estable-1.0.1.sh fijar
-      - name: Reservar v1.0.1 sin sustituir publicaciones ni borradores existentes
+          iso/publicar/estable-1.0.2.sh fijar
+      - name: Reservar v1.0.2 sin sustituir publicaciones ni borradores existentes
         id: borrador
         env:
           GH_TOKEN: ${{ github.token }}
-        run: iso/publicar/estable-1.0.1.sh iniciar
+        run: iso/publicar/estable-1.0.2.sh iniciar
 
   construir:
     needs: preparar
@@ -165,7 +168,7 @@ jobs:
         env:
           ISO_OUTPUT_DIR: ${{ steps.disco.outputs.base }}/salida
           ISO_WORK_DIR: ${{ steps.disco.outputs.base }}/trabajo
-        run: iso/publicar/estable-1.0.1.sh construir
+        run: iso/publicar/estable-1.0.2.sh construir
 
       - name: Test ISO in a virtual machine
         id: prueba
@@ -223,11 +226,11 @@ jobs:
           PRUEBA: ${{ steps.prueba.outputs.resultado || steps.prueba_arm.outputs.resultado }}
         run: |
           test "$PRUEBA" = bien
-          iso/publicar/estable-1.0.1.sh guardar
+          iso/publicar/estable-1.0.2.sh guardar
 
   publicar:
     needs: [preparar, construir]
-    name: Verificar, promover y publicar ambas ISO
+    name: Verificar y publicar ambas ISO
     runs-on: ubuntu-latest
     timeout-minutes: 60
     concurrency:
@@ -248,7 +251,7 @@ jobs:
       - name: Comparar todos los tamaños y SHA-256 de GitHub y preparar las notas
         env:
           GH_TOKEN: ${{ github.token }}
-        run: iso/publicar/estable-1.0.1.sh comprobar
+        run: iso/publicar/estable-1.0.2.sh comprobar
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
         with:
           cosign-release: "v3.1.5"
@@ -257,7 +260,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Promover solo los dos digests probados
+      - name: Confirmar el canal estable y etiquetar las imágenes probadas
         env:
           REGISTRY_AUTH_FILE: /home/runner/.docker/config.json
         run: |
@@ -266,12 +269,12 @@ jobs:
             sudo apt-get update -q
             sudo apt-get install -y -q skopeo
           fi
-          iso/publicar/estable-1.0.1.sh promover
-      - name: Publicar v1.0.1
+          iso/publicar/estable-1.0.2.sh promover
+      - name: Publicar v1.0.2
         env:
           GH_TOKEN: ${{ github.token }}
-        run: iso/publicar/estable-1.0.1.sh publicar
+        run: iso/publicar/estable-1.0.2.sh publicar
       - name: Descargar las dos ISO sin credenciales y cotejar sus sumas
         env:
           GH_TOKEN: ${{ github.token }}
-        run: iso/publicar/estable-1.0.1.sh verificar-descarga
+        run: iso/publicar/estable-1.0.2.sh verificar-descarga

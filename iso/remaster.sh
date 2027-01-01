@@ -30,7 +30,7 @@ opciones_dnf=(--setopt=install_weak_deps=False)
 for intento in 1 2 3 4; do
     if dnf -y install "${opciones_dnf[@]}" \
         lorax xorriso isomd5sum pykickstart gnupg2 mtools dosfstools diffutils findutils \
-        dracut cpio gzip \
+        dracut cpio gzip squashfs-tools squashfs-tools-ng \
         >/tmp/dnf.log 2>&1; then
         break
     fi
@@ -160,7 +160,10 @@ fi
 echo "systemd del instalador: ${systemd_instalador:-no se sabe} · argumentos de arranque: ${sin_esperar:-ninguno, ya no hacen falta}"
 # El modo de rescate y el modo de texto del instalador se ven con tmux, en un servicio que copia el
 # TERM de systemd. Con «dumb» tmux no abre y la pantalla se queda en negro: que lo elija por su cuenta.
-arreglo_texto="etc/systemd/system/anaconda-tmux@.service.d/10-andromeda.conf"
+# Este ajuste es parte de la distribución. Instalarlo bajo /etc en la capa de
+# actualizaciones de Anaconda copiaría el directorio a tmpfs antes de cargar
+# SELinux y ldconfig crearía /etc/ld.so.cache con la etiqueta tmpfs_t.
+arreglo_texto="usr/lib/systemd/system/anaconda-tmux@.service.d/10-andromeda.conf"
 if [[ -n "${sin_esperar}" ]]; then
     install -d "${marca}/${arreglo_texto%/*}"
     printf '[Service]\nPassEnvironment=\n' >"${marca}/${arreglo_texto}"
@@ -170,9 +173,25 @@ echo "andromeda.img: $(stat -c %s andromeda.img) bytes"
 rm -rf "${marca}"
 fin_grupo
 
-# Una Mac con chip T2 no tiene teclado ni trackpad para Linux sin sus controladores, y el instalador
-# de Fedora no los trae. Son los mismos de la imagen, hechos para el núcleo del instalador.
+# Fedora 45 puede conservar las etiquetas de Mock en el sistema temporal.
+# No se cambia la política de SELinux ni el contenido del sistema firmado.
 base="${iso_base}"
+cambios=()
+contexto=""
+if [[ ${FEDORA_VERSION} == 45 ]]; then
+    grupo "Contextos de SELinux del instalador"
+    contexto="$(mktemp -d /work/etiquetas.XXXXXXXX)"
+    osirrox -indev "${iso_base}" -extract /images/install.img "${contexto}/original.img" >/dev/null 2>&1 ||
+        falla "no encontré el sistema del instalador"
+    bash /src/reetiquetar-instalador.sh "${contexto}/original.img" "${contexto}/install.img"
+    rm -f "${contexto}/original.img"
+    if [[ -s ${contexto}/install.img ]]; then
+        cambios+=(-map "${contexto}/install.img" /images/install.img)
+    fi
+    fin_grupo
+fi
+
+# Una Mac con chip T2 necesita controladores adicionales para su teclado y trackpad.
 if [[ "${ISO_MAC:-0}" == 1 ]]; then
     grupo "Teclado y trackpad de una Mac con chip T2"
     dnf -y install --setopt=install_weak_deps=False file >/dev/null
@@ -187,17 +206,22 @@ if [[ "${ISO_MAC:-0}" == 1 ]]; then
     }
     bash /construccion/mac/compila.sh "/usr/src/kernels/${nucleo}" /tmp/controladores
     bash /construccion/mac/injerta.sh initrd.img "${nucleo}" /tmp/controladores
-    base=instalador-mac.iso
-    rm -f "${base}"
-    # «replay» conserva las dos maneras de arrancar de la ISO original (como CD y como USB).
-    xorriso -indev "${iso_base}" -outdev "${base}" -boot_image any replay \
-        -map initrd.img /images/pxeboot/initrd.img -commit >/tmp/xorriso.log 2>&1 || {
-        tail -n 20 /tmp/xorriso.log
-        falla "no se pudo cambiar el arranque del instalador"
-    }
-    rm -f vmlinuz initrd.img "${iso_base}"
+    cambios+=(-map initrd.img /images/pxeboot/initrd.img)
     fin_grupo
 fi
+
+if ((${#cambios[@]})); then
+    base=instalador-andromeda.iso
+    rm -f "${base}"
+    # Conservar en una sola operación los arranques UEFI como CD y como USB.
+    xorriso -indev "${iso_base}" -outdev "${base}" -boot_image any replay \
+        "${cambios[@]}" -commit >/tmp/xorriso.log 2>&1 || {
+        tail -n 20 /tmp/xorriso.log
+        falla "no se pudo preparar la imagen del instalador"
+    }
+    rm -f vmlinuz initrd.img "${iso_base}"
+fi
+if [[ -n ${contexto:-} ]]; then rm -rf "${contexto}"; fi
 
 grupo "Armado de ${ISO_NAME}"
 rm -f "${ISO_NAME}"

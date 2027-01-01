@@ -302,7 +302,7 @@ if [[ " ${fases} " == *" instalacion "* ]]; then
         -drive "if=none,id=respuestas,format=raw,readonly=on,file=${trabajo}/ks.img" \
         -device "usb-storage,bus=usb.0,drive=respuestas" \
         -kernel "${trabajo}/vmlinuz" -initrd "${trabajo}/initrd.img" \
-        -append "inst.stage2=hd:LABEL=${volumen} inst.ks=hd:LABEL=ANDROTEST:/ks.cfg inst.cmdline console=ttyS0,115200"
+        -append "inst.stage2=hd:LABEL=${volumen} inst.ks=hd:LABEL=ANDROTEST:/ks.cfg inst.cmdline inst.updates=hd:LABEL=${volumen}:/andromeda.img console=ttyS0,115200"
 
     if espera_apagado $((60 * 60)); then
         echo "   la instalación terminó y apagó la máquina en $(((SECONDS - inicio) / 60)) min"
@@ -310,6 +310,9 @@ if [[ " ${fases} " == *" instalacion "* ]]; then
         fallos+=("instalacion: no terminó en una hora")
         captura 04-instalacion-atascada
         terminar
+    fi
+    if ! bash "${aqui}/comprobar-selinux-instalador.sh" "${trabajo}/serie-instalacion.log"; then
+        fallos+=("instalacion: revisar el contexto SELinux de systemd, core_pattern y ld.so.cache")
     fi
     echo "::group::Registro del instalador"
     # Lo que dijo el instalador (sin el arranque ni el apagado) y los guiones de Andromeda.
