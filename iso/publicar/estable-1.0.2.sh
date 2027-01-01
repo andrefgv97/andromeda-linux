@@ -93,7 +93,8 @@ case "$1" in
         ;;
     iniciar)
         gh api "repos/$GH_REPO" | jq -e '.visibility=="public" and .private==false' >/dev/null
-        previas="$(gh api --paginate "$api?per_page=100" --jq '.[]|select(.tag_name=="v1.0.2")|.id')"
+        # GitHub puede quitar la etiqueta de un borrador cuando cambia su revisión.
+        previas="$(gh api --paginate "$api?per_page=100" --jq '.[]|select(.tag_name=="v1.0.2" or .id==506038909)|.id')"
         gh api "repos/$GH_REPO/git/matching-refs/tags/v1.0.2" | jq -e 'all(.[]; .ref!="refs/tags/v1.0.2")' >/dev/null
         if [[ -z $previas ]]; then
             id="$(gh api --method POST "$api" -f tag_name=v1.0.2 -f target_commitish="$GITHUB_SHA" \
@@ -104,11 +105,12 @@ case "$1" in
             [[ $previas =~ ^[0-9]+$ ]]
             padre="$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '.parents[0].sha')"
             gh api "$api/$previas" | jq -e --arg padre "$padre" --arg actual "$GITHUB_SHA" '
-                .draft and .tag_name=="v1.0.2" and .author.login=="github-actions[bot]" and
+                .draft and .name=="Andromeda Linux 1.0.2" and .author.login=="github-actions[bot]" and
+                (.tag_name=="v1.0.2" or (.id==506038909 and (.tag_name|startswith("untagged-")))) and
                 .body=="Preparando las imágenes estables." and
                 (.target_commitish==$padre or .target_commitish==$actual) and
                 all(.assets[]; .uploader.login=="github-actions[bot]")' >/dev/null
-            id="$(gh api --method PATCH "$api/$previas" -f target_commitish="$GITHUB_SHA" --jq '.id')"
+            id="$(gh api --method PATCH "$api/$previas" -f tag_name=v1.0.2 -F draft=true -f target_commitish="$GITHUB_SHA" --jq '.id')"
             [[ $id == "$previas" ]]
             BORRADOR=$id borrador
         fi
