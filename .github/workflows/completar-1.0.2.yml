@@ -1,0 +1,100 @@
+---
+name: Completar la publicación verificada de Andromeda Linux 1.0.2
+on:
+  push:
+    branches: [release-1.0.2]
+    paths:
+      - ".github/workflows/completar-1.0.2.yml"
+
+concurrency:
+  group: publicar-iso
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  publicar:
+    if: github.repository == 'andrefgv97/andromeda-linux' && github.event.repository.private == false
+    name: Verificar y publicar ambas ISO
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: promote
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+      packages: write
+    env:
+      BORRADOR: "506038909"
+      DIGEST_AMD64: sha256:1a2fe1eeef14147de8c5ed8ca42aaf113972e59711659bdd1c21bc877dd38b07
+      DIGEST_ARM64: sha256:2944910146e8ad7b9c5d562298483678cb2d03f7f7e347e65b51708cebf24c8e
+      VERSION_SISTEMA: "45.20261231"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Validar el origen, los dos trabajos de prueba y los doce archivos ya comprobados
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: 68e81507c9e648a6bba6bc88fac24dbb90a02e51
+          PRUEBAS: "53077595625"
+          SUMA: 178de7cc325260f2367a7189cef0b56a2b9651cfa5cb2e389aa88caa06904fa6
+        run: |
+          set -euo pipefail
+          # La única diferencia permitida es el mecanismo de publicación.
+          test "$(git rev-parse HEAD^)" = "$REVISION"
+          git diff --exit-code "$REVISION" HEAD -- . ':!.github/workflows/estable-1.0.2.yml' ':!.github/workflows/completar-1.0.2.yml'
+          api="repos/$GITHUB_REPOSITORY"
+          gh api "$api/actions/runs/$PRUEBAS" | jq -e --arg c "$REVISION" '
+            .head_sha==$c and .head_branch=="release-1.0.2" and .event=="push" and
+            .path==".github/workflows/estable-1.0.2.yml" and .repository.private==false' >/dev/null
+          gh api "$api/actions/runs/$PRUEBAS/jobs?per_page=100" | jq -e '
+            def paso($n): any(.steps[]; .name==$n and .conclusion=="success");
+            def probada($id;$nombre;$prueba): any(.jobs[];
+              .id==$id and .name==$nombre and .conclusion=="success" and paso($prueba) and
+              paso("Verificar la unión y guardar las partes en el borrador"));
+            probada(164359673375; "ISO x86_64"; "Test ISO in a virtual machine") and
+            probada(164359673380; "ISO aarch64"; "Test UEFI boot in an emulated ARM machine") and
+            any(.jobs[]; .id==164372315148 and paso("Comparar todos los tamaños y SHA-256 de GitHub y preparar las notas"))' >/dev/null
+          gh api "$api/git/matching-refs/tags/v1.0.2" | jq -e 'all(.[]; .ref!="refs/tags/v1.0.2")' >/dev/null
+          url="$api/releases/$BORRADOR"
+          gh api "$url" >"$RUNNER_TEMP/borrador.json"
+          jq -e --arg c "$REVISION" --arg actual "$GITHUB_SHA" '
+            .draft and .tag_name=="v1.0.2" and .author.login=="github-actions[bot]" and
+            (.target_commitish==$c or .target_commitish==$actual) and
+            (.assets|length)==12 and all(.assets[]; .state=="uploaded" and .uploader.login=="github-actions[bot]")' "$RUNNER_TEMP/borrador.json" >/dev/null
+          jq -r '.assets[] | [.name,.size,.digest] | join(" ")' "$RUNNER_TEMP/borrador.json" | LC_ALL=C sort >"$RUNNER_TEMP/lista"
+          echo "$SUMA  $RUNNER_TEMP/lista" | sha256sum -c -
+          gh api --method PATCH "$url" -f tag_name=v1.0.2 -F draft=true -f target_commitish="$GITHUB_SHA" |
+            jq -e --arg c "$GITHUB_SHA" '.draft and .tag_name=="v1.0.2" and .target_commitish==$c' >/dev/null
+      - name: Comparar todos los tamaños y SHA-256 de GitHub y preparar las notas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: iso/publicar/estable-1.0.2.sh comprobar
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        with:
+          cosign-release: "v3.1.5"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Confirmar el canal estable y etiquetar las imágenes probadas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REGISTRY_AUTH_FILE: /home/runner/.docker/config.json
+        run: |
+          set -euo pipefail
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q skopeo
+          fi
+          iso/publicar/estable-1.0.2.sh promover
+      - name: Publicar v1.0.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: iso/publicar/estable-1.0.2.sh publicar
+      - name: Descargar las dos ISO sin credenciales y cotejar sus sumas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: iso/publicar/estable-1.0.2.sh verificar-descarga

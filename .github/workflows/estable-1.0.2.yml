@@ -4,7 +4,6 @@ on:
   push:
     branches: [release-1.0.2]
     paths:
-      - ".github/workflows/estable-1.0.2.yml"
       - "iso/**"
 
 concurrency:
@@ -262,6 +261,7 @@ jobs:
           password: ${{ github.token }}
       - name: Confirmar el canal estable y etiquetar las imágenes probadas
         env:
+          GH_TOKEN: ${{ github.token }}
           REGISTRY_AUTH_FILE: /home/runner/.docker/config.json
         run: |
           set -euo pipefail
