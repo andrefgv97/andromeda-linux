@@ -94,10 +94,24 @@ case "$1" in
     iniciar)
         gh api "repos/$GH_REPO" | jq -e '.visibility=="public" and .private==false' >/dev/null
         previas="$(gh api --paginate "$api?per_page=100" --jq '.[]|select(.tag_name=="v1.0.2")|.id')"
-        [[ -z $previas ]] || { echo "Existe ya una publicación o un borrador v1.0.2"; exit 1; }
         gh api "repos/$GH_REPO/git/matching-refs/tags/v1.0.2" | jq -e 'all(.[]; .ref!="refs/tags/v1.0.2")' >/dev/null
-        id="$(gh api --method POST "$api" -f tag_name=v1.0.2 -f target_commitish="$GITHUB_SHA" \
-            -F draft=true -f name="Andromeda Linux 1.0.2" -f body="Preparando las imágenes estables." --jq '.id')"
+        if [[ -z $previas ]]; then
+            id="$(gh api --method POST "$api" -f tag_name=v1.0.2 -f target_commitish="$GITHUB_SHA" \
+                -F draft=true -f name="Andromeda Linux 1.0.2" -f body="Preparando las imágenes estables." --jq '.id')"
+        else
+            # Repetir las dos construcciones y todas las pruebas después de un fallo.
+            # Solo reutilizar el borrador automático intacto del commit padre.
+            [[ $previas =~ ^[0-9]+$ ]]
+            padre="$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '.parents[0].sha')"
+            gh api "$api/$previas" | jq -e --arg padre "$padre" --arg actual "$GITHUB_SHA" '
+                .draft and .tag_name=="v1.0.2" and .author.login=="github-actions[bot]" and
+                .body=="Preparando las imágenes estables." and
+                (.target_commitish==$padre or .target_commitish==$actual) and
+                all(.assets[]; .uploader.login=="github-actions[bot]")' >/dev/null
+            id="$(gh api --method PATCH "$api/$previas" -f target_commitish="$GITHUB_SHA" --jq '.id')"
+            [[ $id == "$previas" ]]
+            BORRADOR=$id borrador
+        fi
         [[ $id =~ ^[0-9]+$ ]]
         echo "id=$id" >>"$GITHUB_OUTPUT"
         ;;

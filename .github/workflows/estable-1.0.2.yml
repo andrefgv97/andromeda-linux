@@ -54,7 +54,7 @@ jobs:
           trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
           skopeo login --authfile "$REGISTRY_AUTH_FILE" ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
           iso/publicar/estable-1.0.2.sh fijar
-      - name: Reservar v1.0.2 sin sustituir publicaciones ni borradores existentes
+      - name: Reservar v1.0.2 o reanudar el borrador propio de la revisión anterior
         id: borrador
         env:
           GH_TOKEN: ${{ github.token }}

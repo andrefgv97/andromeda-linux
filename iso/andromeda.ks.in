@@ -209,3 +209,15 @@ ostree admin instutil set-kargs --merge "${pedidos[@]}" ||
     echo "Andromeda: no se pudieron aplicar; hazlo después con: andromeda mac ajustes" >&2
 exit 0
 %end
+
+# 8) PID 1 puede escribir este marcador antes de cargar la política de Fedora.
+# Restaurar su etiqueta antes de activar la red. La regla z solo actúa si el
+# archivo existe y deja intactos el nombre elegido, los permisos y el propietario.
+%post --erroronfail
+set -euo pipefail
+regla=/etc/tmpfiles.d/andromeda-nombre-equipo.conf
+mkdir -p /etc/tmpfiles.d
+printf '%s\n' 'z /run/systemd/default-hostname - - - -' >"${regla}"
+chmod 0644 "${regla}"
+restorecon "${regla}"
+%end

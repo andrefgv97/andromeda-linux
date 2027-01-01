@@ -398,6 +398,8 @@ if [[ " ${fases} " == *" primer-arranque "* && ${#fallos[@]} -eq 0 ]]; then
             fallos+=("el sistema instalado tiene el digest ${digest} y la ISO lleva ${espera_digest}")
         fi
         [[ "$(dato 'selinux: ')" == Enforcing ]] || fallos+=("SELinux no está en modo estricto")
+        [[ $(dato 'contexto_nombre=') =~ ^(hostname_etc_t|ausente)$ ]] ||
+            fallos+=("primer-arranque: etiqueta del marcador del nombre de equipo incorrecta o sin verificar")
         grep -q '^usuario: uid=.*wheel' "${informe}" || fallos+=("no se creó el usuario administrador")
         if [[ ${con_escritorio} == 1 && "$(dato 'gestor_de_sesion: ')" != active ]]; then
             fallos+=("la pantalla de inicio de sesión no está activa")
@@ -529,6 +531,8 @@ if [[ " ${fases} " == *" con-red "* && ${#fallos[@]} -eq 0 ]]; then
                 fallos+=("falta el widget ${widget} en la barra")
         done
         [[ $(escritorio 'escritorio_selinux: ') == Enforcing ]] || fallos+=("SELinux no está en modo estricto en el escritorio")
+        [[ $(escritorio 'escritorio_nombre=') =~ ^(hostname_etc_t|ausente)$ ]] ||
+            fallos+=("escritorio: etiqueta del marcador del nombre de equipo incorrecta o sin verificar")
         [[ $(escritorio 'escritorio_avc=') == 0 ]] || fallos+=("SELinux registró denegaciones o no hubo recuento en el escritorio")
         [[ $(escritorio 'escritorio_diario: ') == completo ]] || fallos+=("falta el diario de Plasma")
         if grep -q 'fallo_diario:' "${informe_escritorio}"; then fallos+=("falló la lectura del diario de sesión"); fi

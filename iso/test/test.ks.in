@@ -51,6 +51,18 @@ registrar_plasma() (
             then "escritorio_aviso: " + .MESSAGE else "escritorio_info: " + .MESSAGE end'
 )
 
+# Un nombre elegido por el usuario o la red puede retirar el marcador.
+contexto_nombre() {
+    local ruta=/run/systemd/default-hostname
+    grep -Fxq 'z /run/systemd/default-hostname - - - -' /etc/tmpfiles.d/andromeda-nombre-equipo.conf ||
+        { echo sin-regla; return; }
+    if [[ -e $ruta ]]; then
+        stat -c %C "$ruta" | cut -d: -f3
+    else
+        echo ausente
+    fi
+}
+
 # Espera a que termine el arranque. Bazzite se reinicia solo la primera vez para
 # fijar sus argumentos de arranque: en ese caso el informe sale en el siguiente.
 estado="$(timeout 900 systemctl is-system-running --wait 2>/dev/null)" || true
@@ -67,6 +79,7 @@ fi
     sed -n 's/^\(ID\|NAME\|PRETTY_NAME\|VERSION\|VERSION_ID\|VARIANT_ID\|IMAGE_ID\|IMAGE_VERSION\)=/os-release: &/p' /usr/lib/os-release
     echo "cmdline: $(cat /proc/cmdline)"
     echo "selinux: $(getenforce 2>/dev/null || echo desconocido)"
+    echo "contexto_nombre=$(contexto_nombre)"
     echo "arranque_seguro: $(mokutil --sb-state 2>&1 | head -n 1)"
     echo "bootc_json: $(bootc status --json 2>&1 | tr -d '\n')"
     for punto in / /sysroot /var /var/home /boot /boot/efi; do
@@ -143,6 +156,7 @@ if [[ -f ${autologin} ]]; then
             fi
         done
         echo "escritorio_selinux: $(getenforce)"
+        echo "escritorio_nombre=$(contexto_nombre)"
         registrar_avc escritorio_avc || echo "fallo_diario: sesión"
         if registrar_plasma "${uid_prueba}"; then
             echo "escritorio_diario: completo"
